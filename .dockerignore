@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# 构建上下文里不该出现的东西。
+#
+# 这份文件只影响 `docker build` 的上下文，不影响 git。它是为了让上传的上下文
+# 小、并且不让本机的密钥与旧构建混进镜像。
+
+# 构建产物与依赖缓存
+/.git
+/.worktrees
+/.stale-build
+/.tmpq
+/.mimosa
+/.workbuddy
+/.cache
+/bin
+/dist
+/data
+/files
+*.exe
+*.test
+*.out
+
+# 本机配置：里面有数据库口令，绝不能进镜像
+.config.yaml
+*.local.yaml
+.config.local-test.yaml
+.env
+
+# 观测的产物
+pprof/
+*.pb.gz
+*.prof
+
+# 前端源码，构建后端镜像不需要
+/web
+/node_modules
+**/node_modules
+
+# 文档与上游参考，构建不需要
+/upstream
+/probes
+/artifacts
+/docs

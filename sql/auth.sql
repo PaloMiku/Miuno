@@ -1,0 +1,64 @@
+-- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-License-Identifier: AGPL-3.0-only
+--
+-- The sign in of the accounts of the instance.
+--
+-- The upstream implementation lives in
+-- packages/backend/src/server/api/ApiCall.ts. The token of an account is
+-- read by its hash or by the token itself, and the token of an application
+-- carries the permissions of that application.
+
+-- name: AccessTokenTouch :exec
+UPDATE access_token SET "lastUsedAt" = now() WHERE id = sqlc.arg('id');
+
+-- name: UserRecordActive :exec
+UPDATE "user" SET "lastActiveDate" = now(), "updatedAt" = now()
+WHERE id = sqlc.arg('id')
+  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '1 day');
+
+-- name: UserOfNativeToken :one
+SELECT * FROM "user" WHERE token = sqlc.arg('token');
+
+-- name: UserOfID :one
+SELECT * FROM "user" WHERE id = sqlc.arg('id');
+
+-- name: AccessTokenOfToken :one
+SELECT * FROM access_token WHERE hash = lower(sqlc.arg('token')) OR token = sqlc.arg('token')
+LIMIT 1;
+
+-- name: AppOfID :one
+SELECT * FROM app WHERE id = sqlc.arg('id');
+
+-- name: AccessTokenCreateFull :exec
+INSERT INTO access_token
+  (id, "lastUsedAt", session, "userId", token, hash, name, description, "iconUrl", permission)
+VALUES (
+  sqlc.arg('id'), sqlc.arg('last_used_at'), sqlc.narg('session')::text,
+  sqlc.arg('user_id'), sqlc.arg('token'), sqlc.arg('hash'),
+  sqlc.narg('name')::text, sqlc.narg('description')::text,
+  sqlc.narg('icon_url')::text, sqlc.arg('permission')::text[]
+);
+
+-- name: AccessTokenOfIDAndUser :one
+SELECT id, "userId" FROM access_token
+WHERE id = sqlc.arg('id') AND "userId" = sqlc.arg('user_id');
+
+-- name: AccessTokenOfTokenAndUser :one
+SELECT id, "userId" FROM access_token
+WHERE token = sqlc.arg('token') AND "userId" = sqlc.arg('user_id');
+
+-- name: AccessTokenDeleteOfID :exec
+DELETE FROM access_token WHERE id = sqlc.arg('id');
+
+-- name: UserTokenSet :exec
+UPDATE "user" SET token = sqlc.arg('token'), "updatedAt" = now()
+WHERE id = sqlc.arg('id');
+
+-- name: AccessTokenTakeFetched :one
+--
+-- The token of a MiAuth session is taken by the first application that asks
+-- for it: the row is marked as fetched in the statement that reads it, so
+-- that two applications that ask at the same time do not both get it.
+UPDATE access_token SET fetched = true
+WHERE session = sqlc.arg('session')::text AND fetched = false
+RETURNING token, "userId";

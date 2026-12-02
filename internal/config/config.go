@@ -1,0 +1,1171 @@
+/*
+ * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// Package config loads the instance configuration.
+//
+// The YAML keys mirror the upstream `.config.yaml` file
+// (packages/backend/src/config.ts) so that an existing deployment can be
+// pointed at this backend without rewriting its configuration.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// DefaultPath is the default location of the configuration file.
+const DefaultPath = ".config.yaml"
+
+// healthTimeoutSeconds bounds the answer of the health probe of the instance.
+//
+// The probe is read by an orchestrator that kills the instance when the probe
+// takes too long, so the answer of a dependency of the instance that hangs is
+// bounded rather than kept. The two seconds are the bound that the probe had while
+// it lived in the server of the API (`internal/server/server.go`,
+// `healthCheckTimeout`), and it is a constant for the reason that the upsteam
+// backend names no such setting: the answer of the probe is the shape of the
+// instance, and a probe that may be made slower by the configuration of the
+// deployment is a probe that an orchestrator fails on a healthy instance.
+const healthTimeoutSeconds = 2
+
+// DBConfig describes the PostgreSQL connection.
+type DBConfig struct {
+	Host         string            `yaml:"host"`
+	Port         int               `yaml:"port"`
+	DB           string            `yaml:"db"`
+	User         string            `yaml:"user"`
+	Pass         string            `yaml:"pass"`
+	DisableCache bool              `yaml:"disableCache"`
+	Extra        map[string]string `yaml:"extra"`
+
+	// MaxConns limits the number of the connections of the pool.
+	//
+	// It is a setting of this port and not of the upstream backend, which
+	// keeps the number of its connections in the options of the database.
+	// Zero asks for the size of the pool of the instance, which is eight
+	// times the processors of the machine, the way GoToSocial sizes its pool
+	// (../docs/plan/04-architecture-hardening.md, stage A6).
+	MaxConns int `yaml:"maxConns"`
+
+	// MinConns is the number of the connections that the pool keeps open.
+	//
+	// Zero asks for a quarter of MaxConns, which keeps a pool warm across a
+	// quiet period of the instance without holding the memory of a connection
+	// of the database that nothing uses.
+	MinConns int `yaml:"minConns"`
+}
+
+// DBSlaveConfig describes a read replica.
+type DBSlaveConfig struct {
+	Host string `yaml:"host"`
+	Port int    `yaml:"port"`
+	DB   string `yaml:"db"`
+	User string `yaml:"user"`
+	Pass string `yaml:"pass"`
+}
+
+// RedisConfig describes a Redis connection.
+type RedisConfig struct {
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	DB       int    `yaml:"db"`
+	Pass     string `yaml:"pass"`
+	Prefix   string `yaml:"prefix"`
+	Family   int    `yaml:"family"`
+	Unsecure bool   `yaml:"unsecure"`
+}
+
+// MeilisearchConfig describes the full text search backend.
+type MeilisearchConfig struct {
+	Host   string `yaml:"host"`
+	Port   string `yaml:"port"`
+	APIKey string `yaml:"apiKey"`
+	SSL    bool   `yaml:"ssl"`
+	Index  string `yaml:"index"`
+	Scope  string `yaml:"scope"`
+}
+
+// FulltextSearchConfig describes the backend that searches the text of the
+// notes.
+type FulltextSearchConfig struct {
+	// Provider is the name of the backend of the search.
+	//
+	// The upstream backend names three of them, and its example of the
+	// configuration documents the three
+	// (`.config/example.yml` of the upstream tree): `sqlLike`,
+	// `sqlPgroonga` and `meilisearch`.
+	//
+	// The two providers of SQL ask the database for the same pattern of LIKE
+	// and differ in what the database does with the pattern:
+	//
+	//	sqlLike      reads every note that the search may return
+	//	sqlPgroonga  reads the index of pgroonga, and every note it names
+	//
+	// The second one is the one that makes a search of Chinese notes fast.
+	// The full text search of PostgreSQL holds the words of a language that
+	// writes spaces between them, and a run of Chinese characters is a
+	// single word to it, so no dictionary of it finds a part of the run.
+	// pgroonga cuts the text into pairs of characters instead, and it
+	// answers the pattern of LIKE with the notes that hold the pattern
+	// (docs/chinese-search.md holds the measurement of it).
+	//
+	// The provider is not a different way of matching: the port asks for the
+	// pattern of LIKE either way, and the provider only says whether the
+	// instance has the index to read. The upstream backend hands the text to
+	// the query language of Groonga for `sqlPgroonga`, which matches
+	// different notes than its own `sqlLike`, and that difference is the one
+	// thing a client would notice.
+	//
+	// The third provider is `meilisearch`: the text of the notes is searched
+	// by a server of its own, which holds the index of it, rather than by the
+	// database. The section `meilisearch` of the configuration names the
+	// server, and it is required when the provider is named.
+	Provider string `yaml:"provider"`
+}
+
+// The providers of the search of the notes that the port supports.
+const (
+	// FulltextSearchSQLLike searches the notes without an index, which is
+	// the default of the upstream backend.
+	FulltextSearchSQLLike = "sqlLike"
+	// FulltextSearchSQLPgroonga searches the notes through the index of
+	// pgroonga.
+	FulltextSearchSQLPgroonga = "sqlPgroonga"
+	// FulltextSearchMeilisearch searches the notes through the server of
+	// Meilisearch that the configuration names.
+	FulltextSearchMeilisearch = "meilisearch"
+)
+
+// TranslateConfig describes the translator of the notes.
+//
+// The upstream backend translates the notes with DeepL only, and it keeps the
+// key of it in the table of the settings of the instance, where the
+// administration writes it. The port keeps that arrangement for DeepL, and it
+// reads the translators that the upstream backend does not have out of this
+// section, because they are the settings of an operator rather than the
+// settings of an instance: they name a service that the operator runs or pays
+// for.
+type TranslateConfig struct {
+	// Provider is the name of the translator.
+	//
+	// The default is deepl, which is the translator of the upstream backend,
+	// so an instance that says nothing about it translates the way it did.
+	//
+	// Source: packages/backend/src/core/NoteService.ts (the translate
+	// endpoint of the notes, which asks DeepL and nothing else).
+	Provider string `yaml:"provider"`
+
+	// LibreTranslate names the server of LibreTranslate.
+	LibreTranslate LibreTranslateConfig `yaml:"libreTranslate"`
+
+	// AI names the service of a language model that translates.
+	AI AITranslateConfig `yaml:"ai"`
+}
+
+// LibreTranslateConfig describes a server of LibreTranslate.
+//
+// LibreTranslate is free software that an operator runs, so the instance asks
+// the address of the server rather than a name of a service: the server may be
+// the one of the operator, next to the instance, and it may ask for a key.
+type LibreTranslateConfig struct {
+	// URL is the address of the server, without the path of the endpoint.
+	URL string `yaml:"url"`
+	// APIKey is the key of the server, and an empty value asks for none.
+	APIKey string `yaml:"apiKey"`
+}
+
+// AITranslateConfig describes the service of a language model that translates.
+//
+// The service is any service that speaks the API of OpenAI, so the model and
+// the address are named here and the port holds no list of them.
+type AITranslateConfig struct {
+	// BaseURL is the address of the service, with the version of its API.
+	BaseURL string `yaml:"baseUrl"`
+	// Model is the name of the model that translates.
+	Model string `yaml:"model"`
+	// APIKey is the key of the service.
+	APIKey string `yaml:"apiKey"`
+	// LimitPerHour is the number of the translations a user may ask for in an
+	// hour.
+	//
+	// The service is paid by the token, so the limit is the guard of the
+	// instance against a user who translates the whole timeline, and it is the
+	// limit of one user rather than of one instance.
+	LimitPerHour int `yaml:"limitPerHour"`
+}
+
+// The translators that the port supports.
+const (
+	// TranslateDeepL translates the notes with DeepL, with the key that the
+	// table of the settings of the instance holds.
+	TranslateDeepL = "deepl"
+	// TranslateGoogle translates the notes with the free web endpoint of
+	// Google Translate, which asks for no key.
+	TranslateGoogle = "google"
+	// TranslateLibreTranslate translates the notes with a server of
+	// LibreTranslate that the operator runs.
+	TranslateLibreTranslate = "libreTranslate"
+	// TranslateAI translates the notes with a service of a language model.
+	TranslateAI = "ai"
+)
+
+// DefaultAITranslateLimitPerHour is the number of the AI translations a user
+// may ask for in an hour when the configuration names none.
+//
+// The number is the one the guard was designed with: ten translations of a note
+// in an hour is more than a reader needs and far less than a script wants.
+const DefaultAITranslateLimitPerHour = 10
+
+// DriveConfig describes the storage of the drive.
+type DriveConfig struct {
+	// Folder is the directory the files of the drive live in.
+	//
+	// The upstream backend keeps them in the `files` directory next to the
+	// backend, because it has no setting for it.
+	Folder string `yaml:"folder"`
+	// PreviousFolders and PreviousS3 serve files already assigned to these
+	// locations after the default storage changes.
+	PreviousFolders []string                `yaml:"previousFolders"`
+	PreviousS3      []DriveS3LocationConfig `yaml:"previousS3"`
+	// AllowNonDurableWrites publishes a file of the drive after the page
+	// cache took it, without committing the bytes and the name of the file
+	// to the disk device.
+	//
+	// The default, false, is the durable mode: an upload is answered only
+	// after the contents and the directory entry of the file were synced, so
+	// a successful answer survives a power loss of the machine. The relaxed
+	// mode is an explicit bet of an operator whose disk is disposable or
+	// whose instance can re-upload a file lost in a crash; a file that is
+	// answered as uploaded may be missing after a power loss while the
+	// database keeps its row, and the Drive row then points at no object.
+	AllowNonDurableWrites bool `yaml:"allowNonDurableWrites"`
+	// ReclaimPublishedObjects is read to warn operators with existing
+	// configurations that physical reclamation of published bytes is suspended.
+	ReclaimPublishedObjects bool `yaml:"reclaimPublishedObjects"`
+	// PublishedObjectGraceSeconds is an inactive setting for the suspended
+	// published-object reclamation policy.
+	PublishedObjectGraceSeconds int `yaml:"publishedObjectGraceSeconds"`
+}
+
+// DriveS3LocationConfig describes an explicitly retained storage location.
+type DriveS3LocationConfig struct {
+	Endpoint       string `yaml:"endpoint"`
+	Region         string `yaml:"region"`
+	Bucket         string `yaml:"bucket"`
+	AccessKey      string `yaml:"accessKey"`
+	SecretKey      string `yaml:"secretKey"`
+	UseSSL         bool   `yaml:"useSsl"`
+	ForcePathStyle bool   `yaml:"forcePathStyle"`
+}
+
+// FrontendConfig says where the build of the frontend is.
+//
+// The upstream backend reads the trees of the static files out of the
+// directories of the build of the instance, and the port reads them out of
+// the directories that this configuration names.
+//
+// The upstream backend names no such setting, because the build of the
+// frontend always lies in the directories of the build of the instance. The
+// port keeps the frontend in a repository of its own, so the directories are
+// named here.
+type FrontendConfig struct {
+	// Dir holds the build of the frontend.
+	//
+	// It holds the trees that the port serves under the paths /vite/,
+	// /embed_vite/ and /assets/, in the layout of the upstream backend:
+	//
+	//	<Dir>/vite/       the build of the frontend
+	//	<Dir>/embed_vite/ the build of the embedded frontend
+	//	<Dir>/dist/       the build that the service worker reads
+	//	<Dir>/sw/         the build of the service worker
+	//
+	// It also holds the directory of the files that the frontend carries
+	// with it, which the port serves under the path /client-assets/.
+	Dir string `yaml:"dir"`
+
+	// ClientDir holds the files that the frontend carries with it.
+	//
+	// It defaults to the directory of the client assets inside of Dir.
+	ClientDir string `yaml:"clientDir"`
+
+	// EmojiDir holds the pictures of the emoji of the instance.
+	//
+	// The upstream backend reads them out of the package of the assets of the
+	// emoji, and the port reads them out of this directory. The directory
+	// holds the two trees of them:
+	//
+	//	<EmojiDir>/fluent-emoji/ the pictures of the emoji of Fluent
+	//	<EmojiDir>/twemoji/      the pictures of the emoji of Twemoji
+	EmojiDir string `yaml:"emojiDir"`
+}
+
+// ProfileConfig says where the profile of the instance is served.
+//
+// The two addresses are settings of this port and not of the upstream backend,
+// which serves no profile at all. Both are empty by default, and the empty
+// address is the setting that serves nothing:
+//
+//   - The profile of the runtime holds the stack of every goroutine, the command
+//     line of the process and the heap. It is read by an operator who is asked to
+//     look at an instance that is slow, and it is not a part of the answer of the
+//     instance to its callers.
+//
+//   - The variables of the process hold the counters of the process, which the
+//     monitor of the instance polls rather than reads on demand.
+//
+// Both are switched off by default rather than served on the loopback by default,
+// because a default that opens a port is a port that opens on every installation
+// of the instance, and because the loopback of the machine is not the loopback of
+// the container of the instance: the address of the container is the address of
+// the network of the host of it under some of the runtimes, and the profile of an
+// instance is the whole of the memory of it. An operator who wants the profile
+// names the addresses, and the instance refuses an address that is not a loopback
+// one (see `obs.ErrNotLoopback`).
+type ProfileConfig struct {
+	// Addr is the address of the profile of the runtime.
+	//
+	// The plan names the port 9464 of the loopback of the machine, which is the
+	// port that GoToSocial serves the profile of its instance on
+	// (../docs/plan/04-architecture-hardening.md, stage A1). It is written here
+	// as the empty address, and an operator who wants it writes it.
+	Addr string `yaml:"addr"`
+
+	// VarsAddr is the address of the variables of the process.
+	//
+	// The plan names the port 9465 of the loopback of the machine, next to the
+	// port of the profile (../docs/plan/04-architecture-hardening.md, section 3
+	// of the execution notes). It is written here as the empty address for the
+	// reason that Addr writes down.
+	VarsAddr string `yaml:"varsAddr"`
+}
+
+// MetricsConfig says where the measures of the instance are served.
+//
+// It is a setting of this port and not of the upstream backend. The address is
+// empty by default, which serves nothing, because the measures of an instance are
+// read by the monitor of the operator and by nothing of the wire: the upstream
+// client asks for no path of them, and a port that is open on every installation
+// of the instance is a port that the plan of the deployment did not account for
+// (../docs/plan/04-architecture-hardening.md, decision 4 of section 7: the
+// measures are served on an address of their own, as GoToSocial serves them).
+type MetricsConfig struct {
+	// Addr is the address of the measures of the instance.
+	//
+	// The plan names the port 9466 of the loopback of the machine
+	// (../docs/plan/04-architecture-hardening.md, stage A3), and the address is
+	// written here as the empty address.
+	Addr string `yaml:"addr"`
+}
+
+// Config is the whole instance configuration.
+type Config struct {
+	URL  string `yaml:"url"`
+	Host string `yaml:"host"`
+	Port int    `yaml:"port"`
+
+	// Listen is the address the server binds to.
+	//
+	// It is a setting of this port and not of the upstream backend, which
+	// names no address at all and binds every interface unconditionally
+	// (`fastify.listen({ port, host: '0.0.0.0' })`,
+	// packages/backend/src/server/ServerService.ts). The port may not do the
+	// same, because Host names the instance rather than the interface here:
+	// the manifest takes its short name from Host and the identicon route
+	// reads it as the domain of the accounts it draws, so a Host of 0.0.0.0
+	// would give the instance the name of a wildcard.
+	//
+	// Empty asks for Host, which is the address that was bound before this
+	// setting existed. The deployment that wants the instance on the network
+	// of the machine, the way the upstream backend always is, names
+	// `listen: 0.0.0.0` and keeps Host for the domain.
+	Listen string `yaml:"listen"`
+
+	Socket      string `yaml:"socket"`
+	ChmodSocket string `yaml:"chmodSocket"`
+	TrustProxy  any    `yaml:"trustProxy"`
+
+	// EnableIPRateLimit turns the rate limit of the sign in route on.
+	//
+	// It is a pointer, because the upstream implementation enables the rate
+	// limit unless the configuration turns it off explicitly.
+	EnableIPRateLimit *bool `yaml:"enableIpRateLimit"`
+	DisableHsts       bool  `yaml:"disableHsts"`
+
+	DB             DBConfig        `yaml:"db"`
+	DBReplications bool            `yaml:"dbReplications"`
+	DBSlaves       []DBSlaveConfig `yaml:"dbSlaves"`
+
+	Redis             RedisConfig  `yaml:"redis"`
+	RedisForPubsub    *RedisConfig `yaml:"redisForPubsub"`
+	RedisForJobQueue  *RedisConfig `yaml:"redisForJobQueue"`
+	RedisForTimelines *RedisConfig `yaml:"redisForTimelines"`
+	RedisForReactions *RedisConfig `yaml:"redisForReactions"`
+
+	Meilisearch *MeilisearchConfig `yaml:"meilisearch"`
+
+	// FulltextSearch says how the text of the notes is searched.
+	FulltextSearch FulltextSearchConfig `yaml:"fulltextSearch"`
+
+	// Translate says which service translates the notes.
+	Translate TranslateConfig `yaml:"translate"`
+
+	Drive DriveConfig `yaml:"drive"`
+
+	// Frontend says where the build of the frontend is.
+	Frontend FrontendConfig `yaml:"frontend"`
+
+	// Profile says where the profile of the instance is served, and both of
+	// its addresses are empty by default.
+	Profile ProfileConfig `yaml:"profile"`
+
+	// Metrics says where the measures of the instance are served, and its
+	// address is empty by default.
+	Metrics MetricsConfig `yaml:"metrics"`
+
+	Proxy            string   `yaml:"proxy"`
+	ProxySMTP        string   `yaml:"proxySmtp"`
+	ProxyBypassHosts []string `yaml:"proxyBypassHosts"`
+
+	// AllowedPrivateNetworks holds the networks the instance may read the
+	// addresses of other instances of.
+	//
+	// The upstream backend names it the same way, and it keeps the feeds of
+	// the other networks away from the instance.
+	AllowedPrivateNetworks []string `yaml:"allowedPrivateNetworks"`
+
+	// FederationAllowHTTP tells the instance to read the documents of the
+	// federation, and the WebFinger of them, over the plain web as well.
+	//
+	// The upstream backend decides it with the variable `NODE_ENV` and with
+	// `MISSKEY_WEBFINGER_USE_HTTP`, which a deployment of the port does not
+	// set. The setting is off until the operator turns it on: an instance of
+	// a machine of a local network, or of a test, is the one that needs it,
+	// because it has no certificate that the other instances trust.
+	FederationAllowHTTP bool `yaml:"federationAllowHttp"`
+
+	MediaProxy              string `yaml:"mediaProxy"`
+	VideoThumbnailGenerator string `yaml:"videoThumbnailGenerator"`
+
+	// SentryForFrontend tells the client of the instance where to send the
+	// errors of the browser.
+	//
+	// The upstream backend names the setting the same way
+	// (packages/backend/src/config.ts), and it holds the address of the
+	// project of Sentry and the options of the library of it.
+	//
+	// The setting is empty when the instance sends its errors nowhere,
+	// and that is the default of it: an instance that is not watched by
+	// anybody has no project of Sentry.
+	SentryForFrontend *SentryFrontendConfig `yaml:"sentryForFrontend"`
+
+	// Mode names the way the instance runs: auto, standalone or full.
+	//
+	// The empty setting means auto, which keeps the behaviour the port has
+	// always had: a Redis for the queues of the jobs means the mode full,
+	// and no Redis means the mode standalone. The mode full refuses to
+	// start when the Redis it needs is not there, and the mode standalone
+	// reports the capabilities it does not carry.
+	Mode string `yaml:"mode"`
+
+	ID string `yaml:"id"`
+
+	OutgoingAddress       string `yaml:"outgoingAddress"`
+	OutgoingAddressFamily string `yaml:"outgoingAddressFamily"`
+
+	MaxFileSize    int64 `yaml:"maxFileSize"`
+	ClusterLimit   int   `yaml:"clusterLimit"`
+	ThreadPoolSize int   `yaml:"threadPoolSize"`
+
+	// PerUserNotificationsMaxCount is the number of the notifications a user
+	// keeps.
+	//
+	// The upstream backend keeps them in a stream of Redis and lets the old
+	// ones fall out of it. This port keeps them in the database of the
+	// instance and lets the old ones fall out of it too, so it needs the same
+	// limit.
+	PerUserNotificationsMaxCount int `yaml:"perUserNotificationsMaxCount"`
+
+	DeliverJobConcurrency      int `yaml:"deliverJobConcurrency"`
+	InboxJobConcurrency        int `yaml:"inboxJobConcurrency"`
+	RelationshipJobConcurrency int `yaml:"relationshipJobConcurrency"`
+	DeliverJobPerSec           int `yaml:"deliverJobPerSec"`
+	InboxJobPerSec             int `yaml:"inboxJobPerSec"`
+	RelationshipJobPerSec      int `yaml:"relationshipJobPerSec"`
+	DeliverJobMaxAttempts      int `yaml:"deliverJobMaxAttempts"`
+	InboxJobMaxAttempts        int `yaml:"inboxJobMaxAttempts"`
+
+	IAmAGod bool `yaml:"iAmAGod"`
+
+	// SetupPassword is the password that the first account of a fresh
+	// instance needs.
+	//
+	// The upstream backend names it the same way, and it uses it for the
+	// endpoint that makes the first account.
+	SetupPassword string `yaml:"setupPassword"`
+
+	// Federation related settings are accepted for compatibility with the
+	// upstream configuration file but are ignored: the settings that decide
+	// which instances the instance federates with live in the table of the
+	// settings of the instance, and the administration reads and writes them
+	// there.
+	//
+	// The upstream backend holds those settings in the table of the settings
+	// of the instance as well, and the port reads the table only, so that the
+	// administration of the instance can change them without a restart.
+	//
+	// The decoder of the configuration file accepts the keys it does not
+	// know, so a configuration file of the upstream backend loads here.
+	//
+	// Source: packages/backend/src/models/json-schema/meta.ts,
+	// packages/backend/src/server/api/endpoints/admin/update-meta.ts
+}
+
+// ErrNoConfig is returned when the configuration file does not exist.
+var ErrNoConfig = errors.New("config: configuration file not found")
+
+// Load reads and validates the configuration file at path.
+//
+// An empty path falls back to DefaultPath. Missing files are reported as
+// ErrNoConfig so that the caller can decide whether to run with defaults.
+func Load(path string) (*Config, error) {
+	if path == "" {
+		path = DefaultPath
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("%w: %s", ErrNoConfig, path)
+		}
+		return nil, fmt.Errorf("config: read %s: %w", path, err)
+	}
+
+	cfg := &Config{}
+	dec := yaml.NewDecoder(strings.NewReader(string(raw)))
+	dec.KnownFields(false)
+	if err := dec.Decode(cfg); err != nil {
+		return nil, fmt.Errorf("config: parse %s: %w", path, err)
+	}
+
+	cfg.applyDefaults()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+// LoadFrom parses a YAML document held in memory.
+func LoadFrom(raw []byte) (*Config, error) {
+	cfg := &Config{}
+	if err := yaml.Unmarshal(raw, cfg); err != nil {
+		return nil, fmt.Errorf("config: parse: %w", err)
+	}
+	cfg.applyDefaults()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+// applyDefaults fills in the values the upstream implementation defaults.
+func (c *Config) applyDefaults() {
+	if c.Port == 0 {
+		c.Port = 3000
+	}
+	if c.Host == "" {
+		c.Host = "localhost"
+	}
+	if c.DB.Port == 0 {
+		c.DB.Port = 5432
+	}
+	if c.DB.User == "" {
+		c.DB.User = "misskey"
+	}
+	if c.DB.DB == "" {
+		c.DB.DB = "misskey"
+	}
+	if c.Redis.Port == 0 {
+		c.Redis.Port = 6379
+	}
+	if c.ClusterLimit == 0 {
+		c.ClusterLimit = 1
+	}
+	if c.ThreadPoolSize == 0 {
+		c.ThreadPoolSize = 4
+	}
+	if c.MaxFileSize == 0 {
+		c.MaxFileSize = 50 * 1024 * 1024
+	}
+	if c.Drive.Folder == "" {
+		c.Drive.Folder = "./files/"
+	}
+	if c.Frontend.Dir == "" {
+		c.Frontend.Dir = "./frontend/dist/"
+	}
+	if c.Frontend.ClientDir == "" {
+		c.Frontend.ClientDir = filepath.Join(c.Frontend.Dir, "client")
+	}
+
+	// The upstream backend reads an empty provider as `sqlLike`
+	// (packages/backend/src/core/SearchService.ts:133), and so does the port.
+	if c.FulltextSearch.Provider == "" {
+		c.FulltextSearch.Provider = FulltextSearchSQLLike
+	}
+
+	// DeepL is the translator of the upstream backend, so an instance that
+	// names no translator keeps translating the way it did.
+	if c.Translate.Provider == "" {
+		c.Translate.Provider = TranslateDeepL
+	}
+	if c.Translate.AI.LimitPerHour == 0 {
+		c.Translate.AI.LimitPerHour = DefaultAITranslateLimitPerHour
+	}
+}
+
+// Validate reports whether the configuration is usable.
+func (c *Config) Validate() error {
+	if c.DB.Host == "" {
+		return errors.New("config: db.host is required")
+	}
+	if c.Redis.Host == "" {
+		return errors.New("config: redis.host is required")
+	}
+	if c.Port < 0 || c.Port > 65535 {
+		return fmt.Errorf("config: port %d is out of range", c.Port)
+	}
+
+	// A provider the port cannot serve is refused rather than read as one of
+	// the ones it has: an instance that searched its notes with another
+	// backend than the one it was asked to search them with would answer
+	// with other notes, and the operator would read the difference as a bug
+	// of the search.
+	switch c.FulltextSearch.Provider {
+	case FulltextSearchSQLLike, FulltextSearchSQLPgroonga:
+	case FulltextSearchMeilisearch:
+		if err := c.validateMeilisearch(); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("config: fulltextSearch.provider %q: name %s, %s or %s",
+			c.FulltextSearch.Provider, FulltextSearchSQLLike, FulltextSearchSQLPgroonga, FulltextSearchMeilisearch)
+	}
+
+	return c.validateTranslate()
+}
+
+// validateTranslate reports whether the configuration of the translator is
+// usable.
+//
+// The rules are the same as the ones of the search: a translator that the port
+// cannot serve is refused rather than read as one of the ones it has, and the
+// section of a translator is required when it is named, because an instance
+// that translated the notes with a service it did not name would translate
+// nothing.
+//
+// DeepL is the exception: its key lives in the table of the settings of the
+// instance, so this file says nothing about it, and an instance without a key
+// answers the translate endpoint as unavailable rather than refusing to start.
+// The upstream backend does the same.
+func (c *Config) validateTranslate() error {
+	switch c.Translate.Provider {
+	case TranslateDeepL, TranslateGoogle:
+	case TranslateLibreTranslate:
+		if c.Translate.LibreTranslate.URL == "" {
+			return errors.New("config: translate.provider libreTranslate: translate.libreTranslate.url is required")
+		}
+	case TranslateAI:
+		if c.Translate.AI.BaseURL == "" {
+			return errors.New("config: translate.provider ai: translate.ai.baseUrl is required")
+		}
+		if c.Translate.AI.Model == "" {
+			return errors.New("config: translate.provider ai: translate.ai.model is required")
+		}
+		if c.Translate.AI.APIKey == "" {
+			return errors.New("config: translate.provider ai: translate.ai.apiKey is required")
+		}
+	default:
+		return fmt.Errorf("config: translate.provider %q: name %s, %s, %s or %s",
+			c.Translate.Provider, TranslateDeepL, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
+	}
+
+	if c.Translate.AI.LimitPerHour < 0 {
+		return fmt.Errorf("config: translate.ai.limitPerHour %d: name a number of translations per hour",
+			c.Translate.AI.LimitPerHour)
+	}
+
+	return nil
+}
+
+// validateMeilisearch reports whether the configuration of Meilisearch is
+// usable.
+//
+// The rules are the ones of the upstream GlobalModule: the server is required
+// when the provider is named, and the instance does not start without it. The
+// port refuses an incomplete section rather than searching the notes of an
+// instance with a server that the operator did not name.
+func (c *Config) validateMeilisearch() error {
+	if c.Meilisearch == nil {
+		return errors.New("config: fulltextSearch.provider meilisearch: the section meilisearch is required")
+	}
+	if c.Meilisearch.Host == "" {
+		return errors.New("config: meilisearch.host is required")
+	}
+	if c.Meilisearch.Port == "" {
+		c.Meilisearch.Port = "7700"
+	}
+	if c.Meilisearch.Index == "" {
+		return errors.New("config: meilisearch.index is required")
+	}
+
+	// The upstream backend reads an absent scope as `local`, and so does the
+	// port: an instance of its own does not search the notes of another one.
+	if c.Meilisearch.Scope == "" {
+		c.Meilisearch.Scope = "local"
+	}
+	switch c.Meilisearch.Scope {
+	case "local", "global":
+	default:
+		return fmt.Errorf("config: meilisearch.scope %q: name local or global", c.Meilisearch.Scope)
+	}
+
+	return nil
+}
+
+// SearchesWithPgroonga reports whether the configuration asks for the index of
+// pgroonga.
+func (c *Config) SearchesWithPgroonga() bool {
+	return c.FulltextSearch.Provider == FulltextSearchSQLPgroonga
+}
+
+// SearchesWithMeilisearch reports whether the configuration searches the notes
+// through Meilisearch.
+func (c *Config) SearchesWithMeilisearch() bool {
+	return c.FulltextSearch.Provider == FulltextSearchMeilisearch && c.Meilisearch != nil
+}
+
+// ListenAddress returns the address the server binds to.
+//
+// It answers Host when the configuration names no Listen, which is the
+// address the instance bound before the setting existed.
+func (c *Config) ListenAddress() string {
+	if c.Listen != "" {
+		return c.Listen
+	}
+	return c.Host
+}
+
+// IPRateLimitEnabled reports whether the rate limit of the sign in route is
+// on.
+//
+// The upstream implementation enables the rate limit unless the
+// configuration turns it off explicitly.
+func (c *Config) IPRateLimitEnabled() bool {
+	return c.EnableIPRateLimit == nil || *c.EnableIPRateLimit
+}
+
+// MediaProxyURL returns the address of the proxy of the media of the instance.
+//
+// The rules are the ones of the upstream backend, which uses the proxy of the
+// outside when the configuration names one, and the proxy of the instance
+// itself otherwise.
+func (c *Config) MediaProxyURL() string {
+	if c.MediaProxy != "" {
+		return strings.TrimSuffix(c.MediaProxy, "/")
+	}
+	if c.URL != "" {
+		return strings.TrimSuffix(c.URL, "/") + "/proxy"
+	}
+	return "/proxy"
+}
+
+// ExternalMediaProxyEnabled reports whether the instance sends the pictures of
+// the outside to the proxy of the outside.
+//
+// The rules are the ones of the upstream backend, which turns it on when the
+// configuration names a proxy of the media that is not the proxy of the
+// instance itself.
+func (c *Config) ExternalMediaProxyEnabled() bool {
+	if c.MediaProxy == "" {
+		return false
+	}
+	external := strings.TrimSuffix(c.MediaProxy, "/")
+	internal := strings.TrimSuffix(c.URL, "/") + "/proxy"
+	return external != internal
+}
+
+// FrontendViteDir returns the directory that holds the build of the frontend.
+//
+// The upstream backend reads it out of the directory of the build of the
+// instance, under the name `_frontend_vite_`, and the port reads it out of the
+// directory of the build of the frontend, under the name `vite`.
+func (c *Config) FrontendViteDir() string {
+	return filepath.Join(c.Frontend.Dir, "vite")
+}
+
+// FrontendEmbedViteDir returns the directory that holds the build of the
+// embedded frontend.
+//
+// The upstream backend reads it out of the directory of the build of the
+// instance, under the name `_frontend_embed_vite_`, and the port reads it out
+// of the directory of the build of the frontend, under the name `embed_vite`.
+func (c *Config) FrontendEmbedViteDir() string {
+	return filepath.Join(c.Frontend.Dir, "embed_vite")
+}
+
+// FrontendDistDir returns the directory that holds the build of the frontend
+// that the service worker reads.
+//
+// The upstream backend reads it out of the directory of the build of the
+// instance, under the name `_frontend_dist_`, and the port reads it out of the
+// directory of the build of the frontend, under the name `dist`.
+func (c *Config) FrontendDistDir() string {
+	return filepath.Join(c.Frontend.Dir, "dist")
+}
+
+// FrontendServiceWorkerDir returns the directory that holds the build of the
+// service worker.
+//
+// The upstream backend reads it out of the directory of the build of the
+// instance, under the name `_sw_dist_`, and the port reads it out of the
+// directory of the build of the frontend, under the name `sw`.
+func (c *Config) FrontendServiceWorkerDir() string {
+	return filepath.Join(c.Frontend.Dir, "sw")
+}
+
+// FluentEmojiDir returns the directory that holds the pictures of the emoji
+// of Fluent.
+//
+// The upstream backend reads them out of the package of the assets of the
+// emoji, and the port reads them out of the directory of the assets of the
+// emoji.
+func (c *Config) FluentEmojiDir() string {
+	return filepath.Join(c.Frontend.EmojiDir, "fluent-emoji")
+}
+
+// TwemojiDir returns the directory that holds the pictures of the emoji of
+// Twemoji.
+//
+// The upstream backend reads them out of the package of the assets of the
+// emoji, and the port reads them out of the directory of the assets of the
+// emoji.
+func (c *Config) TwemojiDir() string {
+	return filepath.Join(c.Frontend.EmojiDir, "twemoji")
+}
+
+// PostgresDSN renders the primary database connection string.
+func (c *Config) PostgresDSN() string {
+	return fmt.Sprintf("host=%s port=%d dbname=%s user=%s password=%s sslmode=disable",
+		c.DB.Host, c.DB.Port, c.DB.DB, c.DB.User, c.DB.Pass)
+}
+
+// RedisAddr renders the address of the main Redis connection.
+func (c *Config) RedisAddr() string {
+	return fmt.Sprintf("%s:%d", c.Redis.Host, c.Redis.Port)
+}
+
+// RedisOptions renders the choices of the connection to the Redis of the
+// queues.
+//
+// The rules are the ones of the upstream convertRedisOptions
+// (packages/backend/src/config.ts): the password of the setting, the number
+// of the database, and the address of the server.
+func (c *Config) RedisOptions() RedisOptions {
+	return RedisOptions{
+		Host:     c.Redis.Host,
+		Port:     c.Redis.Port,
+		DB:       c.Redis.DB,
+		Password: c.Redis.Pass,
+	}
+}
+
+// RedisOptions describes a connection to a Redis server.
+type RedisOptions struct {
+	// Host is the host of the Redis server.
+	Host string
+
+	// Port is the port of the Redis server.
+	Port int
+
+	// DB is the number of the database of the Redis server.
+	DB int
+
+	// Password is the password of the Redis server.
+	Password string
+}
+
+// Addr renders the address of the Redis server.
+//
+// The rules are the ones of the upstream convertRedisOptions
+// (packages/backend/src/config.ts), which names the server by its host and
+// its port.
+func (o RedisOptions) Addr() string {
+	return fmt.Sprintf("%s:%d", o.Host, o.Port)
+}
+
+// JobQueueRedis returns the choices of the connection to the Redis of the
+// queues of the instance.
+//
+// The rules are the ones of the upstream config
+// (packages/backend/src/config.ts): the queues use the Redis of the setting
+// `redisForJobQueue`, and they fall back to the Redis of the setting
+// `redis` when the configuration names none.
+func (c *Config) JobQueueRedis() RedisOptions {
+	if c.RedisForJobQueue == nil {
+		return c.RedisOptions()
+	}
+	return RedisOptions{
+		Host:     c.RedisForJobQueue.Host,
+		Port:     c.RedisForJobQueue.Port,
+		DB:       c.RedisForJobQueue.DB,
+		Password: c.RedisForJobQueue.Pass,
+	}
+}
+
+// JobQueueRedisPrefix returns the prefix of the keys of the queues of the
+// instance.
+//
+// The rules are the ones of the upstream baseQueueOptions
+// (packages/backend/src/queue/const.ts): the prefix of the setting
+// `redisForJobQueue`, and it is empty when the configuration names none.
+func (c *Config) JobQueueRedisPrefix() string {
+	if c.RedisForJobQueue == nil {
+		return c.Redis.Prefix
+	}
+	return c.RedisForJobQueue.Prefix
+}
+
+// ReactionsRedis returns the choices of the connection to the Redis that keeps
+// the buffered reactions of the instance.
+//
+// The rules are the ones of the upstream config
+// (packages/backend/src/config.ts): the buffering uses the Redis of the setting
+// `redisForReactions`, and it falls back to the Redis of the setting `redis`
+// when the configuration names none.
+func (c *Config) ReactionsRedis() RedisOptions {
+	if c.RedisForReactions == nil {
+		return c.RedisOptions()
+	}
+	return RedisOptions{
+		Host:     c.RedisForReactions.Host,
+		Port:     c.RedisForReactions.Port,
+		DB:       c.RedisForReactions.DB,
+		Password: c.RedisForReactions.Pass,
+	}
+}
+
+// ReactionsRedisPrefix returns the prefix of the keys of the buffered
+// reactions.
+//
+// The rules are the ones of the upstream convertRedisOptions
+// (packages/backend/src/config.ts): the prefix of the setting
+// `redisForReactions`, and the prefix of the setting `redis` when the
+// configuration names no Redis for the reactions.
+func (c *Config) ReactionsRedisPrefix() string {
+	if c.RedisForReactions == nil {
+		return c.Redis.Prefix
+	}
+	return c.RedisForReactions.Prefix
+}
+
+// DeliverJobAttempts returns the number of the attempts that may be made for
+// a job of the delivery.
+//
+// The rules are the ones of the upstream QueueService
+// (packages/backend/src/core/QueueService.ts): the setting
+// `deliverJobMaxAttempts` names the number of the attempts, and it is twelve
+// when the configuration names none.
+func (c *Config) DeliverJobAttempts() int {
+	if c.DeliverJobMaxAttempts <= 0 {
+		return 12
+	}
+	return c.DeliverJobMaxAttempts
+}
+
+// InboxJobAttempts returns the number of the attempts that may be made for a
+// job of the inbox.
+//
+// The rules are the ones of the upstream QueueService
+// (packages/backend/src/core/QueueService.ts): the setting
+// `inboxJobMaxAttempts` names the number of the attempts, and it is eight
+// when the configuration names none.
+func (c *Config) InboxJobAttempts() int {
+	if c.InboxJobMaxAttempts <= 0 {
+		return 8
+	}
+	return c.InboxJobMaxAttempts
+}
+
+// ProfileAddr returns the address of the profile of the runtime, or the empty
+// string when the profile is switched off.
+//
+// The plan names the port 9464 of the loopback of the machine
+// (../docs/plan/04-architecture-hardening.md, stage A1), and the setting is empty
+// rather than that address, because a profile that is served by default is a
+// profile that is served on every installation of the instance.
+//
+//	profile:
+//	  addr: 127.0.0.1:9464
+func (c *Config) ProfileAddr() string {
+	return strings.TrimSpace(c.Profile.Addr)
+}
+
+// ProfileVarsAddr returns the address of the variables of the process, or the
+// empty string when they are switched off.
+//
+// The plan names the port 9465 of the loopback of the machine, next to the port of
+// the profile (../docs/plan/04-architecture-hardening.md, section 3 of the
+// execution notes), and the setting is empty for the reason that ProfileAddr
+// writes down.
+//
+//	profile:
+//	  varsAddr: 127.0.0.1:9465
+func (c *Config) ProfileVarsAddr() string {
+	return strings.TrimSpace(c.Profile.VarsAddr)
+}
+
+// MetricsAddr returns the address of the measures of the instance, or the empty
+// string when the measures are switched off.
+//
+// The plan names the port 9466 of the loopback of the machine
+// (../docs/plan/04-architecture-hardening.md, stage A3 and decision 4 of section
+// 7), and the setting is empty rather than that address, because a port that is
+// open on every installation of the instance is a port that the plan of the
+// deployment did not account for.
+//
+//	metrics:
+//	  addr: 127.0.0.1:9466
+func (c *Config) MetricsAddr() string {
+	return strings.TrimSpace(c.Metrics.Addr)
+}
+
+// DBMaxConns returns the number of the connections of the pool of the database.
+//
+// It answers with zero when the configuration names none, which asks for the size
+// of the pool of the instance: eight times the processors of the machine
+// (`internal/db`, `connsPerProcs`), the way GoToSocial sizes its pool. The number
+// is not worked out here, because the processors that matter are the ones that the
+// container allows, and the container is read by the start up of the instance
+// (`internal/obs`, `SetContainerLimits`).
+//
+//	db:
+//	  maxConns: 32
+func (c *Config) DBMaxConns() int32 {
+	if c.DB.MaxConns <= 0 {
+		return 0
+	}
+	if c.DB.MaxConns > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(c.DB.MaxConns)
+}
+
+// DBMinConns returns the number of the connections that the pool keeps open, or
+// zero when the configuration names none.
+//
+// Zero asks for a quarter of the pool (`internal/db`, `minConnShare`).
+//
+//	db:
+//	  minConns: 8
+func (c *Config) DBMinConns() int32 {
+	if c.DB.MinConns <= 0 {
+		return 0
+	}
+	if c.DB.MinConns > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(c.DB.MinConns)
+}
+
+// HealthTimeout returns the bound of the answer of the health probe.
+//
+// The probe is read by an orchestrator that kills the instance when the probe
+// takes too long, so the bound is a constant of the port rather than a setting of
+// the deployment (../docs/plan/04-architecture-hardening.md, stage A2).
+func (c *Config) HealthTimeout() time.Duration {
+	return time.Duration(healthTimeoutSeconds) * time.Second
+}
+
+// Find locates the configuration file by walking up from start.
+func Find(start string) (string, error) {
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		return "", err
+	}
+	for {
+		candidate := filepath.Join(dir, DefaultPath)
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", ErrNoConfig
+		}
+		dir = parent
+	}
+}
+
+// SentryFrontendConfig tells the client of the instance where to send the
+// errors of the browser.
+//
+// The upstream backend holds the same shape
+// (packages/backend/src/config.ts, `sentryForFrontend`):
+//
+//	sentryForFrontend:
+//	  options:
+//	    dsn: https://...@sentry.example.com/1
+//	  vueIntegration: ...
+//	  browserTracingIntegration: ...
+//	  replayIntegration: ...
+//
+// The address of the project is the only part that the instance needs, and
+// the three integrations are the parts that the upstream backend names and
+// that the client of the instance reads.
+type SentryFrontendConfig struct {
+	// Options are the options of the library of Sentry.
+	//
+	// They hold the address of the project, which is the only part of
+	// them that the instance needs to know about.
+	Options map[string]any `yaml:"options"`
+
+	// VueIntegration holds the options of the integration of the
+	// framework of the client.
+	VueIntegration map[string]any `yaml:"vueIntegration"`
+
+	// BrowserTracingIntegration holds the options of the integration of
+	// the tracing of the browser.
+	BrowserTracingIntegration map[string]any `yaml:"browserTracingIntegration"`
+
+	// ReplayIntegration holds the options of the integration of the
+	// replay of the session of the browser.
+	ReplayIntegration map[string]any `yaml:"replayIntegration"`
+}
+
+// SentryForFrontendOf answers with the setting of Sentry of the client.
+//
+// It answers with nothing when the instance names no setting or when the
+// setting holds no address of a project: a setting without an address is a
+// setting that sends the errors of the browser nowhere, and the client of the
+// instance does not start the library of Sentry then.
+func (c *Config) SentryForFrontendOf() *SentryFrontendConfig {
+	if c == nil || c.SentryForFrontend == nil {
+		return nil
+	}
+
+	if c.SentryForFrontend.Options == nil {
+		return nil
+	}
+	if dsn, ok := c.SentryForFrontend.Options["dsn"].(string); !ok || dsn == "" {
+		return nil
+	}
+
+	return c.SentryForFrontend
+}

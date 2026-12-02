@@ -1,0 +1,12 @@
+# Dynamic endpoint expressions whose concrete value cannot be read statically.
+# The native v1 dispatcher accepts registered operation names and rejects
+# unknown names locally; it never falls through to the compatibility API.
+# Paths are relative to the named client source tree. New dynamic call sites
+# require explicit review.
+aiscript/api.ts:1
+os.ts:2
+pages/api-console.vue:1
+pages/admin/custom-emojis-manager.operations.ts:1
+pages/admin/federation-job-queue.chart.vue:1
+utility/paginator.ts:3
+frontend-embed/components/EmPagination.vue:3

@@ -1,0 +1,233 @@
+# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The linters of the gate of the port.
+#
+# Why these seven: the gate already holds the build, the vet, the format and the
+# tests that need nothing but Go. What it did not hold is the class of a fault
+# that a test does not reach and a compiler does not name - a returned error
+# that nobody reads, a dead branch, a weak primitive, a value that a caller
+# controls that reaches the shell of a tool, and a dependency that runs the
+# wrong way through the tree. Those are the seven.
+#
+#   errcheck    a returned error that nobody reads
+#   govet       the checks of the language that the compiler leaves out
+#   ineffassign a value that is written and never read
+#   staticcheck the rules of the language and of its library
+#   unused      a declaration that nothing uses
+#   gosec       the shapes that a security review looks for
+#   depguard    a dependency that runs against the direction of the tree
+#
+# What is deliberately left out, and why:
+#
+#   - golint, revive, ...: the naming and the comment style of this tree is
+#     already the upstream one, and a linter that rewrites it costs a review
+#     without finding a fault.
+#   - exhaustruct, wrapcheck, ...: they would ask for a change on every
+#     endpoint of the tree, and the port is a copy of an upstream shape rather
+#     than a design of its own.
+#
+# The exclusions below are not "the rule is wrong". Each one names the reason
+# that a finding of it is not a fault of this tree; a finding that is a fault
+# is fixed rather than excluded, and the `//nolint` of a line says why on the
+# line itself.
+
+version: "2"
+
+run:
+  timeout: 5m
+
+issues:
+  # The gate reports every issue rather than the first three of a kind: a
+  # limit on the report is a limit on what the gate can be trusted to have
+  # checked, and a person who fixes the three that are shown would be told
+  # about the fourth only on the next run.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - gosec
+    - depguard
+
+  settings:
+    depguard:
+      # The direction of the dependencies of this tree is a rule, and this is
+      # where the rule is held.
+      #
+      # The shape of the tree is a chain:
+      #
+      #   cmd/miuno -> internal/app -> internal/server -> internal/core
+      #             -> internal/db / internal/config
+      #
+      # A package may know the package below it and nothing else. The rules
+      # below are that chain, written down as rules that a build can read,
+      # because a rule that only the prose of AGENTS.md holds is a rule that
+      # a build cannot break.
+      #
+      # The names of the packages are the paths of them, and a name that ends
+      # with a dollar sign names one package and not the packages below it.
+      # A name that ends with a slash names the packages below it and not the
+      # package itself. The two of them together name a package and the
+      # packages below it, and nothing else: the linter matches a name by
+      # prefix, so the name of a package and the name of the package that
+      # begins with it are one name to it.
+      rules:
+        # The core holds the domain of the instance, and the server holds the
+        # transport of it. A core that knows the server is a core that cannot
+        # be read without the transport, and the chain of the tree becomes a
+        # circle.
+        core-must-not-know-the-server:
+          files:
+            - ${base-path}/internal/core/**
+          deny:
+            - pkg: github.com/PaloMiku/miuno/internal/server$
+              desc: "the core holds the domain and the server holds the transport, and the dependency runs from the server to the core"
+            - pkg: github.com/PaloMiku/miuno/internal/server/
+              desc: "the core holds the domain and the server holds the transport, and the dependency runs from the server to the core"
+
+        # The endpoints hold the handlers of the endpoints, and they read the
+        # declarations of them and the errors of them. The root package of the
+        # server holds the router of the instance, and a handler that knows the
+        # router is a handler that cannot be read without the transport.
+        endpoints-must-not-know-the-router:
+          files:
+            - ${base-path}/internal/server/endpoints/**
+          deny:
+            - pkg: github.com/PaloMiku/miuno/internal/server$
+              desc: "the endpoints read the declarations of the api and the errors of the api, and the root package of the server holds the router"
+
+        # The leaves of the tree are its database and its configuration. They
+        # are below the core, so they know nothing above them.
+        #
+        # The rows of the database live in internal/db/sqlc, below the
+        # database, and they are leaves as well.
+        leaves-must-not-know-the-domain:
+          files:
+            - ${base-path}/internal/db/**
+            - ${base-path}/internal/config/**
+          deny:
+            - pkg: github.com/PaloMiku/miuno/internal/core$
+              desc: "the database and the configuration are below the core, and the dependency runs from the core to them"
+            - pkg: github.com/PaloMiku/miuno/internal/core/
+              desc: "the database and the configuration are below the core, and the dependency runs from the core to them"
+            - pkg: github.com/PaloMiku/miuno/internal/server$
+              desc: "the database and the configuration are below the server, and the dependency runs from the server to them"
+            - pkg: github.com/PaloMiku/miuno/internal/server/
+              desc: "the database and the configuration are below the server, and the dependency runs from the server to them"
+            - pkg: github.com/PaloMiku/miuno/internal/app$
+              desc: "the database and the configuration are below the object graph, and the dependency runs from the object graph to them"
+            - pkg: github.com/PaloMiku/miuno/internal/app/
+              desc: "the database and the configuration are below the object graph, and the dependency runs from the object graph to them"
+
+        # The object graph of the instance is assembled once, in the package
+        # that holds it, and the entry point of the process is the only thing
+        # that reaches for it. A package of the tree that reaches for it is a
+        # package that assembles a graph of its own.
+        the-object-graph-is-assembled-once:
+          files:
+            - ${base-path}/internal/**
+          deny:
+            - pkg: github.com/PaloMiku/miuno/internal/app$
+              desc: "the object graph is assembled in internal/app and in the entry point of the process alone"
+            - pkg: github.com/PaloMiku/miuno/internal/app/
+              desc: "the object graph is assembled in internal/app and in the entry point of the process alone"
+
+    errcheck:
+      # The families below are the ones whose error a caller of them cannot
+      # act on: a close of a stream that the process is done with, a write to
+      # the stream of the log, a removal of a directory of a work that has
+      # already been written. Checking them would mean a branch that does
+      # nothing on every second line.
+      #
+      # The list names the types rather than the methods, so that a call that
+      # does carry an answer the caller must read - `rows.Close()`, whose
+      # error is the error of the query of a database - stays checked.
+      exclude-functions:
+        - (io.Closer).Close
+        - (io/fs.File).Close
+        - (net.Conn).Close
+        - (*os.File).Close
+        - (*archive/zip.Writer).Close
+        - (*compress/gzip.Reader).Close
+        - (*net/http.Response).Body.Close
+        - (*net/smtp.Client).Close
+        - (*github.com/redis/go-redis/v9.Client).Close
+        - (*github.com/coder/websocket.Conn).Close
+        - (*github.com/coder/websocket.Conn).CloseNow
+        - (*github.com/jackc/pgx/v5.Conn).Close
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - os.Remove
+        - os.RemoveAll
+
+    gosec:
+      # G101 the identifiers of the errors of the endpoints are UUIDs that
+      #      hold the shape of a secret and none of its meaning.
+      # G104 the errors that nobody reads are the business of errcheck, which
+      #      is above; the two of them would report the same line twice.
+      # G115 the conversion of an integer to a narrower one is a size in this
+      #      tree - a length of a file, a count of a page - and the check of
+      #      them belongs to the layer that reads the setting, not to every
+      #      cast of it.
+      # G118 a job that outlives the request is the point of the two places
+      #      that the rule names: the answer of the endpoint is written first
+      #      and the baking of the buffer follows it with a timeout of its own.
+      # G203 the HTML that the rule names is the bootloader of the build of
+      #      the frontend, which is a file of the repository rather than a
+      #      value of a caller.
+      # G204 G304 G306 G301 G122 the tools of the repository run the tools of
+      #      the repository and write the files of the repository; the paths
+      #      and the binaries of them are the arguments of a person who runs
+      #      them, and a check of them would be a check of the person.
+      # G401 the use of a weak primitive is caught where it enters the tree,
+      #      at the import of it (G501 and G505), which is the line that a
+      #      reviewer reads anyway.
+      # G404 the jitter of a backoff needs a number that differs between two
+      #      jobs, not one that an attacker cannot guess.
+      # G702 G703 G704 G705 the taint rules of the shapes of a request. The
+      #      guards of this tree are the ones that the rules cannot see: the
+      #      dial of a request of another instance goes through the network
+      #      guard of `internal/netguard` and the setting
+      #      `allowedPrivateNetworks`, the path of a file of the drive goes
+      #      through the storage of the drive, and a command of ffmpeg is
+      #      started without a shell and with the arguments of the port. Those
+      #      paths have their own tests (`internal/proxyaddr`, `internal/proxy`,
+      #      `internal/videoproc`).
+      # G710 the address that the rule names is a page of an account, which
+      #      is written "/@" and the name of the account after it; no value of
+      #      a caller reaches the beginning of it.
+      excludes:
+        - G101
+        - G104
+        - G115
+        - G118
+        - G122
+        - G203
+        - G204
+        - G301
+        - G304
+        - G306
+        - G401
+        - G404
+        - G702
+        - G703
+        - G704
+        - G705
+        - G710
+
+  exclusions:
+    # A test writes a value and reads it back, and it reports a failure of the
+    # write through the failure of the test rather than through the error of
+    # the call. The errors of a test are the business of the test.
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck

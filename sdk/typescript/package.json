@@ -1,0 +1,22 @@
+{
+	"name": "@miuno/api",
+	"version": "0.1.0",
+	"description": "The Miuno v1 API client, generated from the endpoint registry",
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./src/miuno.ts",
+			"default": "./src/miuno.ts"
+		}
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"typescript": "npm:@typescript/typescript6@6.0.2"
+	}
+}

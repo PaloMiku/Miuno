@@ -1,0 +1,4192 @@
+{
+ "cases": [
+  {
+   "mode": "simple",
+   "input": "abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "abc#abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc#abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "abc#️⃣abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "#️⃣"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": ":foo:",
+   "tree": [
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "foo"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "foo:bar:baz",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "foo:bar:baz"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "12:34:56",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "12:34:56"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "あ:bar:い",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "あ"
+     }
+    },
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "bar"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "い"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "️",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "️"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "simple",
+   "input": "foo **bar** baz",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "foo **bar** baz"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "> abc",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> abc\n> 123\n",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> <center>\n> a\n> </center>\n",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "center",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "a"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> <center>\n> I'm @ai, An bot of misskey!\n> </center>\n",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "center",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "I'm "
+         }
+        },
+        {
+         "type": "mention",
+         "props": {
+          "username": "ai",
+          "host": null,
+          "acct": "@ai"
+         }
+        },
+        {
+         "type": "text",
+         "props": {
+          "text": ", An bot of misskey!"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> abc\n>\n> 123\n",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "> ",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "> "
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> foo\n> bar\n\nhoge",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo\nbar"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "hoge"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> foo\n\n> bar\n\nhoge",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "bar"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "hoge"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 Search",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 Search"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 [Search]",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 [Search]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 search",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 search"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 [search]",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 [search]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 検索",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 検索"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 [検索]",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 [検索]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc\nhoge piyo bebeyo 検索\n123",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "search",
+     "props": {
+      "query": "hoge piyo bebeyo",
+      "content": "hoge piyo bebeyo 検索"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```\nabc\n```",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "abc",
+      "lang": null
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```\na\nb\nc\n```",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "a\nb\nc",
+      "lang": null
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```js\nconst a = 1;\n```",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "const a = 1;",
+      "lang": "js"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc\n```\nconst abc = 1;\n```\n123",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "const abc = 1;",
+      "lang": null
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```\naaa```bbb\n```",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "aaa```bbb",
+      "lang": null
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```\nfoo\n```\nbar",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "foo",
+      "lang": null
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "bar"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\\[math1\\]",
+   "tree": [
+    {
+     "type": "mathBlock",
+     "props": {
+      "formula": "math1"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc\n\\[math1\\]\n123",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "mathBlock",
+     "props": {
+      "formula": "math1"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\\[aaa\\]after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "\\[aaa\\]after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before\\[aaa\\]",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before\\[aaa\\]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<center>abc</center>",
+   "tree": [
+    {
+     "type": "center",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before\n<center>\nabc\n123\n\npiyo\n</center>\nafter",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before"
+     }
+    },
+    {
+     "type": "center",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n123\n\npiyo"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": ":abc:",
+   "tree": [
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "今起きた😇",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "今起きた"
+     }
+    },
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "😇"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc#️⃣123",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "#️⃣"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "***abc***",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "***123**abc**123***",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "***123\n**abc**\n123***",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123\n"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>abc</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>123~~abc~~123</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      },
+      {
+       "type": "strike",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>123\n~~abc~~\n123</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123\n"
+       }
+      },
+      {
+       "type": "strike",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "**abc**",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "**123~~abc~~123**",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      },
+      {
+       "type": "strike",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "**123\n~~abc~~\n123**",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123\n"
+       }
+      },
+      {
+       "type": "strike",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "abc"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<small>abc</small>",
+   "tree": [
+    {
+     "type": "small",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<small>abc**123**abc</small>",
+   "tree": [
+    {
+     "type": "small",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "123"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<small>abc\n**123**\nabc</small>",
+   "tree": [
+    {
+     "type": "small",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "123"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\nabc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i>abc</i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i>abc**123**abc</i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "123"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i>abc\n**123**\nabc</i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "123"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\nabc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "*abc*",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before *abc* after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before "
+     }
+    },
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before*abc*after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before*abc*after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "あいう*abc*えお",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "あいう"
+     }
+    },
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "えお"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "_abc_",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before _abc_ after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before "
+     }
+    },
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before_abc_after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before_abc_after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "あいう_abc_えお",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "あいう"
+     }
+    },
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "えお"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<s>foo</s>",
+   "tree": [
+    {
+     "type": "strike",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "~~foo~~",
+   "tree": [
+    {
+     "type": "strike",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "`var x = \"Strawberry Pasta\";`",
+   "tree": [
+    {
+     "type": "inlineCode",
+     "props": {
+      "code": "var x = \"Strawberry Pasta\";"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "`foo\nbar`",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "`foo\nbar`"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "`foo´bar`",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "`foo´bar`"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\\(x = {-b \\pm \\sqrt{b^2-4ac} \\over 2a}\\)",
+   "tree": [
+    {
+     "type": "mathInline",
+     "props": {
+      "formula": "x = {-b \\pm \\sqrt{b^2-4ac} \\over 2a}"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": null,
+      "acct": "@abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before @abc after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before "
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": null,
+      "acct": "@abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@misskey.io",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": "misskey.io",
+      "acct": "@abc@misskey.io"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before @abc@misskey.io after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before "
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": "misskey.io",
+      "acct": "@abc@misskey.io"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before\n@abc@misskey.io\nafter",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before\n"
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": "misskey.io",
+      "acct": "@abc@misskey.io"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\nafter"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc@example.com",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc@example.com"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "あいう@abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "あいう"
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": null,
+      "acct": "@abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@-",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@-"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@.",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@abc@."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc-d",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc-d",
+      "host": null,
+      "acct": "@abc-d"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@bsky.brid.gy@bsky.brid.gy",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "bsky.brid.gy",
+      "host": "bsky.brid.gy",
+      "acct": "@bsky.brid.gy@bsky.brid.gy"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@-abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@-abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc-",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": null,
+      "acct": "@abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "-"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@.abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@.abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc.",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": null,
+      "acct": "@abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@.aaa",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@abc@.aaa"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@aaa.",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": "aaa",
+      "acct": "@abc@aaa"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@-aaa",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "@abc@-aaa"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@abc@aaa-",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "abc",
+      "host": "aaa",
+      "acct": "@abc@aaa"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "-"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#abc",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before #abc after",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#️⃣abc123 #abc",
+   "tree": [
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "#️⃣"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "abc123 "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc\n#️⃣abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc\n"
+     }
+    },
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "#️⃣"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc#abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc#abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "あいう#abc",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "あいう"
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "Foo #bar, baz #piyo.",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "Foo "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "bar"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ", baz "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "piyo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#Foo!",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "Foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "!"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#Foo:",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "Foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ":"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#Foo'",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "Foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "'"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#Foo\"",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "Foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\""
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#Foo]",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "Foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#foo/bar",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "/bar"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#foo<bar>",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "<bar>"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#foo123",
+   "tree": [
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(#foo)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "("
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "「#foo」",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "「"
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "」"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "「#foo(bar)」",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "「"
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo(bar)"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "」"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(bar #foo)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "(bar "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "「bar #foo」",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "「bar "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "」"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "#123",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "#123"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(#123)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "(#123)"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://misskey.io/@ai",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "official instance: https://misskey.io/@ai.",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "official instance: "
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://misskey.io/@ai.",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://.",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "https://."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://misskey.io/@ai...",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "..."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://example.com/foo?bar=a,b",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo?bar=a,b"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://example.com/foo, bar",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ", bar"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://example.com/foo(bar)",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo(bar)"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(https://example.com/foo)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "("
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(foo https://example.com/foo)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "(foo "
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(https://example.com/foo(bar))",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "("
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo(bar)"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "foo [https://example.com/foo] bar",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "foo ["
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://example.com/foo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "] bar"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://大石泉すき.example.com",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "https://大石泉すき.example.com"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<https://大石泉すき.example.com>",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://大石泉すき.example.com"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "javascript:foo",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "javascript:foo"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[official instance](https://misskey.io/@ai).",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "official instance"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "?[official instance](https://misskey.io/@ai).",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "official instance"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[official instance](<https://misskey.io/@ai>).",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "official instance"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[click here](javascript:foo)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "[click here](javascript:foo)"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "official instance: [https://misskey.io/@ai](https://misskey.io/@ai).",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "official instance: "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "https://misskey.io/@ai"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "official instance: [https://misskey.io/@ai**https://misskey.io/@ai**](https://misskey.io/@ai).",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "official instance: "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "https://misskey.io/@ai"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "https://misskey.io/@ai"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "official instance: [[https://misskey.io/@ai](https://misskey.io/@ai)](https://misskey.io/@ai).",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "official instance: "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "[https://misskey.io/@ai"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "]("
+     }
+    },
+    {
+     "type": "url",
+     "props": {
+      "url": "https://misskey.io/@ai"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")."
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[@example](https://example.com)",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "@example"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[@example**@example**](https://example.com)",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "@example"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "@example"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[foo](https://example.com/foo(bar))",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com/foo(bar)"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "([foo](https://example.com/foo(bar)))",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "("
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com/foo(bar)"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[test] foo [bar](https://example.com)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "[test] foo "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "bar"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[test](http://..)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "[test](http://..)"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[[[foo] [bar](https://example.com)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "[[[foo] "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "bar"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[[[foo](https://example.com)",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "[[foo"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[[foo\n?[[bar](https://example.com)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "[[foo\n"
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "[bar"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "**[[foo** [[bar** **[baz](https://example.com)**",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "[[foo"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " "
+     }
+    },
+    {
+     "type": "link",
+     "props": {
+      "url": "https://example.com"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "[bar"
+       }
+      },
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": " "
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "[baz"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "**"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[tada abc]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[spin.speed=1.1s a]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "spin"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "a"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[position.x=-3 a]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "position"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "a"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[関数 text]",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "$[関数 text]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[spin.speed=1.1s $[shake a]]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "spin"
+     },
+     "children": [
+      {
+       "type": "fn",
+       "props": {
+        "name": "shake"
+       },
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "a"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "a\n<plain>\n**Hello**\nworld\n</plain>\nb",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "a\n"
+     }
+    },
+    {
+     "type": "plain",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "**Hello**\nworld"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\nb"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "a\n<plain>**Hello** world</plain>\nb",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "a\n"
+     }
+    },
+    {
+     "type": "plain",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "**Hello** world"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\nb"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": ">>> abc",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "quote",
+       "children": [
+        {
+         "type": "quote",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": ">> **abc**",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "quote",
+       "children": [
+        {
+         "type": "bold",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b><b>***abc***</b></b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "fn",
+         "props": {
+          "name": "tada"
+         },
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i><i>**abc**</i></i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "italic",
+       "children": [
+        {
+         "type": "bold",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i><i><b>abc</b></i></i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "italic",
+       "children": [
+        {
+         "type": "bold",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i><i><small>abc</small></i></i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "italic",
+       "children": [
+        {
+         "type": "small",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b><b><i>abc</i></b></b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "italic",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b><b>~~abc~~</b></b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "strike",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b><b><s>abc</s></b></b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "strike",
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "abc"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>#abc(xyz)</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "hashtag",
+       "props": {
+        "hashtag": "abc(xyz)"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>#abc(x(y)z)</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "hashtag",
+       "props": {
+        "hashtag": "abc(x(y)z)"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "(#abc)",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "("
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": ")"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[#abc]",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "["
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "]"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "「#abc」",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "「"
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "」"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "（#abc）",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "（"
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "abc"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "）"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>https://example.com/abc(xyz)</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "url",
+       "props": {
+        "url": "https://example.com/abc(xyz)"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b>https://example.com/abc(x(y)z)</b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "url",
+       "props": {
+        "url": "https://example.com/abc(x(y)z)"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<b><b>$[a b]</b></b>",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "bold",
+       "children": [
+        {
+         "type": "fn",
+         "props": {
+          "name": "a"
+         },
+         "children": [
+          {
+           "type": "text",
+           "props": {
+            "text": "b"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before\n<center>\nHello $[tada everynyan! 🎉]\n\nI'm @ai, A bot of misskey!\n\nhttps://github.com/syuilo/ai\n</center>\nafter",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before"
+     }
+    },
+    {
+     "type": "center",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello "
+       }
+      },
+      {
+       "type": "fn",
+       "props": {
+        "name": "tada"
+       },
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "everynyan! "
+         }
+        },
+        {
+         "type": "unicodeEmoji",
+         "props": {
+          "emoji": "🎉"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\n\nI'm "
+       }
+      },
+      {
+       "type": "mention",
+       "props": {
+        "username": "ai",
+        "host": null,
+        "acct": "@ai"
+       }
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": ", A bot of misskey!\n\n"
+       }
+      },
+      {
+       "type": "url",
+       "props": {
+        "url": "https://github.com/syuilo/ai"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "before\n<center>\nHello $[tada everynyan! 🎉]\n\nI'm @ai, A bot of misskey!\n\nhttps://github.com/syuilo/ai\n</center>\nafter",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "before"
+     }
+    },
+    {
+     "type": "center",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello "
+       }
+      },
+      {
+       "type": "fn",
+       "props": {
+        "name": "tada"
+       },
+       "children": [
+        {
+         "type": "text",
+         "props": {
+          "text": "everynyan! "
+         }
+        },
+        {
+         "type": "unicodeEmoji",
+         "props": {
+          "emoji": "🎉"
+         }
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": "\n\nI'm "
+       }
+      },
+      {
+       "type": "mention",
+       "props": {
+        "username": "ai",
+        "host": null,
+        "acct": "@ai"
+       }
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": ", A bot of misskey!\n\n"
+       }
+      },
+      {
+       "type": "url",
+       "props": {
+        "url": "https://github.com/syuilo/ai"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "after"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[tada Hello]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\n> abc\n> \n> 123\n",
+   "tree": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc\n\n123"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "MFM 書き方 123 Search",
+   "tree": [
+    {
+     "type": "search",
+     "props": {
+      "query": "MFM 書き方 123",
+      "content": "MFM 書き方 123 Search"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "```\nabc\n```",
+   "tree": [
+    {
+     "type": "blockCode",
+     "props": {
+      "code": "abc",
+      "lang": null
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\\[\ny = 2x + 1\n\\]",
+   "tree": [
+    {
+     "type": "mathBlock",
+     "props": {
+      "formula": "y = 2x + 1"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<center>\nabc\n</center>",
+   "tree": [
+    {
+     "type": "center",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": ":abc:",
+   "tree": [
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "今起きた😇",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "今起きた"
+     }
+    },
+    {
+     "type": "unicodeEmoji",
+     "props": {
+      "emoji": "😇"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "***abc***",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "**abc**",
+   "tree": [
+    {
+     "type": "bold",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<small>abc</small>",
+   "tree": [
+    {
+     "type": "small",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<i>abc</i>",
+   "tree": [
+    {
+     "type": "italic",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "abc"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "~~foo~~",
+   "tree": [
+    {
+     "type": "strike",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "foo"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "AiScript: `#abc = 2`",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "AiScript: "
+     }
+    },
+    {
+     "type": "inlineCode",
+     "props": {
+      "code": "#abc = 2"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "\\(y = 2x + 3\\)",
+   "tree": [
+    {
+     "type": "mathInline",
+     "props": {
+      "formula": "y = 2x + 3"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "a #misskey b",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "a "
+     }
+    },
+    {
+     "type": "hashtag",
+     "props": {
+      "hashtag": "misskey"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " b"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "[Ai](https://github.com/syuilo/ai)",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://github.com/syuilo/ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Ai"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "?[Ai](https://github.com/syuilo/ai)",
+   "tree": [
+    {
+     "type": "link",
+     "props": {
+      "url": "https://github.com/syuilo/ai"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Ai"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[tada Hello]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "$[spin.speed=1s,alternate Hello]",
+   "tree": [
+    {
+     "type": "fn",
+     "props": {
+      "name": "spin"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "a\n<plain>\nHello\nworld\n</plain>\nb",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "a\n"
+     }
+    },
+    {
+     "type": "plain",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello\nworld"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\nb"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "a\n<plain>Hello</plain>\nb",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "a\n"
+     }
+    },
+    {
+     "type": "plain",
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "Hello"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": "\nb"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "https://github.com/syuilo/ai",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://github.com/syuilo/ai"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "<https://github.com/syuilo/ai>",
+   "tree": [
+    {
+     "type": "url",
+     "props": {
+      "url": "https://github.com/syuilo/ai"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "good morning $[tada everynyan!]",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "good morning "
+     }
+    },
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "everynyan!"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "good morning $[tada everyone!]",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "good morning "
+     }
+    },
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "everyone!"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "@hoge @piyo @bebeyo",
+   "tree": [
+    {
+     "type": "mention",
+     "props": {
+      "username": "hoge",
+      "host": null,
+      "acct": "@hoge"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " "
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "piyo",
+      "host": null,
+      "acct": "@piyo"
+     }
+    },
+    {
+     "type": "text",
+     "props": {
+      "text": " "
+     }
+    },
+    {
+     "type": "mention",
+     "props": {
+      "username": "bebeyo",
+      "host": null,
+      "acct": "@bebeyo"
+     }
+    }
+   ]
+  },
+  {
+   "mode": "full",
+   "input": "abc:hoge:$[tada 123 @hoge :foo:]:piyo:",
+   "tree": [
+    {
+     "type": "text",
+     "props": {
+      "text": "abc"
+     }
+    },
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "hoge"
+     }
+    },
+    {
+     "type": "fn",
+     "props": {
+      "name": "tada"
+     },
+     "children": [
+      {
+       "type": "text",
+       "props": {
+        "text": "123 "
+       }
+      },
+      {
+       "type": "mention",
+       "props": {
+        "username": "hoge",
+        "host": null,
+        "acct": "@hoge"
+       }
+      },
+      {
+       "type": "text",
+       "props": {
+        "text": " "
+       }
+      },
+      {
+       "type": "emojiCode",
+       "props": {
+        "name": "foo"
+       }
+      }
+     ]
+    },
+    {
+     "type": "emojiCode",
+     "props": {
+      "name": "piyo"
+     }
+    }
+   ]
+  }
+ ],
+ "source": "test corpus of misskey-dev/mfm.js v0.27.0 (test/parser.ts, test/api.ts), parsed with the library of the version"
+}

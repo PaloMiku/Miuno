@@ -1,0 +1,548 @@
+/*
+ * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package endpoints
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/PaloMiku/miuno/internal/appinfo"
+	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/moderationlog"
+	"github.com/PaloMiku/miuno/internal/core/policy"
+	"github.com/PaloMiku/miuno/internal/core/reactionbuffering"
+	"github.com/PaloMiku/miuno/internal/core/systemaccount"
+	"github.com/PaloMiku/miuno/internal/db/sqlc"
+	"github.com/PaloMiku/miuno/internal/server/api"
+	"github.com/PaloMiku/miuno/internal/server/apierr"
+	"github.com/PaloMiku/miuno/internal/webpush"
+)
+
+// adminMetaList renders the list of the names of the instances of a setting.
+//
+// The upstream backend writes the names of the instances in small letters,
+// because it compares them in small letters, and it orders the names of the
+// instances the account silences and takes the names that are there twice out
+// of them.
+//
+// Source: packages/backend/src/server/api/endpoints/admin/update-meta.ts
+func adminMetaList(param adminMetaParam, list []string) []string {
+	if param.lower {
+		out := make([]string, 0, len(list))
+		for _, text := range list {
+			out = append(out, strings.ToLower(text))
+		}
+		list = out
+	}
+
+	if param.sort {
+		sort.Strings(list)
+
+		out := make([]string, 0, len(list))
+		last := ""
+		for _, text := range list {
+			if text == "" || text == last {
+				continue
+			}
+			last = text
+			out = append(out, text)
+		}
+		list = out
+	}
+
+	return list
+}
+
+// adminMeta shows the settings of the instance to the administration.
+//
+// The rules are the ones of the upstream admin/meta endpoint: only an
+// administrator may call it, and the answer holds every setting of the
+// instance.
+func adminMeta(ctx context.Context, req *api.Request) (any, error) {
+	if _, err := requireAdministrator(ctx, req); err != nil {
+		return nil, err
+	}
+
+	settings, err := meta.LoadAdmin(ctx, req.Deps.Queries)
+	if err != nil {
+		return nil, err
+	}
+
+	out := meta.PackAdmin(settings)
+
+	// The upstream backend answers with the version of the backend and with
+	// the address of the instance.
+	out["version"] = appinfo.Version
+	out["uri"] = req.Deps.Config.URL
+
+	// The port has no other instance, so the account of the proxy holds
+	// nothing but the description of it. The account has to be there anyway,
+	// because the administration of the instance shows it.
+	proxy, err := req.Deps.SystemAccounts.Fetch(ctx, systemaccount.KindProxy)
+	if err != nil {
+		return nil, err
+	}
+	out["proxyAccountId"] = proxy.ID
+
+	// The translator is only there when the instance has a key for it.
+	out["translatorAvailable"] = false
+	if key, ok := settings["deeplAuthKey"].(string); ok && key != "" {
+		out["translatorAvailable"] = true
+	}
+
+	// The policies of the instance are the policies of the default role
+	// together with the ones that the instance sets.
+	instance, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return nil, err
+	}
+	policies, err := policy.Merge(instance.Policies)
+	if err != nil {
+		return nil, err
+	}
+	out["policies"] = policies
+
+	return out, nil
+}
+
+// adminUpdateMeta changes the settings of the instance.
+//
+// The rules are the ones of the upstream admin/update-meta endpoint: only an
+// administrator may call it, and only the settings that the caller names
+// change.
+func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireAdministrator(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	sets, err := readAdminMetaParams(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	before, err := meta.LoadAdmin(ctx, req.Deps.Queries)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := meta.UpdateAdmin(ctx, req.Deps.Queries, sets); err != nil {
+		return nil, err
+	}
+
+	after, err := meta.LoadAdmin(ctx, req.Deps.Queries)
+	if err != nil {
+		return nil, err
+	}
+
+	// The upstream backend records the action in the log of the moderators.
+	if err := moderationlog.New(req.Deps.Queries).Log(ctx, me.ID, "updateServerSettings", map[string]any{
+		"before": before,
+		"after":  after,
+	}); err != nil {
+		return nil, err
+	}
+
+	// The buffering of the reactions follows the setting, and the changes that
+	// wait in the buffer are written down when it goes off.
+	//
+	// The upstream backend bakes the buffer when it reads the change of the
+	// setting, without holding the answer of the endpoint for it.
+	if before["enableReactionsBuffering"] != after["enableReactionsBuffering"] {
+		enabled, _ := after["enableReactionsBuffering"].(bool)
+		reactionbuffering.SetEnabled(enabled)
+		if !enabled && reactionbuffering.Configured() {
+			go bakeReactions(req.Deps.Queries)
+		}
+	}
+
+	// The service worker of the client signs the notifications of the browser
+	// with a pair of the keys of the application, and a browser subscribes
+	// with the public key of it. The keys are made when the service worker is
+	// turned on and the instance holds none, because an instance that serves
+	// the subscriptions with no key serves a subscription that no
+	// notification is ever signed for.
+	if err := ensureVAPIDKeys(ctx, req); err != nil {
+		return nil, err
+	}
+
+	return nil, nil
+}
+
+// ensureVAPIDKeys makes the pair of the keys of the notifications of the
+// browser when the service worker of the client is on and the instance holds
+// none.
+//
+// The rules are the ones of the upstream ServerService, which makes the pair
+// when the operator turns the service worker on.
+func ensureVAPIDKeys(ctx context.Context, req *api.Request) error {
+	settings, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return err
+	}
+	if !settings.EnableServiceWorker {
+		return nil
+	}
+	if settings.SwPublicKey != nil && *settings.SwPublicKey != "" &&
+		settings.SwPrivateKey != nil && *settings.SwPrivateKey != "" {
+		return nil
+	}
+
+	keys, err := webpush.GenerateKeys()
+	if err != nil {
+		return err
+	}
+
+	return meta.UpdateAdmin(ctx, req.Deps.Queries, map[string]any{
+		"swPublicKey":  keys.PublicKey,
+		"swPrivateKey": keys.PrivateKey,
+	})
+}
+
+// bakeReactions writes the buffered reactions down into the rows of the notes.
+func bakeReactions(queries *sqlc.Queries) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
+	if _, err := reactionbuffering.Bake(ctx, queries); err != nil {
+		slog.Default().Error("the buffered reactions of the instance were not written down", "error", err)
+	}
+}
+
+// The kinds of the values of the parameters of the admin/update-meta
+// endpoint.
+const (
+	adminMetaBool        = "bool"
+	adminMetaString      = "string"
+	adminMetaInt         = "int"
+	adminMetaStringArray = "stringArray"
+	adminMetaDocument    = "document"
+	// adminMetaDocumentArray holds a list of the documents.
+	//
+	// The software whose delivery the instance suspends is a list of the
+	// entries of it (each one names the software and the range of the
+	// versions of it), and a list is what the panel of the administration
+	// sends: a value that is read as one document refuses the list.
+	adminMetaDocumentArray = "documentArray"
+)
+
+// adminMetaParam is one parameter of the admin/update-meta endpoint.
+type adminMetaParam struct {
+	// name is the name of the parameter.
+	name string
+	// kind is the kind of the value of the parameter.
+	kind string
+	// empty turns an empty text into a null value.
+	//
+	// The upstream backend does that for the settings that hold a secret, so
+	// that a client may clear them without knowing the value.
+	empty bool
+	// filter drops the empty texts of a list.
+	filter bool
+	// lower writes the texts of a list in small letters.
+	//
+	// The upstream backend does that for the names of the instances, because
+	// it compares them in small letters.
+	lower bool
+	// sort orders the texts of a list.
+	//
+	// The upstream backend does that for the instances the account silences,
+	// so that the list of them holds no name twice.
+	sort bool
+}
+
+// adminMetaParams lists the parameters of the admin/update-meta endpoint.
+//
+// The rules are the ones of the upstream admin/update-meta endpoint.
+var adminMetaParams = []adminMetaParam{
+	{name: "disableRegistration", kind: adminMetaBool},
+	{name: "approvalRequiredForRegistration", kind: adminMetaBool},
+	{name: "pinnedUsers", kind: adminMetaStringArray, filter: true},
+	{name: "hiddenTags", kind: adminMetaStringArray, filter: true},
+	{name: "blockedHosts", kind: adminMetaStringArray, filter: true, lower: true},
+	{name: "silencedHosts", kind: adminMetaStringArray, sort: true},
+	{name: "mediaSilencedHosts", kind: adminMetaStringArray, sort: true},
+	{name: "federation", kind: adminMetaString},
+	{name: "federationHosts", kind: adminMetaStringArray, filter: true, lower: true},
+	{name: "sensitiveWords", kind: adminMetaStringArray, filter: true},
+	{name: "prohibitedWords", kind: adminMetaStringArray, filter: true},
+	{name: "prohibitedWordsForNameOfUser", kind: adminMetaStringArray, filter: true},
+	{name: "themeColor", kind: adminMetaString},
+	{name: "bannerUrl", kind: adminMetaString},
+	{name: "serverErrorImageUrl", kind: adminMetaString},
+	{name: "infoImageUrl", kind: adminMetaString},
+	{name: "notFoundImageUrl", kind: adminMetaString},
+	{name: "iconUrl", kind: adminMetaString},
+	{name: "app192IconUrl", kind: adminMetaString},
+	{name: "app512IconUrl", kind: adminMetaString},
+	{name: "backgroundImageUrl", kind: adminMetaString},
+	{name: "logoImageUrl", kind: adminMetaString},
+	{name: "name", kind: adminMetaString},
+	{name: "shortName", kind: adminMetaString},
+	{name: "description", kind: adminMetaString},
+	{name: "defaultLightTheme", kind: adminMetaString},
+	{name: "defaultDarkTheme", kind: adminMetaString},
+	{name: "clientOptions", kind: adminMetaDocument},
+	{name: "cacheRemoteFiles", kind: adminMetaBool},
+	{name: "cacheRemoteSensitiveFiles", kind: adminMetaBool},
+	{name: "emailRequiredForSignup", kind: adminMetaBool},
+	{name: "enableActiveEmailValidation", kind: adminMetaBool},
+	{name: "enableVerifymailApi", kind: adminMetaBool},
+	{name: "verifymailAuthKey", kind: adminMetaString, empty: true},
+	{name: "enableTruemailApi", kind: adminMetaBool},
+	{name: "truemailInstance", kind: adminMetaString, empty: true},
+	{name: "truemailAuthKey", kind: adminMetaString, empty: true},
+	{name: "enableHcaptcha", kind: adminMetaBool},
+	{name: "hcaptchaSiteKey", kind: adminMetaString},
+	{name: "hcaptchaSecretKey", kind: adminMetaString},
+	{name: "enableMcaptcha", kind: adminMetaBool},
+	{name: "mcaptchaSiteKey", kind: adminMetaString},
+	{name: "mcaptchaInstanceUrl", kind: adminMetaString},
+	{name: "mcaptchaSecretKey", kind: adminMetaString},
+	{name: "enableRecaptcha", kind: adminMetaBool},
+	{name: "recaptchaSiteKey", kind: adminMetaString},
+	{name: "recaptchaSecretKey", kind: adminMetaString},
+	{name: "enableTurnstile", kind: adminMetaBool},
+	{name: "turnstileSiteKey", kind: adminMetaString},
+	{name: "turnstileSecretKey", kind: adminMetaString},
+	{name: "googleAnalyticsMeasurementId", kind: adminMetaString, empty: true},
+	{name: "microsoftClarityProjectId", kind: adminMetaString, empty: true},
+	{name: "cloudflareAnalyticsToken", kind: adminMetaString, empty: true},
+	{name: "githubClientId", kind: adminMetaString, empty: true},
+	{name: "githubClientSecret", kind: adminMetaString, empty: true},
+	{name: "googleClientId", kind: adminMetaString, empty: true},
+	{name: "googleClientSecret", kind: adminMetaString, empty: true},
+	{name: "twoFactorPolicy", kind: adminMetaString},
+	{name: "sensitiveMediaDetection", kind: adminMetaString},
+	{name: "sensitiveMediaDetectionSensitivity", kind: adminMetaString},
+	{name: "setSensitiveFlagAutomatically", kind: adminMetaBool},
+	{name: "enableSensitiveMediaDetectionForVideos", kind: adminMetaBool},
+	{name: "sensitiveMediaDetectionApiUrl", kind: adminMetaString, empty: true},
+	{name: "sensitiveMediaDetectionApiKey", kind: adminMetaString, empty: true},
+	{name: "sensitiveMediaDetectionTimeout", kind: adminMetaInt},
+	{name: "sensitiveMediaDetectionMaxImagesPerRequest", kind: adminMetaInt},
+	{name: "maintainerName", kind: adminMetaString},
+	{name: "maintainerEmail", kind: adminMetaString},
+	{name: "langs", kind: adminMetaStringArray, filter: true},
+	{name: "enableEmail", kind: adminMetaBool},
+	{name: "email", kind: adminMetaString},
+	{name: "smtpSecure", kind: adminMetaBool},
+	{name: "smtpHost", kind: adminMetaString},
+	{name: "smtpPort", kind: adminMetaInt},
+	{name: "smtpUser", kind: adminMetaString},
+	{name: "smtpPass", kind: adminMetaString},
+	{name: "enableServiceWorker", kind: adminMetaBool},
+	{name: "swPublicKey", kind: adminMetaString},
+	{name: "swPrivateKey", kind: adminMetaString},
+	{name: "tosUrl", kind: adminMetaString},
+	{name: "repositoryUrl", kind: adminMetaString},
+	{name: "feedbackUrl", kind: adminMetaString},
+	{name: "impressumUrl", kind: adminMetaString},
+	{name: "privacyPolicyUrl", kind: adminMetaString},
+	{name: "inquiryUrl", kind: adminMetaString},
+	{name: "useObjectStorage", kind: adminMetaBool},
+	{name: "objectStorageBaseUrl", kind: adminMetaString},
+	{name: "objectStorageBucket", kind: adminMetaString},
+	{name: "objectStoragePrefix", kind: adminMetaString},
+	{name: "objectStorageEndpoint", kind: adminMetaString},
+	{name: "objectStorageRegion", kind: adminMetaString},
+	{name: "objectStoragePort", kind: adminMetaInt},
+	{name: "objectStorageAccessKey", kind: adminMetaString},
+	{name: "objectStorageSecretKey", kind: adminMetaString},
+	{name: "objectStorageUseSSL", kind: adminMetaBool},
+	{name: "objectStorageUseProxy", kind: adminMetaBool},
+	{name: "objectStorageSetPublicRead", kind: adminMetaBool},
+	{name: "objectStorageS3ForcePathStyle", kind: adminMetaBool},
+	{name: "deeplAuthKey", kind: adminMetaString, empty: true},
+	{name: "deeplIsPro", kind: adminMetaBool},
+	{name: "enableIpLogging", kind: adminMetaBool},
+	{name: "enableActiveEmailValidation", kind: adminMetaBool},
+	{name: "enableVerifymailApi", kind: adminMetaBool},
+	{name: "verifymailAuthKey", kind: adminMetaString, empty: true},
+	{name: "enableTruemailApi", kind: adminMetaBool},
+	{name: "truemailInstance", kind: adminMetaString, empty: true},
+	{name: "truemailAuthKey", kind: adminMetaString, empty: true},
+	{name: "enableChartsForRemoteUser", kind: adminMetaBool},
+	{name: "enableChartsForFederatedInstances", kind: adminMetaBool},
+	{name: "enableStatsForFederatedInstances", kind: adminMetaBool},
+	{name: "enableServerMachineStats", kind: adminMetaBool},
+	{name: "enableIdenticonGeneration", kind: adminMetaBool},
+	{name: "serverRules", kind: adminMetaStringArray},
+	{name: "bannedEmailDomains", kind: adminMetaStringArray},
+	{name: "preservedUsernames", kind: adminMetaStringArray},
+	{name: "manifestJsonOverride", kind: adminMetaString},
+	{name: "enableFanoutTimeline", kind: adminMetaBool},
+	{name: "enableFanoutTimelineDbFallback", kind: adminMetaBool},
+	{name: "perLocalUserUserTimelineCacheMax", kind: adminMetaInt},
+	{name: "perRemoteUserUserTimelineCacheMax", kind: adminMetaInt},
+	{name: "perUserHomeTimelineCacheMax", kind: adminMetaInt},
+	{name: "enableReactionsBuffering", kind: adminMetaBool},
+	{name: "notesPerOneAd", kind: adminMetaInt},
+	{name: "urlPreviewEnabled", kind: adminMetaBool},
+	{name: "urlPreviewAllowRedirect", kind: adminMetaBool},
+	{name: "urlPreviewTimeout", kind: adminMetaInt},
+	{name: "urlPreviewMaximumContentLength", kind: adminMetaInt},
+	{name: "urlPreviewRequireContentLength", kind: adminMetaBool},
+	{name: "urlPreviewUserAgent", kind: adminMetaString, empty: true},
+	{name: "urlPreviewSummaryProxyUrl", kind: adminMetaString, empty: true},
+	{name: "urlPreviewSensitiveList", kind: adminMetaStringArray, filter: true},
+	{name: "deliverSuspendedSoftware", kind: adminMetaDocumentArray},
+	{name: "singleUserMode", kind: adminMetaBool},
+	{name: "ugcVisibilityForVisitor", kind: adminMetaString},
+	{name: "proxyRemoteFiles", kind: adminMetaBool},
+	{name: "signToActivityPubGet", kind: adminMetaBool},
+	{name: "allowExternalApRedirect", kind: adminMetaBool},
+	{name: "enableRemoteNotesCleaning", kind: adminMetaBool},
+	{name: "remoteNotesCleaningExpiryDaysForEachNotes", kind: adminMetaInt},
+	{name: "remoteNotesCleaningMaxProcessingDurationInMinutes", kind: adminMetaInt},
+	{name: "showRoleBadgesOfRemoteUsers", kind: adminMetaBool},
+	{name: "defaultFollowApprovalLocalSeconds", kind: adminMetaInt},
+}
+
+// readAdminMetaParams reads the settings that the caller wants to change.
+//
+// The rules are the ones of the upstream admin/update-meta endpoint: a setting
+// that the caller did not name stays as it is, and a setting that the caller
+// named with an empty text is cleared when it holds a secret.
+func readAdminMetaParams(ctx context.Context, req *api.Request) (map[string]any, error) {
+	out := map[string]any{}
+
+	for _, param := range adminMetaParams {
+		raw, present := req.Params[param.name]
+		if !present {
+			continue
+		}
+
+		// The upstream backend leaves a setting alone when the client sends
+		// null for a setting that holds no null.
+		if raw == nil && param.kind != adminMetaString && param.kind != adminMetaDocument {
+			continue
+		}
+
+		switch param.kind {
+		case adminMetaBool:
+			value, ok := raw.(bool)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			out[meta.AdminColumnName(param.name)] = value
+
+		case adminMetaString:
+			if raw == nil {
+				out[meta.AdminColumnName(param.name)] = nil
+				continue
+			}
+			value, ok := raw.(string)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			if param.empty && value == "" {
+				out[meta.AdminColumnName(param.name)] = nil
+				continue
+			}
+			out[meta.AdminColumnName(param.name)] = value
+
+		case adminMetaInt:
+			value, ok := raw.(float64)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			out[meta.AdminColumnName(param.name)] = int(value)
+
+		case adminMetaStringArray:
+			if raw == nil {
+				continue
+			}
+			values, ok := raw.([]any)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			list := []string{}
+			for _, item := range values {
+				text, ok := item.(string)
+				if !ok {
+					return nil, apierr.NewInvalidParam()
+				}
+				if param.filter && text == "" {
+					continue
+				}
+				list = append(list, text)
+			}
+			out[meta.AdminColumnName(param.name)] = adminMetaList(param, list)
+
+		case adminMetaDocument:
+			if raw == nil {
+				out[meta.AdminColumnName(param.name)] = nil
+				continue
+			}
+			value, ok := raw.(map[string]any)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			out[meta.AdminColumnName(param.name)] = value
+
+		case adminMetaDocumentArray:
+			if raw == nil {
+				continue
+			}
+			values, ok := raw.([]any)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			out[meta.AdminColumnName(param.name)] = values
+		}
+	}
+
+	// The upstream backend only keeps the address of the source of the
+	// instance when it is an address.
+	if value, ok := out["repositoryUrl"].(string); ok {
+		if _, err := url.ParseRequestURI(value); err != nil {
+			out["repositoryUrl"] = nil
+		}
+	}
+
+	// The upstream backend takes the address of the proxy of the previews
+	// from the parameter that it deprecated.
+	if _, ok := out["urlPreviewSummaryProxyUrl"]; !ok {
+		if value, present := req.Params["summalyProxy"]; present {
+			text, ok := value.(string)
+			if !ok {
+				return nil, apierr.NewInvalidParam()
+			}
+			if strings.TrimSpace(text) == "" {
+				out["urlPreviewSummaryProxyUrl"] = nil
+			} else {
+				out["urlPreviewSummaryProxyUrl"] = text
+			}
+		}
+	}
+
+	// The upstream backend adds the options of the client to the ones that
+	// the instance holds.
+	if value, ok := out["clientOptions"].(map[string]any); ok {
+		current, err := meta.Load(ctx, req.Deps.Pool)
+		if err != nil {
+			return nil, err
+		}
+		merged := map[string]any{}
+		if len(current.ClientOptions) > 0 {
+			if err := json.Unmarshal(current.ClientOptions, &merged); err != nil {
+				return nil, err
+			}
+		}
+		for key, item := range value {
+			merged[key] = item
+		}
+		out["clientOptions"] = merged
+	}
+
+	return out, nil
+}

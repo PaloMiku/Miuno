@@ -1,0 +1,289 @@
+{
+	"_generator": "scratch/httpsig-accept-vectors/gen.mjs",
+	"_source": "lib/@peertube/http-signature@1.7.0 (parser.js, verify.js), the package the upstream backend verifies with",
+	"_note": "The signing string of every case is built by the library itself, and the library verifies every accept case again before the vector is written. The case rsa-sha1 is one the library accepts and the port refuses on policy: the registry of the port carries the refusal of sha1 and dsa.",
+	"keyId": "https://local.example.com/users/xyz#main-key",
+	"cases": [
+		{
+			"name": "hs2019-rsa",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest\",signature=\"cuP3/0XpBOv+a0vEvx+qx6Ov/8WJoep8zEnpyKsuitct0zI5CBf30UMok7jy4c5z/cDvmiNtgdULnuj7fZJmPTNQLDnSYYAGJblIciygEfBfN26rb1izwQy287ujqBsUvRSS9cYmgY+KnIPXYpp/f9L1OIsl+/g6W54U1y4sT9blB1kCtR+0P7o1tEkpZ3EvpDJwkDZsiN5y8eWUkNtXTYRj529AsyqJkoSdnd/KLK5UNJG9B1iB3Rx/E8mfYabBeMb6TWGrDSQup1gj/jzZKFK3cDgT4AnMberqBTXwndnEKx/IdFJ7yz+vcnO7um2sIXWL4mxY8XSZJEZ0mSSE5A==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "hs2019",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "hs2019-rsa-created",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(created)",
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"hs2019\",created=1700000000,headers=\"(created) (request-target) host date digest\",signature=\"gP7vZptVYk+j2bHMgkSoiXVRqiwYekuFhEMyPa0C0X5fK0d+ZQeLm1C1EXyfqoUsLCQ6Xu8u0ZD7xwlVoOdquon9zlee5IEqY+XUkBXSPPhcVgSvSYXE1qpvFK4OQXDQ49jg+Ktjt3NlcmkYkLjybOiWOyenV27W/q9tv1oFk24aJ9FPccBHiuS3LVu1Eqbn2yoGxWrv77pCDcDNOPAVPtd5h4OmUPh6EPvbtEv+oCrnnecAC2anB7EGErOvY8I1HqWz4dd92f9QnZnSlLNt5lzvP3trBlQO7fPcrBSK2Wc3te062tmtwUFOjI4OIdTQpcO7KJvhi7D6FES16zkCag==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "hs2019",
+			"signingString": "(created): 1700000000\n(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "rsa-sha512",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha512\",headers=\"(request-target) host date digest\",signature=\"N38nG4V2qIZwvVF27Pu0aoF+zn/Yv1/cKZNNVpg4XC6r3s8vTqq9wgrGUGcoEhJ0yLlLP1Xf893+7Uu4PjxdCmEoAIh5NsHWoJZj0375nyqrKd9fxHPCWH78pCTNUUeJks8mJYHS/cYe37LrEOGjP1bpx4YFc8A9A1wtCxV8Gy/DgFRlqm/Q8xYjjveNEUZXmwgR2kb5VjrjSa5s/3Z34kjDst4g8fEA4+8HqBbyW1bPN67CJLf9gDW57UzvYAS8/7CjJzjJhRtqhe/68ziARK6F+CDIK3UqObZVo8cXzX9JzbGEM1Uo5XPvi8CfR7vtnamls6U9udn1/US2EdXAtg==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha512",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "request-line-rsa",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"request-line",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha256\",headers=\"request-line host date digest\",signature=\"eRfmpziKjzrzi2TPxS3p2USSN/NyJ/qsB/20yzizkEeb3i0hbv2eOSEMF1oUtrnRjD9NfgM0LoG6mjmm9xlLcpZ+I6Prnum4wdjNTmBv0CXGjGEJVhywVJz9UWUZy7j8jdfa8xo3Dc62i/ts7opOwNYw1CLU8IqOF6aMT8EiG/oV/cUDcFJpuvbBpAdwFamm4Xzjm8GtwRqng33dLxd1pLAxiD5yn7ZAX91EmAqT3wLkaCIvhLgZhxRutZJwKrC5b0iinn45Fue4UyX4AOtzT1I2zp6XCyj9QDc2hSuDg6XOBCf9yq/NXXGkueXWzh1Ci2/dZvW99hu1/DNK8Asb7Q==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha256",
+			"signingString": "POST /inbox HTTP/1.1\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "opaque-rsa",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"(opaque)",
+				"date",
+				"host",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha256\",opaque=\"abc123def456\",headers=\"(request-target) (opaque) date host digest\",signature=\"iijz/bXzSxGK9UQxpI/NPvpzPeBpV7I9I3BH/upZZTFdgElH7TuKszGgYMJFF2jnv2bfZF6YLD6hHJMQLkBF+LJJpdUwGdlKpLTwkqnpTMWAQqWJws3YmP3iVNWFyHuQI220UoAcWtG3FmYhA9++RsDttClLZufMuGT2Uk/XXN73Nnx/8sFWFCPJAYw3nAlpYosTivdqrAkqPyseTDYfx8EzzZ6uzrEgnxmsXPSNZJ8sdusuNXdv2lZ23dsa2cJBsj8ge7Q/6wqyeiGfUlQICiFl2aRpTt/g537kxp/K2lW3eOKfBTeE8zydhDX783xVwXwWxG6i9rP66vjFKBbvfg==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha256",
+			"signingString": "(request-target): post /inbox\n(opaque): abc123def456\ndate: Thu, 22 Oct 2026 12:00:00 GMT\nhost: remote.example.com\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "expires-rsa",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"(expires)",
+				"date",
+				"host",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha256\",expires=4102444800,headers=\"(request-target) (expires) date host digest\",signature=\"ResncP0L0SmB7F/mxQbo1NNZB/9zS6xbS3dvc/txmMPD766DCgKmYw338nvtCgcT1JUdR3PWZWPuovo7cZJbWKcjOCXtD30X6jsZLrjYRrQJUlaaTDyIOb9SoGZk4NY8XksuXCFj0KY0eiuNPnF2mHM9LkftLfmmm2iD9xcJbso49DwgVwMIyqUBQMLc/M5MQCz5MA8HSX+ANV2NBiD1POSv6Ti35Cy+GsLpUD5XQc0PbNdhKfc1IAB7eHu7nGiMkOGDGM1yruXypgx4mKSWXcJrBfnBMhhe6mIEGAHNA7hndWkkvkDiUvcIt/0bDBhMx44VZgB3UYPX7WY80ctcgA==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha256",
+			"signingString": "(request-target): post /inbox\n(expires): 4102444800\ndate: Thu, 22 Oct 2026 12:00:00 GMT\nhost: remote.example.com\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "hs2019-ed25519",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest\",signature=\"0loq9BP/2s3NjhuGkhceUrAOs70M/Xd+KtFm9Y73XuTRaQcY9an344Y17wJC/fxjaEP1s/IsiWUQiLHeJkbwCA==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZQGjq6ONf0hhl8chS/a0XFwj/sDAvFxvxdUOu2DbpzI=\n-----END PUBLIC KEY-----",
+			"algorithm": "hs2019",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "ed25519-sha512",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"ed25519-sha512\",headers=\"(request-target) host date digest\",signature=\"0loq9BP/2s3NjhuGkhceUrAOs70M/Xd+KtFm9Y73XuTRaQcY9an344Y17wJC/fxjaEP1s/IsiWUQiLHeJkbwCA==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZQGjq6ONf0hhl8chS/a0XFwj/sDAvFxvxdUOu2DbpzI=\n-----END PUBLIC KEY-----",
+			"algorithm": "ed25519-sha512",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "hs2019-ecdsa",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest\",signature=\"MEQCIEdUJRBJDjDaBQMHDVc4G+mf55YprtKg+cxpV2RIEHuQAiBNqztaKdcseRZkEe0yoen4RajSYawQyQkMBVysWiDuoQ==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDxYsGq3baCDAHpQeoR2alP9A10m3\nc/3P4L6vC1Joh60C1IyCoxkPQqfBV6mI0eiDdkAlVuIkj9D9e8BBL/4z/Q==\n-----END PUBLIC KEY-----",
+			"algorithm": "hs2019",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "ecdsa-sha256",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"ecdsa-sha256\",headers=\"(request-target) host date digest\",signature=\"MEUCIQChmC7C3t+0Lh+GAtGwjXngCk0iYympbsDd6HUukVyu2wIgMWxexOOK2vg6ZksFlQaAg68Yx9+TTZwG2aUVA0rGXhM=\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDxYsGq3baCDAHpQeoR2alP9A10m3\nc/3P4L6vC1Joh60C1IyCoxkPQqfBV6mI0eiDdkAlVuIkj9D9e8BBL/4z/Q==\n-----END PUBLIC KEY-----",
+			"algorithm": "ecdsa-sha256",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "accept"
+		},
+		{
+			"name": "rsa-sha1",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha1\",headers=\"(request-target) host date digest\",signature=\"dnDt897Zr8L5l/h3O2cFVzfIfH70OKbQqS0pvF8H3E1xefgI835iPGfxJG6V118IIoWqFkh2A6aqgCCC60GKnBaw6NhymLstPwsnqoUyUDVBqCBPADFqeZtIDMTcs4M0FqFEvMyn7rm7sfaf8dUDt0G6aaW1nPfi0jlDImvfnAoFhcA3Flx22knHcJK1N71H6QjLU1zXjqT3vBoW6LadGIoR9SlwK7W56OSewtsQL2kATi8rK1SWzY6Qr/5e9XQGBMTRdUnHNht4Qtte7I/O2xaAgs3rHFIGEBK/JY3us2Jk2Yf6pEkm7yEiVChPQeqv0lSg/vP+6ga+J2tza9Lm8Q==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlIXs9uVhrgAp7qSLkhKp\nGI5nGQOu02ahG1HfoC0pfT2EEQeny7SzJ/4iBFvawjwu993w6jGufB+xwXENeSHo\n77Wo6+gyvCS9xtwfCW35oIz5cilu0ByuYFprqZnBcVXVTSWli6rvWzop5971o3ES\nmjFYfs86XROvtaS8rgsLzINUJBroyf9mCKCYJbFk2W/IPECNRElfXhW5BY5j95eK\n8slPRqbuXzutfjrSJVafVDPyZSlz2srBXzbus4A/KLeyINqceozHHUunb7g3+yKZ\nTywJFv3R/5suWyvrAgESm7+OwkTiuOm2o5poBHT8SbKgesfRrq3VQLGM5rrohc+C\nRwIDAQAB\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha1",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "reject",
+			"reason": "algorithm"
+		},
+		{
+			"name": "mismatch-rsa-on-ed25519",
+			"method": "POST",
+			"url": "https://remote.example.com/inbox",
+			"requestURI": "/inbox",
+			"proto": "HTTP/1.1",
+			"headers": {
+				"date": "Thu, 22 Oct 2026 12:00:00 GMT",
+				"host": "remote.example.com",
+				"digest": "SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE="
+			},
+			"signedHeaders": [
+				"(request-target)",
+				"host",
+				"date",
+				"digest"
+			],
+			"signatureHeader": "keyId=\"https://local.example.com/users/xyz#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest\",signature=\"FJD8222jvwBGaj1l1k+3raJTnE/IaUfzEVvTNQX2xKi+kifgGU/b62fpjEubB3mv2pUYpC/xoMrgygqlvcgx0ivExGHlnESJ1gShy+NWm8JN+DoSuTzQ6WUTNQ2kxI9DLr+AwjgFkxFCbLyQwhqgXa7DmN3sZRHRGHJ3Jn6wXBjb+d3C6kxr6Oj9k4Gf2HsaTS5lJCzFQPn0foUXO8lI6Rolbe/NwsVZ30m7LL0DIJ/W04CP2WczZIzmjBkKHZfky48xJ0YO67ffSA590BLA4DE2caeeO5u49pvIpHnLH5DXgsphFxyDa+1n5p4e96xrXG+rBFAL+U8kK4WMflHyUA==\"",
+			"publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZQGjq6ONf0hhl8chS/a0XFwj/sDAvFxvxdUOu2DbpzI=\n-----END PUBLIC KEY-----",
+			"algorithm": "rsa-sha256",
+			"signingString": "(request-target): post /inbox\nhost: remote.example.com\ndate: Thu, 22 Oct 2026 12:00:00 GMT\ndigest: SHA-256=GX8oYLOkUMFwCLjn2LH9Cd1hlWMB/8gdAeRnbobgQRE=",
+			"expect": "reject",
+			"reason": "key-type"
+		}
+	]
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Default",
+    "order": "id DESC"
+  },
+  {
+    "name": "PubSubDesc",
+    "order": "\"followingCount\" DESC, \"followersCount\" DESC"
+  },
+  {
+    "name": "PubSubAsc",
+    "order": "\"followingCount\" ASC, \"followersCount\" ASC"
+  },
+  {
+    "name": "NotesDesc",
+    "order": "\"notesCount\" DESC"
+  },
+  {
+    "name": "NotesAsc",
+    "order": "\"notesCount\" ASC"
+  },
+  {
+    "name": "UsersDesc",
+    "order": "\"usersCount\" DESC"
+  },
+  {
+    "name": "UsersAsc",
+    "order": "\"usersCount\" ASC"
+  },
+  {
+    "name": "FollowingDesc",
+    "order": "\"followingCount\" DESC"
+  },
+  {
+    "name": "FollowingAsc",
+    "order": "\"followingCount\" ASC"
+  },
+  {
+    "name": "FollowersDesc",
+    "order": "\"followersCount\" DESC"
+  },
+  {
+    "name": "FollowersAsc",
+    "order": "\"followersCount\" ASC"
+  },
+  {
+    "name": "FirstRetrievedDesc",
+    "order": "\"firstRetrievedAt\" DESC"
+  },
+  {
+    "name": "FirstRetrievedAsc",
+    "order": "\"firstRetrievedAt\" ASC"
+  },
+  {
+    "name": "LatestRequestDesc",
+    "order": "\"latestRequestReceivedAt\" DESC NULLS LAST"
+  },
+  {
+    "name": "LatestRequestAsc",
+    "order": "\"latestRequestReceivedAt\" ASC NULLS FIRST"
+  }
+]

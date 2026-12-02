@@ -1,0 +1,79 @@
+# One repository holds the port, the client and the workspace.
+
+# Where a release is written, and where a clone of the upstream would sit. Both
+# are large and rebuildable, and neither is source.
+/deploy-artifacts
+/upstream
+
+# The tool state stays private, except the project skills, which are source
+# and travel with the repository.
+.workbuddy/*
+!.workbuddy/skills/
+.mimosa/
+.zcode/
+.ryugi/
+.artideck/
+.box-agent/
+
+# The private area of the one agent: settings, scratch and archived histories.
+/.local
+/scratch
+
+# Keep local credentials out of version control.
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.token
+*secret*
+.alma-snapshots
+.playwright-mcp/
+
+# The uploaded files of a local instance (the default drive folder).
+/files/
+
+# Build artefacts of the port: the binary, the probes and the directories that
+# the tools write.
+/miuno
+/miuno.exe
+*.exe
+*.exe~
+/dist/
+/roundtrip
+/mastodonprobe
+/iprobe
+
+# Local configuration and data of an instance.
+.config.yaml
+.config.local-test.yaml
+*.local.yaml
+/data/
+/.cache/
+
+# The build of the client, copied out of web/ at run time.
+/frontend/
+
+# Test artefacts.
+/.testdb.url
+*.test
+*.out
+/coverage.txt
+
+# Editors.
+.idea/
+.vscode/
+*.swp
+
+# Node tooling used only to regenerate differential vectors.
+node_modules/
+
+# Isolated workspaces of the agents.
+/.worktrees/
+
+# Scratch of a local run: the configuration of a test and the logs of it.
+/.tmpq/
+
+# Build artifacts of the tools and the caches of the Python scripts.
+/perfseed
+__pycache__/

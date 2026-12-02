@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: backend acceptance
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-acceptance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    name: backend acceptance evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check PR evidence for backend and gate changes
+        shell: bash
+        run: |
+          # The first parent of GitHub's test merge commit is the PR base.
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- cmd/ internal/ migrations/ schema/ sql/ tools/ scripts/ .github/ AGENTS.md Makefile go.mod go.sum sqlc.yaml test-package-budget.txt)
+          if [[ -z "$changed" ]]; then
+            echo '此次 PR 无需填写后端验收证据。'
+            exit 0
+          fi
+
+          jq -er '.pull_request.body // ""' "$GITHUB_EVENT_PATH" | node scripts/check-backend-acceptance.mjs

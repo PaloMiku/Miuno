@@ -1,0 +1,286 @@
+# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The gate of the one repository. GitHub Actions only reads workflows at the
+# root of the repository, so the two halves of the gate live here rather than
+# in the .github directories of the halves, where they were never triggered.
+#
+# Every job that reads a sub tree names its working directory. The paths of
+# the toolchain actions are relative to the root of the checkout, because
+# those actions do not inherit defaults.run.working-directory.
+#
+name: verify
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    name: structural checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.node-version
+
+      # These checks read the tree, its generated files and the registry of
+      # the port; they need neither a database nor the client dependencies.
+      - name: Check the migrations
+        run: bash scripts/check-migrations.sh
+
+      - name: Check the generated files
+        run: bash scripts/check-generated.sh
+
+      # The compiler of the queries is the one the Makefile names, and the
+      # Makefile is the one place of the tree that names a version of it.
+      - name: Install the compiler of the queries
+        run: |
+          version=$(make -s sqlc-version)
+          echo "the gate is written for sqlc $version"
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@"$version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Show the compiler of the queries
+        run: sqlc version
+
+      - name: Check the code of the queries
+        run: bash scripts/check-sqlc.sh
+
+      - name: Check the audit of the SQL of the Go sources
+        run: bash scripts/check-sql-audit.sh
+
+      - name: Check the registry of the columns
+        run: bash scripts/check-columns.sh
+
+      - name: Check the floor of tested packages
+        run: bash scripts/check-test-ratchet.sh
+
+      - name: Test the floor of tested packages
+        run: bash scripts/check-test-ratchet.test.sh
+
+      - name: Test backend acceptance evidence checks
+        run: node --test scripts/check-backend-acceptance.test.mjs
+
+      - name: Check the client contract
+        run: bash scripts/check-contract.sh
+
+      - name: Check the API descriptions
+        run: bash scripts/check-openapi.sh
+
+      - name: Check the client of the Miuno v1 API
+        run: bash scripts/check-v1-sdk.sh
+
+      - name: Check the SPDX headers
+        run: node web/scripts/check-spdx.mjs
+
+  backend-vulnerabilities:
+    name: backend vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Check reachable vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./cmd/... ./internal/... ./tools/...
+
+  gate:
+    name: port
+    # The runner is pinned rather than latest, because the last step installs
+    # the client of PostgreSQL from the PGDG repository, and that repository
+    # names a suite per release of the distribution: latest moved to Ubuntu 26
+    # in October 2026, and there is no suite of it yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .
+    # The URL points to the disposable PostgreSQL service of this job.
+    env:
+      MIUNO_TEST_DATABASE: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      valkey:
+        image: valkey/valkey:9.1
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Show the toolchain
+        run: go version
+
+      - name: Download the modules
+        run: go mod download
+
+      - name: Install the linter of the gate
+        run: |
+          version=$(make -s lint-version)
+          echo "the gate is written for golangci-lint $version"
+          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
+            | sh -s -- -b "$(go env GOPATH)/bin" "$version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Show the linter
+        run: golangci-lint version
+
+      - name: Run the gate
+        run: make lint
+
+      - name: Run the tests
+        env:
+          MIUNO_TEST_REDIS: 127.0.0.1:6379
+        run: go test -race -count=1 ./cmd/... ./internal/... ./tools/...
+
+      - name: Run the tests that need a database
+        run: go test -race -tags dbtest ./cmd/... ./internal/... ./tools/...
+
+      # The tool that writes the schema of the instance dumps it with
+      # pg_dump, and pg_dump of a client that is older than the server
+      # refuses to dump it. The client of the runner is 16, and the
+      # server of the job is 18, so the client of the server is installed.
+      - name: Install the client of PostgreSQL
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -sSfL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+
+      # The check of the schema of the instance makes a database of its own
+      # on the server of the job and takes it away when it is done.
+      - name: Check the schema of the instance
+        working-directory: .
+        run: |
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          pg_dump --version
+          bash scripts/check-schema-final.sh
+
+  client:
+    name: client
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The packages read i18n and misskey-js through their built declarations,
+      # and the pages of the games read misskey-bubble-game and misskey-reversi
+      # the same way, so all four are built before anything types or lints that
+      # reads them.
+      - name: Build the shared packages
+        run: |
+          pnpm --filter i18n build
+          pnpm --filter misskey-js build
+          pnpm --filter misskey-bubble-game build
+          pnpm --filter misskey-reversi build
+
+      - name: Type the client library
+        run: pnpm --filter misskey-js typecheck
+
+      - name: Type the client of the Miuno v1 API
+        run: ./node_modules/.bin/tsc -p ../sdk/typescript/tsconfig.json
+
+      - name: Lint the client
+        run: pnpm lint
+
+      - name: Test the scripts of the client
+        run: node --test scripts/*.test.mjs
+
+  bundle:
+    name: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The build of the client reads the builds of the workspace: i18n for
+      # the locales of the languages and misskey-js for the shape of the API.
+      # `pnpm --filter frontend build` alone leaves those imports pointing at a
+      # directory that was never built, so the whole workspace is built in the
+      # order pnpm resolves.
+      - name: Build the workspace
+        run: pnpm build-pre && pnpm -r build
+
+      - name: Typecheck the web client
+        run: pnpm --filter frontend typecheck

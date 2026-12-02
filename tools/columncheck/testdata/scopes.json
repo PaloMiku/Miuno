@@ -1,0 +1,958 @@
+{
+  "Stmt": {
+    "DistinctClause": {
+      "Items": null
+    },
+    "IntoClause": null,
+    "TargetList": {
+      "Items": [
+        {
+          "Name": null,
+          "Indirection": {
+            "Items": null
+          },
+          "Val": {
+            "Name": "",
+            "Fields": {
+              "Items": [
+                {
+                  "Str": "id"
+                }
+              ]
+            },
+            "Location": 135
+          },
+          "Location": 135
+        }
+      ]
+    },
+    "FromClause": {
+      "Items": [
+        {
+          "Catalogname": null,
+          "Schemaname": null,
+          "Relname": "b",
+          "Inh": true,
+          "Relpersistence": 112,
+          "Alias": null,
+          "Location": 143
+        }
+      ]
+    },
+    "WhereClause": {},
+    "GroupClause": {
+      "Items": null
+    },
+    "HavingClause": {},
+    "WindowClause": {
+      "Items": null
+    },
+    "ValuesLists": {
+      "Items": null
+    },
+    "SortClause": {
+      "Items": null
+    },
+    "LimitOffset": {},
+    "LimitCount": {},
+    "LockingClause": {
+      "Items": null
+    },
+    "WithClause": {
+      "Ctes": {
+        "Items": [
+          {
+            "Ctename": "a",
+            "Aliascolnames": {
+              "Items": null
+            },
+            "Ctequery": {
+              "DistinctClause": {
+                "Items": null
+              },
+              "IntoClause": null,
+              "TargetList": {
+                "Items": [
+                  {
+                    "Name": null,
+                    "Indirection": {
+                      "Items": null
+                    },
+                    "Val": {
+                      "Name": "",
+                      "Fields": {
+                        "Items": [
+                          {
+                            "Str": "id"
+                          }
+                        ]
+                      },
+                      "Location": 44
+                    },
+                    "Location": 44
+                  }
+                ]
+              },
+              "FromClause": {
+                "Items": [
+                  {
+                    "Catalogname": null,
+                    "Schemaname": null,
+                    "Relname": "drive_file",
+                    "Inh": true,
+                    "Relpersistence": 112,
+                    "Alias": null,
+                    "Location": 52
+                  }
+                ]
+              },
+              "WhereClause": {},
+              "GroupClause": {
+                "Items": null
+              },
+              "HavingClause": {},
+              "WindowClause": {
+                "Items": null
+              },
+              "ValuesLists": {
+                "Items": null
+              },
+              "SortClause": {
+                "Items": null
+              },
+              "LimitOffset": {},
+              "LimitCount": {},
+              "LockingClause": {
+                "Items": null
+              },
+              "WithClause": null,
+              "Op": 0,
+              "All": false,
+              "Larg": null,
+              "Rarg": null
+            },
+            "Location": 31,
+            "Cterecursive": false,
+            "Cterefcount": 0,
+            "Ctecolnames": {
+              "Items": null
+            },
+            "Ctecoltypes": {
+              "Items": null
+            },
+            "Ctecoltypmods": {
+              "Items": null
+            },
+            "Ctecolcollations": {
+              "Items": null
+            }
+          },
+          {
+            "Ctename": "b",
+            "Aliascolnames": {
+              "Items": null
+            },
+            "Ctequery": {
+              "DistinctClause": {
+                "Items": null
+              },
+              "IntoClause": null,
+              "TargetList": {
+                "Items": null
+              },
+              "FromClause": {
+                "Items": null
+              },
+              "WhereClause": {},
+              "GroupClause": {
+                "Items": null
+              },
+              "HavingClause": {},
+              "WindowClause": {
+                "Items": null
+              },
+              "ValuesLists": {
+                "Items": null
+              },
+              "SortClause": {
+                "Items": null
+              },
+              "LimitOffset": {},
+              "LimitCount": {},
+              "LockingClause": {
+                "Items": null
+              },
+              "WithClause": null,
+              "Op": 1,
+              "All": true,
+              "Larg": {
+                "DistinctClause": {
+                  "Items": null
+                },
+                "IntoClause": null,
+                "TargetList": {
+                  "Items": [
+                    {
+                      "Name": null,
+                      "Indirection": {
+                        "Items": null
+                      },
+                      "Val": {
+                        "Name": "",
+                        "Fields": {
+                          "Items": [
+                            {
+                              "Str": "id"
+                            }
+                          ]
+                        },
+                        "Location": 78
+                      },
+                      "Location": 78
+                    }
+                  ]
+                },
+                "FromClause": {
+                  "Items": [
+                    {
+                      "Catalogname": null,
+                      "Schemaname": null,
+                      "Relname": "a",
+                      "Inh": true,
+                      "Relpersistence": 112,
+                      "Alias": null,
+                      "Location": 86
+                    }
+                  ]
+                },
+                "WhereClause": {},
+                "GroupClause": {
+                  "Items": null
+                },
+                "HavingClause": {},
+                "WindowClause": {
+                  "Items": null
+                },
+                "ValuesLists": {
+                  "Items": null
+                },
+                "SortClause": {
+                  "Items": null
+                },
+                "LimitOffset": {},
+                "LimitCount": {},
+                "LockingClause": {
+                  "Items": null
+                },
+                "WithClause": null,
+                "Op": 0,
+                "All": false,
+                "Larg": null,
+                "Rarg": null
+              },
+              "Rarg": {
+                "DistinctClause": {
+                  "Items": null
+                },
+                "IntoClause": null,
+                "TargetList": {
+                  "Items": [
+                    {
+                      "Name": null,
+                      "Indirection": {
+                        "Items": null
+                      },
+                      "Val": {
+                        "Name": "",
+                        "Fields": {
+                          "Items": [
+                            {
+                              "Str": "id"
+                            }
+                          ]
+                        },
+                        "Location": 105
+                      },
+                      "Location": 105
+                    }
+                  ]
+                },
+                "FromClause": {
+                  "Items": [
+                    {
+                      "Catalogname": null,
+                      "Schemaname": null,
+                      "Relname": "registry_item",
+                      "Inh": true,
+                      "Relpersistence": 112,
+                      "Alias": null,
+                      "Location": 113
+                    }
+                  ]
+                },
+                "WhereClause": {},
+                "GroupClause": {
+                  "Items": null
+                },
+                "HavingClause": {},
+                "WindowClause": {
+                  "Items": null
+                },
+                "ValuesLists": {
+                  "Items": null
+                },
+                "SortClause": {
+                  "Items": null
+                },
+                "LimitOffset": {},
+                "LimitCount": {},
+                "LockingClause": {
+                  "Items": null
+                },
+                "WithClause": null,
+                "Op": 0,
+                "All": false,
+                "Larg": null,
+                "Rarg": null
+              }
+            },
+            "Location": 65,
+            "Cterecursive": false,
+            "Cterefcount": 0,
+            "Ctecolnames": {
+              "Items": null
+            },
+            "Ctecoltypes": {
+              "Items": null
+            },
+            "Ctecoltypmods": {
+              "Items": null
+            },
+            "Ctecolcollations": {
+              "Items": null
+            }
+          }
+        ]
+      },
+      "Recursive": false,
+      "Location": 26
+    },
+    "Op": 0,
+    "All": false,
+    "Larg": null,
+    "Rarg": null
+  },
+  "StmtLocation": 0,
+  "StmtLen": 144
+}
+{
+  "Stmt": {
+    "DistinctClause": {
+      "Items": null
+    },
+    "IntoClause": null,
+    "TargetList": {
+      "Items": [
+        {
+          "Name": null,
+          "Indirection": {
+            "Items": null
+          },
+          "Val": {
+            "Name": "",
+            "Fields": {
+              "Items": [
+                {
+                  "Str": "n"
+                }
+              ]
+            },
+            "Location": 254
+          },
+          "Location": 254
+        }
+      ]
+    },
+    "FromClause": {
+      "Items": [
+        {
+          "Catalogname": null,
+          "Schemaname": null,
+          "Relname": "t",
+          "Inh": true,
+          "Relpersistence": 112,
+          "Alias": null,
+          "Location": 261
+        }
+      ]
+    },
+    "WhereClause": {},
+    "GroupClause": {
+      "Items": null
+    },
+    "HavingClause": {},
+    "WindowClause": {
+      "Items": null
+    },
+    "ValuesLists": {
+      "Items": null
+    },
+    "SortClause": {
+      "Items": null
+    },
+    "LimitOffset": {},
+    "LimitCount": {},
+    "LockingClause": {
+      "Items": null
+    },
+    "WithClause": {
+      "Ctes": {
+        "Items": [
+          {
+            "Ctename": "t",
+            "Aliascolnames": {
+              "Items": [
+                {
+                  "Str": "n"
+                }
+              ]
+            },
+            "Ctequery": {
+              "DistinctClause": {
+                "Items": null
+              },
+              "IntoClause": null,
+              "TargetList": {
+                "Items": null
+              },
+              "FromClause": {
+                "Items": null
+              },
+              "WhereClause": {},
+              "GroupClause": {
+                "Items": null
+              },
+              "HavingClause": {},
+              "WindowClause": {
+                "Items": null
+              },
+              "ValuesLists": {
+                "Items": null
+              },
+              "SortClause": {
+                "Items": null
+              },
+              "LimitOffset": {},
+              "LimitCount": {},
+              "LockingClause": {
+                "Items": null
+              },
+              "WithClause": null,
+              "Op": 1,
+              "All": true,
+              "Larg": {
+                "DistinctClause": {
+                  "Items": null
+                },
+                "IntoClause": null,
+                "TargetList": {
+                  "Items": [
+                    {
+                      "Name": null,
+                      "Indirection": {
+                        "Items": null
+                      },
+                      "Val": {
+                        "Val": {
+                          "Ival": 1
+                        },
+                        "Location": 204
+                      },
+                      "Location": 204
+                    }
+                  ]
+                },
+                "FromClause": {
+                  "Items": null
+                },
+                "WhereClause": {},
+                "GroupClause": {
+                  "Items": null
+                },
+                "HavingClause": {},
+                "WindowClause": {
+                  "Items": null
+                },
+                "ValuesLists": {
+                  "Items": null
+                },
+                "SortClause": {
+                  "Items": null
+                },
+                "LimitOffset": {},
+                "LimitCount": {},
+                "LockingClause": {
+                  "Items": null
+                },
+                "WithClause": null,
+                "Op": 0,
+                "All": false,
+                "Larg": null,
+                "Rarg": null
+              },
+              "Rarg": {
+                "DistinctClause": {
+                  "Items": null
+                },
+                "IntoClause": null,
+                "TargetList": {
+                  "Items": [
+                    {
+                      "Name": null,
+                      "Indirection": {
+                        "Items": null
+                      },
+                      "Val": {
+                        "Kind": 1,
+                        "Name": {
+                          "Items": [
+                            {
+                              "Str": "+"
+                            }
+                          ]
+                        },
+                        "Lexpr": {
+                          "Name": "",
+                          "Fields": {
+                            "Items": [
+                              {
+                                "Str": "n"
+                              }
+                            ]
+                          },
+                          "Location": 223
+                        },
+                        "Rexpr": {
+                          "Val": {
+                            "Ival": 1
+                          },
+                          "Location": 225
+                        },
+                        "Location": 224
+                      },
+                      "Location": 223
+                    }
+                  ]
+                },
+                "FromClause": {
+                  "Items": [
+                    {
+                      "Catalogname": null,
+                      "Schemaname": null,
+                      "Relname": "t",
+                      "Inh": true,
+                      "Relpersistence": 112,
+                      "Alias": null,
+                      "Location": 232
+                    }
+                  ]
+                },
+                "WhereClause": {
+                  "Kind": 1,
+                  "Name": {
+                    "Items": [
+                      {
+                        "Str": "\u003c"
+                      }
+                    ]
+                  },
+                  "Lexpr": {
+                    "Name": "",
+                    "Fields": {
+                      "Items": [
+                        {
+                          "Str": "n"
+                        }
+                      ]
+                    },
+                    "Location": 240
+                  },
+                  "Rexpr": {
+                    "Val": {
+                      "Ival": 3
+                    },
+                    "Location": 244
+                  },
+                  "Location": 242
+                },
+                "GroupClause": {
+                  "Items": null
+                },
+                "HavingClause": {},
+                "WindowClause": {
+                  "Items": null
+                },
+                "ValuesLists": {
+                  "Items": null
+                },
+                "SortClause": {
+                  "Items": null
+                },
+                "LimitOffset": {},
+                "LimitCount": {},
+                "LockingClause": {
+                  "Items": null
+                },
+                "WithClause": null,
+                "Op": 0,
+                "All": false,
+                "Larg": null,
+                "Rarg": null
+              }
+            },
+            "Location": 188,
+            "Cterecursive": false,
+            "Cterefcount": 0,
+            "Ctecolnames": {
+              "Items": null
+            },
+            "Ctecoltypes": {
+              "Items": null
+            },
+            "Ctecoltypmods": {
+              "Items": null
+            },
+            "Ctecolcollations": {
+              "Items": null
+            }
+          }
+        ]
+      },
+      "Recursive": true,
+      "Location": 173
+    },
+    "Op": 0,
+    "All": false,
+    "Larg": null,
+    "Rarg": null
+  },
+  "StmtLocation": 145,
+  "StmtLen": 117
+}
+{
+  "Stmt": {
+    "DistinctClause": {
+      "Items": null
+    },
+    "IntoClause": null,
+    "TargetList": {
+      "Items": [
+        {
+          "Name": null,
+          "Indirection": {
+            "Items": null
+          },
+          "Val": {
+            "Name": "",
+            "Fields": {
+              "Items": [
+                {
+                  "Str": "n"
+                },
+                {
+                  "Str": "id"
+                }
+              ]
+            },
+            "Location": 304
+          },
+          "Location": 304
+        }
+      ]
+    },
+    "FromClause": {
+      "Items": [
+        {
+          "Catalogname": null,
+          "Schemaname": null,
+          "Relname": "registry_item",
+          "Inh": true,
+          "Relpersistence": 112,
+          "Alias": {
+            "Aliasname": "n",
+            "Colnames": {
+              "Items": null
+            }
+          },
+          "Location": 314
+        }
+      ]
+    },
+    "WhereClause": {
+      "Xpr": {},
+      "SubLinkType": 2,
+      "SubLinkId": 0,
+      "Testexpr": {
+        "Name": "",
+        "Fields": {
+          "Items": [
+            {
+              "Str": "n"
+            },
+            {
+              "Str": "id"
+            }
+          ]
+        },
+        "Location": 336
+      },
+      "OperName": {
+        "Items": null
+      },
+      "Subselect": {
+        "DistinctClause": {
+          "Items": null
+        },
+        "IntoClause": null,
+        "TargetList": {
+          "Items": null
+        },
+        "FromClause": {
+          "Items": null
+        },
+        "WhereClause": {},
+        "GroupClause": {
+          "Items": null
+        },
+        "HavingClause": {},
+        "WindowClause": {
+          "Items": null
+        },
+        "ValuesLists": {
+          "Items": null
+        },
+        "SortClause": {
+          "Items": null
+        },
+        "LimitOffset": {},
+        "LimitCount": {},
+        "LockingClause": {
+          "Items": null
+        },
+        "WithClause": null,
+        "Op": 1,
+        "All": true,
+        "Larg": {
+          "DistinctClause": {
+            "Items": null
+          },
+          "IntoClause": null,
+          "TargetList": {
+            "Items": [
+              {
+                "Name": null,
+                "Indirection": {
+                  "Items": null
+                },
+                "Val": {
+                  "Name": "",
+                  "Fields": {
+                    "Items": [
+                      {
+                        "Str": "r"
+                      },
+                      {
+                        "Str": "id"
+                      }
+                    ]
+                  },
+                  "Location": 352
+                },
+                "Location": 352
+              }
+            ]
+          },
+          "FromClause": {
+            "Items": [
+              {
+                "Catalogname": null,
+                "Schemaname": null,
+                "Relname": "registry_item",
+                "Inh": true,
+                "Relpersistence": 112,
+                "Alias": {
+                  "Aliasname": "r",
+                  "Colnames": {
+                    "Items": null
+                  }
+                },
+                "Location": 362
+              }
+            ]
+          },
+          "WhereClause": {},
+          "GroupClause": {
+            "Items": null
+          },
+          "HavingClause": {},
+          "WindowClause": {
+            "Items": null
+          },
+          "ValuesLists": {
+            "Items": null
+          },
+          "SortClause": {
+            "Items": null
+          },
+          "LimitOffset": {},
+          "LimitCount": {},
+          "LockingClause": {
+            "Items": null
+          },
+          "WithClause": null,
+          "Op": 0,
+          "All": false,
+          "Larg": null,
+          "Rarg": null
+        },
+        "Rarg": {
+          "DistinctClause": {
+            "Items": null
+          },
+          "IntoClause": null,
+          "TargetList": {
+            "Items": [
+              {
+                "Name": null,
+                "Indirection": {
+                  "Items": null
+                },
+                "Val": {
+                  "Name": "",
+                  "Fields": {
+                    "Items": [
+                      {
+                        "Str": "r2"
+                      },
+                      {
+                        "Str": "id"
+                      }
+                    ]
+                  },
+                  "Location": 395
+                },
+                "Location": 395
+              }
+            ]
+          },
+          "FromClause": {
+            "Items": [
+              {
+                "Catalogname": null,
+                "Schemaname": null,
+                "Relname": "registry_item",
+                "Inh": true,
+                "Relpersistence": 112,
+                "Alias": {
+                  "Aliasname": "r2",
+                  "Colnames": {
+                    "Items": null
+                  }
+                },
+                "Location": 406
+              }
+            ]
+          },
+          "WhereClause": {
+            "Kind": 1,
+            "Name": {
+              "Items": [
+                {
+                  "Str": "="
+                }
+              ]
+            },
+            "Lexpr": {
+              "Name": "",
+              "Fields": {
+                "Items": [
+                  {
+                    "Str": "r2"
+                  },
+                  {
+                    "Str": "id"
+                  }
+                ]
+              },
+              "Location": 429
+            },
+            "Rexpr": {
+              "Name": "",
+              "Fields": {
+                "Items": [
+                  {
+                    "Str": "n"
+                  },
+                  {
+                    "Str": "id"
+                  }
+                ]
+              },
+              "Location": 437
+            },
+            "Location": 435
+          },
+          "GroupClause": {
+            "Items": null
+          },
+          "HavingClause": {},
+          "WindowClause": {
+            "Items": null
+          },
+          "ValuesLists": {
+            "Items": null
+          },
+          "SortClause": {
+            "Items": null
+          },
+          "LimitOffset": {},
+          "LimitCount": {},
+          "LockingClause": {
+            "Items": null
+          },
+          "WithClause": null,
+          "Op": 0,
+          "All": false,
+          "Larg": null,
+          "Rarg": null
+        }
+      },
+      "Location": 341
+    },
+    "GroupClause": {
+      "Items": null
+    },
+    "HavingClause": {},
+    "WindowClause": {
+      "Items": null
+    },
+    "ValuesLists": {
+      "Items": null
+    },
+    "SortClause": {
+      "Items": null
+    },
+    "LimitOffset": {},
+    "LimitCount": {},
+    "LockingClause": {
+      "Items": null
+    },
+    "WithClause": null,
+    "Op": 0,
+    "All": false,
+    "Larg": null,
+    "Rarg": null
+  },
+  "StmtLocation": 263,
+  "StmtLen": 179
+}

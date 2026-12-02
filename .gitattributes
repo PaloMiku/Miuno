@@ -1,0 +1,14 @@
+# Normalise line endings so that the working tree does not churn between
+# Windows and Unix checkouts.
+* text=auto eol=lf
+
+*.md text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.sql text eol=lf
+*.go text eol=lf
+*.mjs text eol=lf
+Makefile text eol=lf
+*.ps1 text eol=lf crlf
