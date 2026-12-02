@@ -101,11 +101,16 @@ type Service struct {
 	pool    *db.Pool
 	cfg     *config.Config
 	notes   note.Reader
+	storage *drive.StorageRegistry
 }
 
 // NewService returns a Service that works on the given pool and queries.
-func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, notes note.Reader) *Service {
-	return &Service{pool: pool, queries: queries, cfg: cfg, notes: notes}
+func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, notes note.Reader, registries ...*drive.StorageRegistry) *Service {
+	var registry *drive.StorageRegistry
+	if len(registries) != 0 {
+		registry = registries[0]
+	}
+	return &Service{pool: pool, queries: queries, cfg: cfg, notes: notes, storage: registry}
 }
 
 // CreateOptions describes a channel that is made.
@@ -498,7 +503,7 @@ func optional(value string) *string {
 // The rules are the ones of the upstream channels/create endpoint, which looks
 // the banner up in the drive.
 func (s *Service) Banner(ctx context.Context, id string) (*sqlc.DriveFile, error) {
-	return drive.NewService(s.pool, s.queries, s.cfg, nil).FindFile(ctx, id)
+	return drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, nil, s.storage).FindFile(ctx, id)
 }
 
 // Follow makes an account follow a channel.
@@ -714,7 +719,6 @@ func (s *Service) SetAcceptedAnswer(ctx context.Context, root, answer *sqlc.Note
 	return nil
 }
 
-
 // IsChannelModerator reports whether the account holds the moderator role of
 // the channel. The owner is not a member role, and is reported separately.
 func (s *Service) IsChannelModerator(ctx context.Context, channelID, userID string) (bool, error) {
@@ -891,7 +895,7 @@ func (s *Service) PackMany(ctx context.Context, channels []*sqlc.Channel, opts P
 		}
 	}
 	if len(bannerIDs) > 0 {
-		files, err := drive.NewService(s.pool, s.queries, s.cfg, nil).FindByIDs(ctx, bannerIDs)
+		files, err := drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, nil, s.storage).FindByIDs(ctx, bannerIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -993,7 +997,7 @@ func (s *Service) packWith(ctx context.Context, c *sqlc.Channel, opts PackOption
 				bannerURL = &url
 			}
 		} else {
-			file, err := drive.NewService(s.pool, s.queries, s.cfg, nil).FindFile(ctx, *c.BannerID)
+			file, err := drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, nil, s.storage).FindFile(ctx, *c.BannerID)
 			if err != nil {
 				return nil, err
 			}

@@ -167,6 +167,16 @@ func WithQueue(backend queue.Backend) ServiceOption {
 	}
 }
 
+// WithStorageRegistry makes drafts use the instance storage plugins.
+func WithStorageRegistry(registry *drive.StorageRegistry) ServiceOption {
+	return func(s *Service) {
+		if registry != nil {
+			s.drive = drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, s.users, registry)
+			s.channels = channel.NewService(s.pool, s.queries, s.cfg, s.notes, registry)
+		}
+	}
+}
+
 // NewService returns a Service that works on the given pool and queries.
 func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, notes *note.Service, opts ...ServiceOption) *Service {
 	users := user.NewService(pool, queries, cfg)

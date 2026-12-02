@@ -88,6 +88,7 @@ type Service struct {
 	queries *sqlc.Queries
 	pool    *db.Pool
 	cfg     *config.Config
+	storage *drive.StorageRegistry
 
 	// Resolver resolves the accounts of the other instances.
 	//
@@ -100,13 +101,17 @@ type Service struct {
 }
 
 // NewService returns a Service that works on the given pool and queries.
-func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config) *Service {
-	return &Service{pool: pool, queries: queries, cfg: cfg}
+func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, registries ...*drive.StorageRegistry) *Service {
+	var registry *drive.StorageRegistry
+	if len(registries) != 0 {
+		registry = registries[0]
+	}
+	return &Service{pool: pool, queries: queries, cfg: cfg, storage: registry}
 }
 
 // drive returns the drive of the instance.
 func (s *Service) drive() *drive.Service {
-	return drive.NewService(s.pool, s.queries, s.cfg, user.NewService(s.pool, s.queries, s.cfg))
+	return drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, user.NewService(s.pool, s.queries, s.cfg), s.storage)
 }
 
 // notifications returns the notifications of the instance.

@@ -79,6 +79,10 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 	if err != nil {
 		return DerivativeRepair{FileID: fileID, Status: storageStatus(err)}, nil
 	}
+	backend, ok := s.storage.ByKind(deref(location.BackendKind))
+	if !ok {
+		return DerivativeRepair{FileID: fileID, Status: storageStatus(ErrStorageLocationUnknown)}, nil
+	}
 
 	updated := *file
 	updated.ThumbnailAccessKey = nil
@@ -89,7 +93,7 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 
 	objects := make([]uploadObject, 0, 2)
 	if len(alts.thumbnail) > 0 {
-		thumbnail, err := newUploadObject(store, thumbnailPrefix, alts.thumbnailType,
+		thumbnail, err := newUploadObject(backend, store, thumbnailPrefix, alts.thumbnailType,
 			CorrectFilename(file.Name+".thumbnail", extensionOfKind(alts.thumbnailType)), bytes.NewReader(alts.thumbnail))
 		if err != nil {
 			return DerivativeRepair{FileID: fileID, Status: "key_failed"}, err
@@ -98,7 +102,7 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 		objects = append(objects, thumbnail)
 	}
 	if len(alts.webpublic) > 0 {
-		webpublic, err := newUploadObject(store, webpublicPrefix, alts.webpublicType,
+		webpublic, err := newUploadObject(backend, store, webpublicPrefix, alts.webpublicType,
 			CorrectFilename(file.Name, extensionOfKind(alts.webpublicType)), bytes.NewReader(alts.webpublic))
 		if err != nil {
 			return DerivativeRepair{FileID: fileID, Status: "key_failed"}, err

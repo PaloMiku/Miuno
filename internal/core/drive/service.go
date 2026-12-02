@@ -94,6 +94,7 @@ type Service struct {
 	queries  *sqlc.Queries
 	cfg      *config.Config
 	policies PoliciesProvider
+	storage  *StorageRegistry
 }
 
 // NewService returns a Service that works on the given pool and queries.
@@ -102,11 +103,22 @@ type Service struct {
 // instance and are resolved for each operation, so a change of them takes
 // effect without rebuilding the service.
 func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, policies PoliciesProvider) *Service {
+	return NewServiceWithStorageRegistry(pool, queries, cfg, policies, NewStorageRegistry(DefaultStorageBackends()...))
+}
+
+// NewServiceWithStorageRegistry returns a Service using the supplied
+// instance-owned backend registry. Register optional backend implementations
+// here at the composition root.
+func NewServiceWithStorageRegistry(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, policies PoliciesProvider, registry *StorageRegistry) *Service {
+	if registry == nil {
+		registry = NewStorageRegistry(DefaultStorageBackends()...)
+	}
 	service := &Service{
 		pool:     pool,
 		queries:  queries,
 		cfg:      cfg,
 		policies: policies,
+		storage:  registry,
 	}
 	return service
 }

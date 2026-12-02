@@ -32,11 +32,15 @@ func (s *Service) CheckStorage(ctx context.Context, kind string) StorageCheck {
 	if err != nil {
 		return StorageCheck{Kind: kind, Status: storageStatus(err)}
 	}
-	if kind == "local" {
-		store := localStoreOf(instance, s.instanceURL())
-		return StorageCheck{store.ID(), kind, storageStatus(store.Health(ctx))}
+	backend, ok := s.storage.ByKind(kind)
+	if !ok {
+		return StorageCheck{Kind: kind, Status: storageStatus(ErrStorageLocationUnknown)}
 	}
-	store, err := objectStoreOf(instance)
+	settings, err := storageConfig(instance)
+	if err != nil {
+		return StorageCheck{Kind: kind, Status: storageStatus(err)}
+	}
+	store, err := backend.Current(settings, s.instanceURL())
 	if err != nil {
 		return StorageCheck{Kind: kind, Status: storageStatus(err)}
 	}
@@ -130,48 +134,23 @@ func (s *Service) auditLegacyFile(ctx context.Context, file *sqlc.DriveFile) (st
 	if matched == nil {
 		return reason, nil
 	}
-	if file.StoredInternal {
+	if matched.Kind() == "local" {
 		return "local_verified", matched
 	}
-	return "s3_verified", matched
+	if matched.Kind() == "s3" {
+		return "s3_verified", matched
+	}
+	return matched.Kind() + "_verified", matched
 }
 
-// legacyStores returns the configured stores that may hold a historical file
-// of the given kind. The URL of the file is not consulted.
-func (s *Service) legacyStores(ctx context.Context, local bool) []storage.Store {
-	seen := map[string]bool{}
-	stores := make([]storage.Store, 0, 2)
-	add := func(store storage.Store) {
-		if store == nil || seen[store.ID()] {
-			return
-		}
-		seen[store.ID()] = true
-		stores = append(stores, store)
-	}
-
+// legacyStores returns the configured stores whose legacy marker matches the
+// file. The URL of the file is not consulted.
+func (s *Service) legacyStores(ctx context.Context, internal bool) []storage.Store {
 	instance, err := meta.Load(ctx, s.pool)
 	if err != nil {
-		return stores
+		return nil
 	}
-
-	if local {
-		add(localStoreOf(instance, s.instanceURL()))
-		for _, folder := range instance.DrivePreviousFolders {
-			add(storage.NewLocal(folder, s.instanceURL()))
-		}
-		return stores
-	}
-
-	if store, err := objectStoreOf(instance); err == nil {
-		add(store)
-	}
-	for _, previous := range instance.PreviousS3Locations() {
-		store, err := previousStoreOf(previous)
-		if err == nil {
-			add(store)
-		}
-	}
-	return stores
+	return s.storage.StoresForLegacy(instance, s.instanceURL(), internal)
 }
 
 // verifyStoredFile checks the original and the derivatives against the row.

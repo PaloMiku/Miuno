@@ -27,26 +27,9 @@ func (s *Service) storeAt(ctx context.Context, location sqlc.DriveStorage) (stor
 		return nil, err
 	}
 	backendID := deref(location.BackendID)
-	switch deref(location.BackendKind) {
-	case "local":
-		if store := localStoreOf(instance, s.instanceURL()); store.ID() == backendID {
+	for _, store := range s.storage.StoresOfKind(instance, s.instanceURL(), deref(location.BackendKind)) {
+		if store.ID() == backendID {
 			return store, nil
-		}
-		for _, folder := range instance.DrivePreviousFolders {
-			store := storage.NewLocal(folder, s.instanceURL())
-			if store.ID() == backendID {
-				return store, nil
-			}
-		}
-	case "s3":
-		if store, err := objectStoreOf(instance); err == nil && store.ID() == backendID {
-			return store, nil
-		}
-		for _, previous := range instance.PreviousS3Locations() {
-			store, err := previousStoreOf(previous)
-			if err == nil && store.ID() == backendID {
-				return store, nil
-			}
 		}
 	}
 	return nil, ErrStorageLocationUnknown

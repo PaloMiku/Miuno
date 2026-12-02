@@ -26,15 +26,8 @@ type uploadObject struct {
 	content              io.ReadSeeker
 }
 
-func newUploadObject(store storage.Store, prefix, mime, name string, content io.ReadSeeker) (uploadObject, error) {
-	var id string
-	var err error
-	if store.Kind() == "s3" {
-		id, err = newUUID()
-		id += keyExtension(mime, name)
-	} else {
-		id, err = NewKey()
-	}
+func newUploadObject(backend StorageBackend, store storage.Store, prefix, mime, name string, content io.ReadSeeker) (uploadObject, error) {
+	id, err := backend.ObjectID(mime, name)
 	if err != nil {
 		return uploadObject{}, err
 	}
@@ -43,7 +36,7 @@ func newUploadObject(store storage.Store, prefix, mime, name string, content io.
 }
 
 func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info *fileInfo, instance *meta.Meta, name string, folderID *string) (*sqlc.DriveFile, bool, error) {
-	store, err := s.defaultStore(instance)
+	backend, store, err := s.storage.Current(instance, s.instanceURL())
 	if err != nil {
 		return nil, false, err
 	}
@@ -53,7 +46,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 	}
 	defer content.Close()
 
-	original, err := newUploadObject(store, "", info.mime, name, content)
+	original, err := newUploadObject(backend, store, "", info.mime, name, content)
 	if err != nil {
 		return nil, false, err
 	}
@@ -61,7 +54,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 		ID: mid.AID(time.Now()), UserID: userIDOf(opts), FolderID: folderID,
 		MD5: info.md5, Name: name, Type: info.mime, Size: int32(info.size),
 		Comment: opts.Comment, Properties: info.properties, Blurhash: info.blurhash,
-		StoredInternal: store.Kind() == "local", URL: original.url, AccessKey: &original.key,
+		StoredInternal: backend.StoredInternal(), URL: original.url, AccessKey: &original.key,
 		IsSensitive: opts.Sensitive || info.forced, MaybeSensitive: info.sensitive, MaybePorn: info.porn,
 	}
 
@@ -71,7 +64,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 	}
 	objects := []uploadObject{original}
 	if alts != nil && len(alts.thumbnail) > 0 {
-		thumb, err := newUploadObject(store, thumbnailPrefix, alts.thumbnailType,
+		thumb, err := newUploadObject(backend, store, thumbnailPrefix, alts.thumbnailType,
 			CorrectFilename(name+".thumbnail", extensionOfKind(alts.thumbnailType)), bytes.NewReader(alts.thumbnail))
 		if err != nil {
 			return nil, false, err
@@ -80,7 +73,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 		objects = append(objects, thumb)
 	}
 	if alts != nil && len(alts.webpublic) > 0 {
-		web, err := newUploadObject(store, webpublicPrefix, alts.webpublicType,
+		web, err := newUploadObject(backend, store, webpublicPrefix, alts.webpublicType,
 			CorrectFilename(name, extensionOfKind(alts.webpublicType)), bytes.NewReader(alts.webpublic))
 		if err != nil {
 			return nil, false, err
@@ -170,8 +163,6 @@ func keysAndURLs(file *sqlc.DriveFile) ([]string, []string) {
 }
 
 func (s *Service) defaultStore(instance *meta.Meta) (storage.Store, error) {
-	if instance.UseObjectStorage {
-		return objectStoreOf(instance)
-	}
-	return localStoreOf(instance, s.instanceURL()), nil
+	_, store, err := s.storage.Current(instance, s.instanceURL())
+	return store, err
 }

@@ -14,6 +14,8 @@ import (
 	"io"
 	"strings"
 	"unicode"
+
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 var (
@@ -25,30 +27,9 @@ var (
 	ErrOperation  = errors.New("storage: operation failed")
 )
 
-type Info struct {
-	Size        int64
-	ContentType string
-}
-
-type Options struct {
-	ContentType        string
-	ContentDisposition string
-	CacheControl       string
-}
-
-// Store writes and reads immutable objects. ID identifies a physical namespace
-// independently of public addresses and credentials.
-type Store interface {
-	ID() string
-	Kind() string
-	Key(name string) string
-	URL(key string) string
-	Put(context.Context, string, io.ReadSeeker, Options) error
-	Open(context.Context, string) (io.ReadCloser, Info, error)
-	Head(context.Context, string) (Info, error)
-	Delete(context.Context, string) error
-	Health(context.Context) error
-}
+type Info = publicstorage.Info
+type Options = publicstorage.Options
+type Store = publicstorage.Store
 
 func backendID(kind, target string) string {
 	return fmt.Sprintf("%s:%x", kind, sha256.Sum256([]byte(target)))

@@ -122,6 +122,7 @@ type Service struct {
 	cfg           *config.Config
 	users         *user.Service
 	drive         *drive.Service
+	storage       *drive.StorageRegistry
 	hashtags      *hashtag.Service
 	roles         *role.Service
 	threadMutings *threadmuting.Service
@@ -153,6 +154,16 @@ type Reader interface {
 // Shared dependencies are supplied by the composition root so every service
 // writes to the timeline store of the instance.
 type ServiceOption func(*Service)
+
+// WithStorageRegistry makes the note service use the instance storage plugins.
+func WithStorageRegistry(registry *drive.StorageRegistry) ServiceOption {
+	return func(s *Service) {
+		if registry != nil {
+			s.storage = registry
+			s.drive = drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, s.users, registry)
+		}
+	}
+}
 
 // WithDeliverer makes the notes deliver their activities through the given
 // deliverer.
@@ -227,7 +238,9 @@ func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, opts .
 		hashtags:      hashtag.NewService(pool, queries, cfg),
 		roles:         role.NewService(pool, queries, cfg),
 		threadMutings: threadmuting.NewService(queries, cfg),
+		storage:       drive.NewStorageRegistry(drive.DefaultStorageBackends()...),
 	}
+	s.drive = drive.NewServiceWithStorageRegistry(pool, queries, cfg, s.users, s.storage)
 	for _, opt := range opts {
 		opt(s)
 	}

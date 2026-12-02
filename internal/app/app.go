@@ -135,6 +135,10 @@ type App struct {
 //
 // A nil store means the store of the process, which is the one of an instance
 // of one node.
+//
+// storagePlugins are additional compiled-in storage backends. Their selectors
+// should use a priority above the built-in adapters when they intentionally
+// overlap their settings.
 func Build(
 	cfg *config.Config,
 	pool *db.Pool,
@@ -142,6 +146,7 @@ func Build(
 	timelines fanout.TimelineStore,
 	federation *federation.Service,
 	queueBackend queue.Backend,
+	storagePlugins ...drive.StorageBackend,
 ) *App {
 	if logger == nil {
 		logger = slog.Default()
@@ -185,6 +190,8 @@ func Build(
 		userDeliverer = federation
 		pollDeliverer = federation
 	}
+	backends := append(drive.DefaultStorageBackends(), storagePlugins...)
+	driveRegistry := drive.NewStorageRegistry(backends...)
 
 	roles := role.NewService(pool, queries, cfg).WithTimelines(timelines)
 	featuredService := featured.NewService(pool, queries, cfg)
@@ -202,6 +209,7 @@ func Build(
 		}),
 	)
 	notes := note.NewService(pool, queries, cfg,
+		note.WithStorageRegistry(driveRegistry),
 		note.WithRoles(roles),
 		note.WithDeliverer(noteDeliverer),
 		note.WithQueue(queueBackend),
@@ -216,7 +224,7 @@ func Build(
 	)
 	emojis := emoji.NewService(pool, queries)
 	blockingService := blocking.NewService(pool, queries, cfg, blocking.WithDeliverer(blockingDeliverer), blocking.WithQueue(queueBackend))
-	driveService := drive.NewService(pool, queries, cfg, userService)
+	driveService := drive.NewServiceWithStorageRegistry(pool, queries, cfg, userService, driveRegistry)
 	swService := sw.NewService(pool, queries, cfg)
 	chatService = chat.NewService(queries, cfg, userService, followingService, blockingService, driveService, emojis, notificationService, swService)
 	notification.SetChatInvitationPacker(pool, chatService)
@@ -251,19 +259,19 @@ func Build(
 		Announcements:      announcement.NewService(pool, queries, cfg),
 		Antennas:           antenna.NewService(pool, queries, cfg),
 		Apps:               apps.NewService(pool, queries, cfg),
-		Backups:            backup.NewService(pool, queries, cfg),
+		Backups:            backup.NewService(pool, queries, cfg, driveRegistry),
 		Blockings:          blockingService,
 		BubbleGames:        bubblegame.NewService(queries),
 		Blog:               blog.NewService(pool, queries, queueBackend != nil && federation != nil).SharePublications(notes, cfg.URL),
-		Channels:           channel.NewService(pool, queries, cfg, notes),
+		Channels:           channel.NewService(pool, queries, cfg, notes, driveRegistry),
 		Chat:               chatService,
 		Clips:              clip.NewService(pool, queries, cfg),
-		DeleteAccounts:     deleteaccount.NewService(pool, queries, cfg),
+		DeleteAccounts:     deleteaccount.NewService(pool, queries, cfg, driveRegistry),
 		Discovery:          discovery.NewService(pool, queries, cfg, discovery.WithFeatured(featuredService)),
-		Drafts:             draft.NewService(pool, queries, cfg, notes, draft.WithQueue(queueBackend)),
+		Drafts:             draft.NewService(pool, queries, cfg, notes, draft.WithQueue(queueBackend), draft.WithStorageRegistry(driveRegistry)),
 		Drives:             driveService,
 		Emojis:             emojis,
-		Exports:            export.NewService(pool, queries, cfg),
+		Exports:            export.NewService(pool, queries, cfg, driveRegistry),
 		Favorites:          favorite.NewService(pool, queries, cfg),
 		Flashes:            flash.NewService(queries),
 		Featured:           featuredService,

@@ -58,12 +58,16 @@ type Service struct {
 }
 
 // NewService returns a Service that writes the archives of the instance.
-func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config) *Service {
+func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, registries ...*drive.StorageRegistry) *Service {
+	var registry *drive.StorageRegistry
+	if len(registries) != 0 {
+		registry = registries[0]
+	}
 	return &Service{
 		pool:          pool,
 		cfg:           cfg,
 		emojis:        emoji.NewService(pool, queries),
-		files:         drive.NewService(pool, queries, cfg, nil),
+		files:         drive.NewServiceWithStorageRegistry(pool, queries, cfg, nil, registry),
 		notifications: notification.NewService(pool, queries, cfg),
 	}
 }

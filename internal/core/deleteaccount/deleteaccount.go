@@ -43,11 +43,16 @@ type Service struct {
 	queries *sqlc.Queries
 	pool    *db.Pool
 	cfg     *config.Config
+	storage *drive.StorageRegistry
 }
 
 // NewService returns a service that deletes the accounts of the instance.
-func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config) *Service {
-	return &Service{pool: pool, queries: queries, cfg: cfg}
+func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, registries ...*drive.StorageRegistry) *Service {
+	var registry *drive.StorageRegistry
+	if len(registries) != 0 {
+		registry = registries[0]
+	}
+	return &Service{pool: pool, queries: queries, cfg: cfg, storage: registry}
 }
 
 // Delete marks an account as deleted and puts the work of taking it away
@@ -139,7 +144,7 @@ func (s *Service) deleteNotes(ctx context.Context, target *sqlc.User) error {
 		notes = append(notes, &found[i])
 	}
 
-	service := note.NewService(s.pool, s.queries, s.cfg)
+	service := note.NewService(s.pool, s.queries, s.cfg, note.WithStorageRegistry(s.storage))
 	for _, n := range notes {
 		if err := service.Delete(ctx, n, true); err != nil {
 			return err
@@ -156,7 +161,7 @@ func (s *Service) deleteNotes(ctx context.Context, target *sqlc.User) error {
 // storage as well.
 func (s *Service) deleteFiles(ctx context.Context, target *sqlc.User) error {
 	accounts := user.NewService(s.pool, s.queries, s.cfg)
-	service := drive.NewService(s.pool, s.queries, s.cfg, accounts)
+	service := drive.NewServiceWithStorageRegistry(s.pool, s.queries, s.cfg, accounts, s.storage)
 
 	// The files are deleted one page at a time: an account of a large drive
 	// held every file of it in memory before they were deleted.
