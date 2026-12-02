@@ -262,6 +262,13 @@ type Meta struct {
 	// DrivePreviousS3 holds the object storage locations that still hold
 	// files of the drive after the object storage changed.
 	DrivePreviousS3 json.RawMessage `db:"drivePreviousS3"`
+	// DriveStorageBackend selects a built-in or compiled storage backend. Empty
+	// keeps the historical Local/S3 selector authoritative.
+	DriveStorageBackend string `db:"driveStorageBackend"`
+	// DriveStorageConfig holds the selected backend's private configuration.
+	DriveStorageConfig json.RawMessage `db:"driveStorageConfig"`
+	// DrivePreviousStorage holds prior backend configurations for old file reads.
+	DrivePreviousStorage json.RawMessage `db:"drivePreviousStorage"`
 	// UseObjectStorage stores the files outside of the instance.
 	UseObjectStorage bool `db:"useObjectStorage"`
 	// ObjectStorageBucket is the name of the bucket the files of the drive
@@ -661,6 +668,9 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		DriveAllowNonDurableWrites:             row.DriveAllowNonDurableWrites,
 		DrivePreviousFolders:                   row.DrivePreviousFolders,
 		DrivePreviousS3:                        row.DrivePreviousS3,
+		DriveStorageBackend:                    row.DriveStorageBackend,
+		DriveStorageConfig:                     row.DriveStorageConfig,
+		DrivePreviousStorage:                   row.DrivePreviousStorage,
 		UseObjectStorage:                       row.UseObjectStorage,
 		ObjectStorageBucket:                    row.ObjectStorageBucket,
 		ObjectStoragePrefix:                    row.ObjectStoragePrefix,

@@ -2297,6 +2297,9 @@ type Meta struct {
 	DriveAllowNonDurableWrites                        bool
 	DrivePreviousFolders                              []string
 	DrivePreviousS3                                   []byte
+	DriveStorageBackend                               string
+	DriveStorageConfig                                []byte
+	DrivePreviousStorage                              []byte
 }
 
 type MisskeyGoMigrations struct {

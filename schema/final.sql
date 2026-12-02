@@ -3400,7 +3400,10 @@ CREATE TABLE public.meta (
     "driveBaseUrl" character varying(2048),
     "driveAllowNonDurableWrites" boolean DEFAULT false NOT NULL,
     "drivePreviousFolders" character varying(2048)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "drivePreviousS3" jsonb DEFAULT '[]'::jsonb NOT NULL
+    "drivePreviousS3" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "driveStorageBackend" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "driveStorageConfig" jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "drivePreviousStorage" jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 

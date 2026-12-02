@@ -137,6 +137,8 @@ var adminMetaFields = []adminMetaField{
 	{name: "driveAllowNonDurableWrites", column: "driveAllowNonDurableWrites"},
 	{name: "drivePreviousFolders", column: "drivePreviousFolders"},
 	{name: "drivePreviousS3", column: "drivePreviousS3"},
+	{name: "driveStorageBackend", column: "driveStorageBackend"},
+	{name: "driveStorageConfig", column: "driveStorageConfig"},
 	{name: "useObjectStorage", column: "useObjectStorage"},
 	{name: "objectStorageBaseUrl", column: "objectStorageBaseUrl"},
 	{name: "objectStorageBucket", column: "objectStorageBucket"},

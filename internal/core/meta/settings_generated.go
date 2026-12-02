@@ -229,6 +229,33 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Drivepreviouss3 = bytes
 		}
 	},
+	"drivePreviousStorage": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivepreviousstorage = true
+		if bytes, err := json.Marshal(v); err == nil {
+			p.Drivepreviousstorage = bytes
+		}
+	},
+	"driveStorageBackend": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivestoragebackend = true
+		if value, ok := v.(string); ok {
+			p.Drivestoragebackend = &value
+		}
+	},
+	"driveStorageConfig": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivestorageconfig = true
+		if bytes, err := json.Marshal(v); err == nil {
+			p.Drivestorageconfig = bytes
+		}
+	},
 	"email": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenEmail = true
 		if value, ok := v.(string); ok {
