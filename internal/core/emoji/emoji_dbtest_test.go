@@ -28,6 +28,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 )
 
 func TestMain(m *testing.M) {
@@ -36,9 +37,10 @@ func TestMain(m *testing.M) {
 
 // emojiTestConfig describes the instance of a test: a drive of its own and an
 // address, so that the files of the drive have an address.
-func emojiTestConfig(t *testing.T) *config.Config {
+func emojiTestConfig(t *testing.T, ctx context.Context, pool *db.Pool) *config.Config {
 	t.Helper()
-	return &config.Config{URL: "http://miuno.test", Drive: config.DriveConfig{Folder: t.TempDir()}}
+	dbsettings.DriveStorage(t, ctx, pool, t.TempDir())
+	return &config.Config{URL: "http://miuno.test"}
 }
 
 // newEmojiService returns the services of the test.
@@ -48,7 +50,7 @@ func newEmojiService(t *testing.T) (context.Context, *db.Pool, *sqlc.Queries, *e
 	ctx := context.Background()
 	pool := dbtest.Pool(t)
 	queries := sqlc.New(pool)
-	cfg := emojiTestConfig(t)
+	cfg := emojiTestConfig(t, ctx, pool)
 
 	return ctx, pool, queries, emoji.NewService(pool, queries), drive.NewService(pool, queries, cfg, nil)
 }

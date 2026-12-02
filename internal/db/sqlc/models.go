@@ -2292,6 +2292,11 @@ type Meta struct {
 	CapSecretKey                                      *string
 	CapInstanceURL                                    *string
 	DefaultFollowApprovalLocalSeconds                 int32
+	DriveFolder                                       string
+	DriveBaseURL                                      *string
+	DriveAllowNonDurableWrites                        bool
+	DrivePreviousFolders                              []string
+	DrivePreviousS3                                   []byte
 }
 
 type MisskeyGoMigrations struct {

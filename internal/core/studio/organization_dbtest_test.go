@@ -18,6 +18,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -136,8 +137,8 @@ func TestStudioOrganizationDeleteLifecycle(t *testing.T) {
 		t.Fatalf("after deleting a chapter: content=%d, volume entries=%d, want 0, 1", contents, entries)
 	}
 
+	dbsettings.DriveStorage(t, ctx, pool, t.TempDir())
 	cfg := &config.Config{}
-	cfg.Drive.Folder = t.TempDir()
 	accounts := deleteaccount.NewService(pool, sqlc.New(pool), cfg)
 	target := &sqlc.User{ID: "author", Username: "author"}
 	requireStudioError(t, accounts.Delete(ctx, target, nil), nil)

@@ -27,6 +27,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/PaloMiku/miuno/internal/objectstorage"
 	"github.com/PaloMiku/miuno/internal/storage"
 	"github.com/jackc/pgx/v5"
@@ -272,10 +273,10 @@ func TestLegacyLocalFolderChangeKeepsTheOldLocation(t *testing.T) {
 	sum := md5.Sum([]byte(content))
 	insertLegacyFile(t, ctx, q, "legacy-local", sum, content, true, "https://untrusted.example/files/old-object", &key)
 
-	cfg := &config.Config{URL: "https://files.example", Drive: config.DriveConfig{
-		Folder: folder, PreviousFolders: []string{oldFolder},
-	}}
-	files := drive.NewService(pool, q, cfg, nil)
+	dbsettings.DriveSettings(t, ctx, pool, map[string]any{
+		"driveFolder": folder, "drivePreviousFolders": []string{oldFolder},
+	})
+	files := drive.NewService(pool, q, &config.Config{URL: "https://files.example"}, nil)
 	review, err := files.ReviewStorage(ctx, "", 10, false)
 	if err != nil {
 		t.Fatalf("review: %v", err)
@@ -336,12 +337,14 @@ func TestLegacyS3IsVerifiedFromTheConfiguredBucket(t *testing.T) {
 	insertLegacyFile(t, ctx, q, "legacy-s3", sum, content, false,
 		"http://"+endpoint+"/"+currentBucket+"/not-the-key", &key)
 
-	current := &config.Config{URL: "https://files.example", Drive: config.DriveConfig{Folder: folder,
-		PreviousS3: []config.DriveS3LocationConfig{{
-			Endpoint: endpoint, Region: "us-east-1", Bucket: previousBucket,
-			AccessKey: "test", SecretKey: "test", ForcePathStyle: true,
-		}}}}
-	files := drive.NewService(pool, q, current, nil)
+	dbsettings.DriveSettings(t, ctx, pool, map[string]any{
+		"driveFolder": folder,
+		"drivePreviousS3": []any{map[string]any{
+			"endpoint": endpoint, "region": "us-east-1", "bucket": previousBucket,
+			"accessKey": "test", "secretKey": "test", "forcePathStyle": true,
+		}},
+	})
+	files := drive.NewService(pool, q, &config.Config{URL: "https://files.example"}, nil)
 	review, err := files.ReviewStorage(ctx, "", 10, false)
 	if err != nil {
 		t.Fatalf("review: %v", err)
@@ -384,7 +387,9 @@ func aBareStorage(t *testing.T) (*db.Pool, *sqlc.Queries, string) {
 	pool := dbtest.Pool(t)
 	meta.Forget()
 	t.Cleanup(meta.Forget)
-	return pool, sqlc.New(pool), t.TempDir()
+	folder := t.TempDir()
+	dbsettings.DriveStorage(t, context.Background(), pool, folder)
+	return pool, sqlc.New(pool), folder
 }
 
 func insertLegacyFile(t *testing.T, ctx context.Context, q *sqlc.Queries, id string, sum [16]byte, content string, internal bool, url string, key *string) {

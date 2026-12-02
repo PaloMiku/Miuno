@@ -30,6 +30,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/PaloMiku/miuno/internal/mid"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
@@ -55,9 +56,9 @@ func newEmojiEndpointHarness(t *testing.T) *emojiEndpointHarness {
 	ctx := context.Background()
 	pool := dbtest.Pool(t)
 	queries := sqlc.New(pool)
+	dbsettings.DriveStorage(t, ctx, pool, t.TempDir())
 	cfg := &config.Config{
 		URL:                    "http://miuno.test",
-		Drive:                  config.DriveConfig{Folder: t.TempDir()},
 		AllowedPrivateNetworks: []string{"127.0.0.1/32"},
 	}
 

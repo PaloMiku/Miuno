@@ -9,6 +9,41 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<SearchMarker path="/admin/object-storage" :label="i18n.ts.objectStorage" :keywords="['objectStorage']" icon="ti ti-cloud">
 			<div class="_gaps_m">
 				<SearchMarker>
+					<MkInput v-model="driveFolder" placeholder="./files/">
+						<template #label><SearchLabel>Local storage folder</SearchLabel></template>
+						<template #caption><SearchText>The directory that holds the files of the drive.</SearchText></template>
+					</MkInput>
+				</SearchMarker>
+
+				<SearchMarker>
+					<MkInput v-model="driveBaseUrl" placeholder="https://files.example.com" type="url">
+						<template #label><SearchLabel>Local storage base URL</SearchLabel></template>
+						<template #caption><SearchText>Overrides the address of the instance for the URLs of local files.</SearchText></template>
+					</MkInput>
+				</SearchMarker>
+
+				<SearchMarker>
+					<MkSwitch v-model="driveAllowNonDurableWrites">
+						<SearchLabel>Allow non-durable writes</SearchLabel>
+						<template #caption><SearchText>Answers uploads before their bytes are synced to the disk.</SearchText></template>
+					</MkSwitch>
+				</SearchMarker>
+
+				<SearchMarker>
+					<MkTextarea v-model="drivePreviousFolders" placeholder="./old-files/">
+						<template #label><SearchLabel>Previous local folders</SearchLabel></template>
+						<template #caption><SearchText>One folder per line. Files already stored there stay readable.</SearchText></template>
+					</MkTextarea>
+				</SearchMarker>
+
+				<SearchMarker>
+					<MkTextarea v-model="drivePreviousS3" :code="true">
+						<template #label><SearchLabel>Previous object storage locations</SearchLabel></template>
+						<template #caption><SearchText>A JSON array of the buckets that still hold files of the drive.</SearchText></template>
+					</MkTextarea>
+				</SearchMarker>
+
+				<SearchMarker>
 					<MkSwitch v-model="useObjectStorage"><SearchLabel>{{ i18n.ts.useObjectStorage }}</SearchLabel></MkSwitch>
 				</SearchMarker>
 
@@ -109,6 +144,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref, computed } from 'vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';
+import MkTextarea from '@/components/MkTextarea.vue';
 import FormSplit from '@/components/form/split.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -118,6 +154,12 @@ import { definePage } from '@/page.js';
 import MkButton from '@/components/MkButton.vue';
 
 const meta = await misskeyApi('admin/meta');
+
+const driveFolder = ref(meta.driveFolder);
+const driveBaseUrl = ref(meta.driveBaseUrl ?? '');
+const driveAllowNonDurableWrites = ref(meta.driveAllowNonDurableWrites);
+const drivePreviousFolders = ref((meta.drivePreviousFolders ?? []).join('\n'));
+const drivePreviousS3 = ref(JSON.stringify(meta.drivePreviousS3 ?? [], null, 2));
 
 const useObjectStorage = ref(meta.useObjectStorage);
 const objectStorageBaseUrl = ref(meta.objectStorageBaseUrl);
@@ -134,7 +176,24 @@ const objectStorageSetPublicRead = ref(meta.objectStorageSetPublicRead);
 const objectStorageS3ForcePathStyle = ref(meta.objectStorageS3ForcePathStyle);
 
 function save() {
+	let previousS3: unknown;
+	try {
+		previousS3 = JSON.parse(drivePreviousS3.value);
+	} catch {
+		os.alert({ type: 'error', text: 'Previous object storage locations must be valid JSON.' });
+		return;
+	}
+	if (!Array.isArray(previousS3)) {
+		os.alert({ type: 'error', text: 'Previous object storage locations must be a JSON array.' });
+		return;
+	}
+
 	os.apiWithDialog('admin/update-meta', {
+		driveFolder: driveFolder.value,
+		driveBaseUrl: driveBaseUrl.value,
+		driveAllowNonDurableWrites: driveAllowNonDurableWrites.value,
+		drivePreviousFolders: drivePreviousFolders.value.split('\n').map(x => x.trim()).filter(Boolean),
+		drivePreviousS3: previousS3,
 		useObjectStorage: useObjectStorage.value,
 		objectStorageBaseUrl: objectStorageBaseUrl.value,
 		objectStorageBucket: objectStorageBucket.value,

@@ -248,6 +248,20 @@ type Meta struct {
 	// URLPreviewSensitiveList lists the words that mark a page of the web as
 	// sensitive.
 	URLPreviewSensitiveList []string `db:"urlPreviewSensitiveList"`
+	// DriveFolder is the local directory the files of the drive live in.
+	DriveFolder string `db:"driveFolder"`
+	// DriveBaseURL is the address local Drive files are served at. An empty
+	// text leaves the address of the instance as the base.
+	DriveBaseURL *string `db:"driveBaseUrl"`
+	// DriveAllowNonDurableWrites publishes a file before the contents and its
+	// name are committed to the disk device.
+	DriveAllowNonDurableWrites bool `db:"driveAllowNonDurableWrites"`
+	// DrivePreviousFolders are the local directories that still hold files
+	// of the drive after the directory changed.
+	DrivePreviousFolders []string `db:"drivePreviousFolders"`
+	// DrivePreviousS3 holds the object storage locations that still hold
+	// files of the drive after the object storage changed.
+	DrivePreviousS3 json.RawMessage `db:"drivePreviousS3"`
 	// UseObjectStorage stores the files outside of the instance.
 	UseObjectStorage bool `db:"useObjectStorage"`
 	// ObjectStorageBucket is the name of the bucket the files of the drive
@@ -413,6 +427,33 @@ type Meta struct {
 	// that an instance that wants its new accounts guarded sets it once
 	// instead of asking every account to set it.
 	DefaultFollowApprovalLocalSeconds int `db:"defaultFollowApprovalLocalSeconds"`
+}
+
+// DriveS3Location is an object storage location that still holds files of the
+// drive. The settings of the instance keep these locations so an operator can
+// change the storage without making the files of the old one unreadable.
+type DriveS3Location struct {
+	Endpoint       string `json:"endpoint"`
+	Region         string `json:"region"`
+	Bucket         string `json:"bucket"`
+	AccessKey      string `json:"accessKey"`
+	SecretKey      string `json:"secretKey"`
+	UseSSL         bool   `json:"useSSL"`
+	ForcePathStyle bool   `json:"forcePathStyle"`
+}
+
+// PreviousS3Locations answers the retained object storage locations. A row
+// written before the setting existed holds nothing, which is the same as an
+// empty list.
+func (m *Meta) PreviousS3Locations() []DriveS3Location {
+	var locations []DriveS3Location
+	if len(m.DrivePreviousS3) == 0 {
+		return locations
+	}
+	if err := json.Unmarshal(m.DrivePreviousS3, &locations); err != nil {
+		return nil
+	}
+	return locations
 }
 
 // Load reads the settings of the instance.
@@ -615,6 +656,11 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		URLPreviewUserAgent:                    row.URLPreviewUserAgent,
 		URLPreviewSummaryProxyURL:              row.URLPreviewSummaryProxyURL,
 		URLPreviewSensitiveList:                row.URLPreviewSensitiveList,
+		DriveFolder:                            row.DriveFolder,
+		DriveBaseURL:                           row.DriveBaseURL,
+		DriveAllowNonDurableWrites:             row.DriveAllowNonDurableWrites,
+		DrivePreviousFolders:                   row.DrivePreviousFolders,
+		DrivePreviousS3:                        row.DrivePreviousS3,
 		UseObjectStorage:                       row.UseObjectStorage,
 		ObjectStorageBucket:                    row.ObjectStorageBucket,
 		ObjectStoragePrefix:                    row.ObjectStoragePrefix,

@@ -58,6 +58,7 @@ sql:
           "createdById": CreatedByID
           "css": CSS
           "cw": CW
+          "driveBaseUrl": DriveBaseURL
           "enableIpLogging": EnableIPLogging
           "enableTruemailApi": EnableTruemailAPI
           "enableVerifymailApi": EnableVerifymailAPI

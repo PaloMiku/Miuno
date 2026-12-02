@@ -10,21 +10,27 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/PaloMiku/miuno/internal/config"
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/storage"
 )
 
-func NewStorage(cfg *config.Config) *storage.Local {
-	folder, baseURL := "./files/", ""
-	durable := true
-	if cfg != nil {
-		if cfg.Drive.Folder != "" {
-			folder = cfg.Drive.Folder
-		}
-		baseURL = cfg.URL
-		durable = !cfg.Drive.AllowNonDurableWrites
+const defaultDriveFolder = "./files/"
+
+// localStoreOf resolves the local store out of one snapshot of the settings.
+//
+// Every storage setting comes from the settings of the instance, so a change
+// made through the administration reaches the next operation without a
+// restart. The address of the instance is the base of the file URLs unless
+// the settings name another one.
+func localStoreOf(instance *meta.Meta, baseURL string) *storage.Local {
+	folder := instance.DriveFolder
+	if folder == "" {
+		folder = defaultDriveFolder
 	}
-	return storage.NewLocalWithPolicy(folder, baseURL, durable)
+	if instance.DriveBaseURL != nil && *instance.DriveBaseURL != "" {
+		baseURL = *instance.DriveBaseURL
+	}
+	return storage.NewLocalWithPolicy(folder, baseURL, !instance.DriveAllowNonDurableWrites)
 }
 
 // NewKey returns a key of a new file.

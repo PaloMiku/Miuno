@@ -93,17 +93,19 @@ type Service struct {
 	pool     *db.Pool
 	queries  *sqlc.Queries
 	cfg      *config.Config
-	storage  *storage.Local
 	policies PoliciesProvider
 }
 
 // NewService returns a Service that works on the given pool and queries.
+//
+// The storage settings are not read here: they live in the settings of the
+// instance and are resolved for each operation, so a change of them takes
+// effect without rebuilding the service.
 func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, policies PoliciesProvider) *Service {
 	service := &Service{
 		pool:     pool,
 		queries:  queries,
 		cfg:      cfg,
-		storage:  NewStorage(cfg),
 		policies: policies,
 	}
 	return service
@@ -119,8 +121,40 @@ func isMissing(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows)
 }
 
-// Storage returns the storage of the files of the drive.
-func (s *Service) Storage() *storage.Local { return s.storage }
+// instanceURL is the base of the URLs of the local files when the settings
+// name none of their own. It is the address of the instance, which is not a
+// storage setting and stays in the local configuration.
+func (s *Service) instanceURL() string {
+	if s == nil || s.cfg == nil {
+		return ""
+	}
+	return s.cfg.URL
+}
+
+// localStore returns the local store named by the current settings.
+func (s *Service) localStore(ctx context.Context) (*storage.Local, error) {
+	if s.pool == nil {
+		return localStoreOf(&meta.Meta{DriveFolder: defaultDriveFolder}, s.instanceURL()), nil
+	}
+	instance, err := meta.Load(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	return localStoreOf(instance, s.instanceURL()), nil
+}
+
+// Storage returns the local store of the files of the drive. Callers that
+// have a context should use localStore so a failure to read the settings is
+// reported to the operation rather than hidden behind a fallback.
+func (s *Service) Storage() *storage.Local {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	store, err := s.localStore(ctx)
+	if err != nil {
+		return localStoreOf(&meta.Meta{DriveFolder: defaultDriveFolder}, s.instanceURL())
+	}
+	return store
+}
 
 // ListOptions describes a request for a list of the drive.
 type ListOptions struct {

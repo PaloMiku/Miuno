@@ -16,7 +16,6 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
-	"github.com/PaloMiku/miuno/internal/objectstorage"
 	"github.com/PaloMiku/miuno/internal/storage"
 )
 
@@ -29,12 +28,13 @@ type StorageCheck struct {
 func (s *Service) CheckStorage(ctx context.Context, kind string) StorageCheck {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if kind == "local" {
-		return StorageCheck{s.storage.ID(), kind, storageStatus(s.storage.Health(ctx))}
-	}
 	instance, err := meta.Load(ctx, s.pool)
 	if err != nil {
 		return StorageCheck{Kind: kind, Status: storageStatus(err)}
+	}
+	if kind == "local" {
+		store := localStoreOf(instance, s.instanceURL())
+		return StorageCheck{store.ID(), kind, storageStatus(store.Health(ctx))}
 	}
 	store, err := objectStoreOf(instance)
 	if err != nil {
@@ -149,32 +149,26 @@ func (s *Service) legacyStores(ctx context.Context, local bool) []storage.Store 
 		stores = append(stores, store)
 	}
 
+	instance, err := meta.Load(ctx, s.pool)
+	if err != nil {
+		return stores
+	}
+
 	if local {
-		add(s.storage)
-		if s.cfg != nil {
-			for _, folder := range s.cfg.Drive.PreviousFolders {
-				add(storage.NewLocal(folder, s.cfg.URL))
-			}
+		add(localStoreOf(instance, s.instanceURL()))
+		for _, folder := range instance.DrivePreviousFolders {
+			add(storage.NewLocal(folder, s.instanceURL()))
 		}
 		return stores
 	}
 
-	instance, err := meta.Load(ctx, s.pool)
-	if err == nil {
-		if store, err := objectStoreOf(instance); err == nil {
-			add(store)
-		}
+	if store, err := objectStoreOf(instance); err == nil {
+		add(store)
 	}
-	if s.cfg != nil {
-		for _, previous := range s.cfg.Drive.PreviousS3 {
-			store, err := storage.NewS3(objectstorage.Config{
-				Endpoint: previous.Endpoint, Region: previous.Region, Bucket: previous.Bucket,
-				AccessKey: previous.AccessKey, SecretKey: previous.SecretKey, UseSSL: previous.UseSSL,
-				ForcePathStyle: previous.ForcePathStyle,
-			})
-			if err == nil {
-				add(store)
-			}
+	for _, previous := range instance.PreviousS3Locations() {
+		store, err := previousStoreOf(previous)
+		if err == nil {
+			add(store)
 		}
 	}
 	return stores

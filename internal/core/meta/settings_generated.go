@@ -187,6 +187,48 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Disableregistration = &value
 		}
 	},
+	"driveAllowNonDurableWrites": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDriveallownondurablewrites = true
+		if value, ok := v.(bool); ok {
+			p.Driveallownondurablewrites = &value
+		}
+	},
+	"driveBaseUrl": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenDrivebaseurl = true
+		if value, ok := v.(string); ok {
+			p.Drivebaseurl = &value
+		}
+	},
+	"driveFolder": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivefolder = true
+		if value, ok := v.(string); ok {
+			p.Drivefolder = &value
+		}
+	},
+	"drivePreviousFolders": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivepreviousfolders = true
+		if value, ok := v.([]string); ok {
+			p.Drivepreviousfolders = value
+		}
+	},
+	"drivePreviousS3": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenDrivepreviouss3 = true
+		if bytes, err := json.Marshal(v); err == nil {
+			p.Drivepreviouss3 = bytes
+		}
+	},
 	"email": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenEmail = true
 		if value, ok := v.(string); ok {

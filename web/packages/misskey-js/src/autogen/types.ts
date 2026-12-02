@@ -9507,6 +9507,19 @@ export interface operations {
                         objectStorageUseSSL: boolean;
                         objectStorageUseProxy: boolean;
                         objectStorageSetPublicRead: boolean;
+                        driveFolder: string;
+                        driveBaseUrl: string | null;
+                        driveAllowNonDurableWrites: boolean;
+                        drivePreviousFolders: string[];
+                        drivePreviousS3: {
+                            endpoint: string;
+                            region: string;
+                            bucket: string;
+                            accessKey: string;
+                            secretKey: string;
+                            useSSL: boolean;
+                            forcePathStyle: boolean;
+                        }[];
                         enableIpLogging: boolean;
                         enableActiveEmailValidation: boolean;
                         enableVerifymailApi: boolean;
@@ -13048,6 +13061,19 @@ export interface operations {
                     objectStorageUseProxy?: boolean;
                     objectStorageSetPublicRead?: boolean;
                     objectStorageS3ForcePathStyle?: boolean;
+                    driveFolder?: string;
+                    driveBaseUrl?: string | null;
+                    driveAllowNonDurableWrites?: boolean;
+                    drivePreviousFolders?: string[];
+                    drivePreviousS3?: {
+                        endpoint: string;
+                        region: string;
+                        bucket: string;
+                        accessKey: string;
+                        secretKey: string;
+                        useSSL: boolean;
+                        forcePathStyle: boolean;
+                    }[];
                     enableIpLogging?: boolean;
                     enableActiveEmailValidation?: boolean;
                     enableVerifymailApi?: boolean;

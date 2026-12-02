@@ -173,5 +173,5 @@ func (s *Service) defaultStore(instance *meta.Meta) (storage.Store, error) {
 	if instance.UseObjectStorage {
 		return objectStoreOf(instance)
 	}
-	return s.storage, nil
+	return localStoreOf(instance, s.instanceURL()), nil
 }
