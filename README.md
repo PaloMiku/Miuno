@@ -4,6 +4,10 @@ Miuno is a self-hosted federated social server based on [Misskey](https://github
 
 **Release 0.1.0 supports fresh installations.** Use an empty PostgreSQL database. Upgrades from earlier Miuno builds are outside this release's scope.
 
+## Install a release binary
+
+Download the Linux amd64 archive and `SHA256SUMS` from [GitHub Releases](https://github.com/PaloMiku/Miuno/releases). Verify the archive with `sha256sum -c SHA256SUMS`, then extract it with `tar -xzf miuno-v0.1.0-linux-amd64.tar.gz` (use the filename for your version). Use the extracted `miuno` in the setup steps below, starting with `./miuno config`. Build and stage the web client from a checkout of the same release tag.
+
 ## Install from source
 
 These steps use Linux and start a local instance. Start with a clone of this repository and run the commands from its root.
@@ -14,8 +18,7 @@ These steps use Linux and start a local instance. Start with a clone of this rep
 1. Build the server and generate its configuration.
 
    ```sh
-   version=$(bash scripts/version.sh)
-   go build -ldflags "-X github.com/PaloMiku/miuno/internal/appinfo.Version=$version" -o ./miuno ./cmd/miuno
+   OUT=./miuno bash scripts/build.sh
    ./miuno config
    ```
 
@@ -24,6 +27,7 @@ These steps use Linux and start a local instance. Start with a clone of this rep
 2. Build and stage the web client. The staging script writes the frontend and emoji paths into `.config.yaml`.
 
    ```sh
+   version=$(bash scripts/version.sh)
    (cd web && pnpm install --frozen-lockfile && export MIUNO_VERSION="$version" && pnpm build-pre && pnpm -r build)
    bash scripts/frontend-assets.sh
    ```

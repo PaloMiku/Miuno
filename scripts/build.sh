@@ -23,7 +23,7 @@ set -eu
 RepoRoot=$MIUNO_BACKEND_DIR
 cd "$RepoRoot" || exit 1
 
-Version=$("$MIUNO_SCRIPTS_DIR/version.sh")
+Version=$(bash "$MIUNO_SCRIPTS_DIR/version.sh")
 Out=${OUT:-"$RepoRoot/bin/miuno"}
 
 mkdir -p "$(dirname -- "$Out")"
