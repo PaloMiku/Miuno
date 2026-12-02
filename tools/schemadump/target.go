@@ -8,7 +8,6 @@ package main
 import (
 	"fmt"
 	"maps"
-	"net"
 	"net/url"
 	"os"
 	"slices"
@@ -18,15 +17,10 @@ import (
 
 // target is where a connection points.
 //
-// The tool reads the connection string three times: the driver of the
-// database reads it to reach the server, the client of the dump reads it to
-// reach the server, and the driver of the migrations of the upstream backend
-// reads it to reach the server. Each of those readers has defaults of its
-// own for the values the connection string does not state, and those
-// defaults are not the same: the client of the dump connects to the socket
-// of the machine, and the two drivers connect to the loopback of the
-// machine. Three readers that guess are three servers, and the tool drops
-// the database of one of them and dumps the schema of another.
+// The tool reads the connection string twice: the database driver reads it
+// to connect, and the dump client reads its command-line arguments. Each
+// reader has defaults of its own, so the tool resolves the target once and
+// passes the resolved values to both.
 //
 // The target is therefore resolved once, and every reader gets the values
 // that come out of that one answer.
@@ -159,32 +153,6 @@ func (t target) dsn() string {
 		}
 	}
 	return strings.Join(pairs, " ")
-}
-
-// nodeURL returns the connection string of the driver of the migrations of
-// the upstream backend.
-//
-// The driver of the node migrations reads a URL and not the keyword style.
-// The URL is built out of the target, so it says the server, the port, the
-// account, the password and the database of the target, and nothing else.
-//
-// A server that is a socket of a directory is written in the authority of
-// the URL in the escaped form, which is the form that driver reads: it
-// reads the authority of the URL, and a directory that is escaped is a
-// directory.
-func (t target) nodeURL() string {
-	address := url.URL{
-		Scheme:   "postgres",
-		Host:     net.JoinHostPort(t.Host, t.Port),
-		Path:     "/" + t.Database,
-		RawQuery: t.Settings.Encode(),
-	}
-	if t.Password != "" {
-		address.User = url.UserPassword(t.User, t.Password)
-	} else if t.User != "" {
-		address.User = url.User(t.User)
-	}
-	return address.String()
 }
 
 // quoteKeyword puts a value in quotes when it holds something the client of
@@ -406,7 +374,7 @@ func isSpace(c byte) bool {
 
 // isTargetKey answers whether the key says where the connection goes.
 //
-// The keys of the target are the ones the three readers do not read in the
+// The keys of the target are the ones the two readers do not read in the
 // same place: the driver of the database reads them out of the query of a
 // URL before the path and the authority, and the client of the dump reads
 // the path and the authority.

@@ -41,7 +41,7 @@ import { dirname, resolve } from 'node:path';
 
 const WATCH_ROOTS = ['cmd', 'internal', 'migrations', 'schema', 'sql'];
 const WATCH_SUFFIXES = ['.go', '.sql'];
-const IGNORED = ['/frontend/', '/web/', '/upstream/', '/deploy-artifacts/', '/scratch/', '/.local/', '/.git/', '/node_modules/', '/_frontend_dist_/', '/files/', '/data/'];
+const IGNORED = ['/frontend/', '/web/', '/deploy-artifacts/', '/scratch/', '/.local/', '/.git/', '/node_modules/', '/_frontend_dist_/', '/files/', '/data/'];
 const DEBOUNCE_MS = 350;
 const STOP_TIMEOUT_MS = 5000;
 

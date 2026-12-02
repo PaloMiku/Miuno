@@ -7,10 +7,8 @@
 // backend that this port serves.
 //
 // The lists in this file are the authoritative federation manifest. They are
-// derived from the upstream sources at commit
-// 8802b29c1336a29c39dfcdd98a1045b9bdef36e (misskey-dev/misskey, branch
-// develop) and are kept next to the implementation so that the port cannot
-// silently drop a federated endpoint.
+// kept next to the implementation and checked against the registered routes
+// so the server cannot silently drop a federated endpoint.
 //
 // A dedicated test asserts that every listed endpoint is registered and that
 // every listed path is served, which turns "the port speaks ActivityPub" into

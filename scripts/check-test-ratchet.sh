@@ -42,7 +42,7 @@ fi
 Packages=$(cd "$MIUNO_BACKEND_DIR" && \
     go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./cmd/... ./internal/... ./tools/... | grep -c . || true)
 Files=$(find "$MIUNO_BACKEND_DIR" \
-    \( -path "$MIUNO_UPSTREAM_DIR" -o -path "$MIUNO_ARTIFACTS_DIR" -o -path "$MIUNO_FRONTEND_DIR" -o -path "$MIUNO_LOCAL_DIR" -o -path "$MIUNO_SCRATCH_DIR" \) -prune -o \
+    \( -path "$MIUNO_ARTIFACTS_DIR" -o -path "$MIUNO_FRONTEND_DIR" -o -path "$MIUNO_LOCAL_DIR" -o -path "$MIUNO_SCRATCH_DIR" \) -prune -o \
     -type f -name '*_test.go' -print | wc -l)
 
 Bad=0

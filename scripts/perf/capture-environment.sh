@@ -37,12 +37,10 @@ cpu=$(lscpu 2>/dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -n 1 || 
 cores=$(value nproc)
 memory_bytes=$(value awk '/MemTotal/ {print $2 * 1024}' /proc/meminfo)
 head=$(value git -C "$repo" rev-parse HEAD)
-upstream=$(value sed -n 's/^UPSTREAM_COMMIT ?= //p' "$repo/Makefile")
 
 jq -n \
     --arg capturedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg gitHead "$head" \
-    --arg upstreamCommit "$upstream" \
     --arg go "$go_version" \
     --arg node "$node_version" \
     --arg pnpm "$pnpm_version" \
@@ -58,7 +56,6 @@ jq -n \
     '{
         capturedAt: $capturedAt,
         gitHead: $gitHead,
-        upstreamCommit: $upstreamCommit,
         versions: {
             go: $go,
             node: $node,

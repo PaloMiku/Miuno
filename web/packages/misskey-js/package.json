@@ -30,8 +30,8 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/misskey-dev/misskey.git",
-		"directory": "packages/misskey-js"
+		"url": "https://github.com/PaloMiku/Miuno.git",
+		"directory": "web/packages/misskey-js"
 	},
 	"devDependencies": {
 		"@microsoft/api-extractor": "7.59.4",

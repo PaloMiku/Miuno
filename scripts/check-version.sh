@@ -9,9 +9,8 @@
 # The release names one version in this one repository, and the version of a
 # checkout is computed from its own history. The two scripts that answer it are
 # edited apart, so the check compares them with a fixed MIUNO_VERSION, which is
-# the value the pipeline passes. This is the version half of the retired
-# lineage gate: Miuno no longer follows an upstream commit, but the port and
-# the client still ship as one release.
+# the value the pipeline passes. The port and the client still ship as one
+# release.
 #
 # .EXAMPLE
 #   bash scripts/check-version.sh

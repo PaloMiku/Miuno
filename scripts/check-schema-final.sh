@@ -57,7 +57,7 @@ log=$(mktemp)
 trap 'rm -f "$dump" "$log"' EXIT
 
 cd "$MIUNO_BACKEND_DIR"
-go run ./tools/schemadump -final \
+go run ./tools/schemadump \
     -dsn "$MIUNO_TEST_DATABASE" \
     -database-name "$database" \
     -out "$dump" \

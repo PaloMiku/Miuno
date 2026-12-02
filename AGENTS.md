@@ -1,14 +1,14 @@
 # AGENTS.md — Miuno
 
-Miuno is a Go rewrite of the Misskey backend with a Vue 3 client. Use the pinned Misskey revision as the reference for Misskey-compatible API behavior, the upstream base schema, ActivityPub semantics, and inherited client code. The current tree defines the Miuno v1 API, the schema after Miuno migrations, and the client that ships with Miuno. Keep changes local, minimal, and verifiable. Work as one agent without task boards, handoffs, or concurrent worktrees.
+Miuno is a federated social server with a Go backend and a Vue 3 client. The current tree defines its API, compatibility behavior, database schema, and shipped client; no Misskey source checkout is required to build or verify it. Keep changes local, minimal, and verifiable. Work as one agent without task boards, handoffs, or concurrent worktrees.
 
 ## Repository identity
 
 - Go module: `github.com/PaloMiku/miuno`, at the repository root; PostgreSQL and sqlc; client in Vue 3 under `web/`.
-- Upstream reference: `misskey-dev/misskey` at `8802b29c1336a29c39dfcdd98a1045b9bdef36e` (`UPSTREAM_COMMIT` in the [Makefile](Makefile)). Keep the literal revision here in sync with the Makefile. [`scripts/check-upstream.sh`](scripts/check-upstream.sh) verifies the revision through the local `legacy/frontend` reference and compares the covered client packages and locales against [`scripts/divergence-budget.txt`](scripts/divergence-budget.txt). See the [README](README.md#contributing) for setting up this reference in a fresh clone. Reduce the budget when the differences shrink.
+- Compatibility reference: the committed API declarations, schema, fixtures, and tests in this repository. Keep Misskey-compatible behavior that Miuno exposes within those local contracts; routine build and verification must not fetch or inspect another repository.
 - Runtime identity: `Miuno`. Keep the AGPL attribution `misskey-go contributors`.
 - The Go module is at the root with `cmd/`, `internal/`, `migrations/`, `schema/`, `sql/`, `tools/`, and the build files. The client workspace lives in `web/`, and the generated Miuno v1 TypeScript SDK lives in `sdk/typescript/`. Repository scripts and CI live in `scripts/` and `.github/workflows/`.
-- Use [`scripts/_layout.sh`](scripts/_layout.sh) for shared workspace paths. `deploy-artifacts/` is a separate repository. `upstream/`, `.local/`, `scratch/`, and the `frontend/` build output are local workspace paths. Preserve private legacy branches where present and never rewrite published history.
+- Use [`scripts/_layout.sh`](scripts/_layout.sh) for shared workspace paths. `deploy-artifacts/` is a separate repository. `.local/`, `scratch/`, and the `frontend/` build output are local workspace paths. Preserve private legacy branches where present and never rewrite published history.
 
 ## Working agreement
 
@@ -20,7 +20,7 @@ Miuno is a Go rewrite of the Misskey backend with a Vue 3 client. Use the pinned
 
 ## Design principles
 
-These principles apply to existing and new code. Use the pinned upstream behavior for inherited contracts. Document any intentional deviation in the change and its acceptance evidence, including which callers or persisted data it affects. Keep deliberate Miuno behavior within its existing contract.
+These principles apply to existing and new code. Use the committed compatibility contracts for inherited behavior. Document any intentional deviation in the change and its acceptance evidence, including which callers or persisted data it affects. Keep deliberate Miuno behavior within its existing contract.
 
 1. Delete what is obsolete. Remove dead code, config and data paths outright; do not add compatibility shims, fallback branches, feature flags, or one-off migration scripts to keep removed behavior alive.
 2. Build the simplest implementation that meets the current requirement. No speculative abstractions, generic frameworks, or "just in case" configuration layers.

@@ -26,11 +26,8 @@ import (
 // The table is always referenced with an explicit schema, because the base
 // schema is a pg_dump script that resets the search path of the session.
 //
-// The name of the table keeps the name the port had before it was renamed to
-// Miuno. Renaming the table would leave every installation that already ran
-// the migrations without a record of them, and the migrator would try to apply
-// the base schema of the upstream backend again, which fails, because the
-// base schema creates its tables without asking whether they are there.
+// The name of the table and the base migration identifier keep their existing
+// values so installations recognize the schema they already applied.
 //
 //go:embed migration_sql/create.sql
 var createMigrationsSQL string
@@ -50,15 +47,14 @@ var recordMigrationSQL string
 //go:embed migration_sql/reset.sql
 var resetSearchPathSQL string
 
-// baseSchemaVersion is the version of the upstream schema that forms the
-// base of every installation.
+// baseSchemaVersion is the stable identifier of the frozen base schema.
 const baseSchemaVersion = "0000_upstream_schema"
 
 // Migrator applies the schema of the backend to a database.
 //
-// The base schema is the upstream Misskey schema, reproduced from the upstream
-// migrations. The migrations of the migrations package are applied on top of
-// it, in version order.
+// The base schema is the frozen compatibility snapshot in schema/schema.sql.
+// The migrations of the migrations package are applied on top of it, in
+// version order.
 type Migrator struct {
 	pool       *Pool
 	baseSchema string

@@ -40,9 +40,8 @@ func TestMain(m *testing.M) {
 //
 // It is the evidence that the dump of the final state is a dump of the
 // final state and not of the base schema: `note_edit` is made by
-// migration 0019 and the base schema of the upstream backend holds no
-// such table, and `drive_file_md5_user_unique` is made by migration 0006
-// inside a DO block and is in no migration of the upstream backend.
+// migration 0019 and the base schema holds no such table, and
+// `drive_file_md5_user_unique` is made by migration 0006 inside a DO block.
 //
 // The types are in the base schema as well: the migration 0004 makes them
 // again inside a DO block, and that block is an idempotent one, so the

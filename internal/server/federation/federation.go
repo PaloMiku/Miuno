@@ -99,7 +99,7 @@ const (
 // The upstream backend writes it into the NodeInfo document.
 //
 // Source: packages/backend/src/server/NodeinfoServerService.ts
-const nodeinfoHomepage = "https://misskey-hub.net"
+const nodeinfoHomepage = "https://github.com/PaloMiku/Miuno"
 
 // The limit of the size of the body of a post to an inbox.
 //

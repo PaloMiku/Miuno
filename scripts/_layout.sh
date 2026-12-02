@@ -14,13 +14,9 @@
 # miuno-deploy-release.sh) deliberately do not source it: they are copied to
 # the machine that runs them, where this workspace does not exist.
 #
-# One repository holds the port, the client and the workspace. The history of
-# the client before the independence cutover is the legacy/frontend branch;
-# the port's own 286 commits are the legacy/backend branch. Those two
-# branches are the only copies of that history, so they must not be deleted or
-# force-pushed. The offline .git backups were removed once both were imported.
-# deploy-artifacts/ is still a repository of its own, because the server
-# consumes it through a post-receive hook.
+# One repository holds the port, the client and the workspace.
+# deploy-artifacts/ is a repository of its own, because the server consumes it
+# through a post-receive hook.
 #
 # .EXAMPLE
 #   . "$(dirname -- "${BASH_SOURCE[0]}")/_layout.sh"
@@ -37,12 +33,10 @@ MIUNO_BACKEND_DIR=$MIUNO_ROOT
 MIUNO_BACKEND_MAKEFILE=$MIUNO_BACKEND_DIR/Makefile
 MIUNO_MIGRATIONS_DIR=$MIUNO_BACKEND_DIR/migrations
 MIUNO_TOOLS_DIR=$MIUNO_BACKEND_DIR/tools
-MIUNO_GENERATED_SCHEMA=$MIUNO_BACKEND_DIR/schema/schema.sql
+MIUNO_BASE_SCHEMA=$MIUNO_BACKEND_DIR/schema/schema.sql
 MIUNO_TEST_PACKAGE_BUDGET=$MIUNO_BACKEND_DIR/test-package-budget.txt
 MIUNO_FRONTEND_DIR=$MIUNO_ROOT/web
 MIUNO_ARTIFACTS_DIR=$MIUNO_ROOT/deploy-artifacts
-MIUNO_UPSTREAM_DIR=$MIUNO_ROOT/upstream
-MIUNO_LEGACY_FRONTEND_REF=legacy/frontend
 
 MIUNO_CLIENT_SRC=$MIUNO_FRONTEND_DIR/packages/frontend/src
 MIUNO_CLIENT_VERSION=$MIUNO_FRONTEND_DIR/scripts/version.mjs

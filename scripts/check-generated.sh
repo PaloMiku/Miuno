@@ -39,8 +39,7 @@ rel() { printf '%s\n' "${1#"$MIUNO_ROOT"/}"; }
 # of it changes what the tools write.
 declare -A Generators
 
-Generators["$MIUNO_GENERATED_SCHEMA"]="$MIUNO_TOOLS_DIR"
-Generators["$MIUNO_GENERATED_SCHEMA_FINAL"]="$MIUNO_TOOLS_DIR $MIUNO_MIGRATIONS_DIR $MIUNO_GENERATED_SCHEMA"
+Generators["$MIUNO_GENERATED_SCHEMA_FINAL"]="$MIUNO_TOOLS_DIR $MIUNO_MIGRATIONS_DIR $MIUNO_BASE_SCHEMA"
 Generators["$MIUNO_SQLC_YAML"]="$MIUNO_TOOLS_DIR $MIUNO_GENERATED_SCHEMA_FINAL $MIUNO_SQLC_DIR"
 Generators["$MIUNO_GENERATED_SQLC/models.go"]="$MIUNO_SQLC_DIR $MIUNO_SQLC_YAML"
 Generators["$MIUNO_GENERATED_SQLC/db.go"]="$MIUNO_SQLC_DIR $MIUNO_SQLC_YAML"
@@ -50,7 +49,6 @@ Generators["$MIUNO_BACKEND_DIR/internal/core/chart/claims_generated.go"]="$MIUNO
 Generators["$MIUNO_SQLC_DIR/federatedinstance-list.sql"]="$MIUNO_TOOLS_DIR/instancequeries"
 
 Generated=(
-    "$MIUNO_GENERATED_SCHEMA"
     "$MIUNO_GENERATED_SCHEMA_FINAL"
     "$MIUNO_SQLC_YAML"
     "$MIUNO_GENERATED_SQLC/models.go"

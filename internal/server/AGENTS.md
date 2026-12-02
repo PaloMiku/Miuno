@@ -12,7 +12,7 @@ Read the [repository guide](../../AGENTS.md). `internal/server` adapts HTTP, str
 ## ActivityPub
 
 - [`federation/`](federation/) owns the HTTP boundary, signature verification, remote resolution, and adaptation to domain operations. Coordinate processing and rendering with [`core/activitypub`](../core/activitypub/) and durable delivery and retries with [`core/queue`](../core/queue/).
-- Treat remote documents as untrusted. Preserve signature validation, authorization, visibility, actor and object resolution, replay handling, idempotency, delivery retries, and observable failures. Document deliberate changes to upstream behavior in the change and its acceptance evidence.
+- Treat remote documents as untrusted. Preserve signature validation, authorization, visibility, actor and object resolution, replay handling, idempotency, delivery retries, and observable failures. Document deliberate changes to inherited compatibility behavior in the change and its acceptance evidence.
 
 ## Verification
 

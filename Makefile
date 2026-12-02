@@ -5,12 +5,6 @@ GO ?= go
 # would walk into them.
 PORT_PACKAGES ?= ./cmd/... ./internal/... ./tools/...
 
-# The upstream commit the port returns to. The client keeps the packages and
-# the locales of this commit, and scripts/check-upstream.sh holds the
-# remaining divergence to a budget that only shrinks. The lineage of the
-# commit is on the legacy/frontend branch.
-UPSTREAM_COMMIT ?= 8802b29c1336a29c39dfcdd98a1045b9bdef36e
-
 FIRST_GOPATH := $(firstword $(subst :, ,$(shell $(GO) env GOPATH)))
 GOLANGCI_LINT ?= $(FIRST_GOPATH)/bin/golangci-lint
 GOLANGCI_LINT_VERSION ?= v2.14.0

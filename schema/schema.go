@@ -5,16 +5,14 @@
 
 // Package schema holds the database schema of the backend.
 //
-// The schema is the upstream Misskey schema, reproduced from the upstream
-// migrations with `go run ./tools/schemadump`. It is embedded into the
-// binary so that an installation does not need any file beside it.
+// The schema is a frozen compatibility snapshot owned by this repository.
+// It is embedded into the binary so an installation does not need any file
+// beside it or any external source checkout.
 //
-// It is the base of the port rather than the schema of a running instance:
-// the migrator applies it first, as `0000_upstream_schema`, and the
-// migrations of the migrations package are applied on top of it. The schema
-// an instance holds is the one `internal/db` records in its baseline.
-// The three files and the generators they come from are described in
-// `docs/database-schema.md`.
+// It is the base rather than the schema of a running instance: the migrator
+// applies it first under the stable migration identifier
+// `0000_upstream_schema`, then applies the migrations in this repository.
+// The identifier is retained because installations already record it.
 package schema
 
 import _ "embed"

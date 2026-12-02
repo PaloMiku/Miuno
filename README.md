@@ -1,6 +1,6 @@
 # Miuno
 
-Miuno is a self-hosted federated social server based on [Misskey](https://github.com/misskey-dev/misskey), with a Go backend, a Vue 3 web client, and ActivityPub federation. The built-in client uses the Miuno v1 API. The server also exposes Misskey-compatible API routes.
+Miuno is a self-hosted federated social server with a Go backend, a Vue 3 web client, and ActivityPub federation. The built-in client uses the Miuno v1 API. The server also exposes Misskey-compatible API routes.
 
 **Release 0.1.0 supports fresh installations.** Use an empty PostgreSQL database. Upgrades from earlier Miuno builds are outside this release's scope.
 
@@ -46,12 +46,9 @@ The [Dockerfile](Dockerfile) builds a backend image. Provide `.config.yaml`, the
 
 Use GitHub Issues for general bugs and feature requests. For security reports, follow the [security policy](SECURITY.md).
 
-See [AGENTS.md](AGENTS.md) for repository conventions and links to the module guides. Before running `bash scripts/dev.sh` in a clone without the local `legacy/frontend` reference, fetch the pinned Misskey commit into that reference. The check uses the reference to compare inherited client files and locales.
+See [AGENTS.md](AGENTS.md) for repository conventions and links to the module guides. The committed source, schemas, and compatibility checks are sufficient to build and verify Miuno; no Misskey repository checkout is needed.
 
 ```sh
-upstream_commit=$(sed -n 's/^UPSTREAM_COMMIT ?= //p' Makefile)
-git fetch --no-tags --depth=1 https://github.com/misskey-dev/misskey.git \
-  "$upstream_commit:refs/heads/legacy/frontend"
 bash scripts/dev.sh
 ```
 

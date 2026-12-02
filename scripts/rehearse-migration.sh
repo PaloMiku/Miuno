@@ -11,8 +11,8 @@
 # into a database of this port with `miuno migrate-from`, and then checks the
 # copy with queries that do not ask the tool anything.
 #
-# The source of every program is the schema of the upstream backend
-# (schema/schema.sql, the schema the upstream migrations make) with
+# The source of every program is the frozen compatibility schema
+# (schema/schema.sql) with
 # the seed of scripts/rehearse/seed-misskey.sql and the shape of the program on
 # top of it. The target of every program is a database that this binary
 # migrated to the version of this tree, which is what the copy expects.
@@ -208,7 +208,7 @@ keys() {
 rehearse() {
     local profile=$1
     local shape=""
-    local schema=$MIUNO_GENERATED_SCHEMA
+    local schema=$MIUNO_BASE_SCHEMA
     local argon=""
     local tool_profile=$profile
     local last_migration=1791109435844

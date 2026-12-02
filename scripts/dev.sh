@@ -67,7 +67,6 @@ printf '== visual identity ==\n'
 bash "$MIUNO_SCRIPTS_DIR/check-miuno-brand-assets.sh"
 
 printf '== structure ==\n'
-bash "$MIUNO_SCRIPTS_DIR/check-upstream.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-migrations.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-generated.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-sqlc.sh"

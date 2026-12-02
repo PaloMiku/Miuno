@@ -6,9 +6,7 @@
 package main
 
 import (
-	"net/url"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -61,78 +59,17 @@ func placeOfTheDump(t *testing.T, args []string) place {
 	}
 }
 
-// placeOfTheNode answers where the driver of the migrations of the upstream
-// backend reaches when it reads the connection string.
+// TestTheDatabaseAndDumpReadersLandOnTheSameTarget checks that the two readers
+// of the connection string reach the same target.
 //
-// The driver of the node migrations is the reader of the tool that applies
-// the migrations of the upstream backend. It reads a URL with a parser of
-// its own: the authority of the URL is the part between the `//` and the
-// path, the account is the part of the authority before the `@`, the port
-// is the part of the authority after the `:`, and a host that is escaped is
-// read as the directory it names.
+// The tool passes the resolved target to each reader so their defaults
+// cannot send an operation to a different database.
 //
-// The library of the URL of Go does not read an escaped slash in the
-// authority of a URL, so the URL of the node driver is read here and not
-// with it.
-func placeOfTheNode(t *testing.T, dsn string) place {
-	t.Helper()
-
-	rest, found := strings.CutPrefix(dsn, "postgres://")
-	if !found {
-		t.Fatalf("the driver of the node migrations does not read %q: it is not a URL", dsn)
-	}
-	authority, path, _ := strings.Cut(rest, "/")
-	path, _, _ = strings.Cut(path, "?")
-
-	user := ""
-	if at := strings.LastIndex(authority, "@"); at >= 0 {
-		name, err := url.PathUnescape(authority[:at])
-		if err != nil {
-			t.Fatalf("the driver of the node migrations does not read the account of %q: %v", dsn, err)
-		}
-		user = name
-		authority = authority[at+1:]
-	}
-
-	host, port := authority, ""
-	if colon := strings.LastIndex(authority, ":"); colon >= 0 {
-		host, port = authority[:colon], authority[colon+1:]
-	}
-	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
-		host = host[1 : len(host)-1]
-	}
-	host, err := url.PathUnescape(host)
-	if err != nil {
-		t.Fatalf("the driver of the node migrations does not read the server of %q: %v", dsn, err)
-	}
-	database, err := url.PathUnescape(path)
-	if err != nil {
-		t.Fatalf("the driver of the node migrations does not read the database of %q: %v", dsn, err)
-	}
-
-	return place{
-		Host:     host,
-		Port:     port,
-		User:     user,
-		Database: database,
-	}
-}
-
-// TestTheThreeReadersLandOnTheSameTarget checks that the three readers of
-// the connection string reach the same target.
-//
-// The tool reads the connection string three times, and each of the readers
-// has defaults of its own for the values the connection string does not
-// state: the client of the dump connects to the socket of the machine, and
-// the two drivers connect to the loopback of the machine. Three readers that
-// guess are three servers, and the tool drops the database of one of them
-// and dumps the schema of another.
-//
-// Every shape of the connection string the tool supports is a shape all
-// three readers read the same way, and the shape of the keyword style that
+// Every shape of the connection string the tool supports is a shape both
+// readers use the same way, and the shape of the keyword style that
 // names no host is one of them: it is the shape the connection string of
 // the machine that says nothing has.
-func TestTheThreeReadersLandOnTheSameTarget(t *testing.T) {
+func TestTheDatabaseAndDumpReadersLandOnTheSameTarget(t *testing.T) {
 	// The environment of the machine must not decide the target of the
 	// test: the connection string is what says where the connection goes.
 	t.Setenv("PGHOST", "")
@@ -186,9 +123,8 @@ func TestTheThreeReadersLandOnTheSameTarget(t *testing.T) {
 			}
 
 			readers := map[string]place{
-				"the driver of the database":        placeOfTheDriver(t, resolved.dsn()),
-				"the client of the dump":            placeOfTheDump(t, resolved.dumpArgs()),
-				"the driver of the node migrations": placeOfTheNode(t, resolved.nodeURL()),
+				"the driver of the database": placeOfTheDriver(t, resolved.dsn()),
+				"the client of the dump":     placeOfTheDump(t, resolved.dumpArgs()),
 			}
 			for name, got := range readers {
 				if got != test.want {
@@ -242,10 +178,6 @@ func TestTheQueryOfTheURLCannotMoveTheTarget(t *testing.T) {
 	if got != want {
 		t.Errorf("the client of the dump reaches %+v, the test expects %+v", got, want)
 	}
-	got = placeOfTheNode(t, resolved.nodeURL())
-	if got != want {
-		t.Errorf("the driver of the node migrations reaches %+v, the test expects %+v", got, want)
-	}
 
 	if resolved.Settings.Get("sslmode") != "disable" {
 		t.Errorf("the setting of the connection is %q, the test expects %q",
@@ -287,10 +219,6 @@ func TestTheNameOfTheDatabaseIsGivenApart(t *testing.T) {
 	got = placeOfTheDump(t, resolved.dumpArgs())
 	if got != want {
 		t.Errorf("the client of the dump reaches %+v, the test expects %+v", got, want)
-	}
-	got = placeOfTheNode(t, resolved.nodeURL())
-	if got != want {
-		t.Errorf("the driver of the node migrations reaches %+v, the test expects %+v", got, want)
 	}
 }
 
