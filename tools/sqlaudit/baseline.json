@@ -2850,6 +2850,598 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/studio/chapter.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
+  },
+  {
+   "file": "internal/core/studio/novel_dbtest_test.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
+  },
+  {
+   "file": "internal/core/studio/novel_scale_dbtest_test.go",
+   "key": "50b8add4483accca",
+   "line": 38,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_scale_dbtest_test.go",
+   "key": "abfb5d655228fd5d",
+   "line": 66,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_scale_dbtest_test.go",
+   "key": "5e19c5574167007a",
+   "line": 84,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "84301b69c9d204cd",
+   "line": 55,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "0627b35c44977d73",
+   "line": 245,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "fa5865dbd7086584",
+   "line": 274,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "c6dcc13d7a9a1a9f",
+   "line": 281,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "b0a0d47eebf7e1c2",
+   "line": 293,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
+   "key": "1361d5bccfad1eb8",
+   "line": 306,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "Types and errors for real PostgreSQL transaction assertions."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "72b67c74aa22a6ee",
+   "line": 66,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "d906348f5192e90e",
+   "line": 97,
+   "count": 2,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "b246fa8e25b63c63",
+   "line": 99,
+   "count": 2,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "76c6216a38f53d6f",
+   "line": 110,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "967d24be597f4d90",
+   "line": 115,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "2443b57cc141c3eb",
+   "line": 127,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "d61e543ca36b7caa",
+   "line": 132,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "4ba5de42a3b9d62d",
+   "line": 134,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "42281c1c084b73c5",
+   "line": 147,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "73d142089b39a048",
+   "line": 160,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization_dbtest_test.go",
+   "key": "3622bf8ffd647667",
+   "line": 247,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/public_gate_dbtest_test.go",
+   "key": "dd94f6bf9d5ebee9",
+   "line": 49,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/public_gate_dbtest_test.go",
+   "key": "669bbbe6b0d8b302",
+   "line": 60,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/public_gate_dbtest_test.go",
+   "key": "1703b66988d7db1a",
+   "line": 67,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/public_gate_dbtest_test.go",
+   "key": "f9fcc9b57ecf23ac",
+   "line": 74,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/public_gate_dbtest_test.go",
+   "key": "af91c0c98b2405c4",
+   "line": 82,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "4e804ebe127dbaac",
+   "line": 31,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "9548da23498760c2",
+   "line": 31,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "9f324b63dad2805e",
+   "line": 47,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "31afdab7dc8ad718",
+   "line": 48,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "78a4ad008ad51038",
+   "line": 49,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "66a96c49fe2e08dd",
+   "line": 50,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "01f6c13329b36d72",
+   "line": 51,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "697434e0a574c91c",
+   "line": 52,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "b7502ca872f4c743",
+   "line": 53,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "32271b1e8212d4ff",
+   "line": 54,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "132eb2482c037dcd",
+   "line": 57,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "9ea6eaff59ba72f5",
+   "line": 65,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "d669f8b7d167409f",
+   "line": 65,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "0e3d4f207c92e3e4",
+   "line": 72,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/schema_dbtest_test.go",
+   "key": "b871abae717ff871",
+   "line": 72,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio.go",
+   "key": "774981e35f5d6c62",
+   "line": 7,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "8b498ff366dad14f",
+   "line": 97,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "ffea38dfecb09d6a",
+   "line": 97,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "de67f3eaa76c90fd",
+   "line": 101,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "e7a368ff67e0c454",
+   "line": 101,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "f091530693721b91",
+   "line": 101,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "ccd618a2d421c603",
+   "line": 103,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "2bd6ddbd0f4e7643",
+   "line": 152,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "4822ef0fcc8d47d5",
+   "line": 152,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "1386680499a69528",
+   "line": 155,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "fdb5eea18c0af84a",
+   "line": 155,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "209cc7cb3f15fece",
+   "line": 165,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "454674bcca2de853",
+   "line": 165,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "63314b174b15e492",
+   "line": 170,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "c06e293309bd9ccd",
+   "line": 170,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "007935dcc21e0fd5",
+   "line": 174,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "7d9420f425493261",
+   "line": 174,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "729c7cdef8d12bd2",
+   "line": 188,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "8db24673b8bf5187",
+   "line": 188,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "205a659aa41237c9",
+   "line": 194,
+   "count": 3,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "97d0c1f07a16b7fb",
+   "line": 194,
+   "count": 3,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "cffa582447560d16",
+   "line": 231,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "f682135b62836443",
+   "line": 231,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "96b1c664d679d687",
+   "line": 237,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "9d556bba6e62715c",
+   "line": 237,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "154ed3280b4a59bc",
+   "line": 251,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/studio_dbtest_test.go",
+   "key": "bb9726aef6c0d734",
+   "line": 251,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/core/studio/write.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
+  },
+  {
    "file": "internal/core/sw/sw.go",
    "key": "774981e35f5d6c62",
    "line": 12,
@@ -4898,6 +5490,54 @@
    "note": "URL query parsing"
   },
   {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "123aab0c28badf69",
+   "line": 40,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "db90d20e233f4e6a",
+   "line": 40,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "b4267514b0310d0c",
+   "line": 142,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "fe8a829c65f82310",
+   "line": 142,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "7518c119f6040e36",
+   "line": 150,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
+   "file": "internal/server/studio_dbtest_test.go",
+   "key": "bc79df2c1e92da68",
+   "line": 150,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
+  },
+  {
    "file": "internal/server/urlpreview.go",
    "key": "e02ee6d2eee4ccb3",
    "line": 49,
@@ -4963,22 +5603,6 @@
   },
   {
    "file": "tools/perfseed/main.go",
-   "key": "24046eec6b339a45",
-   "line": 175,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "ac3a3fdd9a70e1bf",
-   "line": 175,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
    "key": "446a2ac70fd70d4e",
    "line": 183,
    "count": 1,
@@ -4992,6 +5616,38 @@
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "cd6d2c2367ac0c48",
+   "line": 222,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "performance seed validates the built-in system-account-only starting state"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "d668204117abc265",
+   "line": 222,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "performance seed validates the built-in system-account-only starting state"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "0ef29d682e31ee2b",
+   "line": 237,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "performance seed validates the built-in system-account-only starting state"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "54f401c706cf9841",
+   "line": 237,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "performance seed validates the built-in system-account-only starting state"
   },
   {
    "file": "tools/perfseed/main.go",
@@ -5088,6 +5744,22 @@
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "51177194af28d49d",
+   "line": 603,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "da190723732f4c4f",
+   "line": 603,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
   },
   {
    "file": "tools/perfseed/main.go",
@@ -5243,7 +5915,7 @@
   },
   {
    "file": "tools/seedgen/main.go",
-   "key": "f1c7576509aa03b8",
+   "key": "aad6609733d5efbf",
    "line": 363,
    "count": 1,
    "disposition": "pending-tools",
@@ -5266,646 +5938,6 @@
    "note": "a regular expression that reads the DDL of the schema, no execution"
   },
   {
-   "file": "internal/core/studio/chapter.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/novel_dbtest_test.go",
-   "key": "774981e35f5d6c62",
-   "line": 8,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/novel_scale_dbtest_test.go",
-   "key": "50b8add4483accca",
-   "line": 38,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_scale_dbtest_test.go",
-   "key": "abfb5d655228fd5d",
-   "line": 66,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_scale_dbtest_test.go",
-   "key": "5e19c5574167007a",
-   "line": 84,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "774981e35f5d6c62",
-   "line": 8,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "84301b69c9d204cd",
-   "line": 55,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "0627b35c44977d73",
-   "line": 245,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "fa5865dbd7086584",
-   "line": 274,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "c6dcc13d7a9a1a9f",
-   "line": 281,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "b0a0d47eebf7e1c2",
-   "line": 293,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/novel_transactions_dbtest_test.go",
-   "key": "1361d5bccfad1eb8",
-   "line": 306,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/public_gate_dbtest_test.go",
-   "key": "dd94f6bf9d5ebee9",
-   "line": 49,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/public_gate_dbtest_test.go",
-   "key": "669bbbe6b0d8b302",
-   "line": 60,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/public_gate_dbtest_test.go",
-   "key": "1703b66988d7db1a",
-   "line": 67,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/public_gate_dbtest_test.go",
-   "key": "f9fcc9b57ecf23ac",
-   "line": 74,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/public_gate_dbtest_test.go",
-   "key": "af91c0c98b2405c4",
-   "line": 82,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "774981e35f5d6c62",
-   "line": 8,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Types and errors for real PostgreSQL transaction assertions."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "72b67c74aa22a6ee",
-   "line": 66,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "d906348f5192e90e",
-   "line": 97,
-   "count": 2,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "b246fa8e25b63c63",
-   "line": 99,
-   "count": 2,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "76c6216a38f53d6f",
-   "line": 110,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "967d24be597f4d90",
-   "line": 115,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "2443b57cc141c3eb",
-   "line": 127,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "d61e543ca36b7caa",
-   "line": 132,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "4ba5de42a3b9d62d",
-   "line": 134,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "42281c1c084b73c5",
-   "line": 147,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "73d142089b39a048",
-   "line": 160,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/organization_dbtest_test.go",
-   "key": "3622bf8ffd647667",
-   "line": 247,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "774981e35f5d6c62",
-   "line": 8,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "4e804ebe127dbaac",
-   "line": 31,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "9548da23498760c2",
-   "line": 31,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "9f324b63dad2805e",
-   "line": 47,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "31afdab7dc8ad718",
-   "line": 48,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "78a4ad008ad51038",
-   "line": 49,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "66a96c49fe2e08dd",
-   "line": 50,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "01f6c13329b36d72",
-   "line": 51,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "697434e0a574c91c",
-   "line": 52,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "b7502ca872f4c743",
-   "line": 53,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "32271b1e8212d4ff",
-   "line": 54,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "132eb2482c037dcd",
-   "line": 57,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "9ea6eaff59ba72f5",
-   "line": 65,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "d669f8b7d167409f",
-   "line": 65,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "0e3d4f207c92e3e4",
-   "line": 72,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/schema_dbtest_test.go",
-   "key": "b871abae717ff871",
-   "line": 72,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio.go",
-   "key": "774981e35f5d6c62",
-   "line": 7,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "8b498ff366dad14f",
-   "line": 97,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "ffea38dfecb09d6a",
-   "line": 97,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "de67f3eaa76c90fd",
-   "line": 101,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "e7a368ff67e0c454",
-   "line": 101,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "f091530693721b91",
-   "line": 101,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "ccd618a2d421c603",
-   "line": 103,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "205a659aa41237c9",
-   "line": 194,
-   "count": 3,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "97d0c1f07a16b7fb",
-   "line": 194,
-   "count": 3,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "2bd6ddbd0f4e7643",
-   "line": 152,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "4822ef0fcc8d47d5",
-   "line": 152,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "1386680499a69528",
-   "line": 155,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "fdb5eea18c0af84a",
-   "line": 155,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "209cc7cb3f15fece",
-   "line": 165,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "454674bcca2de853",
-   "line": 165,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "63314b174b15e492",
-   "line": 170,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "c06e293309bd9ccd",
-   "line": 170,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "007935dcc21e0fd5",
-   "line": 174,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "7d9420f425493261",
-   "line": 174,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "729c7cdef8d12bd2",
-   "line": 188,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "8db24673b8bf5187",
-   "line": 188,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "cffa582447560d16",
-   "line": 231,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "f682135b62836443",
-   "line": 231,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "96b1c664d679d687",
-   "line": 237,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "9d556bba6e62715c",
-   "line": 237,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "154ed3280b4a59bc",
-   "line": 251,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio_dbtest_test.go",
-   "key": "bb9726aef6c0d734",
-   "line": 251,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/write.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "123aab0c28badf69",
-   "line": 40,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "db90d20e233f4e6a",
-   "line": 40,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "b4267514b0310d0c",
-   "line": 142,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "fe8a829c65f82310",
-   "line": 142,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "7518c119f6040e36",
-   "line": 150,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/server/studio_dbtest_test.go",
-   "key": "bc79df2c1e92da68",
-   "line": 150,
-   "count": 1,
-   "disposition": "fixture",
-   "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
    "file": "tools/v1sdk/main.go",
    "key": "267e5c592aca6679",
    "line": 557,
@@ -5913,5 +5945,5 @@
    "disposition": "http",
    "note": "the HTTP methods of the TypeScript client generated from the registry"
   }
-]
+ ]
 }

@@ -42,6 +42,8 @@ These steps use Linux and start a local instance. Start with a clone of this rep
 
 The [Dockerfile](Dockerfile) builds a backend image. Provide `.config.yaml`, the staged frontend, and the emoji assets at runtime. Keep the drive directory on persistent storage for an instance you intend to keep.
 
+See [Build and distribute Miuno](docs/build-distribution.md) for the official Linux AMD64/ARM64 artifact matrix, local packaging commands, checksums, Draft Releases, and OCI image tags.
+
 ## Contributing
 
 Use GitHub Issues for general bugs and feature requests. For security reports, follow the [security policy](SECURITY.md).

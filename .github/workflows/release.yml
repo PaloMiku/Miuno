@@ -4,50 +4,420 @@ name: Release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  draft:
+    name: validate tag and create Draft Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: release
+        name: Validate release channel and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$GITHUB_REF_NAME
+          if [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            channel=stable
+            prerelease=false
+          elif [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.(0|[1-9][0-9]*)$ ]]; then
+            channel=beta
+            prerelease=true
+          elif [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.(0|[1-9][0-9]*)$ ]]; then
+            channel=rc
+            prerelease=true
+          else
+            echo "unsupported release tag: $tag" >&2
+            exit 1
+          fi
+
+          version=${tag#v}
+          resolved=$(MIUNO_VERSION="$version" bash scripts/version.sh)
+          if [[ $resolved != "$version" ]]; then
+            echo "release tag and build version disagree: $tag / $resolved" >&2
+            exit 1
+          fi
+
+          if release_state=$(gh release view "$tag" --json isDraft,isPrerelease 2>/dev/null); then
+            if [[ $(jq -r .isDraft <<<"$release_state") != true ]]; then
+              echo "release $tag already exists and is published; refusing to replace it" >&2
+              exit 1
+            fi
+            if [[ $(jq -r .isPrerelease <<<"$release_state") != "$prerelease" ]]; then
+              echo "draft $tag has the wrong stable/prerelease classification" >&2
+              exit 1
+            fi
+          else
+            args=(--draft --verify-tag --title "Miuno $tag" --generate-notes --prerelease="$prerelease" --latest=false)
+            gh release create "$tag" "${args[@]}"
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  web:
+    name: build Web assets once
+    needs: draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install Web dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and stage Web assets
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+        run: bash scripts/build-distribution.sh web --out "$RUNNER_TEMP/miuno-web"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-release-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-web
+          if-no-files-found: error
+          retention-days: 1
+
+  targets:
+    name: linux/${{ matrix.arch }} build and native smoke
+    needs: [draft, web]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: miuno
+          POSTGRES_USER: miuno
+          POSTGRES_PASSWORD: miuno-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      valkey:
+        image: valkey/valkey:9.1
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.sum
 
-      - name: Build Linux amd64 binary
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-release-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-web
+
+      - name: Build Core Binary and Full Bundle
         env:
-          CGO_ENABLED: '0'
-          GOOS: linux
-          GOARCH: amd64
-        run: |
-          bash scripts/build.sh
-          test "$(bin/miuno --version)" = "${GITHUB_REF_NAME#v}"
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+          MIUNO_ARCH: ${{ matrix.arch }}
+        run: >-
+          bash scripts/build-distribution.sh target
+          --arch "$MIUNO_ARCH"
+          --web-dir "$RUNNER_TEMP/miuno-web"
+          --out "$RUNNER_TEMP/miuno-target"
+          --strict-tag
 
-      - name: Package binary and checksum
+      - name: Verify migrations and HTTP startup on the native runner
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_ARCH: ${{ matrix.arch }}
+          MIUNO_FRONTEND_ASSETS: ${{ runner.temp }}/miuno-web/frontend
+          MIUNO_SMOKE_DB_PASS: miuno-ci-only
         run: |
-          archive="miuno-${GITHUB_REF_NAME}-linux-amd64.tar.gz"
-          tar -czf "$archive" -C bin miuno -C .. LICENSE
-          sha256sum "$archive" > SHA256SUMS
+          binary="$RUNNER_TEMP/miuno-target/miuno-v$MIUNO_VERSION-linux-$MIUNO_ARCH"
+          bash scripts/runtime-smoke.sh "$binary"
 
-      - name: Publish release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-release-linux-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-target
+          if-no-files-found: error
+          retention-days: 1
+
+  oci:
+    name: build OCI linux/${{ matrix.arch }}
+    needs: [draft, assets]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Authenticate to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          archive="miuno-${GITHUB_REF_NAME}-linux-amd64.tar.gz"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$archive" SHA256SUMS --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "$archive" SHA256SUMS \
-              --verify-tag --title "Miuno $GITHUB_REF_NAME" --generate-notes
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push source-commit image
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+          MIUNO_ARCH: ${{ matrix.arch }}
+        run: |
+          image=ghcr.io/palomiku/miuno
+          tag="sha-$MIUNO_COMMIT-$MIUNO_ARCH"
+          docker buildx build \
+            --platform "linux/$MIUNO_ARCH" \
+            --build-arg "VERSION=$MIUNO_VERSION" \
+            --build-arg "COMMIT=$MIUNO_COMMIT" \
+            --tag "$image:$tag" \
+            --push \
+            .
+
+  assemble:
+    name: assemble SBOM and release assets
+    needs: [draft, web, targets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Prepare private staging paths
+        run: mkdir -p .local/miuno-input
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-release-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/miuno-input/web
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-release-linux-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/miuno-input/amd64
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-release-linux-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/miuno-input/arm64
+
+      - name: Assemble Core, Full Bundles and Web assets
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+        run: |
+          bash scripts/build-distribution.sh assemble \
+            --web-dir .local/miuno-input/web \
+            --amd64-dir .local/miuno-input/amd64 \
+            --arm64-dir .local/miuno-input/arm64 \
+            --out .local/miuno-release-dist
+
+      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          path: ./.local/miuno-release-dist
+          format: spdx-json
+          output-file: .local/miuno-release-dist/miuno-release.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Generate manifest and checksums
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+        run: |
+          bash scripts/build-distribution.sh finalize --out .local/miuno-release-dist
+          (cd .local/miuno-release-dist && sha256sum -c SHA256SUMS)
+          test "$(jq -r .commit .local/miuno-release-dist/manifest.json)" = "$GITHUB_SHA"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-release-assets-${{ needs.draft.outputs.version }}-${{ github.run_id }}
+          path: .local/miuno-release-dist
+          if-no-files-found: error
+          retention-days: 1
+
+  oci-manifest:
+    name: publish and verify multi-architecture OCI manifest
+    needs: [draft, oci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Authenticate to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Verify image revisions and create release tags
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_CHANNEL: ${{ needs.draft.outputs.channel }}
+          MIUNO_COMMIT: ${{ github.sha }}
+        run: |
+          image=ghcr.io/palomiku/miuno
+          for arch in amd64 arm64; do
+            ref="$image:sha-$MIUNO_COMMIT-$arch"
+            docker pull --platform "linux/$arch" "$ref"
+            revision=$(docker image inspect --format='{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$ref")
+            version=$(docker image inspect --format='{{ index .Config.Labels "org.opencontainers.image.version" }}' "$ref")
+            test "$revision" = "$MIUNO_COMMIT"
+            test "$version" = "$MIUNO_VERSION"
+          done
+
+          args=(--tag "$image:v$MIUNO_VERSION")
+          if [ "$MIUNO_CHANNEL" = stable ]; then
+            args+=(--tag "$image:latest")
           fi
+          docker buildx imagetools create "${args[@]}" \
+            "$image:sha-$MIUNO_COMMIT-amd64" \
+            "$image:sha-$MIUNO_COMMIT-arm64"
+
+          docker buildx imagetools inspect "$image:v$MIUNO_VERSION" --raw \
+            | jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | unique == ["amd64","arm64"]'
+
+  assets:
+    name: upload and verify Draft Release assets
+    needs: [draft, assemble]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-release-assets-${{ needs.draft.outputs.version }}-${{ github.run_id }}
+          path: .local/miuno-release-dist
+
+      - name: Verify source identity and local checksums
+        env:
+          MIUNO_VERSION: ${{ needs.draft.outputs.version }}
+          MIUNO_COMMIT: ${{ github.sha }}
+        run: |
+          test "$(jq -r .commit .local/miuno-release-dist/manifest.json)" = "$GITHUB_SHA"
+          test "$(jq -r .version .local/miuno-release-dist/manifest.json)" = "$MIUNO_VERSION"
+          (cd .local/miuno-release-dist && sha256sum -c SHA256SUMS)
+
+      - name: Upload assets to the Draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIUNO_TAG: ${{ github.ref_name }}
+        run: gh release upload "$MIUNO_TAG" .local/miuno-release-dist/* --clobber
+
+      - name: Download and verify every remote Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIUNO_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          state=$(gh release view "$MIUNO_TAG" --json isDraft)
+          test "$(jq -r .isDraft <<<"$state")" = true
+          verify_dir=$(mktemp -d "$RUNNER_TEMP/miuno-release-verify.XXXXXXXX")
+          gh release download "$MIUNO_TAG" --dir "$verify_dir"
+          (cd "$verify_dir" && sha256sum -c SHA256SUMS)
+          diff -u \
+            <(find .local/miuno-release-dist -maxdepth 1 -type f -printf '%f\n' | sort) \
+            <(find "$verify_dir" -maxdepth 1 -type f -printf '%f\n' | sort)
+
+  publish:
+    name: publish verified Draft Release
+    needs: [draft, assets, oci-manifest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified Draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIUNO_TAG: ${{ github.ref_name }}
+          MIUNO_PRERELEASE: ${{ needs.draft.outputs.prerelease }}
+        run: |
+          latest=false
+          if [ "$MIUNO_PRERELEASE" = false ]; then latest=true; fi
+          gh release edit "$MIUNO_TAG" --draft=false \
+            --prerelease="$MIUNO_PRERELEASE" --latest="$latest"

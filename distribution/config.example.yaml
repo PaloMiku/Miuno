@@ -1,0 +1,22 @@
+# Copy this to config.yaml and edit the public URL and service endpoints.
+# This is a template; it contains no instance credentials.
+url: https://miuno.example
+host: 0.0.0.0
+port: 3000
+
+db:
+  host: postgres.example
+  port: 5432
+  db: miuno
+  user: miuno
+  pass: CHANGE_ME
+
+redis:
+  host: redis.example
+  port: 6379
+
+drive:
+  folder: ./files/
+
+frontend:
+  dir: /opt/miuno/frontend

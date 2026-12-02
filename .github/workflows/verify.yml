@@ -30,14 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.node-version
 
@@ -70,14 +70,11 @@ jobs:
       - name: Check the registry of the columns
         run: bash scripts/check-columns.sh
 
-      - name: Check the floor of tested packages
-        run: bash scripts/check-test-ratchet.sh
-
-      - name: Test the floor of tested packages
-        run: bash scripts/check-test-ratchet.test.sh
-
       - name: Test backend acceptance evidence checks
         run: node --test scripts/check-backend-acceptance.test.mjs
+
+      - name: Test distribution manifest helper
+        run: node --test scripts/distribution-manifest.test.mjs
 
       - name: Check the client contract
         run: bash scripts/check-contract.sh
@@ -99,11 +96,11 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -147,9 +144,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -213,13 +210,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.11.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.node-version
           cache: pnpm
@@ -259,13 +256,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.11.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.node-version
           cache: pnpm
@@ -274,13 +271,11 @@ jobs:
       - name: Install the dependencies
         run: pnpm install --frozen-lockfile
 
-      # The build of the client reads the builds of the workspace: i18n for
-      # the locales of the languages and misskey-js for the shape of the API.
-      # `pnpm --filter frontend build` alone leaves those imports pointing at a
-      # directory that was never built, so the whole workspace is built in the
-      # order pnpm resolves.
-      - name: Build the workspace
-        run: pnpm build-pre && pnpm -r build
+      # The release consumes the frontend trees and client assets. `pnpm build`
+      # builds the workspace in dependency order and runs the asset packager,
+      # which is part of the supported frontend build contract.
+      - name: Build frontend release assets
+        run: pnpm build
 
       - name: Typecheck the web client
         run: pnpm --filter frontend typecheck

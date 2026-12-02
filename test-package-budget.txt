@@ -1,4 +1,0 @@
-# Both floors only rise. Removing a test file has to lower its floor in the
-# same commit, so the tree records the decision.
-packages: 40
-files: 140

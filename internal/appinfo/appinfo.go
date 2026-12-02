@@ -39,6 +39,23 @@ const Name = "Miuno"
 // is a development build.
 var Version = "0.0.1-dev"
 
+// Commit is the full source commit of the build, or unknown for a build whose
+// source does not carry commit metadata.
+var Commit = "unknown"
+
+// BuildInfo is the immutable identity exposed by the binary for operators and
+// distribution checks.
+type BuildInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+}
+
+// CurrentBuild returns the identity written into this binary at build time.
+func CurrentBuild() BuildInfo {
+	return BuildInfo{Name: Name, Version: Version, Commit: Commit}
+}
+
 // UserAgent returns the agent that the instance sends to the servers of the
 // web.
 //

@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -51,6 +52,7 @@ func main() {
 	migrate := flags.Bool("migrate", true, "apply the pending database migrations on start up")
 	migrateOnly := flags.Bool("migrate-only", false, "apply the database migrations and exit")
 	showVersion := flags.Bool("version", false, "print the version and exit")
+	showBuildInfo := flags.Bool("build-info", false, "print the build version and source commit as JSON")
 	// The arguments that are left hold the flags of the command as well, and
 	// the flags of the process are read out of them: a command that is told
 	// which database to read would otherwise stop the process with a flag
@@ -75,6 +77,13 @@ func main() {
 
 	if *showVersion {
 		fmt.Fprintln(os.Stdout, appinfo.Version)
+		return
+	}
+	if *showBuildInfo {
+		if err := json.NewEncoder(os.Stdout).Encode(appinfo.CurrentBuild()); err != nil {
+			fmt.Fprintf(os.Stderr, "miuno: print build information: %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 

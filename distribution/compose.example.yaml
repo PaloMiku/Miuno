@@ -1,0 +1,28 @@
+# Copy to compose.yaml and set MIUNO_IMAGE if this installation uses a
+# registry address other than ghcr.io/palomiku/miuno.
+services:
+  miuno:
+    image: ${MIUNO_IMAGE:-ghcr.io/palomiku/miuno}:${MIUNO_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    user: "65532:65532"
+    ports:
+      - "3000:3000"
+    volumes:
+      - type: bind
+        source: ./config.yaml
+        target: /app/.config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./frontend
+        target: /opt/miuno/frontend
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./files
+        target: /app/files
+        bind:
+          create_host_path: false

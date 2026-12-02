@@ -50,6 +50,8 @@
 *.local.yaml
 /data/
 /.cache/
+reports/
+!docs/reports/
 
 # The build of the client, copied out of web/ at run time.
 /frontend/

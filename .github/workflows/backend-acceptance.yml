@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
 
@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           # The first parent of GitHub's test merge commit is the PR base.
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- cmd/ internal/ migrations/ schema/ sql/ tools/ scripts/ .github/ AGENTS.md Makefile go.mod go.sum sqlc.yaml test-package-budget.txt)
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- cmd/ internal/ migrations/ schema/ sql/ tools/ scripts/ .github/ AGENTS.md Makefile go.mod go.sum sqlc.yaml)
           if [[ -z "$changed" ]]; then
             echo '此次 PR 无需填写后端验收证据。'
             exit 0

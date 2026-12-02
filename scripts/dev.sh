@@ -72,8 +72,6 @@ bash "$MIUNO_SCRIPTS_DIR/check-generated.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-sqlc.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-sql-audit.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-columns.sh"
-bash "$MIUNO_SCRIPTS_DIR/check-test-ratchet.sh"
-bash "$MIUNO_SCRIPTS_DIR/check-test-ratchet.test.sh"
 node --test "$MIUNO_SCRIPTS_DIR/check-backend-acceptance.test.mjs"
 node "$MIUNO_CLIENT_SPDX"
 

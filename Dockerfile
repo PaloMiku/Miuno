@@ -12,7 +12,8 @@
 # 一份可以执行任意命令的能力。distroless 的 static 变体把这份能力去掉。
 #
 # 构建：
-#     docker build --build-arg VERSION=$(bash scripts/version.sh) -t miuno .
+#     docker build --build-arg VERSION=$(bash scripts/version.sh) \
+#       --build-arg COMMIT=$(git rev-parse HEAD) -t miuno .
 #
 # 运行（绑定 .config.yaml 与数据库，本机 PG/Redis）：
 #     docker run --rm -p 3000:3000 \
@@ -35,6 +36,7 @@ FROM golang:1.26.11-bookworm AS build
 #
 # 不传时二进制报的是开发版本，而不是一个看起来像发布的版本。
 ARG VERSION=0.0.1-dev
+ARG COMMIT=unknown
 
 # CGO_ENABLED=0 是最终层能用 distroless static 的前提，也让 `go build` 不去找
 # 系统的 C 工具链。这个仓库没有一处 `import "C"`，所以静态链接不改变行为。
@@ -56,12 +58,18 @@ COPY . .
 # -ldflags "-s -w" 去掉符号表与调试信息。pprof 需要符号表才能把地址解成函数名，
 # 但那种需求属于开发期的本机构建，生产镜像里没有 pprof 的端口被打开；
 # 需要可读栈的镜像请去掉这两个参数重建。
-RUN go build -trimpath -ldflags="-s -w -X github.com/PaloMiku/miuno/internal/appinfo.Version=$VERSION" -o /out/miuno ./cmd/miuno
+RUN MIUNO_STRIP=1 MIUNO_VERSION="$VERSION" MIUNO_COMMIT="$COMMIT" OUT=/out/miuno bash scripts/build.sh
 
 # ---------------------------------------------------------------------------
 # 第二段：运行
 # ---------------------------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot
+
+ARG VERSION=0.0.1-dev
+ARG COMMIT=unknown
+LABEL org.opencontainers.image.title="Miuno" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$COMMIT"
 
 # 实例的默认监听端口。上游 backend 也是 3000。
 EXPOSE 3000

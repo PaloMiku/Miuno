@@ -550,6 +550,8 @@ func (s *Service) Signup(ctx context.Context, opts SignupOptions) (*sqlc.User, s
 		if err := s.queries.UserRootSet(ctx, &id); err != nil {
 			return nil, "", fmt.Errorf("user: set the root user: %w", err)
 		}
+		// The metadata read above may have cached a missing root user.
+		meta.Forget()
 	}
 
 	account, err := s.FindByID(ctx, id)

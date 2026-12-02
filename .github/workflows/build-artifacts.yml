@@ -1,0 +1,198 @@
+# SPDX-FileCopyrightText: Miuno
+# SPDX-License-Identifier: AGPL-3.0-only
+name: build artifacts
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    name: resolve source identity
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.identity.outputs.version }}
+      commit: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: identity
+        name: Resolve version
+        run: echo "version=$(bash scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
+  web:
+    name: build Web assets once
+    needs: metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install Web dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and stage Web assets
+        env:
+          MIUNO_VERSION: ${{ needs.metadata.outputs.version }}
+          MIUNO_COMMIT: ${{ needs.metadata.outputs.commit }}
+        run: bash scripts/build-distribution.sh web --out "$RUNNER_TEMP/miuno-web"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-web
+          if-no-files-found: error
+          retention-days: 1
+
+  targets:
+    name: linux/${{ matrix.arch }} build and native smoke
+    needs: [metadata, web]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: miuno
+          POSTGRES_USER: miuno
+          POSTGRES_PASSWORD: miuno-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      valkey:
+        image: valkey/valkey:9.1
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-web
+
+      - name: Build Core Binary and Full Bundle
+        env:
+          MIUNO_VERSION: ${{ needs.metadata.outputs.version }}
+          MIUNO_COMMIT: ${{ needs.metadata.outputs.commit }}
+          MIUNO_ARCH: ${{ matrix.arch }}
+        run: >-
+          bash scripts/build-distribution.sh target
+          --arch "$MIUNO_ARCH"
+          --web-dir "$RUNNER_TEMP/miuno-web"
+          --out "$RUNNER_TEMP/miuno-target"
+
+      - name: Apply migrations and start the native binary
+        env:
+          MIUNO_VERSION: ${{ needs.metadata.outputs.version }}
+          MIUNO_ARCH: ${{ matrix.arch }}
+          MIUNO_FRONTEND_ASSETS: ${{ runner.temp }}/miuno-web/frontend
+          MIUNO_SMOKE_DB_PASS: miuno-ci-only
+        run: |
+          binary="$RUNNER_TEMP/miuno-target/miuno-v$MIUNO_VERSION-linux-$MIUNO_ARCH"
+          bash scripts/runtime-smoke.sh "$binary"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-linux-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-target
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    name: package downloadable artifacts
+    needs: [metadata, web, targets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-input/web
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-linux-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-input/amd64
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: miuno-linux-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/miuno-input/arm64
+
+      - name: Assemble and verify checksums
+        env:
+          MIUNO_VERSION: ${{ needs.metadata.outputs.version }}
+          MIUNO_COMMIT: ${{ needs.metadata.outputs.commit }}
+        run: |
+          bash scripts/build-distribution.sh assemble \
+            --web-dir "$RUNNER_TEMP/miuno-input/web" \
+            --amd64-dir "$RUNNER_TEMP/miuno-input/amd64" \
+            --arm64-dir "$RUNNER_TEMP/miuno-input/arm64" \
+            --out "$RUNNER_TEMP/miuno-distribution"
+          bash scripts/build-distribution.sh finalize --out "$RUNNER_TEMP/miuno-distribution"
+          (cd "$RUNNER_TEMP/miuno-distribution" && sha256sum -c SHA256SUMS)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: miuno-distribution-${{ needs.metadata.outputs.version }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/miuno-distribution
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 14 || 7) }}

@@ -37,8 +37,8 @@
 # directory that frontend.emojiDir names, and the manifest records that, so
 # the contract of the emoji is written down and no longer a guess.
 #
-# The release is produced on the machine that builds it, which runs Linux: the
-# binary is built for linux/amd64 and the tar carries root as the owner of
+# The release is produced on a Linux machine: the binary is built for the
+# requested official target and the tar carries root as the owner of
 # every file, so the archive unpacks on the server with the identity the
 # service runs as, whatever identity built it.
 #
@@ -52,7 +52,9 @@ set -eu
 . "$(dirname -- "${BASH_SOURCE[0]}")/_layout.sh"
 RepoRoot=$MIUNO_BACKEND_DIR
 Frontend=${FRONTEND:-$MIUNO_FRONTEND_DIR}
+FrontendAssetsDir=''
 OutDir=''
+TargetArch=amd64
 AllowDirty=0
 CleanOld=0
 
@@ -70,6 +72,16 @@ while [ $# -gt 0 ]; do
         --out=*)
             OutDir=${1#*=}
             shift
+            ;;
+        --arch)
+            [ $# -ge 2 ] || { printf '%s\n' '--arch needs amd64 or arm64' >&2; exit 2; }
+            TargetArch=$2
+            shift 2
+            ;;
+        --frontend-assets-dir)
+            [ $# -ge 2 ] || { printf '%s\n' '--frontend-assets-dir needs a directory' >&2; exit 2; }
+            FrontendAssetsDir=$2
+            shift 2
             ;;
         --allow-dirty)
             AllowDirty=1
@@ -90,9 +102,28 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+case $TargetArch in
+    amd64|arm64) ;;
+    *) printf 'unsupported distribution architecture: %s\n' "$TargetArch" >&2; exit 2 ;;
+esac
+
 # The version comes from the tags through the same script the build uses, so
 # that a binary and its manifest can never disagree about the version.
 Version=$(bash "$MIUNO_SCRIPTS_DIR/version.sh")
+Commit=${MIUNO_COMMIT:-${GITHUB_SHA:-}}
+if [ -z "$Commit" ]; then
+    Commit=$(git -C "$MIUNO_ROOT" rev-parse --verify HEAD)
+fi
+Commit=${Commit,,}
+if [[ ! "$Commit" =~ ^[[:xdigit:]]{40}$ ]]; then
+    printf 'the distribution build needs a full 40-character commit SHA\n' >&2
+    exit 2
+fi
+HeadCommit=$(git -C "$MIUNO_ROOT" rev-parse --verify HEAD)
+if [ "$Commit" != "$HeadCommit" ]; then
+    printf 'the injected commit %s does not match HEAD %s\n' "$Commit" "$HeadCommit" >&2
+    exit 1
+fi
 
 # One repository holds both trees, so cleanliness is asked once, at the root.
 # check_clean answers 1 when the tree is dirty and the rehearsal flag is what
@@ -153,7 +184,12 @@ check_tagged() {
 
 check_tagged "$MIUNO_ROOT" workspace
 
-if [ ! -d "$Frontend/built/_frontend_vite_" ]; then
+if [ -n "$FrontendAssetsDir" ]; then
+    if [ ! -d "$FrontendAssetsDir/vite" ]; then
+        printf 'the staged frontend assets are not there: %s/vite\n' "$FrontendAssetsDir" >&2
+        exit 1
+    fi
+elif [ ! -d "$Frontend/built/_frontend_vite_" ]; then
     printf 'the build of the frontend is not there: %s; run the build of the frontend first\n' \
         "$Frontend/built/_frontend_vite_" >&2
     exit 1
@@ -186,15 +222,18 @@ mkdir -p "$Staging/bin"
 printf '== cross-compiling the Linux binary %s ==\n' "$Version"
 (
     cd "$RepoRoot"
-    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-        -ldflags "-X github.com/PaloMiku/miuno/internal/appinfo.Version=$Version" \
-        -o "$Staging/bin/miuno" ./cmd/miuno
+    GOOS=linux GOARCH=$TargetArch CGO_ENABLED=0 MIUNO_VERSION="$Version" \
+        MIUNO_COMMIT="$Commit" OUT="$Staging/bin/miuno" bash "$MIUNO_SCRIPTS_DIR/build.sh"
 ) || { printf '%s\n' 'the build of the binary failed' >&2; exit 1; }
 
 printf '%s\n' '== assembling the trees of the frontend =='
 Trees='_frontend_vite_:vite _frontend_embed_vite_:embed_vite _frontend_dist_:dist _sw_dist_:sw'
 for pair in $Trees; do
-    from=$Frontend/built/${pair%%:*}
+    if [ -n "$FrontendAssetsDir" ]; then
+        from=$FrontendAssetsDir/${pair##*:}
+    else
+        from=$Frontend/built/${pair%%:*}
+    fi
     to=$Staging/frontend/${pair##*:}
     if [ ! -d "$from" ]; then
         printf 'the build of the frontend is not there: %s\n' "$from" >&2
@@ -205,7 +244,11 @@ for pair in $Trees; do
     printf 'copied %s\n' "$from"
 done
 
-Client=$Frontend/packages/frontend/assets
+if [ -n "$FrontendAssetsDir" ]; then
+    Client=$FrontendAssetsDir/client
+else
+    Client=$Frontend/packages/frontend/assets
+fi
 if [ ! -d "$Client" ]; then
     printf 'the files that the frontend carries with it are not there: %s\n' "$Client" >&2
     exit 1
@@ -213,11 +256,14 @@ fi
 cp -a -- "$Client" "$Staging/frontend/client"
 printf 'copied %s\n' "$Client"
 
+cp -- "$MIUNO_ROOT/distribution/config.example.yaml" "$Staging/config.example.yaml"
+cp -- "$MIUNO_ROOT/distribution/compose.example.yaml" "$Staging/compose.example.yaml"
+
 # The layout check reads the paths the deployment of the server reads before
 # one byte of the archive is written, because a package that unpacks wrong has
 # to fail here and never on the server.
 printf '%s\n' '== checking the layout =='
-Required='bin/miuno frontend/vite/manifest.json frontend/vite/loader/boot.js frontend/embed_vite frontend/dist frontend/sw frontend/client'
+Required='bin/miuno frontend/vite/manifest.json frontend/vite/loader/boot.js frontend/embed_vite frontend/dist frontend/sw frontend/client config.example.yaml compose.example.yaml'
 for path in $Required; do
     if [ ! -e "$Staging/$path" ]; then
         printf 'the layout of the release is broken: %s is missing\n' "$path" >&2
@@ -241,7 +287,7 @@ OwnerArgs='--owner=root:0 --group=root:0'
 if ! tar --owner=0 -cf /dev/null --files-from=/dev/null 2>/dev/null; then
     OwnerArgs='--uname=0 --gname=0 --uid=0 --gid=0'
 fi
-tar $OwnerArgs -czf "$Package" -C "$Staging" bin frontend
+tar $OwnerArgs -czf "$Package" -C "$Staging" bin frontend config.example.yaml compose.example.yaml
 
 # The dry run unpacks the archive and reads it back, so the check covers the
 # archive and its layout, and the paths of it, exactly as the server receives
@@ -280,6 +326,10 @@ if [ -n "$RepoTag" ]; then
 else
     RepoCommit=$(git -C "$MIUNO_ROOT" rev-parse HEAD)
 fi
+if [ "$RepoCommit" != "$Commit" ]; then
+    printf 'the source commit %s does not match the injected commit %s\n' "$RepoCommit" "$Commit" >&2
+    exit 1
+fi
 BackendTag=$RepoTag
 FrontendTag=$RepoTag
 BackendCommit=$RepoCommit
@@ -287,6 +337,8 @@ FrontendCommit=$RepoCommit
 BuiltAt=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 
 Files="  bin: 1
+  config.example.yaml: 1
+  compose.example.yaml: 1
   frontend/vite: $(count_files "$Staging/frontend/vite")
   frontend/embed_vite: $(count_files "$Staging/frontend/embed_vite")
   frontend/dist: $(count_files "$Staging/frontend/dist")
