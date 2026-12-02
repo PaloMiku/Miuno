@@ -1742,7 +1742,7 @@ const federationUserOfURI = `-- name: FederationUserOfURI :one
 SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE uri = $1 LIMIT 1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The accounts, the notes, the keys and the files that the federation reads

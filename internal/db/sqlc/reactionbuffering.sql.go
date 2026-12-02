@@ -26,7 +26,7 @@ type NoteApplyReactionDeltasParams struct {
 	ID     string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The writing down of the buffered changes of the reactions of the notes.

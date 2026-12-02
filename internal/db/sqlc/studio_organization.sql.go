@@ -124,7 +124,7 @@ type CreateProjectRowParams struct {
 	Description string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Author-scoped data access for Studio organization. Callers must authorize

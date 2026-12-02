@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 CREATE TABLE public.fixture (
     id character varying(32) NOT NULL,

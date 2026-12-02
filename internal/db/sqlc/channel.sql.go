@@ -1077,7 +1077,7 @@ const channelOfID = `-- name: ChannelOfID :one
 SELECT id, "lastNotedAt", "userId", name, description, "bannerId", "notesCount", "usersCount", "pinnedNoteIds", color, "isArchived", "isSensitive", "allowRenoteToExternal", "postingPermission", rules FROM channel WHERE id = $1 AND "isArchived" = FALSE
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The channels of the instance and the notes that belong to them.

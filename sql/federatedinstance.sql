@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The instances of the federation the instance knows, and the relay servers

@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The statuses of the accounts: the emoji and the name an account shows

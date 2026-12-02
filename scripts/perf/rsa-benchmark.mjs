@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * This script measures the raw RSA-SHA256 path used by the Node/OpenSSL

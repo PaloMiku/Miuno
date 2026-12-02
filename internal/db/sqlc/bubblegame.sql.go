@@ -80,7 +80,7 @@ type BubbleGameRecordInsertParams struct {
 	Logs        []byte
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The records of the bubble game and the weekly ranking they form.

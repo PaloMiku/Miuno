@@ -42,7 +42,7 @@ type WebhookCreateParams struct {
 	Active bool
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The webhooks of the accounts.

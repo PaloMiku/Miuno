@@ -14,7 +14,7 @@ const achievementProfileForUpdate = `-- name: AchievementProfileForUpdate :one
 SELECT achievements FROM user_profile WHERE "userId" = $1 FOR UPDATE
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The achievements of an account.

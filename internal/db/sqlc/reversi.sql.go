@@ -83,7 +83,7 @@ type ReversiGameCreateParams struct {
 	NoIrregularRules bool
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The games of reversi and the rules a game is played with.

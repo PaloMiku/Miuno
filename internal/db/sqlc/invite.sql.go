@@ -563,7 +563,7 @@ type InviteCreateParams struct {
 	CreatedByID *string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The invitation codes of the instance.

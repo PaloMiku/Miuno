@@ -6,7 +6,7 @@ Miuno is a federated social server with a Go backend and a Vue 3 client. The cur
 
 - Go module: `github.com/PaloMiku/miuno`, at the repository root; PostgreSQL and sqlc; client in Vue 3 under `web/`.
 - Compatibility reference: the committed API declarations, schema, fixtures, and tests in this repository. Keep Misskey-compatible behavior that Miuno exposes within those local contracts; routine build and verification must not fetch or inspect another repository.
-- Runtime identity: `Miuno`. Keep the AGPL attribution `misskey-go contributors`.
+- Runtime identity and copyright attribution: `Miuno`.
 - The Go module is at the root with `cmd/`, `internal/`, `migrations/`, `schema/`, `sql/`, `tools/`, and the build files. The client workspace lives in `web/`, and the generated Miuno v1 TypeScript SDK lives in `sdk/typescript/`. Repository scripts and CI live in `scripts/` and `.github/workflows/`.
 - Use [`scripts/_layout.sh`](scripts/_layout.sh) for shared workspace paths. `deploy-artifacts/` is a separate repository. `.local/`, `scratch/`, and the `frontend/` build output are local workspace paths. Preserve private legacy branches where present and never rewrite published history.
 

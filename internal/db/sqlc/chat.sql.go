@@ -41,7 +41,7 @@ type ChatApprovalsOfPairParams struct {
 	Other string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The chat of the instance: one-to-one messages, rooms, memberships,

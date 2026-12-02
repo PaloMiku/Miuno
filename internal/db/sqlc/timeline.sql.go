@@ -41,7 +41,7 @@ const timelineFollowees = `-- name: TimelineFollowees :many
 SELECT "followeeId" FROM following WHERE "followerId" = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The timelines of the accounts of the instance.

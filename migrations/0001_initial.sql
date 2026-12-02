@@ -1,9 +1,9 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Miuno initial migration: ordered pre-release schema changes for fresh installs.
 
 -- Previous migration source: 0001_remove_federation.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Removes every federated object from the database.
@@ -75,7 +75,7 @@ DROP TYPE IF EXISTS public."instance_suspensionstate_enum";
 DROP TYPE IF EXISTS public."relay_status_enum";
 
 -- Previous migration source: 0002_local_account_move.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the columns that the migration of an account to another account of
@@ -96,7 +96,7 @@ COMMENT ON COLUMN public."user"."movedToUri" IS 'The URI of the new account of t
 COMMENT ON COLUMN public."user"."alsoKnownAs" IS 'URIs the user is known as too';
 
 -- Previous migration source: 0003_notification_timeline.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Keeps the notifications of the accounts of the instance.
@@ -136,7 +136,7 @@ COMMENT ON TABLE public."notification_timeline" IS 'The notifications of the acc
 COMMENT ON TABLE public."notification_read_state" IS 'The notification every account read last.';
 
 -- Previous migration source: 0004_restore_federation.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Puts the federated objects back into the database.
@@ -561,7 +561,7 @@ COMMENT ON COLUMN public.instance."notesCount" IS 'The count of the notes of the
 COMMENT ON COLUMN public.instance."softwareName" IS 'The software of the Instance.';
 
 -- Previous migration source: 0005_note_updated_at.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Records the moment a note was edited, so that the client may tell an edited
@@ -574,7 +574,7 @@ COMMENT ON COLUMN public.instance."softwareName" IS 'The software of the Instanc
 ALTER TABLE note ADD COLUMN IF NOT EXISTS "updatedAt" timestamp with time zone;
 
 -- Previous migration source: 0006_drive_file_unique_hash.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds one file of the drive per hash and owner.
@@ -616,7 +616,7 @@ END
 $$;
 
 -- Previous migration source: 0007_daily.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the state of the daily check-in of an account: the day it last
@@ -634,7 +634,7 @@ CREATE TABLE IF NOT EXISTS daily (
 );
 
 -- Previous migration source: 0008_market.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the resources of the market of the instance: the plugins and the
@@ -667,7 +667,7 @@ CREATE INDEX IF NOT EXISTS "IDX_market_item_userId" ON market_item ("userId");
 CREATE INDEX IF NOT EXISTS "IDX_market_item_kind_state" ON market_item (kind, state);
 
 -- Previous migration source: 0009_market_css_and_social.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the declarations of a theme of the market beside the colours of it,
@@ -716,7 +716,7 @@ CREATE INDEX IF NOT EXISTS "IDX_market_favorite_user" ON market_favorite ("userI
 CREATE INDEX IF NOT EXISTS "IDX_market_item_ranking" ON market_item (state, "likeCount", "favoriteCount", downloads);
 
 -- Previous migration source: 0010_level_oauth_ticket.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the marks of the sign in of a service beside the one of the instance,
@@ -817,7 +817,7 @@ ON CONFLICT ("userId") DO UPDATE SET
 	exp = daily.exp + EXCLUDED.exp, "updatedAt" = now();
 
 -- Previous migration source: 0013_user_status.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the personal status of an account: the emoji and the short name it
@@ -839,7 +839,7 @@ CREATE TABLE IF NOT EXISTS user_status (
 );
 
 -- Previous migration source: 0014_ticket_priority_attachments.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The order of the tickets of the staff, and the files of the drive that a
@@ -882,7 +882,7 @@ CREATE INDEX IF NOT EXISTS "IDX_ticket_drive_file_ticket" ON ticket_drive_file (
 CREATE INDEX IF NOT EXISTS "IDX_ticket_drive_file_file" ON ticket_drive_file ("fileId");
 
 -- Previous migration source: 0015_signup_approval.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the signup that waits for the approval of a moderator.
@@ -914,7 +914,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "IDX_pending_approval_username"
 ALTER TABLE meta ADD COLUMN IF NOT EXISTS "approvalRequiredForRegistration" boolean DEFAULT false NOT NULL;
 
 -- Previous migration source: 0016_cap_captcha.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the settings of Cap, the self-hosted proof-of-work captcha.
@@ -929,7 +929,7 @@ ALTER TABLE meta ADD COLUMN IF NOT EXISTS "capSecretKey" character varying(1024)
 ALTER TABLE meta ADD COLUMN IF NOT EXISTS "capInstanceUrl" character varying(1024);
 
 -- Previous migration source: 0018_default_follow_approval.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the instance wide default of the follow approval of a new local
@@ -941,7 +941,7 @@ ALTER TABLE meta ADD COLUMN IF NOT EXISTS "capInstanceUrl" character varying(102
 ALTER TABLE meta ADD COLUMN IF NOT EXISTS "defaultFollowApprovalLocalSeconds" integer DEFAULT 604800 NOT NULL;
 
 -- Previous migration source: 0019_note_edit.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the version of a note that an edit replaced, so that the author may
@@ -972,7 +972,7 @@ CREATE INDEX IF NOT EXISTS "IDX_note_edit_noteId_updatedAt"
     ON note_edit ("noteId", "updatedAt" DESC);
 
 -- Previous migration source: 0020_market_links.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds where a resource of the market comes from, what it looks like, and
@@ -1009,7 +1009,7 @@ ALTER TABLE market_item ADD COLUMN IF NOT EXISTS preview jsonb;
 CREATE INDEX IF NOT EXISTS "IDX_market_item_kind_state_id" ON market_item (kind, state, id DESC);
 
 -- Previous migration source: 0021_daily_tasks.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the deeds of the day that earn the honor points of an account, and
@@ -1055,7 +1055,7 @@ INSERT INTO daily_task (kind, exp, "dailyLimit", enabled) VALUES
 ON CONFLICT (kind) DO NOTHING;
 
 -- Previous migration source: 0022_mastodon_filter.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the filters of the accounts of the instance.
@@ -1088,7 +1088,7 @@ CREATE INDEX IF NOT EXISTS "IDX_mastodon_filter_userId"
 COMMENT ON TABLE public.mastodon_filter IS 'The filters of the accounts of the instance.';
 
 -- Previous migration source: 0023_follow_approval_default.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the default of the follow approval of the instance, which the
@@ -1120,7 +1120,7 @@ SET "defaultFollowApprovalLocalSeconds" = 0
 WHERE "defaultFollowApprovalLocalSeconds" = 604800;
 
 -- Previous migration source: 0024_user_profile_rows.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the profile of every account of the instance.
@@ -1151,7 +1151,7 @@ DELETE FROM user_profile p
 WHERE NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = p."userId");
 
 -- Previous migration source: 0025_mastodon_filter_group.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the group of every filter of the accounts of the instance.
@@ -1197,7 +1197,7 @@ COMMENT ON COLUMN public.mastodon_filter."groupId" IS
     'The group of the filter of the network that the row belongs to.';
 
 -- Previous migration source: 0026_mastodon_filter_title.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the name and the rule of every filter of the accounts of the
@@ -1238,7 +1238,7 @@ COMMENT ON COLUMN public.mastodon_filter."filterAction" IS
     'The rule the filter of the network applies: warn, hide or blur.';
 
 -- Previous migration source: 0027_daily_task_types.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Turns the table of the deeds of the day into the table of the tasks of the
@@ -1322,7 +1322,7 @@ CREATE INDEX IF NOT EXISTS daily_task_progress_kind_date
 	ON daily_task_progress (kind, "date");
 
 -- Previous migration source: 0028_remove_chat.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The chat the port used to serve is gone.
@@ -1357,7 +1357,7 @@ DROP TABLE chat_room;
 ALTER TABLE "user" DROP COLUMN "chatScope";
 
 -- Previous migration source: 0029_remove_pages.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the self-authored pages feature and the storage used only by it.
@@ -1371,7 +1371,7 @@ DROP TABLE page;
 DROP TYPE page_visibility_enum;
 
 -- Previous migration source: 0030_remove_gallery.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove user gallery posts and likes, including their stored content.
@@ -1383,7 +1383,7 @@ DROP TABLE gallery_like;
 DROP TABLE gallery_post;
 
 -- Previous migration source: 0031_remove_chat_notification_settings.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the notification preference left after the chat tables were dropped.
@@ -1393,7 +1393,7 @@ SET "notificationRecieveConfig" = "notificationRecieveConfig" - 'chatRoomInvitat
 WHERE "notificationRecieveConfig" ? 'chatRoomInvitationReceived';
 
 -- Previous migration source: 0032_mastodon_report.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds the fields of a report of the network that the report of the port
@@ -1429,7 +1429,7 @@ COMMENT ON TABLE public.mastodon_report IS
     'The category and the subjects of a report of the network, kept beside the report of the port.';
 
 -- Previous migration source: 0033_repair_poll_vote_counts.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Poll votes were written with zero-based choices into PostgreSQL's one-based
@@ -1461,7 +1461,7 @@ WHERE p."userHost" IS NOT NULL
   AND array_lower(p.votes, 1) = 0;
 
 -- Previous migration source: 0034_drop_mascot_image_url.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Drop the picture of the mascot of the instance.
@@ -1475,7 +1475,7 @@ WHERE p."userHost" IS NOT NULL
 ALTER TABLE meta DROP COLUMN "mascotImageUrl";
 
 -- Previous migration source: 0035_repair_remote_instances.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Previous versions saved remote users without registering their instances.
@@ -1492,14 +1492,14 @@ SET "followingCount" = (SELECT count(*) FROM public.following AS f WHERE f."foll
     "followersCount" = (SELECT count(*) FROM public.following AS f WHERE f."followerHost" IS NULL AND f."followeeHost" = i.host);
 
 -- Previous migration source: 0036_remove_memo_widget.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Remove the account-synchronised contents of the retired memo widget.
 DELETE FROM registry_item
 WHERE key = 'memo' AND scope = ARRAY['client', 'base']::varchar[] AND domain IS NULL;
 
 -- Previous migration source: 0037_remove_retired_features.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Remove retired clips, antennas, and Play, including their saved contents.
 DROP TABLE clip_favorite;
@@ -1523,7 +1523,7 @@ UPDATE meta SET policies = policies - ARRAY['antennaLimit', 'clipLimit', 'noteEa
 UPDATE role SET policies = policies - ARRAY['antennaLimit', 'clipLimit', 'noteEachClipsLimit', 'canImportAntennas']::text[];
 
 -- Previous migration source: 0038_channel_communities.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Make the channels discoverable communities.
@@ -1571,7 +1571,7 @@ SET "notesCount" = (
 );
 
 -- Previous migration source: 0039_remove_reversi.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the games of reversi and the storage used only by them.
@@ -1581,7 +1581,7 @@ DROP TABLE reversi_matching;
 DROP TABLE reversi_game;
 
 -- Previous migration source: 0040_drive_file_remote_uri_unique.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Holds one file of the drive per hash and owner, and one file of another
@@ -1634,7 +1634,7 @@ END
 $$;
 
 -- Previous migration source: 0041_channel_thread_state.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Let a channel thread be closed and let a question name its answer.
@@ -1655,7 +1655,7 @@ COMMENT ON COLUMN public.note."isClosed" IS 'Whether the thread takes no new rep
 COMMENT ON COLUMN public.note."acceptedAnswerId" IS 'The reply the author of the question chose as the answer, for a channel thread.';
 
 -- Previous migration source: 0042_channel_tags.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Give a channel the tags its posts are organized by.
@@ -1708,7 +1708,7 @@ CREATE INDEX IF NOT EXISTS "IDX_note_channel_tag"
 COMMENT ON COLUMN public.note."channelTagId" IS 'The tag of the channel the note belongs to.';
 
 -- Previous migration source: 0043_channel_member_roles.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Give the members of a channel a role.
@@ -1726,7 +1726,7 @@ ALTER TABLE public.channel_following
 COMMENT ON COLUMN public.channel_following.role IS 'The role of the member in the channel: member or moderator. The owner is channel."userId".';
 
 -- Previous migration source: 0044_note_draft_channel_tag.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Let a draft remember the tag of the channel it is written for.
@@ -1743,7 +1743,7 @@ ALTER TABLE public.note_draft
 COMMENT ON COLUMN public.note_draft."channelTagId" IS 'The tag of the channel the note of the draft names.';
 
 -- Previous migration source: 0045_remove_channel_categories.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Take the categories of a channel away.
@@ -1777,7 +1777,7 @@ ALTER TABLE public.channel
     DROP COLUMN IF EXISTS categories;
 
 -- Previous migration source: 0046_blog.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The posts of Miuno Blog.
@@ -1854,7 +1854,7 @@ CREATE INDEX blog_post_author_idx ON public.blog_post ("userId", state, "updated
 CREATE INDEX blog_post_tags_idx ON public.blog_post USING gin (tags);
 
 -- Previous migration source: 0047_blog_federation.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Keep each publication change until it has entered the delivery queue.
@@ -1887,7 +1887,7 @@ CREATE TABLE public.blog_remote_tombstone (
 );
 
 -- Previous migration source: 0048_note_federation.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 CREATE TABLE public.note_federation_event (
@@ -1901,7 +1901,7 @@ CREATE TABLE public.note_federation_event (
 CREATE INDEX note_federation_event_note_idx ON public.note_federation_event ("noteId", id);
 
 -- Previous migration source: 0049_blog_timeline_note.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Retain this ID if the note is manually deleted. It records the note
@@ -1909,7 +1909,7 @@ CREATE INDEX note_federation_event_note_idx ON public.note_federation_event ("no
 ALTER TABLE blog_post ADD COLUMN "timelineNoteId" varchar(32);
 
 -- Previous migration source: 0050_remove_testcaptcha.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Takes the column of the captcha of the test away.
@@ -1925,7 +1925,7 @@ ALTER TABLE blog_post ADD COLUMN "timelineNoteId" varchar(32);
 ALTER TABLE meta DROP COLUMN IF EXISTS "enableTestcaptcha";
 
 -- Previous migration source: 0051_note_local_timeline_index.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The index of the timeline of the instance.
@@ -1961,7 +1961,7 @@ CREATE INDEX IF NOT EXISTS note_local_timeline_idx
       AND "channelId" IS NULL;
 
 -- Previous migration source: 0052_remove_bubble_game.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the bubble game and the storage used only by it.
@@ -1970,7 +1970,7 @@ CREATE INDEX IF NOT EXISTS note_local_timeline_idx
 DROP TABLE bubble_game_record;
 
 -- Previous migration source: 0053_remove_daily.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the daily check-in, the tasks of the day, the fortune of the day and
@@ -1985,7 +1985,7 @@ DROP TABLE daily_task;
 DROP TABLE daily;
 
 -- Previous migration source: 0054_drop_legacy_tables.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Remove the tables that the upstream features left behind.
@@ -2004,7 +2004,7 @@ DROP TABLE note_unread;
 DROP TABLE note_watching;
 
 -- Previous migration source: 0055_restore_clips.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the clips, their notes and their favorites, and the count of the
@@ -2090,7 +2090,7 @@ ALTER TABLE ONLY public.clip_note
 ALTER TABLE note ADD COLUMN "clippedCount" smallint DEFAULT '0'::smallint NOT NULL;
 
 -- Previous migration source: 0056_restore_antennas.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the antennas, the saved searches that watch the notes of the
@@ -2152,7 +2152,7 @@ ALTER TABLE ONLY public.antenna
     ADD CONSTRAINT "FK_709d7d32053d0dd7620f678eeb9" FOREIGN KEY ("userListId") REFERENCES public.user_list(id) ON DELETE CASCADE;
 
 -- Previous migration source: 0057_restore_flash.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the Plays, the little scripts that an account writes and publishes,
@@ -2211,7 +2211,7 @@ ALTER TABLE ONLY public.flash_like
     ADD CONSTRAINT "FK_6c16fe0e93b7a1951eca624b76a" FOREIGN KEY ("flashId") REFERENCES public.flash(id) ON DELETE CASCADE;
 
 -- Previous migration source: 0058_restore_gallery.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the gallery posts and the marks of the accounts that liked them.
@@ -2270,7 +2270,7 @@ ALTER TABLE ONLY public.gallery_like
     ADD CONSTRAINT "FK_b1cb568bfe569e47b7051699fc8" FOREIGN KEY ("postId") REFERENCES public.gallery_post(id) ON DELETE CASCADE;
 
 -- Previous migration source: 0059_restore_pages.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the self-authored pages, the marks of the accounts that liked
@@ -2352,7 +2352,7 @@ ALTER TABLE ONLY public.user_profile
     ADD CONSTRAINT "FK_6dc44f1ceb65b1e72bacef2ca27" FOREIGN KEY ("pinnedPageId") REFERENCES public.page(id) ON DELETE SET NULL;
 
 -- Previous migration source: 0060_restore_bubble_game.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the records of the bubble game, which 0052 took away.
@@ -2384,7 +2384,7 @@ ALTER TABLE ONLY public.bubble_game_record
     ADD CONSTRAINT "FK_75276757070d21fdfaf4c052909" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 -- Previous migration source: 0061_restore_reversi.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Restores the games of reversi and the storage of the invitations that 0039
@@ -2452,7 +2452,7 @@ ALTER TABLE ONLY public.reversi_matching
     ADD CONSTRAINT "FK_e247b23a3c9b45f89ec1299d066" FOREIGN KEY ("childId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 -- Previous migration source: 0062_restore_chat.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The chat comes back.
@@ -2585,7 +2585,7 @@ ALTER TABLE "user"
     ADD COLUMN "chatScope" character varying(128) DEFAULT 'mutual'::character varying NOT NULL;
 
 -- Previous migration source: 0063_emoji_local_name_unique.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The name of a local custom emoji has to be unique.
@@ -2621,7 +2621,7 @@ CREATE UNIQUE INDEX "IDX_EMOJI_LOCAL_NAME"
     WHERE host IS NULL;
 
 -- Previous migration source: 0064_drive_storage.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Separate from drive_file so an upload can be journaled before its objects
@@ -2652,7 +2652,7 @@ CREATE INDEX drive_storage_pending_idx
 CREATE INDEX drive_storage_state_file_idx ON drive_storage (state, file_id);
 
 -- Previous migration source: 0065_drive_references.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- A structured registry of the references to a Drive file, and a waiting
@@ -3069,7 +3069,7 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR UPDATE OR DELETE ON mar
     FOR EACH ROW EXECUTE FUNCTION drive_reference_sync();
 
 -- Previous migration source: 0066_drive_compensation_origin.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Older pending jobs do not distinguish unpublished writes from published
@@ -3077,7 +3077,7 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR UPDATE OR DELETE ON mar
 ALTER TABLE drive_storage ADD COLUMN unpublished_compensation boolean NOT NULL DEFAULT false;
 
 -- Previous migration source: 0067_s1_reference_protocol.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The reference protocol of Storage S1. It replaces the function bodies of
@@ -3388,7 +3388,7 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR UPDATE OR DELETE ON blo
     FOR EACH ROW EXECUTE FUNCTION drive_reference_sync();
 
 -- Previous migration source: 0068_drive_storage_read_index.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The download of a stored file looks the file up by one of its keys and joins
@@ -3405,7 +3405,7 @@ CREATE INDEX IF NOT EXISTS drive_storage_read_idx ON drive_storage (file_id)
     INCLUDE (backend_id, backend_kind, object_keys, state);
 
 -- Previous migration source: 0069_studio.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 CREATE TABLE studio_content (
@@ -3486,7 +3486,7 @@ CREATE TABLE studio_write_request (
 );
 
 -- Previous migration source: 0070_studio_organization.sql
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 ALTER TABLE studio_content ADD CONSTRAINT studio_content_id_owner_key UNIQUE (id, owner_id);

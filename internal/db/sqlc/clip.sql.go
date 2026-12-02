@@ -16,7 +16,7 @@ const clipCountOfOwner = `-- name: ClipCountOfOwner :one
 SELECT count(*) FROM clip WHERE "userId" = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The clips of an account, the notes they hold and the clips an account marked

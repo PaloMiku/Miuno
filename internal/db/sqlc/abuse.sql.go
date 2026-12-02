@@ -408,7 +408,7 @@ const abuseReportOfID = `-- name: AbuseReportOfID :one
 SELECT id, "targetUserId", "reporterId", "assigneeId", resolved, comment, "targetUserHost", "reporterHost", forwarded, "moderationNote", "resolvedAs" FROM abuse_user_report WHERE id = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The reports of the abuse and the recipients of their notifications.

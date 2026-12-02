@@ -980,7 +980,7 @@ type DriveStorageReserveParams struct {
 	PublicURLs  []string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 //	INSERT INTO drive_storage (file_id, backend_id, backend_kind, object_keys, public_urls, state)

@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The roles of the instance and the accounts that hold them.

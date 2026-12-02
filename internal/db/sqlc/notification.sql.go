@@ -417,7 +417,7 @@ WHERE u.host IS NULL AND u.id IN (
 )
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The rules that decide which notifications an account receives.

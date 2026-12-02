@@ -27,7 +27,7 @@ type RegistryFindIDParams struct {
 	Domain *string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The registry of the instance: the settings a client keeps between the

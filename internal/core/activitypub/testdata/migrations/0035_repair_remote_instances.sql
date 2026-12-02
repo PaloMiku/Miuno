@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- Previous versions saved remote users without registering their instances.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-FileCopyrightText: Miuno
 # SPDX-License-Identifier: AGPL-3.0-only
 
 """Compare two already running Miuno builds on the disposable Final Gate cluster."""

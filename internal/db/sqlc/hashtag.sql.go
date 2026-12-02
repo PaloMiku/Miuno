@@ -1041,7 +1041,7 @@ const hashtagOfName = `-- name: HashtagOfName :one
 SELECT id, name, "mentionedUserIds", "mentionedUsersCount", "mentionedLocalUserIds", "mentionedLocalUsersCount", "attachedUserIds", "attachedUsersCount", "attachedLocalUserIds", "attachedLocalUsersCount", "mentionedRemoteUserIds", "mentionedRemoteUsersCount", "attachedRemoteUserIds", "attachedRemoteUsersCount" FROM hashtag WHERE name = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The hashtags of the instance.

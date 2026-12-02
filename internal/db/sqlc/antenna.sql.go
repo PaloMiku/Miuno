@@ -67,7 +67,7 @@ type AntennaCreateParams struct {
 	ExcludeSensitiveChannel bool
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The antennas of the accounts of the instance.

@@ -220,7 +220,7 @@ const instanceOfHost = `-- name: InstanceOfHost :one
 SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince" FROM instance WHERE host = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The instances of the federation the instance knows, and the relay servers

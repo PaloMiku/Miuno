@@ -1213,7 +1213,7 @@ const userMovedTo = `-- name: UserMovedTo :one
 SELECT "movedToUri" FROM "user" WHERE id = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The accounts of the instance, their profiles, their relations and the

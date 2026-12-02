@@ -455,7 +455,7 @@ type NoteOfIDAndUserParams struct {
 	UserID string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The notes of the instance.

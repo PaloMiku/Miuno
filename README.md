@@ -52,8 +52,6 @@ See [AGENTS.md](AGENTS.md) for repository conventions and links to the module gu
 bash scripts/dev.sh
 ```
 
-Backend pull requests need a `## 后端验收` section covering `行为与兼容性`, `风险与拒绝路径`, `验证记录`, and `剩余风险与回滚`. [Acceptance check](scripts/check-backend-acceptance.mjs)
-
 ## License
 
-Miuno is distributed under the [GNU Affero General Public License v3](LICENSE). Backend attribution includes misskey-go contributors. The inherited client is copyright syuilo and contributors. See the [client notices](web/COPYING) and [client license](web/LICENSE).
+Miuno is distributed under the [GNU Affero General Public License v3](LICENSE). Backend attribution includes Miuno. The inherited client is copyright syuilo and contributors. See the [client notices](web/COPYING) and [client license](web/LICENSE).

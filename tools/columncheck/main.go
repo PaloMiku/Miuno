@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * Command columncheck checks the registry of the meaning of the columns.

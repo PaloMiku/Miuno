@@ -273,7 +273,7 @@ FROM information_schema.tables
 WHERE table_schema = $1::text AND table_type = 'BASE TABLE'
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 //	SELECT table_name::text

@@ -390,7 +390,7 @@ WHERE id = $1 AND host IS NULL AND NOT "isDeleted" AND NOT "isSuspended"
 FOR SHARE
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 //	SELECT id FROM "user"

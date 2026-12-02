@@ -21,7 +21,7 @@ type BlockingCreateParams struct {
 	BlockeeID string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The blocks the accounts of the instance hold of one another.

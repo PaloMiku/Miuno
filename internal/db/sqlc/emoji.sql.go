@@ -702,7 +702,7 @@ const emojiOfID = `-- name: EmojiOfID :one
 SELECT id, "updatedAt", name, "originalUrl", type, aliases, category, "publicUrl", license, "localOnly", "isSensitive", "roleIdsThatCanBeUsedThisEmojiAsReaction", host, uri FROM emoji WHERE id = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The custom emojis of the instance.

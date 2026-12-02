@@ -165,7 +165,7 @@ const backupMutedIDs = `-- name: BackupMutedIDs :many
 SELECT "muteeId" FROM muting WHERE "muterId" = $1::text
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The data an account exports.

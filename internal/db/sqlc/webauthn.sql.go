@@ -113,7 +113,7 @@ type UserSecurityKeyOfRow struct {
 	Transports []string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The credentials of the accounts of the second factor.

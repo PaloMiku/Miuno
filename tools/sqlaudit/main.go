@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * Command sqlaudit inventories the SQL that the Go sources carry, and

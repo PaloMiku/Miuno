@@ -98,7 +98,7 @@ type Querier interface {
 	//  ORDER BY id ASC
 	//  LIMIT $8
 	AbuseReportListAsc(ctx context.Context, arg AbuseReportListAscParams) ([]AbuseUserReport, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The reports of the abuse and the recipients of their notifications.
@@ -210,7 +210,7 @@ type Querier interface {
 	//  WHERE session = $1::text AND fetched = false
 	//  RETURNING token, "userId"
 	AccessTokenTakeFetched(ctx context.Context, session string) (AccessTokenTakeFetchedRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The sign in of the accounts of the instance.
@@ -291,7 +291,7 @@ type Querier interface {
 	//
 	//  SELECT "roleId", "expiresAt" FROM role_assignment WHERE "userId" = $1
 	AccountMoveRolesOfUser(ctx context.Context, userID string) ([]AccountMoveRolesOfUserRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The move of an account to another one.
@@ -305,7 +305,7 @@ type Querier interface {
 	//  UPDATE "user" SET "alsoKnownAs" = $1, "movedToUri" = $2, "movedAt" = $3, "updatedAt" = now()
 	//  WHERE id = $4
 	AccountMoveWrite(ctx context.Context, arg AccountMoveWriteParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The achievements of an account.
@@ -323,7 +323,7 @@ type Querier interface {
 	//
 	//  UPDATE user_profile SET achievements = $1::jsonb WHERE "userId" = $2
 	AchievementProfileSet(ctx context.Context, arg AchievementProfileSetParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The advertisements the instance shows.
@@ -500,7 +500,7 @@ type Querier interface {
 	//  ORDER BY id ASC
 	//  LIMIT $6
 	AnnouncementListAsc(ctx context.Context, arg AnnouncementListAscParams) ([]Announcement, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The announcements of the instance and of the accounts of the instance.
@@ -569,7 +569,7 @@ type Querier interface {
 	//
 	//  SELECT count(*) FROM antenna WHERE "userId" = $1::text
 	AntennaCountOfOwner(ctx context.Context, userID string) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The antennas of the accounts of the instance.
@@ -918,7 +918,7 @@ type Querier interface {
 	//  ORDER BY token.id ASC
 	//  LIMIT $3 OFFSET $2
 	AppAuthorizedAsc(ctx context.Context, arg AppAuthorizedAscParams) ([]App, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The applications of the accounts of the instance and the sessions of the
@@ -971,7 +971,7 @@ type Querier interface {
 	//
 	//  UPDATE auth_session SET "userId" = $1 WHERE id = $2
 	AuthSessionSetUser(ctx context.Context, arg AuthSessionSetUserParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The decorations of the avatars of the instance.
@@ -1067,7 +1067,7 @@ type Querier interface {
 	//  WHERE f."followerId" = $1::text
 	//  ORDER BY f.id ASC
 	BackupFollowing(ctx context.Context, userID string) ([]BackupFollowingRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The data an account exports.
@@ -1096,7 +1096,7 @@ type Querier interface {
 	//
 	//  SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1
 	BlockingBlockerIDs(ctx context.Context, userID string) ([]string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The blocks the accounts of the instance hold of one another.
@@ -1216,7 +1216,7 @@ type Querier interface {
 	//    AND visibility = 'public'
 	//    AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = blog_post."userId" AND NOT u."isSuspended" AND NOT u."isDeleted")
 	BlogPostCountOfAuthor(ctx context.Context, userID string) (int32, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The posts of Miuno Blog.
@@ -1535,7 +1535,7 @@ type Querier interface {
 	//  ORDER BY score DESC, id ASC
 	//  LIMIT 10
 	BubbleGameRanking(ctx context.Context, arg BubbleGameRankingParams) ([]BubbleGameRecord, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The records of the bubble game and the weekly ranking they form.
@@ -1837,7 +1837,7 @@ type Querier interface {
 	//    CASE WHEN NOT $10::boolean THEN note.id END DESC
 	//  LIMIT $11
 	ChannelNotes(ctx context.Context, arg ChannelNotesParams) ([]Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The channels of the instance and the notes that belong to them.
@@ -1851,7 +1851,7 @@ type Querier interface {
 	//
 	//  SELECT id, "lastNotedAt", "userId", name, description, "bannerId", "notesCount", "usersCount", "pinnedNoteIds", color, "isArchived", "isSensitive", "allowRenoteToExternal", "postingPermission", rules FROM channel WHERE id = $1
 	ChannelOfIDAny(ctx context.Context, id string) (Channel, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The moments an account last read a channel.
@@ -1943,7 +1943,7 @@ type Querier interface {
 	//  VALUES ($1::integer)
 	//  ON CONFLICT DO NOTHING RETURNING id
 	ChartClaimActiveUsersDay(ctx context.Context, bucketDate int32) (int32, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	// Generated by go run ./tools/chartqueries; DO NOT EDIT.
 	//
@@ -2192,7 +2192,7 @@ type Querier interface {
 	//    "unique_temp___deliveredInstances" = '{}', "unique_temp___inboxInstances" = '{}', unique_temp___stalled = '{}'
 	//  WHERE date > $1::int AND date < $2::int
 	ChartFederationCleanHour(ctx context.Context, arg ChartFederationCleanHourParams) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -2223,7 +2223,7 @@ type Querier interface {
 	//  INSERT INTO chat_approval (id, "userId", "otherId")
 	//  VALUES ($1, $2, $3)
 	ChatApprovalCreate(ctx context.Context, arg ChatApprovalCreateParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The chat of the instance: one-to-one messages, rooms, memberships,
@@ -2505,7 +2505,7 @@ type Querier interface {
 	//    CASE WHEN NOT $5::boolean THEN id END DESC
 	//  LIMIT $6
 	ChatUserTimeline(ctx context.Context, arg ChatUserTimelineParams) ([]ChatMessage, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The clips of an account, the notes they hold and the clips an account marked
@@ -2743,7 +2743,7 @@ type Querier interface {
 	//  WHERE p.id = $5 AND p.owner_id = $6 AND p.deleted_at IS NULL
 	//  RETURNING id, project_id, owner_id, kind, title, description, position, created_at, updated_at
 	CreateCollectionRow(ctx context.Context, arg CreateCollectionRowParams) (StudioCollection, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// Author-scoped data access for Studio organization. Callers must authorize
@@ -2828,7 +2828,7 @@ type Querier interface {
 	//    note.id DESC
 	//  LIMIT $15
 	DiscoveryHotNotes(ctx context.Context, arg DiscoveryHotNotesParams) ([]Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The feed of the discovery of the instance.
@@ -3097,7 +3097,7 @@ type Querier interface {
 	//  WHERE md5 = $1::text AND "userId" = $2::text
 	//  LIMIT 1
 	DriveFileOfHash(ctx context.Context, arg DriveFileOfHashParams) (DriveFile, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The files of the drive.
@@ -3482,7 +3482,7 @@ type Querier interface {
 	//  WHERE file_id = $1 AND state = 'retained' AND unpublished_compensation
 	//    AND ($2::text IS NULL OR last_error = $2::text)
 	DriveStorageRequeueRetained(ctx context.Context, arg DriveStorageRequeueRetainedParams) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -3697,7 +3697,7 @@ type Querier interface {
 	//
 	//  SELECT id, "updatedAt", name, "originalUrl", type, aliases, category, "publicUrl", license, "localOnly", "isSensitive", "roleIdsThatCanBeUsedThisEmojiAsReaction", host, uri FROM emoji WHERE name = $1 AND host = $2 LIMIT 1
 	EmojiOfHostAndName(ctx context.Context, arg EmojiOfHostAndNameParams) (Emoji, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The custom emojis of the instance.
@@ -3826,7 +3826,7 @@ type Querier interface {
 	//  SELECT name, "publicUrl", "originalUrl" FROM emoji
 	//  WHERE name = ANY($1::text[]) AND host IS NULL
 	EmojisOfNames(ctx context.Context, names []string) ([]EmojisOfNamesRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The notes the instance shows on the pages of its featured notes.
@@ -4118,7 +4118,7 @@ type Querier interface {
 	//
 	//  SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE id = $1 AND "isDeleted" = FALSE
 	FederationUserOfIDActive(ctx context.Context, id string) (User, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The accounts, the notes, the keys and the files that the federation reads
@@ -4226,7 +4226,7 @@ type Querier interface {
 	//  ORDER BY "lastFetchedAt" NULLS FIRST
 	//  LIMIT $1
 	FederationUsersStale(ctx context.Context, limit int32) ([]User, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The Plays of the accounts of the instance, and the marks of the accounts
@@ -4427,7 +4427,7 @@ type Querier interface {
 	//
 	//  SELECT id, "followeeId", "followerId", "requestId", "withReplies", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM follow_request WHERE "followeeId" = $1 AND "followerId" = $2
 	FollowRequestPair(ctx context.Context, arg FollowRequestPairParams) (FollowRequest, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The follow relations of the accounts and the requests to be followed.
@@ -4440,7 +4440,7 @@ type Querier interface {
 	//
 	//  DELETE FROM follow_request WHERE "followeeId" = $1 AND "followerId" = $2
 	FollowRequestPairDelete(ctx context.Context, arg FollowRequestPairDeleteParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -4568,7 +4568,7 @@ type Querier interface {
 	//    CASE WHEN NOT $4::boolean THEN gallery_like.id END DESC
 	//  LIMIT $5
 	GalleryLikesOfUser(ctx context.Context, arg GalleryLikesOfUserParams) ([]GalleryLikesOfUserRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The posts of the gallery of the instance and the likes they take.
@@ -4881,7 +4881,7 @@ type Querier interface {
 	//  ORDER BY hashtag."mentionedUsersCount" DESC
 	//  LIMIT $5
 	HashtagListMentionedUsersPlus(ctx context.Context, arg HashtagListMentionedUsersPlusParams) ([]Hashtag, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The hashtags of the instance.
@@ -5074,7 +5074,7 @@ type Querier interface {
 	//  WHERE "suspensionState" = 'goneSuspended'
 	//  ORDER BY host
 	InstanceGoneSuspended(ctx context.Context) ([]InstanceGoneSuspendedRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	// Generated by go run ./tools/instancequeries; DO NOT EDIT.
 	//
@@ -5411,7 +5411,7 @@ type Querier interface {
 	//
 	//  SELECT count(*) FROM note WHERE id = $1
 	InstanceNoteExists(ctx context.Context, id string) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The instances of the federation the instance knows, and the relay servers
@@ -5426,7 +5426,7 @@ type Querier interface {
 	//
 	//  SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince" FROM instance WHERE host = $1
 	InstanceOfHost(ctx context.Context, host string) (Instance, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The counts and the collections of the instance itself.
@@ -5593,7 +5593,7 @@ type Querier interface {
 	//  SELECT count(*) FROM registration_ticket
 	//  WHERE id > $1 AND "createdById" = $2
 	InviteCountInCycle(ctx context.Context, arg InviteCountInCycleParams) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The invitation codes of the instance.
@@ -6007,7 +6007,7 @@ type Querier interface {
 	//  ON CONFLICT (id) DO UPDATE SET id = 'x'
 	//  RETURNING "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
 	MetaCreate(ctx context.Context) (MetaCreateRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The settings of the instance.
@@ -6044,7 +6044,7 @@ type Querier interface {
 	//  WHERE sa.type = 'proxy'
 	//  LIMIT 1
 	MetaProxyAccountName(ctx context.Context) (string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The log of the actions of the moderators.
@@ -6088,7 +6088,7 @@ type Querier interface {
 	//  ORDER BY id ASC
 	//  LIMIT $6
 	ModerationLogListAsc(ctx context.Context, arg ModerationLogListAscParams) ([]ModerationLog, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The mutes the accounts of the instance hold of one another, and the mutes
@@ -6143,7 +6143,7 @@ type Querier interface {
 	//  SELECT id, "muteeId", "muterId", "expiresAt" FROM muting
 	//  WHERE "muterId" = $1 AND "muteeId" = $2
 	MutingOf(ctx context.Context, arg MutingOfParams) (Muting, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The writing down of the buffered changes of the reactions of the notes.
@@ -6367,7 +6367,7 @@ type Querier interface {
 	//  SELECT count(*) FROM note_draft
 	//  WHERE "userId" = $1 AND "isActuallyScheduled" = TRUE
 	NoteDraftCountScheduled(ctx context.Context, userID string) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The drafts of the notes of the accounts of the instance.
@@ -6477,7 +6477,7 @@ type Querier interface {
 	//  WHERE "noteId" = $1
 	//  ORDER BY "updatedAt" DESC, id DESC
 	NoteEditsOfNote(ctx context.Context, noteID string) ([]NoteEdit, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The favorites of the accounts: the notes an account marked as a favorite.
@@ -6618,7 +6618,7 @@ type Querier interface {
 	//  WHERE e.id = next_events.id
 	//  RETURNING e.id, e.payload
 	NoteFederationEventClaim(ctx context.Context, arg NoteFederationEventClaimParams) ([]NoteFederationEventClaimRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -6705,7 +6705,7 @@ type Querier interface {
 	//
 	//  SELECT id, "replyId", "renoteId", text, name, cw, "userId", "localOnly", "renoteCount", "repliesCount", reactions, visibility, "fileIds", "attachedFileTypes", "visibleUserIds", mentions, emojis, tags, "hasPoll", "replyUserId", "renoteUserId", "channelId", "threadId", "reactionAcceptance", "reactionAndUserPairCache", "renoteChannelId", uri, "mentionedRemoteUsers", "userHost", "replyUserHost", "renoteUserHost", url, "updatedAt", "isClosed", "acceptedAnswerId", "clippedCount", "pageCount" FROM note WHERE id = $1
 	NoteOfID(ctx context.Context, id string) (Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The notes of the instance.
@@ -6832,7 +6832,7 @@ type Querier interface {
 	//    END
 	//  WHERE id = $1
 	NoteReactionCount(ctx context.Context, arg NoteReactionCountParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The reactions the accounts give to the notes of the instance.
@@ -6852,7 +6852,7 @@ type Querier interface {
 	//
 	//  DELETE FROM note_reaction WHERE id = $1
 	NoteReactionDelete(ctx context.Context, id string) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The reactions the accounts give to the notes.
@@ -7032,7 +7032,7 @@ type Querier interface {
 	//
 	//  SELECT id, "replyId", "renoteId", text, name, cw, "userId", "localOnly", "renoteCount", "repliesCount", reactions, visibility, "fileIds", "attachedFileTypes", "visibleUserIds", mentions, emojis, tags, "hasPoll", "replyUserId", "renoteUserId", "channelId", "threadId", "reactionAcceptance", "reactionAndUserPairCache", "renoteChannelId", uri, "mentionedRemoteUsers", "userHost", "replyUserHost", "renoteUserHost", url, "updatedAt", "isClosed", "acceptedAnswerId", "clippedCount", "pageCount" FROM note WHERE "userId" = $1::text AND "renoteId" = $2::text
 	NoteRenotesOfUser(ctx context.Context, arg NoteRenotesOfUserParams) ([]Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The lists of notes.
@@ -7313,7 +7313,7 @@ type Querier interface {
 	//        LIMIT $2
 	//    )
 	NotificationTimelineTrim(ctx context.Context, arg NotificationTimelineTrimParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The marks of the accounts of the services of the outside, and the states
@@ -7367,7 +7367,7 @@ type Querier interface {
 	//  WHERE provider = $1 AND "providerUserId" = $2
 	//  FOR UPDATE
 	OAuthUserOfForUpdate(ctx context.Context, arg OAuthUserOfForUpdateParams) (string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The pages of the instance, the marks they take and the count of the pages a
@@ -7501,7 +7501,7 @@ type Querier interface {
 	//
 	//  SELECT id, "userId" FROM password_reset_request WHERE token = $1
 	PasswordResetRequestOfToken(ctx context.Context, token string) (PasswordResetRequestOfTokenRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The rules that decide which notifications an account receives.
@@ -7545,7 +7545,7 @@ type Querier interface {
 	//  SET votes[$1::int + 1] = votes[$1::int + 1] + 1
 	//  WHERE "noteId" = $2 AND $1::int >= 0
 	PollVoteCount(ctx context.Context, arg PollVoteCountParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The polls of the notes of the instance.
@@ -7620,7 +7620,7 @@ type Querier interface {
 	//  WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = $1::text
 	//  ORDER BY tc.table_name, kcu.ordinal_position
 	PortMigrateCatalogPrimaryKeys(ctx context.Context, schemaName string) ([]PortMigrateCatalogPrimaryKeysRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -7650,7 +7650,7 @@ type Querier interface {
 	//    CASE WHEN NOT $4::boolean THEN id END DESC
 	//  LIMIT $5
 	PublicPagesOfOwner(ctx context.Context, arg PublicPagesOfOwnerParams) ([]Page, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The registry of the instance: the settings a client keeps between the
@@ -7782,7 +7782,7 @@ type Querier interface {
 	//  ORDER BY id DESC
 	//  LIMIT 1
 	ReversiGameBetweenUnstarted(ctx context.Context, arg ReversiGameBetweenUnstartedParams) (ReversiGame, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The games of reversi and the rules a game is played with.
@@ -7884,7 +7884,7 @@ type Querier interface {
 	//    CASE WHEN NOT $5::boolean THEN id END DESC
 	//  LIMIT $6
 	ReversiGames(ctx context.Context, arg ReversiGamesParams) ([]ReversiGame, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The roles of the instance and the accounts that hold them.
@@ -8210,7 +8210,7 @@ type Querier interface {
 	//  ORDER BY note.id DESC
 	//  LIMIT $5
 	SearchNotesOfIDs(ctx context.Context, arg SearchNotesOfIDsParams) ([]Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The notes that the search of the instance reads to fill its index.
@@ -8227,7 +8227,7 @@ type Querier interface {
 	//  ORDER BY id ASC
 	//  LIMIT $3
 	SearchNotesToIndex(ctx context.Context, arg SearchNotesToIndexParams) ([]Note, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The version of the database of the instance.
@@ -8416,7 +8416,7 @@ type Querier interface {
 	//  ORDER BY c.updated_at DESC, c.id DESC
 	//  LIMIT $4
 	StudioListOwned(ctx context.Context, arg StudioListOwnedParams) ([]StudioListOwnedRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	//
@@ -8550,7 +8550,7 @@ type Querier interface {
 	//
 	//  DELETE FROM sw_subscription WHERE id = ANY($1::text[])
 	SwSubscriptionDelete(ctx context.Context, ids []string) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The subscriptions of the browsers of the accounts.
@@ -8607,7 +8607,7 @@ type Querier interface {
 	//  INSERT INTO used_username (username, "createdAt")
 	//  VALUES ($1, now())
 	SystemAccountCreateUsedUsername(ctx context.Context, username string) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The accounts of the system: the accounts the instance itself acts as.
@@ -8666,7 +8666,7 @@ type Querier interface {
 	//  ) OR ($1::text IS NOT NULL AND u.id = $1::text)
 	//  ORDER BY u.id
 	SystemModerators(ctx context.Context, rootUserID *string) ([]SystemModeratorsRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The jobs of the queue of the instance that clean and count.
@@ -8720,7 +8720,7 @@ type Querier interface {
 	//
 	//  UPDATE retention_aggregation SET data = $1::jsonb, "updatedAt" = now() WHERE id = $2
 	SystemRetentionWrite(ctx context.Context, arg SystemRetentionWriteParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The webhooks of the system of the instance.
@@ -8811,7 +8811,7 @@ type Querier interface {
 	//  SELECT id, "ticketId", "fileId", "userId", "createdAt"
 	//  FROM ticket_drive_file WHERE "ticketId" = $1 ORDER BY id
 	TicketAttachments(ctx context.Context, ticketID string) ([]TicketDriveFile, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The tickets the accounts of the instance open with the staff.
@@ -8892,7 +8892,7 @@ type Querier interface {
 	//
 	//  SELECT "followeeId" FROM channel_following WHERE "followerId" = $1
 	TimelineFollowedChannels(ctx context.Context, userID string) ([]string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The timelines of the accounts of the instance.
@@ -9824,7 +9824,7 @@ type Querier interface {
 	//
 	//  SELECT id, "userId", name, "isPublic" FROM user_list WHERE id = $1
 	UserListByID(ctx context.Context, id string) (UserList, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The lists of accounts an account keeps, the accounts of them and the lists
@@ -10040,7 +10040,7 @@ type Querier interface {
 	//    END)
 	//  WHERE "userId" = $2
 	UserLoginRecord(ctx context.Context, arg UserLoginRecordParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The taking away of the accounts of the instance.
@@ -10087,7 +10087,7 @@ type Querier interface {
 	//
 	//  UPDATE user_profile SET "moderationNote" = $1 WHERE "userId" = $2
 	UserModerationNoteSet(ctx context.Context, arg UserModerationNoteSetParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The accounts of the instance, their profiles, their relations and the
@@ -10124,7 +10124,7 @@ type Querier interface {
 	//
 	//  SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE "usernameLower" = lower($1::text)
 	UserOfUsername(ctx context.Context, username string) (User, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The account a caller holds: the password that is lost, the address
@@ -10164,7 +10164,7 @@ type Querier interface {
 	//
 	//  UPDATE user_profile SET password = $1 WHERE "userId" = $2
 	UserPasswordSet(ctx context.Context, arg UserPasswordSetParams) error
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The signups that wait for the approval of a moderator.
@@ -10275,7 +10275,7 @@ type Querier interface {
 	//    ELSE role."isAdministrator" = TRUE
 	//  END
 	UserPrivilegedIDs(ctx context.Context, state string) ([]string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The accounts of the instance the callers of the API read in lists.
@@ -10573,7 +10573,7 @@ type Querier interface {
 	//  FROM user_security_key
 	//  WHERE "userId" = $1
 	UserSecurityKeyList(ctx context.Context, userID string) ([]UserSecurityKeyListRow, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The credentials of the accounts of the second factor.
@@ -10654,7 +10654,7 @@ type Querier interface {
 	//
 	//  SELECT presence FROM user_status WHERE "userId" = $1
 	UserStatusPresence(ctx context.Context, userID string) (string, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The statuses of the accounts: the emoji and the name an account shows
@@ -10766,7 +10766,7 @@ type Querier interface {
 	//
 	//  SELECT count(*) FROM webhook WHERE "userId" = $1
 	WebhookCountByUser(ctx context.Context, userID string) (int64, error)
-	// SPDX-FileCopyrightText: misskey-go contributors
+	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//
 	// The webhooks of the accounts.

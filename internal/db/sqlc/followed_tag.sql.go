@@ -19,7 +19,7 @@ type FollowTagParams struct {
 	Name   string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 //	INSERT INTO followed_tag ("userId", name) VALUES ($1, $2) ON CONFLICT DO NOTHING

@@ -63,7 +63,7 @@ type PageCreateParams struct {
 	Script              string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The pages of the instance, the marks they take and the count of the pages a

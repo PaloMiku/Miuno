@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Remove retired clips, antennas, and Play, including their saved contents.
 DROP TABLE clip_favorite;

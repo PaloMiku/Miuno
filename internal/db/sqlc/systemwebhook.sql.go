@@ -29,7 +29,7 @@ type SystemWebhookCreateParams struct {
 	Secret    string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The webhooks of the system of the instance.

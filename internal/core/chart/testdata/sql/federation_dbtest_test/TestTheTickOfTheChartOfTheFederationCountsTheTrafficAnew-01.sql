@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 		INSERT INTO meta (id, federation, "blockedHosts") VALUES ('x', 'all', '{blocked.example}')

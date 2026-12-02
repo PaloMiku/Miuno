@@ -24,7 +24,7 @@ type MutingCreateParams struct {
 	ExpiresAt pgtype.Timestamptz
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The mutes the accounts of the instance hold of one another, and the mutes

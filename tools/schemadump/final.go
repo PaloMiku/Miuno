@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
@@ -20,7 +20,7 @@ import (
 // The file is written by the tool, and the head says so: a file that was
 // written by hand differs from the one the tool writes, and the gate has
 // to be able to tell the two apart.
-const finalHeader = "-- SPDX-FileCopyrightText: misskey-go contributors\n" +
+const finalHeader = "-- SPDX-FileCopyrightText: Miuno\n" +
 	"-- SPDX-License-Identifier: AGPL-3.0-only\n" +
 	"--\n" +
 	"-- Database schema of the Miuno instance: its frozen base schema with\n" +

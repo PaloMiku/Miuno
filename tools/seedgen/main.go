@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
@@ -360,7 +360,7 @@ func introspect(ctx context.Context, dsn string) (*schema, error) {
 // render writes the rows into a file of SQL.
 func (s *schema) render(rows []row) (string, error) {
 	out := &strings.Builder{}
-	out.WriteString(`-- SPDX-FileCopyrightText: misskey-go contributors
+	out.WriteString(`-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
 -- The seed of the instance of the rehearsal.

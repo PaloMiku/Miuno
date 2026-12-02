@@ -140,7 +140,7 @@ type NoteDraftCreateParams struct {
 	IsActuallyScheduled bool
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The drafts of the notes of the accounts of the instance.

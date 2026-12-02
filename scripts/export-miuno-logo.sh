@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: misskey-go contributors
+# SPDX-FileCopyrightText: Miuno
 # SPDX-License-Identifier: AGPL-3.0-only
 # Export the editable star-orbit symbol to the client and embedded server assets.
 set -eu

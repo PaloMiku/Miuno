@@ -184,7 +184,7 @@ const accessTokenTouch = `-- name: AccessTokenTouch :exec
 UPDATE access_token SET "lastUsedAt" = now() WHERE id = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The sign in of the accounts of the instance.

@@ -323,7 +323,7 @@ type DiscoveryLatestCandidatesRow struct {
 	TextKey  string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The feed of the discovery of the instance.

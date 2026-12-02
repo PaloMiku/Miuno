@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 		INSERT INTO poll ("noteId", multiple, choices, votes, "noteVisibility", "userId", "userHost")

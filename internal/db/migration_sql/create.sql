@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: misskey-go contributors
+-- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 CREATE TABLE IF NOT EXISTS public."misskey_go_migrations" (
   version varchar(255) PRIMARY KEY,

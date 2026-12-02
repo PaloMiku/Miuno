@@ -443,7 +443,7 @@ type AppCreateParams struct {
 	CallbackURL *string
 }
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The applications of the accounts of the instance and the sessions of the

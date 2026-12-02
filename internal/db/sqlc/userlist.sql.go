@@ -33,7 +33,7 @@ const userListCountOfOwner = `-- name: UserListCountOfOwner :one
 SELECT count(*) FROM user_list WHERE "userId" = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The lists of accounts an account keeps, the accounts of them and the lists

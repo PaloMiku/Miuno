@@ -387,7 +387,7 @@ const announcementOfID = `-- name: AnnouncementOfID :one
 SELECT id, text, title, "imageUrl", "updatedAt", display, "needConfirmationToRead", "isActive", "forExistingUsers", "userId", icon, silence, "autoArchiveAt" FROM announcement WHERE id = $1
 `
 
-// SPDX-FileCopyrightText: misskey-go contributors
+// SPDX-FileCopyrightText: Miuno
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The announcements of the instance and of the accounts of the instance.

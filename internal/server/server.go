@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: misskey-go contributors
+ * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
@@ -240,9 +240,9 @@ func proxiesOf(cfg *config.Config, logger *slog.Logger) proxyaddr.Trust {
 // instance to the servers of the web.
 func proxyUserAgent(cfg *config.Config) string {
 	if cfg == nil || cfg.URL == "" {
-		return "misskey-go"
+		return "Miuno"
 	}
-	return fmt.Sprintf("misskey-go (%s)", cfg.URL)
+	return fmt.Sprintf("Miuno (%s)", cfg.URL)
 }
 
 // queueBackend returns the storage of the jobs of the queues of the instance.
