@@ -9,6 +9,7 @@ Miuno is a federated social server with a Go backend and a Vue 3 client. The cur
 - Runtime identity and copyright attribution: `Miuno`.
 - The Go module is at the root with `cmd/`, `internal/`, `migrations/`, `schema/`, `sql/`, `tools/`, and the build files. The client workspace lives in `web/`, and the generated Miuno v1 TypeScript SDK lives in `sdk/typescript/`. Repository scripts and CI live in `scripts/` and `.github/workflows/`.
 - Use [`scripts/_layout.sh`](scripts/_layout.sh) for shared workspace paths. `deploy-artifacts/` is a separate repository. `.local/`, `scratch/`, and the `frontend/` build output are local workspace paths. Preserve private legacy branches where present and never rewrite published history.
+- `Plan/` is a local, gitignored area for long-term improvement plans and discussed requirements. Keep one topic or project per subdirectory; track each requirement's status in that topic's `progress.md`. Follow [`Plan/AGENTS.md`](Plan/AGENTS.md) when creating or updating plans.
 
 ## Working agreement
 

@@ -18,6 +18,7 @@
 # The private area of the one agent: settings, scratch and archived histories.
 /.local
 /scratch
+/Plan/
 
 # Keep local credentials out of version control.
 .env
