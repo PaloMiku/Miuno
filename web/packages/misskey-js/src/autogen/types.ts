@@ -9520,6 +9520,8 @@ export interface operations {
                             useSSL: boolean;
                             forcePathStyle: boolean;
                         }[];
+                        driveStorageBackend: string;
+                        driveStorageConfig: Record<string, unknown>;
                         enableIpLogging: boolean;
                         enableActiveEmailValidation: boolean;
                         enableVerifymailApi: boolean;
@@ -13074,6 +13076,8 @@ export interface operations {
                         useSSL: boolean;
                         forcePathStyle: boolean;
                     }[];
+                    driveStorageBackend?: string;
+                    driveStorageConfig?: Record<string, unknown>;
                     enableIpLogging?: boolean;
                     enableActiveEmailValidation?: boolean;
                     enableVerifymailApi?: boolean;
@@ -37317,4 +37321,3 @@ export interface operations {
         };
     };
 }
-

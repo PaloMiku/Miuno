@@ -9,6 +9,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<SearchMarker path="/admin/object-storage" :label="i18n.ts.objectStorage" :keywords="['objectStorage']" icon="ti ti-cloud">
 			<div class="_gaps_m">
 				<SearchMarker>
+					<MkSelect v-model="selectedStorageBackend" :items="storageBackendOptions">
+						<template #label><SearchLabel>Storage backend</SearchLabel></template>
+						<template #caption><SearchText>Choose local disk, S3, WebDAV, SFTP, or explicit FTPS. Legacy keeps the existing S3 switch.</SearchText></template>
+					</MkSelect>
+				</SearchMarker>
+
+				<template v-if="usesLocal">
+				<SearchMarker>
 					<MkInput v-model="driveFolder" placeholder="./files/">
 						<template #label><SearchLabel>Local storage folder</SearchLabel></template>
 						<template #caption><SearchText>The directory that holds the files of the drive.</SearchText></template>
@@ -43,11 +51,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkTextarea>
 				</SearchMarker>
 
-				<SearchMarker>
-					<MkSwitch v-model="useObjectStorage"><SearchLabel>{{ i18n.ts.useObjectStorage }}</SearchLabel></MkSwitch>
-				</SearchMarker>
+				</template>
 
-				<template v-if="useObjectStorage">
+				<template v-if="selectedStorageBackend === 'legacy'">
+					<SearchMarker>
+						<MkSwitch v-model="useObjectStorage"><SearchLabel>{{ i18n.ts.useObjectStorage }}</SearchLabel></MkSwitch>
+					</SearchMarker>
+				</template>
+
+				<template v-if="usesS3">
 					<SearchMarker>
 						<MkInput v-model="objectStorageBaseUrl" :placeholder="'https://example.com'" type="url">
 							<template #label><SearchLabel>{{ i18n.ts.objectStorageBaseUrl }}</SearchLabel></template>
@@ -127,6 +139,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkSwitch>
 					</SearchMarker>
 				</template>
+
+				<template v-if="selectedStorageBackend === 'webdav'">
+					<SearchMarker><MkInput v-model="webdavUrl" type="url" placeholder="https://dav.example.com/files/"><template #label><SearchLabel>WebDAV HTTPS URL</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password.</SearchText></template></MkInput></SearchMarker>
+				</template>
+
+				<template v-if="selectedStorageBackend === 'sftp'">
+					<SearchMarker><MkInput v-model="sftpAddress"><template #label><SearchLabel>Server address</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPort" type="number"><template #label><SearchLabel>Port</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkTextarea v-model="sftpHostKey"><template #label><SearchLabel>SSH host public key</SearchLabel></template><template #caption><SearchText>Paste the pinned OpenSSH public host key. Host key verification is required.</SearchText></template></MkTextarea></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password.</SearchText></template></MkInput></SearchMarker>
+					<SearchMarker><MkTextarea v-model="sftpPrivateKey"><template #label><SearchLabel>Private key</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved key. The server validates the pinned host key.</SearchText></template></MkTextarea></SearchMarker>
+				</template>
+
+				<template v-if="selectedStorageBackend === 'ftps'">
+					<SearchMarker><MkInput v-model="ftpsAddress"><template #label><SearchLabel>Server address</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPort" type="number"><template #label><SearchLabel>Explicit TLS port</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password. TLS certificates are verified.</SearchText></template></MkInput></SearchMarker>
+				</template>
 			</div>
 		</SearchMarker>
 	</div>
@@ -143,6 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref, computed } from 'vue';
 import MkSwitch from '@/components/MkSwitch.vue';
+import MkSelect from '@/components/MkSelect.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import FormSplit from '@/components/form/split.vue';
@@ -154,6 +195,44 @@ import { definePage } from '@/page.js';
 import MkButton from '@/components/MkButton.vue';
 
 const meta = await misskeyApi('admin/meta');
+const selectedStorageBackend = ref(meta.driveStorageBackend || 'legacy');
+const storageBackendOptions = [
+	{ label: 'Legacy', value: 'legacy' },
+	{ label: 'Local', value: 'local' },
+	{ label: 'S3', value: 's3' },
+	{ label: 'WebDAV (HTTPS)', value: 'webdav' },
+	{ label: 'SFTP', value: 'sftp' },
+	{ label: 'FTPS (explicit TLS)', value: 'ftps' },
+];
+const existingStorageConfig = (meta.driveStorageConfig ?? {}) as Record<string, unknown>;
+const configText = (key: string, fallback = ''): string => {
+	const value = existingStorageConfig[key];
+	return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : fallback;
+};
+const configNumber = (key: string, fallback: number): number => {
+	const value = existingStorageConfig[key];
+	return typeof value === 'number' ? value : typeof value === 'string' && value !== '' ? Number(value) : fallback;
+};
+
+const webdavUrl = ref(configText('url'));
+const webdavRoot = ref(configText('root'));
+const webdavPrefix = ref(configText('prefix'));
+const webdavUsername = ref(configText('username'));
+const webdavPassword = ref('');
+const sftpAddress = ref(configText('address'));
+const sftpPort = ref(configNumber('port', 22));
+const sftpUsername = ref(configText('username'));
+const sftpRoot = ref(configText('root', '.'));
+const sftpPrefix = ref(configText('prefix'));
+const sftpHostKey = ref(configText('hostKey'));
+const sftpPassword = ref('');
+const sftpPrivateKey = ref('');
+const ftpsAddress = ref(configText('address'));
+const ftpsPort = ref(configNumber('port', 21));
+const ftpsUsername = ref(configText('username'));
+const ftpsRoot = ref(configText('root', '.'));
+const ftpsPrefix = ref(configText('prefix'));
+const ftpsPassword = ref('');
 
 const driveFolder = ref(meta.driveFolder);
 const driveBaseUrl = ref(meta.driveBaseUrl ?? '');
@@ -162,6 +241,8 @@ const drivePreviousFolders = ref((meta.drivePreviousFolders ?? []).join('\n'));
 const drivePreviousS3 = ref(JSON.stringify(meta.drivePreviousS3 ?? [], null, 2));
 
 const useObjectStorage = ref(meta.useObjectStorage);
+const usesLocal = computed(() => selectedStorageBackend.value === 'local' || (selectedStorageBackend.value === 'legacy' && !useObjectStorage.value));
+const usesS3 = computed(() => selectedStorageBackend.value === 's3' || (selectedStorageBackend.value === 'legacy' && useObjectStorage.value));
 const objectStorageBaseUrl = ref(meta.objectStorageBaseUrl);
 const objectStorageBucket = ref(meta.objectStorageBucket);
 const objectStoragePrefix = ref(meta.objectStoragePrefix);
@@ -187,6 +268,29 @@ function save() {
 		os.alert({ type: 'error', text: 'Previous object storage locations must be a JSON array.' });
 		return;
 	}
+	const driveStorageConfig = selectedStorageBackend.value === 'webdav' ? {
+		url: webdavUrl.value,
+		root: webdavRoot.value,
+		prefix: webdavPrefix.value,
+		username: webdavUsername.value,
+		password: webdavPassword.value,
+	} : selectedStorageBackend.value === 'sftp' ? {
+		address: sftpAddress.value,
+		port: sftpPort.value,
+		username: sftpUsername.value,
+		root: sftpRoot.value,
+		prefix: sftpPrefix.value,
+		hostKey: sftpHostKey.value,
+		password: sftpPassword.value,
+		privateKey: sftpPrivateKey.value,
+	} : selectedStorageBackend.value === 'ftps' ? {
+		address: ftpsAddress.value,
+		port: ftpsPort.value,
+		username: ftpsUsername.value,
+		root: ftpsRoot.value,
+		prefix: ftpsPrefix.value,
+		password: ftpsPassword.value,
+	} : undefined;
 
 	os.apiWithDialog('admin/update-meta', {
 		driveFolder: driveFolder.value,
@@ -194,6 +298,8 @@ function save() {
 		driveAllowNonDurableWrites: driveAllowNonDurableWrites.value,
 		drivePreviousFolders: drivePreviousFolders.value.split('\n').map(x => x.trim()).filter(Boolean),
 		drivePreviousS3: previousS3,
+		driveStorageBackend: selectedStorageBackend.value === 'legacy' ? '' : selectedStorageBackend.value,
+		...(driveStorageConfig === undefined ? {} : { driveStorageConfig }),
 		useObjectStorage: useObjectStorage.value,
 		objectStorageBaseUrl: objectStorageBaseUrl.value,
 		objectStorageBucket: objectStorageBucket.value,
