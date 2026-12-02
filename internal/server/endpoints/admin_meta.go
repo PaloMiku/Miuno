@@ -7,6 +7,7 @@ package endpoints
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"log/slog"
 	"net/url"
@@ -23,6 +24,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
+	"github.com/PaloMiku/miuno/internal/storage"
 	"github.com/PaloMiku/miuno/internal/webpush"
 )
 
@@ -77,6 +79,7 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	}
 
 	out := meta.PackAdmin(settings)
+	out["driveStorageConfig"] = redactSettingSecrets(out["driveStorageConfig"])
 
 	// The upstream backend answers with the version of the backend and with
 	// the address of the instance.
@@ -172,7 +175,235 @@ func validateDriveStorageParams(sets map[string]any) error {
 			}
 		}
 	}
+	if value, ok := sets["driveStorageBackend"]; ok {
+		backend, ok := value.(string)
+		if !ok || len(backend) > 64 {
+			return apierr.NewInvalidParam()
+		}
+		if backend != "" && !validStorageBackendName(backend) {
+			return apierr.NewInvalidParam()
+		}
+		if raw, exists := sets["driveStorageConfig"]; exists && backend != "" {
+			encoded, err := json.Marshal(raw)
+			if err != nil {
+				return apierr.NewInvalidParam()
+			}
+			switch backend {
+			case "webdav":
+				var config storage.WebDAVConfig
+				if json.Unmarshal(encoded, &config) != nil {
+					return apierr.NewInvalidParam()
+				}
+				if _, err := storage.NewWebDAV(config, "https://miuno.invalid"); err != nil {
+					return apierr.NewInvalidParam()
+				}
+			case "sftp":
+				var config storage.SFTPConfig
+				if json.Unmarshal(encoded, &config) != nil {
+					return apierr.NewInvalidParam()
+				}
+				if _, err := storage.NewSFTP(config, "https://miuno.invalid"); err != nil {
+					return apierr.NewInvalidParam()
+				}
+			case "ftps":
+				var config storage.FTPSConfig
+				if json.Unmarshal(encoded, &config) != nil {
+					return apierr.NewInvalidParam()
+				}
+				if _, err := storage.NewFTPS(config, "https://miuno.invalid"); err != nil {
+					return apierr.NewInvalidParam()
+				}
+			}
+		}
+	}
+	if value, ok := sets["driveStorageConfig"]; ok {
+		if _, ok := value.(map[string]any); !ok {
+			return apierr.NewInvalidParam()
+		}
+	}
 	return nil
+}
+
+func validStorageBackendName(value string) bool {
+	for i, char := range value {
+		if (char >= 'a' && char <= 'z') || (i > 0 && char >= '0' && char <= '9') || (i > 0 && (char == '-' || char == '_')) {
+			continue
+		}
+		return false
+	}
+	return value != ""
+}
+
+func preserveDriveStorageSecrets(ctx context.Context, req *api.Request, sets map[string]any) error {
+	incoming, ok := sets["driveStorageConfig"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	current, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return err
+	}
+	selected := current.DriveStorageBackend
+	if value, exists := sets["driveStorageBackend"]; exists {
+		selected, _ = value.(string)
+	}
+	if selected != current.DriveStorageBackend {
+		return nil
+	}
+	var existing map[string]any
+	if len(current.DriveStorageConfig) > 0 {
+		if err := json.Unmarshal(current.DriveStorageConfig, &existing); err != nil {
+			return err
+		}
+	}
+	mergeSettingSecrets(incoming, existing)
+	sets["driveStorageConfig"] = incoming
+	return nil
+}
+
+func mergeSettingSecrets(incoming, existing map[string]any) {
+	for key, oldValue := range existing {
+		value, present := incoming[key]
+		lower := strings.ToLower(key)
+		secret := strings.Contains(lower, "password") || strings.Contains(lower, "secret") ||
+			strings.Contains(lower, "privatekey") || strings.Contains(lower, "accesskey")
+		if secret {
+			if !present || value == nil || value == "" || value == "********" || value == "[redacted]" {
+				incoming[key] = oldValue
+			}
+			continue
+		}
+		newMap, newOK := value.(map[string]any)
+		oldMap, oldOK := oldValue.(map[string]any)
+		if present && newOK && oldOK {
+			mergeSettingSecrets(newMap, oldMap)
+		}
+	}
+}
+
+func retainPreviousDriveStorage(ctx context.Context, req *api.Request, sets map[string]any) error {
+	changed := false
+	for key := range sets {
+		if key == "driveStorageBackend" || key == "driveStorageConfig" || key == "driveFolder" ||
+			key == "driveBaseUrl" || key == "useObjectStorage" || strings.HasPrefix(key, "objectStorage") {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		return nil
+	}
+	current, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return err
+	}
+	kind := current.DriveStorageBackend
+	var config json.RawMessage
+	if kind == "" {
+		kind = "local"
+		if current.UseObjectStorage {
+			kind = "s3"
+		}
+		config, err = json.Marshal(legacyDriveStorageSettings(current))
+	} else {
+		config = append(json.RawMessage(nil), current.DriveStorageConfig...)
+	}
+	if err != nil || len(config) == 0 {
+		return err
+	}
+	type previous struct {
+		Kind   string          `json:"kind"`
+		Config json.RawMessage `json:"config"`
+	}
+	list := make([]previous, 0)
+	if len(current.DrivePreviousStorage) > 0 {
+		if err := json.Unmarshal(current.DrivePreviousStorage, &list); err != nil {
+			return err
+		}
+	}
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	for _, item := range list {
+		prior, _ := json.Marshal(item.Config)
+		if item.Kind == kind && subtle.ConstantTimeCompare(prior, encoded) == 1 {
+			return nil
+		}
+	}
+	list = append(list, previous{Kind: kind, Config: config})
+	sets["drivePreviousStorage"] = list
+	return nil
+}
+
+func legacyDriveStorageSettings(current *meta.Meta) map[string]any {
+	settings := map[string]any{
+		"DriveFolder":                current.DriveFolder,
+		"DriveBaseURL":               current.DriveBaseURL,
+		"DriveAllowNonDurableWrites": current.DriveAllowNonDurableWrites,
+		"UseObjectStorage":           current.UseObjectStorage,
+	}
+	if current.UseObjectStorage {
+		settings["ObjectStorageBucket"] = current.ObjectStorageBucket
+		settings["ObjectStoragePrefix"] = current.ObjectStoragePrefix
+		settings["ObjectStorageBaseURL"] = current.ObjectStorageBaseURL
+		settings["ObjectStorageEndpoint"] = current.ObjectStorageEndpoint
+		settings["ObjectStorageRegion"] = current.ObjectStorageRegion
+		settings["ObjectStorageAccessKey"] = current.ObjectStorageAccessKey
+		settings["ObjectStorageSecretKey"] = current.ObjectStorageSecretKey
+		settings["ObjectStoragePort"] = current.ObjectStoragePort
+		settings["ObjectStorageUseSSL"] = current.ObjectStorageUseSSL
+		settings["ObjectStorageUseProxy"] = current.ObjectStorageUseProxy
+		settings["ObjectStorageSetPublicRead"] = current.ObjectStorageSetPublicRead
+		settings["ObjectStorageS3ForcePathStyle"] = current.ObjectStorageS3ForcePathStyle
+	}
+	return settings
+}
+
+func redactAdminSettings(settings meta.AdminSettings) map[string]any {
+	redacted := make(map[string]any, len(settings))
+	for key, value := range settings {
+		redacted[key] = redactSettingSecrets(value)
+	}
+	return redacted
+}
+
+func redactSettingSecrets(value any) any {
+	switch item := value.(type) {
+	case map[string]any:
+		redacted := make(map[string]any, len(item))
+		for key, nested := range item {
+			lower := strings.ToLower(key)
+			if strings.Contains(lower, "password") || strings.Contains(lower, "secret") ||
+				strings.Contains(lower, "privatekey") || strings.Contains(lower, "accesskey") ||
+				strings.Contains(lower, "token") || strings.Contains(lower, "credential") || strings.Contains(lower, "apikey") {
+				redacted[key] = "[redacted]"
+			} else {
+				redacted[key] = redactSettingSecrets(nested)
+			}
+		}
+		return redacted
+	case []any:
+		redacted := make([]any, len(item))
+		for i, nested := range item {
+			redacted[i] = redactSettingSecrets(nested)
+		}
+		return redacted
+	case json.RawMessage:
+		var decoded any
+		if json.Unmarshal(item, &decoded) == nil {
+			return redactSettingSecrets(decoded)
+		}
+		return "[redacted]"
+	case []byte:
+		var decoded any
+		if json.Unmarshal(item, &decoded) == nil {
+			return redactSettingSecrets(decoded)
+		}
+		return "[redacted]"
+	default:
+		return value
+	}
 }
 
 func validDriveFolder(folder string) bool {
@@ -192,6 +423,13 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 
 	sets, err := readAdminMetaParams(ctx, req)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := preserveDriveStorageSecrets(ctx, req, sets); err != nil {
+		return nil, err
+	}
+	if err := retainPreviousDriveStorage(ctx, req, sets); err != nil {
 		return nil, err
 	}
 
@@ -217,8 +455,8 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 
 	// The upstream backend records the action in the log of the moderators.
 	if err := moderationlog.New(req.Deps.Queries).Log(ctx, me.ID, "updateServerSettings", map[string]any{
-		"before": before,
-		"after":  after,
+		"before": redactAdminSettings(before),
+		"after":  redactAdminSettings(after),
 	}); err != nil {
 		return nil, err
 	}
@@ -425,6 +663,8 @@ var adminMetaParams = []adminMetaParam{
 	{name: "driveAllowNonDurableWrites", kind: adminMetaBool},
 	{name: "drivePreviousFolders", kind: adminMetaStringArray},
 	{name: "drivePreviousS3", kind: adminMetaDocumentArray},
+	{name: "driveStorageBackend", kind: adminMetaString},
+	{name: "driveStorageConfig", kind: adminMetaDocument},
 	{name: "useObjectStorage", kind: adminMetaBool},
 	{name: "objectStorageBaseUrl", kind: adminMetaString},
 	{name: "objectStorageBucket", kind: adminMetaString},

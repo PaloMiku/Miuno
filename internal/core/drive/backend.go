@@ -76,7 +76,7 @@ func NewStorageRegistry(backends ...StorageBackend) *StorageRegistry {
 // DefaultStorageBackends returns the built-in backend adapters. Callers may
 // append implementations before constructing a registry.
 func DefaultStorageBackends() []StorageBackend {
-	return []StorageBackend{localBackend{}, s3Backend{}}
+	return []StorageBackend{localBackend{}, s3Backend{}, webdavBackend{}, sftpBackend{}, ftpsBackend{}}
 }
 
 func (r *StorageRegistry) Current(instance *meta.Meta, baseURL string) (StorageBackend, storage.Store, error) {
@@ -197,7 +197,7 @@ type localBackend struct{}
 func (localBackend) Kind() string { return "local" }
 func (localBackend) Matches(settings StorageConfig) bool {
 	instance, err := storageMeta(settings)
-	return err == nil && !instance.UseObjectStorage
+	return err == nil && ((instance.DriveStorageBackend == "" && !instance.UseObjectStorage) || instance.DriveStorageBackend == "local")
 }
 func (localBackend) SelectionPriority() int { return 0 }
 func (localBackend) Current(settings StorageConfig, baseURL string) (storage.Store, error) {
@@ -216,7 +216,10 @@ func (localBackend) Previous(settings StorageConfig, baseURL string) []storage.S
 	for _, folder := range instance.DrivePreviousFolders {
 		stores = append(stores, storage.NewLocal(folder, baseURL))
 	}
-	return stores
+	for _, previous := range previousMetaSettings(settings, "local") {
+		stores = append(stores, storage.NewLocal(previous.DriveFolder, baseURL))
+	}
+	return uniqueStores(stores)
 }
 func (localBackend) ObjectID(string, string) (string, error) { return NewKey() }
 func (localBackend) StoredInternal() bool                    { return true }
@@ -226,7 +229,7 @@ type s3Backend struct{}
 func (s3Backend) Kind() string { return "s3" }
 func (s3Backend) Matches(settings StorageConfig) bool {
 	instance, err := storageMeta(settings)
-	return err == nil && instance.UseObjectStorage
+	return err == nil && ((instance.DriveStorageBackend == "" && instance.UseObjectStorage) || instance.DriveStorageBackend == "s3")
 }
 func (s3Backend) SelectionPriority() int { return 0 }
 func (s3Backend) Current(settings StorageConfig, _ string) (storage.Store, error) {
@@ -250,7 +253,13 @@ func (s3Backend) Previous(settings StorageConfig, _ string) []storage.Store {
 			stores = append(stores, store)
 		}
 	}
-	return stores
+	for _, previous := range previousMetaSettings(settings, "s3") {
+		store, err := objectStoreOf(&previous)
+		if err == nil {
+			stores = append(stores, store)
+		}
+	}
+	return uniqueStores(stores)
 }
 func (s3Backend) ObjectID(mime, name string) (string, error) {
 	id, err := newUUID()
@@ -260,3 +269,38 @@ func (s3Backend) ObjectID(mime, name string) (string, error) {
 	return id + keyExtension(mime, name), nil
 }
 func (s3Backend) StoredInternal() bool { return false }
+
+func previousMetaSettings(settings StorageConfig, kind string) []meta.Meta {
+	var selection protocolConfig
+	if settings.Decode(&selection) != nil || len(selection.DrivePreviousStorage) == 0 {
+		return nil
+	}
+	var previous []previousProtocolConfig
+	if json.Unmarshal(selection.DrivePreviousStorage, &previous) != nil {
+		return nil
+	}
+	instances := make([]meta.Meta, 0, len(previous))
+	for _, item := range previous {
+		if item.Kind != kind || len(item.Config) == 0 {
+			continue
+		}
+		var instance meta.Meta
+		if json.Unmarshal(item.Config, &instance) == nil {
+			instances = append(instances, instance)
+		}
+	}
+	return instances
+}
+
+func uniqueStores(stores []storage.Store) []storage.Store {
+	seen := make(map[string]bool, len(stores))
+	unique := make([]storage.Store, 0, len(stores))
+	for _, store := range stores {
+		if store == nil || seen[store.ID()] {
+			continue
+		}
+		seen[store.ID()] = true
+		unique = append(unique, store)
+	}
+	return unique
+}
