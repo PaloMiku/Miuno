@@ -628,6 +628,8 @@ var EndpointParams = map[string][]Param{
 		{Name: "objectStorageUseProxy", Type: "Boolean"},
 		{Name: "objectStorageSetPublicRead", Type: "Boolean"},
 		{Name: "objectStorageS3ForcePathStyle", Type: "Boolean"},
+		{Name: "driveStorageBackend", Type: "String"},
+		{Name: "driveStorageConfig", Type: "Object"},
 		{Name: "enableIpLogging", Type: "Boolean"},
 		{Name: "enableActiveEmailValidation", Type: "Boolean"},
 		{Name: "enableVerifymailApi", Type: "Boolean"},
