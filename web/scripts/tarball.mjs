@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import walk from 'ignore-walk';
 import { create as createTar } from 'tar';
-import meta from '../package.json' with { type: 'json' };
+import { version } from './version.mjs';
 
 const cwd = fileURLToPath(new URL('..', import.meta.url));
 const ignore = [
@@ -20,7 +20,7 @@ const ignore = [
 ];
 
 export async function buildTarball(root = cwd) {
-	const output = resolve(root, 'built', 'tarball', `misskey-${meta.version}.tar.gz`);
+	const output = resolve(root, 'built', 'tarball', `misskey-${version}.tar.gz`);
 	const patterns = await walk({ path: root, ignoreFiles: ['.gitignore'] });
 	const entries = [];
 

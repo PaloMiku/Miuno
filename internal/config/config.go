@@ -225,48 +225,6 @@ const (
 // in an hour is more than a reader needs and far less than a script wants.
 const DefaultAITranslateLimitPerHour = 10
 
-// DriveConfig describes the storage of the drive.
-type DriveConfig struct {
-	// Folder is the directory the files of the drive live in.
-	//
-	// The upstream backend keeps them in the `files` directory next to the
-	// backend, because it has no setting for it.
-	Folder string `yaml:"folder"`
-	// PreviousFolders and PreviousS3 serve files already assigned to these
-	// locations after the default storage changes.
-	PreviousFolders []string                `yaml:"previousFolders"`
-	PreviousS3      []DriveS3LocationConfig `yaml:"previousS3"`
-	// AllowNonDurableWrites publishes a file of the drive after the page
-	// cache took it, without committing the bytes and the name of the file
-	// to the disk device.
-	//
-	// The default, false, is the durable mode: an upload is answered only
-	// after the contents and the directory entry of the file were synced, so
-	// a successful answer survives a power loss of the machine. The relaxed
-	// mode is an explicit bet of an operator whose disk is disposable or
-	// whose instance can re-upload a file lost in a crash; a file that is
-	// answered as uploaded may be missing after a power loss while the
-	// database keeps its row, and the Drive row then points at no object.
-	AllowNonDurableWrites bool `yaml:"allowNonDurableWrites"`
-	// ReclaimPublishedObjects is read to warn operators with existing
-	// configurations that physical reclamation of published bytes is suspended.
-	ReclaimPublishedObjects bool `yaml:"reclaimPublishedObjects"`
-	// PublishedObjectGraceSeconds is an inactive setting for the suspended
-	// published-object reclamation policy.
-	PublishedObjectGraceSeconds int `yaml:"publishedObjectGraceSeconds"`
-}
-
-// DriveS3LocationConfig describes an explicitly retained storage location.
-type DriveS3LocationConfig struct {
-	Endpoint       string `yaml:"endpoint"`
-	Region         string `yaml:"region"`
-	Bucket         string `yaml:"bucket"`
-	AccessKey      string `yaml:"accessKey"`
-	SecretKey      string `yaml:"secretKey"`
-	UseSSL         bool   `yaml:"useSsl"`
-	ForcePathStyle bool   `yaml:"forcePathStyle"`
-}
-
 // FrontendConfig says where the build of the frontend is.
 //
 // The upstream backend reads the trees of the static files out of the
@@ -417,8 +375,6 @@ type Config struct {
 
 	// Translate says which service translates the notes.
 	Translate TranslateConfig `yaml:"translate"`
-
-	Drive DriveConfig `yaml:"drive"`
 
 	// Frontend says where the build of the frontend is.
 	Frontend FrontendConfig `yaml:"frontend"`
@@ -604,9 +560,6 @@ func (c *Config) applyDefaults() {
 	}
 	if c.MaxFileSize == 0 {
 		c.MaxFileSize = 50 * 1024 * 1024
-	}
-	if c.Drive.Folder == "" {
-		c.Drive.Folder = "./files/"
 	}
 	if c.Frontend.Dir == "" {
 		c.Frontend.Dir = "./frontend/dist/"

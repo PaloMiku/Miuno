@@ -26,6 +26,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/PaloMiku/miuno/internal/storage"
 )
 
@@ -36,9 +37,8 @@ func TestStoragePublicationCompensationAndRetention(t *testing.T) {
 	t.Cleanup(meta.Forget)
 	q := sqlc.New(pool)
 	folder := t.TempDir()
-	files := drive.NewService(pool, q, &config.Config{
-		URL: "https://files.example", Drive: config.DriveConfig{Folder: folder},
-	}, nil)
+	dbsettings.DriveStorage(t, ctx, pool, folder)
+	files := drive.NewService(pool, q, &config.Config{URL: "https://files.example"}, nil)
 	owner := anAccount(t, ctx, pool, "storage_owner")
 	content := "file contents for concurrent upload"
 	path := filepath.Join(t.TempDir(), "source.txt")
@@ -120,8 +120,9 @@ func TestStorageRecoveryRejectsReferencesAndWrongBackend(t *testing.T) {
 	pool := dbtest.Pool(t)
 	q := sqlc.New(pool)
 	folder := t.TempDir()
+	dbsettings.DriveStorage(t, ctx, pool, folder)
 	local := storage.NewLocal(folder, "")
-	files := drive.NewService(pool, q, &config.Config{Drive: config.DriveConfig{Folder: folder}}, nil)
+	files := drive.NewService(pool, q, &config.Config{}, nil)
 	put := func(key string) {
 		t.Helper()
 		if err := local.Put(ctx, key, strings.NewReader("contents"), storage.Options{}); err != nil {
@@ -173,9 +174,7 @@ func TestStorageRecoveryRejectsReferencesAndWrongBackend(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	restarted := drive.NewService(pool, q, &config.Config{
-		Drive: config.DriveConfig{Folder: folder},
-	}, nil)
+	restarted := drive.NewService(pool, q, &config.Config{}, nil)
 	storageWorker(t, restarted, func() bool {
 		entry, err := q.DriveStorageOfFile(ctx, "job-location")
 		return err == nil && entry.Attempts == 2 && entry.LastError != nil
@@ -218,9 +217,8 @@ func TestFailedPutKeepsTheJournalForRecovery(t *testing.T) {
 	t.Cleanup(meta.Forget)
 	q := sqlc.New(pool)
 	folder := t.TempDir()
-	files := drive.NewService(pool, q, &config.Config{
-		Drive: config.DriveConfig{Folder: folder},
-	}, nil)
+	dbsettings.DriveStorage(t, ctx, pool, folder)
+	files := drive.NewService(pool, q, &config.Config{}, nil)
 	owner := anAccount(t, ctx, pool, "failed_put_owner")
 	path := filepath.Join(t.TempDir(), "source.txt")
 	if err := os.WriteFile(path, []byte("the folder refuses the object"), 0o600); err != nil {
@@ -301,7 +299,9 @@ func TestStoredS3ReadUsesRecordedBackend(t *testing.T) {
 		}
 	}
 
-	cfg := &config.Config{URL: "https://files.example", Drive: config.DriveConfig{Folder: t.TempDir()}}
+	folder := t.TempDir()
+	dbsettings.DriveStorage(t, ctx, pool, folder)
+	cfg := &config.Config{URL: "https://files.example"}
 	service := drive.NewService(pool, q, cfg, nil)
 	path := filepath.Join(t.TempDir(), "sample.txt")
 	if err := os.WriteFile(path, []byte("S3 content"), 0o600); err != nil {
@@ -329,9 +329,12 @@ func TestStoredS3ReadUsesRecordedBackend(t *testing.T) {
 		t.Fatalf("unconfigured location: %v", err)
 	}
 
-	withPrevious := *cfg
-	withPrevious.Drive.PreviousS3 = []config.DriveS3LocationConfig{{
-		Endpoint: endpoint, Region: "us-east-1", Bucket: a, AccessKey: "test", SecretKey: "test", ForcePathStyle: true,
-	}}
-	assertCanRead(drive.NewService(pool, q, &withPrevious, nil))
+	dbsettings.DriveSettings(t, ctx, pool, map[string]any{
+		"driveFolder": folder,
+		"drivePreviousS3": []any{map[string]any{
+			"endpoint": endpoint, "region": "us-east-1", "bucket": a,
+			"accessKey": "test", "secretKey": "test", "forcePathStyle": true,
+		}},
+	})
+	assertCanRead(service)
 }

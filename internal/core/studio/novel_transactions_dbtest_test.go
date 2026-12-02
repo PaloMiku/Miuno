@@ -19,6 +19,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/deleteaccount"
 	"github.com/PaloMiku/miuno/internal/core/studio"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -226,8 +227,8 @@ func TestStudioNovelAccountDeletionWaitsForWrite(t *testing.T) {
 		created <- err
 	}()
 	n.waitForLock("name: CreateCollectionEntryRow")
+	dbsettings.DriveStorage(t, ctx, n.pool, t.TempDir())
 	cfg := &config.Config{}
-	cfg.Drive.Folder = t.TempDir()
 	accounts := deleteaccount.NewService(n.pool, n.q, cfg)
 	owner := &sqlc.User{ID: novelAuthor, Username: novelAuthor}
 	go func() { deleted <- accounts.Delete(ctx, owner, nil) }()

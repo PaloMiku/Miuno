@@ -63,10 +63,6 @@ redis:
 #
 # setupPassword: change-me
 
-# The directory the files of the drive live in.
-drive:
-  folder: ./files/
-
 # The number of the bytes a file of the drive may hold.
 #
 # maxFileSize: 52428800
@@ -393,10 +389,6 @@ func (c *Config) effective() map[string]any {
 		set("translate", translate)
 	}
 
-	if c.Drive.Folder != "" {
-		set("drive", map[string]any{"folder": c.Drive.Folder})
-	}
-
 	// The section of the frontend is written out, because the paths of it
 	// name where the build of the frontend lies and where the pictures of the
 	// emoji lie, and the operator needs to see them to know whether the
@@ -564,7 +556,6 @@ var settingOrder = []string{
 	"redis", "redisForPubsub", "redisForJobQueue", "redisForTimelines", "redisForReactions",
 	"fulltextSearch", "meilisearch",
 	"translate",
-	"drive",
 	"frontend",
 	"proxy", "proxySmtp", "proxyBypassHosts",
 	"allowedPrivateNetworks",

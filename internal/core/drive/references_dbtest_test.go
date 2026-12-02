@@ -28,6 +28,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
 
@@ -63,14 +64,10 @@ func aStorageInstance(t *testing.T, reclaim bool, graceSeconds int) (context.Con
 	t.Cleanup(meta.Forget)
 	q := sqlc.New(pool)
 	folder := t.TempDir()
-	cfg := &config.Config{
-		URL: "https://files.example",
-		Drive: config.DriveConfig{
-			Folder:                      folder,
-			ReclaimPublishedObjects:     reclaim,
-			PublishedObjectGraceSeconds: graceSeconds,
-		},
-	}
+	// The storage settings live in the row of the settings of the instance,
+	// so a service built later reads the same folder without a configuration.
+	dbsettings.DriveStorage(t, ctx, pool, folder)
+	cfg := &config.Config{URL: "https://files.example"}
 	return ctx, pool, q, drive.NewService(pool, q, cfg, nil), cfg, folder
 }
 

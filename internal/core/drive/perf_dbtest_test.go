@@ -28,6 +28,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/dbtest"
+	dbsettings "github.com/PaloMiku/miuno/internal/dbtest/settings"
 	"github.com/PaloMiku/miuno/internal/objectstorage"
 	"github.com/PaloMiku/miuno/internal/storage"
 )
@@ -74,7 +75,7 @@ func TestStoragePerformanceBaseline(t *testing.T) {
 		sources[entry.size] = aPerformanceFile(t, entry.size)
 	}
 
-	local := drive.NewService(pool, q, perfDriveConfig(t), nil)
+	local := drive.NewService(pool, q, perfDriveConfig(t, ctx, pool), nil)
 	measureBackend(t, ctx, pool, local, nil, "local", sizes, sources)
 
 	endpoint := os.Getenv("MIUNO_STORAGE_TEST_S3")
@@ -85,20 +86,20 @@ func TestStoragePerformanceBaseline(t *testing.T) {
 	bucket := fmt.Sprintf("miuno-perf-%d", time.Now().UnixNano())
 	createBucket(t, ctx, endpoint, bucket)
 	s3store := configureS3(t, ctx, q, endpoint, bucket)
-	s3 := drive.NewService(pool, q, &config.Config{URL: "https://files.example",
-		Drive: config.DriveConfig{Folder: aPerfFolder(t)}}, nil)
+	s3 := drive.NewService(pool, q, &config.Config{URL: "https://files.example"}, nil)
 	measureBackend(t, ctx, pool, s3, s3store, "s3", sizes, sources)
 }
 
-// perfDriveConfig builds the configuration of the measured service. The
+// perfDriveConfig writes the storage settings of the measured service. The
 // relaxed durability mode is opt-in so that the cost of the commit can be
 // measured against the durable default.
-func perfDriveConfig(t *testing.T) *config.Config {
+func perfDriveConfig(t *testing.T, ctx context.Context, pool *db.Pool) *config.Config {
 	t.Helper()
-	return &config.Config{URL: "https://files.example", Drive: config.DriveConfig{
-		Folder:                aPerfFolder(t),
-		AllowNonDurableWrites: os.Getenv("MIUNO_STORAGE_PERF_RELAXED") != "",
-	}}
+	dbsettings.DriveSettings(t, ctx, pool, map[string]any{
+		"driveFolder":                aPerfFolder(t),
+		"driveAllowNonDurableWrites": os.Getenv("MIUNO_STORAGE_PERF_RELAXED") != "",
+	})
+	return &config.Config{URL: "https://files.example"}
 }
 
 // measureBackend runs the sequential matrix for one backend.
@@ -232,7 +233,7 @@ func TestStorageConcurrencyBaseline(t *testing.T) {
 		sources[entry.size] = aPerformanceFile(t, entry.size)
 	}
 
-	local := drive.NewService(pool, q, perfDriveConfig(t), nil)
+	local := drive.NewService(pool, q, perfDriveConfig(t, ctx, pool), nil)
 	measureConcurrency(t, ctx, pool, local, nil, "local", sizes, sources)
 
 	endpoint := os.Getenv("MIUNO_STORAGE_TEST_S3")
@@ -243,8 +244,7 @@ func TestStorageConcurrencyBaseline(t *testing.T) {
 	bucket := fmt.Sprintf("miuno-conc-%d", time.Now().UnixNano())
 	createBucket(t, ctx, endpoint, bucket)
 	s3store := configureS3(t, ctx, q, endpoint, bucket)
-	s3 := drive.NewService(pool, q, &config.Config{URL: "https://files.example",
-		Drive: config.DriveConfig{Folder: aPerfFolder(t)}}, nil)
+	s3 := drive.NewService(pool, q, &config.Config{URL: "https://files.example"}, nil)
 	measureConcurrency(t, ctx, pool, s3, s3store, "s3", sizes, sources)
 }
 

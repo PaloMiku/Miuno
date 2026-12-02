@@ -78,7 +78,8 @@ func TestTheImportResultEndpointTellsWhatTheImportDid(t *testing.T) {
 	meta.Forget()
 	t.Cleanup(meta.Forget)
 	if _, err := h.pool.Exec(h.ctx,
-		`INSERT INTO "meta" (id, "rootUserId") VALUES ('meta', $1)`, h.user.ID); err != nil {
+		`INSERT INTO "meta" (id, "rootUserId") VALUES ('x', $1)
+		 ON CONFLICT (id) DO UPDATE SET "rootUserId" = EXCLUDED."rootUserId"`, h.user.ID); err != nil {
 		t.Fatalf("make the account the root of the instance: %v", err)
 	}
 
@@ -119,7 +120,8 @@ func TestTheImportResultEndpointNeedsAnArchive(t *testing.T) {
 	meta.Forget()
 	t.Cleanup(meta.Forget)
 	if _, err := h.pool.Exec(h.ctx,
-		`INSERT INTO "meta" (id, "rootUserId") VALUES ('meta', $1)`, h.user.ID); err != nil {
+		`INSERT INTO "meta" (id, "rootUserId") VALUES ('x', $1)
+		 ON CONFLICT (id) DO UPDATE SET "rootUserId" = EXCLUDED."rootUserId"`, h.user.ID); err != nil {
 		t.Fatalf("make the account the root of the instance: %v", err)
 	}
 

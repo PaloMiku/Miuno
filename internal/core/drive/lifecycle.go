@@ -15,7 +15,6 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
-	"github.com/PaloMiku/miuno/internal/objectstorage"
 	"github.com/PaloMiku/miuno/internal/storage"
 )
 
@@ -23,37 +22,30 @@ var ErrStorageLocationUnknown = errors.New("drive: storage location is unavailab
 
 // storeAt resolves a location without falling through to an unrelated default.
 func (s *Service) storeAt(ctx context.Context, location sqlc.DriveStorage) (storage.Store, error) {
+	instance, err := meta.Load(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	backendID := deref(location.BackendID)
 	switch deref(location.BackendKind) {
 	case "local":
-		if s.storage.ID() == deref(location.BackendID) {
-			return s.storage, nil
+		if store := localStoreOf(instance, s.instanceURL()); store.ID() == backendID {
+			return store, nil
 		}
-		if s.cfg != nil {
-			for _, folder := range s.cfg.Drive.PreviousFolders {
-				store := storage.NewLocal(folder, s.cfg.URL)
-				if store.ID() == deref(location.BackendID) {
-					return store, nil
-				}
+		for _, folder := range instance.DrivePreviousFolders {
+			store := storage.NewLocal(folder, s.instanceURL())
+			if store.ID() == backendID {
+				return store, nil
 			}
 		}
 	case "s3":
-		instance, err := meta.Load(ctx, s.pool)
-		if err != nil {
-			return nil, err
-		}
-		if store, err := objectStoreOf(instance); err == nil && store.ID() == deref(location.BackendID) {
+		if store, err := objectStoreOf(instance); err == nil && store.ID() == backendID {
 			return store, nil
 		}
-		if s.cfg != nil {
-			for _, previous := range s.cfg.Drive.PreviousS3 {
-				store, err := storage.NewS3(objectstorage.Config{
-					Endpoint: previous.Endpoint, Region: previous.Region, Bucket: previous.Bucket,
-					AccessKey: previous.AccessKey, SecretKey: previous.SecretKey, UseSSL: previous.UseSSL,
-					ForcePathStyle: previous.ForcePathStyle,
-				})
-				if err == nil && store.ID() == deref(location.BackendID) {
-					return store, nil
-				}
+		for _, previous := range instance.PreviousS3Locations() {
+			store, err := previousStoreOf(previous)
+			if err == nil && store.ID() == backendID {
+				return store, nil
 			}
 		}
 	}
@@ -91,7 +83,7 @@ func (s *Service) storeForRead(ctx context.Context, object *FileObject, key stri
 	}
 	if object.location == nil && file.StoredInternal {
 		// Historical local reads retain their existing path contract.
-		return s.storage, nil
+		return s.localStore(ctx)
 	}
 	if object.location == nil || object.location.State != "ready" {
 		return nil, ErrStorageLocationUnknown

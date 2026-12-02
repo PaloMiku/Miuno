@@ -3395,7 +3395,12 @@ CREATE TABLE public.meta (
     "capSitekey" character varying(1024),
     "capSecretKey" character varying(1024),
     "capInstanceUrl" character varying(1024),
-    "defaultFollowApprovalLocalSeconds" integer DEFAULT 0 NOT NULL
+    "defaultFollowApprovalLocalSeconds" integer DEFAULT 0 NOT NULL,
+    "driveFolder" character varying(2048) DEFAULT './files/'::character varying NOT NULL,
+    "driveBaseUrl" character varying(2048),
+    "driveAllowNonDurableWrites" boolean DEFAULT false NOT NULL,
+    "drivePreviousFolders" character varying(2048)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "drivePreviousS3" jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 

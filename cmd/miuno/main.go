@@ -286,10 +286,6 @@ func run(configPath string, migrate, migrateOnly bool) error {
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	if cfg.Drive.ReclaimPublishedObjects {
-		logger.Warn("published Drive storage reclamation is suspended")
-	}
-
 	// The mode of the instance is read before anything of the instance is
 	// built, so an instance whose mode cannot hold refuses to start rather
 	// than start and deliver nothing: a mode of full needs the Redis of the

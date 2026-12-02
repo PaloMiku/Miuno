@@ -113,6 +113,72 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	return out, nil
 }
 
+// validateDriveStorageParams refuses storage settings that no backend could
+// use. The type of every setting is checked where it is read; these checks
+// guard the values that the storage itself would otherwise meet at upload
+// time, when a refused configuration would take every upload with it.
+func validateDriveStorageParams(sets map[string]any) error {
+	if value, ok := sets["driveFolder"]; ok {
+		folder, ok := value.(string)
+		if !ok || !validDriveFolder(folder) {
+			return apierr.NewInvalidParam()
+		}
+	}
+	if value, ok := sets["driveBaseUrl"]; ok && value != nil {
+		text, ok := value.(string)
+		if !ok {
+			return apierr.NewInvalidParam()
+		}
+		parsed, err := url.Parse(text)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return apierr.NewInvalidParam()
+		}
+	}
+	if value, ok := sets["drivePreviousFolders"]; ok {
+		folders, ok := value.([]string)
+		if !ok {
+			return apierr.NewInvalidParam()
+		}
+		for _, folder := range folders {
+			if !validDriveFolder(folder) {
+				return apierr.NewInvalidParam()
+			}
+		}
+	}
+	if value, ok := sets["drivePreviousS3"]; ok {
+		locations, ok := value.([]any)
+		if !ok {
+			return apierr.NewInvalidParam()
+		}
+		for _, item := range locations {
+			fields, ok := item.(map[string]any)
+			if !ok {
+				return apierr.NewInvalidParam()
+			}
+			bucket, _ := fields["bucket"].(string)
+			endpoint, _ := fields["endpoint"].(string)
+			accessKey, _ := fields["accessKey"].(string)
+			secretKey, _ := fields["secretKey"].(string)
+			if bucket == "" || strings.ContainsAny(bucket, "/\\?#@") ||
+				strings.ContainsAny(endpoint, "/\\?#@") || (accessKey == "") != (secretKey == "") {
+				return apierr.NewInvalidParam()
+			}
+			for _, name := range []string{"useSSL", "forcePathStyle"} {
+				if raw, exists := fields[name]; exists {
+					if _, ok := raw.(bool); !ok {
+						return apierr.NewInvalidParam()
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validDriveFolder(folder string) bool {
+	return strings.TrimSpace(folder) != "" && !strings.ContainsRune(folder, 0)
+}
+
 // adminUpdateMeta changes the settings of the instance.
 //
 // The rules are the ones of the upstream admin/update-meta endpoint: only an
@@ -126,6 +192,12 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 
 	sets, err := readAdminMetaParams(ctx, req)
 	if err != nil {
+		return nil, err
+	}
+
+	// The storage settings are checked before they are written: a rejected
+	// configuration would otherwise make the next upload fail.
+	if err := validateDriveStorageParams(sets); err != nil {
 		return nil, err
 	}
 
@@ -348,6 +420,11 @@ var adminMetaParams = []adminMetaParam{
 	{name: "impressumUrl", kind: adminMetaString},
 	{name: "privacyPolicyUrl", kind: adminMetaString},
 	{name: "inquiryUrl", kind: adminMetaString},
+	{name: "driveFolder", kind: adminMetaString},
+	{name: "driveBaseUrl", kind: adminMetaString, empty: true},
+	{name: "driveAllowNonDurableWrites", kind: adminMetaBool},
+	{name: "drivePreviousFolders", kind: adminMetaStringArray},
+	{name: "drivePreviousS3", kind: adminMetaDocumentArray},
 	{name: "useObjectStorage", kind: adminMetaBool},
 	{name: "objectStorageBaseUrl", kind: adminMetaString},
 	{name: "objectStorageBucket", kind: adminMetaString},

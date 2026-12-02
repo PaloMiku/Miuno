@@ -128,9 +128,6 @@ redis:
 frontend:
   dir: $MIUNO_FRONTEND_DIR/built
 
-drive:
-  folder: $Log/files/
-
 fulltextSearch:
   provider: sqlLike
 

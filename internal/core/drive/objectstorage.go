@@ -43,6 +43,22 @@ func objectStoreOf(instance *meta.Meta) (*storage.S3, error) {
 	})
 }
 
+// previousStoreOf opens a retained object storage location. The locations
+// carry the same fields as the current one, so a file that was written to an
+// older bucket is read with the address and the credentials it was written
+// with.
+func previousStoreOf(location meta.DriveS3Location) (*storage.S3, error) {
+	return storage.NewS3(objectstorage.Config{
+		Endpoint:       location.Endpoint,
+		Region:         location.Region,
+		Bucket:         location.Bucket,
+		AccessKey:      location.AccessKey,
+		SecretKey:      location.SecretKey,
+		UseSSL:         location.UseSSL,
+		ForcePathStyle: location.ForcePathStyle,
+	})
+}
+
 func userIDOf(opts CreateOptions) *string {
 	if opts.User == nil {
 		return nil
