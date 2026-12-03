@@ -2261,11 +2261,11 @@ export interface Locale extends ILocale {
      */
     "showFeaturedNotesInTimeline": string;
     /**
-     * オブジェクトストレージ
+     * リモートストレージ
      */
     "objectStorage": string;
     /**
-     * オブジェクトストレージを使用
+     * リモートストレージを使用
      */
     "useObjectStorage": string;
     /**
@@ -2281,7 +2281,7 @@ export interface Locale extends ILocale {
      */
     "objectStorageBucket": string;
     /**
-     * 使用サービスのbucket名を指定してください。
+     * 使用するサービスのbucket名を指定してください。
      */
     "objectStorageBucketDesc": string;
     /**
@@ -2305,7 +2305,7 @@ export interface Locale extends ILocale {
      */
     "objectStorageRegion": string;
     /**
-     * 'xx-east-1'のようなregionを指定してください。使用サービスにregionの概念がない場合は'us-east-1'にしてください。AWS設定ファイルまたは環境変数を参照する場合は空にしてください。
+     * 'xx-east-1'のようなregionを指定してください。リモートストレージにregionの概念がない場合は'us-east-1'にしてください。AWS設定ファイルまたは環境変数を参照する場合は空にしてください。
      */
     "objectStorageRegionDesc": string;
     /**
@@ -2328,6 +2328,138 @@ export interface Locale extends ILocale {
      * アップロード時に'public-read'を設定する
      */
     "objectStorageSetPublicRead": string;
+    /**
+     * ストレージバックエンド
+     */
+    "driveStorageBackend": string;
+    /**
+     * ローカルディスク、S3、WebDAV、SFTP、または明示的FTPSを選択します。互換モードでは既存のS3設定を使用します。
+     */
+    "driveStorageBackendDesc": string;
+    /**
+     * 互換モード（既存のS3設定）
+     */
+    "driveStorageCompatibility": string;
+    /**
+     * ローカルディスク
+     */
+    "driveStorageLocalBackend": string;
+    /**
+     * WebDAV（HTTPS）
+     */
+    "driveStorageWebdav": string;
+    /**
+     * FTPS（明示的TLS）
+     */
+    "driveStorageFtps": string;
+    /**
+     * ローカルストレージのフォルダー
+     */
+    "driveStorageFolder": string;
+    /**
+     * ドライブにアップロードされたファイルを保存するディレクトリです。
+     */
+    "driveStorageFolderDesc": string;
+    /**
+     * ローカルストレージのベースURL
+     */
+    "driveStorageBaseUrl": string;
+    /**
+     * ローカルファイルのURLで使用するインスタンスのアドレスを上書きします。
+     */
+    "driveStorageBaseUrlDesc": string;
+    /**
+     * 非永続書き込みを許可
+     */
+    "driveAllowNonDurableWrites": string;
+    /**
+     * ファイルの内容がディスクに同期される前にアップロード完了を返します。
+     */
+    "driveAllowNonDurableWritesDesc": string;
+    /**
+     * 以前のローカルフォルダー
+     */
+    "drivePreviousLocalFolders": string;
+    /**
+     * 1行につき1つのフォルダーを指定します。保存済みのファイルは引き続き読み取れます。
+     */
+    "drivePreviousLocalFoldersDesc": string;
+    /**
+     * 以前のリモートストレージの場所
+     */
+    "drivePreviousRemoteLocations": string;
+    /**
+     * ドライブのファイルが残っているリモートストレージのバケットをJSON配列で指定します。
+     */
+    "drivePreviousRemoteLocationsDesc": string;
+    /**
+     * アクセスキー
+     */
+    "driveStorageAccessKey": string;
+    /**
+     * シークレットキー
+     */
+    "driveStorageSecretKey": string;
+    /**
+     * S3パス形式を使用
+     */
+    "driveStorageS3ForcePathStyle": string;
+    /**
+     * WebDAV HTTPS URL
+     */
+    "driveStorageWebdavUrl": string;
+    /**
+     * リモートルート
+     */
+    "driveStorageRemoteRoot": string;
+    /**
+     * キーのプレフィックス
+     */
+    "driveStorageKeyPrefix": string;
+    /**
+     * 空欄にすると保存済みのパスワードを保持します。
+     */
+    "driveStorageKeepPassword": string;
+    /**
+     * サーバーアドレス
+     */
+    "driveStorageServerAddress": string;
+    /**
+     * ポート
+     */
+    "driveStoragePort": string;
+    /**
+     * SSHホスト公開鍵
+     */
+    "driveStorageSshHostKey": string;
+    /**
+     * 固定するOpenSSH公開ホスト鍵を貼り付けてください。ホスト鍵の検証は必須です。
+     */
+    "driveStorageSshHostKeyDesc": string;
+    /**
+     * 秘密鍵
+     */
+    "driveStoragePrivateKey": string;
+    /**
+     * 空欄にすると保存済みの鍵を保持します。サーバーは固定されたホスト鍵を検証します。
+     */
+    "driveStorageKeepKey": string;
+    /**
+     * 明示的TLSポート
+     */
+    "driveStorageExplicitTlsPort": string;
+    /**
+     * 空欄にすると保存済みのパスワードを保持します。TLS証明書は検証されます。
+     */
+    "driveStorageFtpsPasswordDesc": string;
+    /**
+     * 以前のリモートストレージの場所は有効なJSONである必要があります。
+     */
+    "drivePreviousLocationsInvalidJson": string;
+    /**
+     * 以前のリモートストレージの場所はJSON配列である必要があります。
+     */
+    "drivePreviousLocationsArrayError": string;
     /**
      * s3ForcePathStyleを有効にすると、バケット名をURLのホスト名ではなくパスの一部として指定することを強制します。セルフホストされたMinioなどの使用時に有効にする必要がある場合があります。
      */

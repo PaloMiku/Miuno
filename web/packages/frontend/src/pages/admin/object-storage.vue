@@ -10,44 +10,44 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_gaps_m">
 				<SearchMarker>
 					<MkSelect v-model="selectedStorageBackend" :items="storageBackendOptions">
-						<template #label><SearchLabel>Storage backend</SearchLabel></template>
-						<template #caption><SearchText>Choose local disk, S3, WebDAV, SFTP, or explicit FTPS. Legacy keeps the existing S3 switch.</SearchText></template>
+						<template #label><SearchLabel>{{ i18n.ts.driveStorageBackend }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts.driveStorageBackendDesc }}</SearchText></template>
 					</MkSelect>
 				</SearchMarker>
 
 				<template v-if="usesLocal">
 				<SearchMarker>
 					<MkInput v-model="driveFolder" placeholder="./files/">
-						<template #label><SearchLabel>Local storage folder</SearchLabel></template>
-						<template #caption><SearchText>The directory that holds the files of the drive.</SearchText></template>
+						<template #label><SearchLabel>{{ i18n.ts.driveStorageFolder }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts.driveStorageFolderDesc }}</SearchText></template>
 					</MkInput>
 				</SearchMarker>
 
 				<SearchMarker>
 					<MkInput v-model="driveBaseUrl" placeholder="https://files.example.com" type="url">
-						<template #label><SearchLabel>Local storage base URL</SearchLabel></template>
-						<template #caption><SearchText>Overrides the address of the instance for the URLs of local files.</SearchText></template>
+						<template #label><SearchLabel>{{ i18n.ts.driveStorageBaseUrl }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts.driveStorageBaseUrlDesc }}</SearchText></template>
 					</MkInput>
 				</SearchMarker>
 
 				<SearchMarker>
 					<MkSwitch v-model="driveAllowNonDurableWrites">
-						<SearchLabel>Allow non-durable writes</SearchLabel>
-						<template #caption><SearchText>Answers uploads before their bytes are synced to the disk.</SearchText></template>
+						<SearchLabel>{{ i18n.ts.driveAllowNonDurableWrites }}</SearchLabel>
+						<template #caption><SearchText>{{ i18n.ts.driveAllowNonDurableWritesDesc }}</SearchText></template>
 					</MkSwitch>
 				</SearchMarker>
 
 				<SearchMarker>
 					<MkTextarea v-model="drivePreviousFolders" placeholder="./old-files/">
-						<template #label><SearchLabel>Previous local folders</SearchLabel></template>
-						<template #caption><SearchText>One folder per line. Files already stored there stay readable.</SearchText></template>
+						<template #label><SearchLabel>{{ i18n.ts.drivePreviousLocalFolders }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts.drivePreviousLocalFoldersDesc }}</SearchText></template>
 					</MkTextarea>
 				</SearchMarker>
 
 				<SearchMarker>
 					<MkTextarea v-model="drivePreviousS3" :code="true">
-						<template #label><SearchLabel>Previous object storage locations</SearchLabel></template>
-						<template #caption><SearchText>A JSON array of the buckets that still hold files of the drive.</SearchText></template>
+						<template #label><SearchLabel>{{ i18n.ts.drivePreviousRemoteLocations }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts.drivePreviousRemoteLocationsDesc }}</SearchText></template>
 					</MkTextarea>
 				</SearchMarker>
 
@@ -100,14 +100,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<SearchMarker>
 							<MkInput v-model="objectStorageAccessKey">
 								<template #prefix><i class="ti ti-key"></i></template>
-								<template #label><SearchLabel>Access key</SearchLabel></template>
+								<template #label><SearchLabel>{{ i18n.ts.driveStorageAccessKey }}</SearchLabel></template>
 							</MkInput>
 						</SearchMarker>
 
 						<SearchMarker>
 							<MkInput v-model="objectStorageSecretKey" type="password" autocomplete="new-password">
 								<template #prefix><i class="ti ti-key"></i></template>
-								<template #label><SearchLabel>Secret key</SearchLabel></template>
+								<template #label><SearchLabel>{{ i18n.ts.driveStorageSecretKey }}</SearchLabel></template>
 							</MkInput>
 						</SearchMarker>
 					</FormSplit>
@@ -134,38 +134,38 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<SearchMarker>
 						<MkSwitch v-model="objectStorageS3ForcePathStyle">
-							<template #label><SearchLabel>s3ForcePathStyle</SearchLabel></template>
+							<template #label><SearchLabel>{{ i18n.ts.driveStorageS3ForcePathStyle }}</SearchLabel></template>
 							<template #caption><SearchText>{{ i18n.ts.s3ForcePathStyleDesc }}</SearchText></template>
 						</MkSwitch>
 					</SearchMarker>
 				</template>
 
 				<template v-if="selectedStorageBackend === 'webdav'">
-					<SearchMarker><MkInput v-model="webdavUrl" type="url" placeholder="https://dav.example.com/files/"><template #label><SearchLabel>WebDAV HTTPS URL</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="webdavRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="webdavPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="webdavUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="webdavPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password.</SearchText></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavUrl" type="url" placeholder="https://dav.example.com/files/"><template #label><SearchLabel>{{ i18n.ts.driveStorageWebdavUrl }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavRoot"><template #label><SearchLabel>{{ i18n.ts.driveStorageRemoteRoot }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavPrefix"><template #label><SearchLabel>{{ i18n.ts.driveStorageKeyPrefix }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavUsername"><template #label><SearchLabel>{{ i18n.ts.username }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="webdavPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>{{ i18n.ts.password }}</SearchLabel></template><template #caption><SearchText>{{ i18n.ts.driveStorageKeepPassword }}</SearchText></template></MkInput></SearchMarker>
 				</template>
 
 				<template v-if="selectedStorageBackend === 'sftp'">
-					<SearchMarker><MkInput v-model="sftpAddress"><template #label><SearchLabel>Server address</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="sftpPort" type="number"><template #label><SearchLabel>Port</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="sftpUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="sftpRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="sftpPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkTextarea v-model="sftpHostKey"><template #label><SearchLabel>SSH host public key</SearchLabel></template><template #caption><SearchText>Paste the pinned OpenSSH public host key. Host key verification is required.</SearchText></template></MkTextarea></SearchMarker>
-					<SearchMarker><MkInput v-model="sftpPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password.</SearchText></template></MkInput></SearchMarker>
-					<SearchMarker><MkTextarea v-model="sftpPrivateKey"><template #label><SearchLabel>Private key</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved key. The server validates the pinned host key.</SearchText></template></MkTextarea></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpAddress"><template #label><SearchLabel>{{ i18n.ts.driveStorageServerAddress }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPort" type="number"><template #label><SearchLabel>{{ i18n.ts.driveStoragePort }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpUsername"><template #label><SearchLabel>{{ i18n.ts.username }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpRoot"><template #label><SearchLabel>{{ i18n.ts.driveStorageRemoteRoot }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPrefix"><template #label><SearchLabel>{{ i18n.ts.driveStorageKeyPrefix }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkTextarea v-model="sftpHostKey"><template #label><SearchLabel>{{ i18n.ts.driveStorageSshHostKey }}</SearchLabel></template><template #caption><SearchText>{{ i18n.ts.driveStorageSshHostKeyDesc }}</SearchText></template></MkTextarea></SearchMarker>
+					<SearchMarker><MkInput v-model="sftpPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>{{ i18n.ts.password }}</SearchLabel></template><template #caption><SearchText>{{ i18n.ts.driveStorageKeepPassword }}</SearchText></template></MkInput></SearchMarker>
+					<SearchMarker><MkTextarea v-model="sftpPrivateKey"><template #label><SearchLabel>{{ i18n.ts.driveStoragePrivateKey }}</SearchLabel></template><template #caption><SearchText>{{ i18n.ts.driveStorageKeepKey }}</SearchText></template></MkTextarea></SearchMarker>
 				</template>
 
 				<template v-if="selectedStorageBackend === 'ftps'">
-					<SearchMarker><MkInput v-model="ftpsAddress"><template #label><SearchLabel>Server address</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="ftpsPort" type="number"><template #label><SearchLabel>Explicit TLS port</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="ftpsUsername"><template #label><SearchLabel>Username</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="ftpsRoot"><template #label><SearchLabel>Remote root</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="ftpsPrefix"><template #label><SearchLabel>Key prefix</SearchLabel></template></MkInput></SearchMarker>
-					<SearchMarker><MkInput v-model="ftpsPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>Password</SearchLabel></template><template #caption><SearchText>Leave blank to keep the saved password. TLS certificates are verified.</SearchText></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsAddress"><template #label><SearchLabel>{{ i18n.ts.driveStorageServerAddress }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPort" type="number"><template #label><SearchLabel>{{ i18n.ts.driveStorageExplicitTlsPort }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsUsername"><template #label><SearchLabel>{{ i18n.ts.username }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsRoot"><template #label><SearchLabel>{{ i18n.ts.driveStorageRemoteRoot }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPrefix"><template #label><SearchLabel>{{ i18n.ts.driveStorageKeyPrefix }}</SearchLabel></template></MkInput></SearchMarker>
+					<SearchMarker><MkInput v-model="ftpsPassword" type="password" autocomplete="new-password"><template #label><SearchLabel>{{ i18n.ts.password }}</SearchLabel></template><template #caption><SearchText>{{ i18n.ts.driveStorageFtpsPasswordDesc }}</SearchText></template></MkInput></SearchMarker>
 				</template>
 			</div>
 		</SearchMarker>
@@ -197,12 +197,12 @@ import MkButton from '@/components/MkButton.vue';
 const meta = await misskeyApi('admin/meta');
 const selectedStorageBackend = ref(meta.driveStorageBackend || 'legacy');
 const storageBackendOptions = [
-	{ label: 'Legacy', value: 'legacy' },
-	{ label: 'Local', value: 'local' },
+	{ label: i18n.ts.driveStorageCompatibility, value: 'legacy' },
+	{ label: i18n.ts.driveStorageLocalBackend, value: 'local' },
 	{ label: 'S3', value: 's3' },
-	{ label: 'WebDAV (HTTPS)', value: 'webdav' },
+	{ label: i18n.ts.driveStorageWebdav, value: 'webdav' },
 	{ label: 'SFTP', value: 'sftp' },
-	{ label: 'FTPS (explicit TLS)', value: 'ftps' },
+	{ label: i18n.ts.driveStorageFtps, value: 'ftps' },
 ];
 const existingStorageConfig = (meta.driveStorageConfig ?? {}) as Record<string, unknown>;
 const configText = (key: string, fallback = ''): string => {
@@ -261,11 +261,11 @@ function save() {
 	try {
 		previousS3 = JSON.parse(drivePreviousS3.value);
 	} catch {
-		os.alert({ type: 'error', text: 'Previous object storage locations must be valid JSON.' });
+		os.alert({ type: 'error', text: i18n.ts.drivePreviousLocationsInvalidJson });
 		return;
 	}
 	if (!Array.isArray(previousS3)) {
-		os.alert({ type: 'error', text: 'Previous object storage locations must be a JSON array.' });
+		os.alert({ type: 'error', text: i18n.ts.drivePreviousLocationsArrayError });
 		return;
 	}
 	const driveStorageConfig = selectedStorageBackend.value === 'webdav' ? {
