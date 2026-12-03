@@ -141,7 +141,7 @@ func (s *Service) ReorderChapters(ctx context.Context, actor, projectID, collect
 		if _, err := getVolume(ctx, q, p, collectionID); err != nil {
 			return OrganizationResult{}, false, err
 		}
-		rows, err := q.StudioChapterBatch(ctx, sqlc.StudioChapterBatchParams{CollectionID: collectionID, ContentIds: orderedContentIDs})
+		rows, err := q.StudioChapterBatch(ctx, sqlc.StudioChapterBatchParams{CollectionID: collectionID, ContentIDs: orderedContentIDs})
 		if err != nil {
 			return OrganizationResult{}, false, err
 		}

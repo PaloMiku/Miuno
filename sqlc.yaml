@@ -52,6 +52,7 @@ sql:
           "callbackUrl": CallbackURL
           "capInstanceUrl": CapInstanceURL
           "channelId": ChannelID
+          "childId": ChildID
           "clipId": ClipID
           "coverUrl": CoverURL
           "crc32": CRC32
@@ -73,6 +74,7 @@ sql:
           "followeeId": FolloweeID
           "followerId": FollowerID
           "followersUri": FollowersURI
+          "fromUserId": FromUserID
           "githubClientId": GithubClientID
           "googleAnalyticsMeasurementId": GoogleAnalyticsMeasurementID
           "googleClientId": GoogleClientID
@@ -101,7 +103,9 @@ sql:
           "notificationId": NotificationID
           "objectStorageBaseUrl": ObjectStorageBaseURL
           "originalUrl": OriginalURL
+          "otherId": OtherID
           "outboxId": OutboxID
+          "ownerId": OwnerID
           "pageId": PageID
           "parentId": ParentID
           "pendingUserId": PendingUserID
@@ -111,6 +115,7 @@ sql:
           "privacyPolicyUrl": PrivacyPolicyURL
           "providerUserId": ProviderUserID
           "publicUrl": PublicURL
+          "public_urls": PublicURLs
           "publickey": PublicKey
           "remoteUri": RemoteURI
           "remoteUrl": RemoteURL
@@ -127,6 +132,7 @@ sql:
           "roleId": RoleID
           "roleIdsThatCanBeUsedThisDecoration": RoleIDsThatCanBeUsedThisDecoration
           "roleIdsThatCanBeUsedThisEmojiAsReaction": RoleIDs
+          "roomId": RoomID
           "rootUserId": RootUserID
           "ruleIds": RuleIDs
           "sensitiveMediaDetectionApiKey": SensitiveMediaDetectionAPIKey
@@ -149,6 +155,8 @@ sql:
           "ticketId": TicketID
           "timelineNoteId": TimelineNoteID
           "timeoutUserId": TimeoutUserID
+          "toRoomId": ToRoomID
+          "toUserId": ToUserID
           "uri": URI
           "url": URL
           "urlPreviewAllowRedirect": URLPreviewAllowRedirect
@@ -175,6 +183,7 @@ sql:
           "channel_ids": ChannelIDs
           "clear_image_url": ClearImageURL
           "clip_ids": ClipIDs
+          "content_ids": ContentIDs
           "cover_url": CoverURL
           "favicon_url": FaviconURL
           "file_ids": FileIDs
@@ -203,7 +212,6 @@ sql:
           "pinned_note_ids": PinnedNoteIDs
           "post_ids": PostIDs
           "public_url": PublicURL
-          "public_urls": PublicURLs
           "remote_uri": RemoteURI
           "remote_url": RemoteURL
           "request_ip": RequestIP
@@ -216,4 +224,5 @@ sql:
           "uris": URIs
           "user_ids": UserIDs
           "visible_user_ids": VisibleUserIDs
+          "volume_ids": VolumeIDs
           "webpublic_url": WebpublicURL

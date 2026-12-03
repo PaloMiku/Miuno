@@ -120,7 +120,7 @@ func (s *Service) OwnedRooms(ctx context.Context, ownerID string, limit int, sin
 
 // IsRoomMember reports whether the account is a member or the owner.
 func (s *Service) IsRoomMember(ctx context.Context, room *sqlc.ChatRoom, userID string) (bool, error) {
-	if room.OwnerId == userID {
+	if room.OwnerID == userID {
 		return true, nil
 	}
 	return s.hasMembership(ctx, room.ID, userID)
@@ -153,7 +153,7 @@ func (s *Service) HasPermissionToViewRoomTimeline(ctx context.Context, userID st
 
 // HasPermissionToViewRoomInfo reports whether the account may read the room.
 func (s *Service) HasPermissionToViewRoomInfo(ctx context.Context, userID string, room *sqlc.ChatRoom) (bool, error) {
-	if room.OwnerId == userID {
+	if room.OwnerID == userID {
 		return true, nil
 	}
 	member, err := s.hasMembership(ctx, room.ID, userID)
@@ -177,7 +177,7 @@ func (s *Service) HasPermissionToViewRoomInfo(ctx context.Context, userID string
 
 // HasPermissionToDeleteRoom reports whether the account may delete the room.
 func (s *Service) HasPermissionToDeleteRoom(ctx context.Context, userID string, room *sqlc.ChatRoom) (bool, error) {
-	if room.OwnerId == userID {
+	if room.OwnerID == userID {
 		return true, nil
 	}
 	return s.users.IsModerator(ctx, userID)
@@ -193,7 +193,7 @@ func (s *Service) CreateInvitation(ctx context.Context, inviter *sqlc.User, room
 	if inviter.ID == inviteeID {
 		return nil, ErrYourself
 	}
-	if room.OwnerId != inviter.ID {
+	if room.OwnerID != inviter.ID {
 		return nil, ErrNoSuchRoom
 	}
 
@@ -412,16 +412,16 @@ func (s *Service) roomMembers(ctx context.Context, room *sqlc.ChatRoom) ([]sqlc.
 		return nil, fmt.Errorf("chat: read the memberships: %w", err)
 	}
 
-	owner := sqlc.ChatRoomMembership{UserID: room.OwnerId, RoomId: room.ID}
+	owner := sqlc.ChatRoomMembership{UserID: room.OwnerID, RoomID: room.ID}
 	return append(memberships, owner), nil
 }
 
 // roomOfMessage answers the room of a message, or nil when it is one-to-one.
 func (s *Service) roomOfMessage(ctx context.Context, message *sqlc.ChatMessage) (*sqlc.ChatRoom, error) {
-	if message.ToRoomId == nil {
+	if message.ToRoomID == nil {
 		return nil, nil
 	}
-	room, err := s.queries.ChatRoomOfID(ctx, *message.ToRoomId)
+	room, err := s.queries.ChatRoomOfID(ctx, *message.ToRoomID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNoSuchRoom
 	}

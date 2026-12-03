@@ -50,14 +50,14 @@ func chatHistory(ctx context.Context, req *api.Request) (any, error) {
 	if rooms {
 		roomIDs := make([]string, 0, len(messages))
 		for i := range messages {
-			if messages[i].ToRoomId != nil {
-				roomIDs = append(roomIDs, *messages[i].ToRoomId)
+			if messages[i].ToRoomID != nil {
+				roomIDs = append(roomIDs, *messages[i].ToRoomID)
 			}
 		}
 		read := req.Deps.Chat.GetRoomReadStateMap(me.ID, roomIDs)
 		for i := range packed {
-			if messages[i].ToRoomId != nil {
-				packed[i]["isRead"] = read[*messages[i].ToRoomId]
+			if messages[i].ToRoomID != nil {
+				packed[i]["isRead"] = read[*messages[i].ToRoomID]
 			}
 		}
 		return packed, nil
@@ -65,19 +65,19 @@ func chatHistory(ctx context.Context, req *api.Request) (any, error) {
 
 	otherIDs := make([]string, 0, len(messages))
 	for i := range messages {
-		if messages[i].FromUserId == me.ID {
-			if messages[i].ToUserId != nil {
-				otherIDs = append(otherIDs, *messages[i].ToUserId)
+		if messages[i].FromUserID == me.ID {
+			if messages[i].ToUserID != nil {
+				otherIDs = append(otherIDs, *messages[i].ToUserID)
 			}
 		} else {
-			otherIDs = append(otherIDs, messages[i].FromUserId)
+			otherIDs = append(otherIDs, messages[i].FromUserID)
 		}
 	}
 	read := req.Deps.Chat.GetUserReadStateMap(me.ID, otherIDs)
 	for i := range packed {
-		otherID := messages[i].FromUserId
-		if messages[i].FromUserId == me.ID && messages[i].ToUserId != nil {
-			otherID = *messages[i].ToUserId
+		otherID := messages[i].FromUserID
+		if messages[i].FromUserID == me.ID && messages[i].ToUserID != nil {
+			otherID = *messages[i].ToUserID
 		}
 		packed[i]["isRead"] = read[otherID]
 	}
@@ -370,7 +370,7 @@ func chatShowMessage(ctx context.Context, req *api.Request) (any, error) {
 	if message == nil {
 		return nil, chatNoSuchMessage(errIDChatNoSuchMessageShow)
 	}
-	if message.FromUserId != me.ID && (message.ToUserId == nil || *message.ToUserId != me.ID) {
+	if message.FromUserID != me.ID && (message.ToUserID == nil || *message.ToUserID != me.ID) {
 		moderator, err := req.Deps.Users.IsModerator(ctx, me.ID)
 		if err != nil {
 			return nil, err

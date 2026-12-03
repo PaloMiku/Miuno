@@ -60,11 +60,11 @@ func (scope orderScope) writeRanks(ctx context.Context, q *sqlc.Queries, ids []s
 	}
 	if scope.collectionID != "" {
 		return q.StudioWriteChapterRanks(ctx, sqlc.StudioWriteChapterRanksParams{
-			CollectionID: scope.collectionID, ContentIds: ids, Positions: positions,
+			CollectionID: scope.collectionID, ContentIDs: ids, Positions: positions,
 		})
 	}
 	return q.StudioWriteVolumeRanks(ctx, sqlc.StudioWriteVolumeRanksParams{
-		ProjectID: scope.projectID, VolumeIds: ids, Positions: positions,
+		ProjectID: scope.projectID, VolumeIDs: ids, Positions: positions,
 	})
 }
 

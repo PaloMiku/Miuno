@@ -90,8 +90,8 @@ func (s *Service) packMessageLiteFor1on1(ctx context.Context, message *sqlc.Chat
 		"id":         message.ID,
 		"createdAt":  createdAt,
 		"text":       message.Text,
-		"fromUserId": message.FromUserId,
-		"toUserId":   textValue(message.ToUserId),
+		"fromUserId": message.FromUserID,
+		"toUserId":   textValue(message.ToUserID),
 		"fileId":     message.FileID,
 		"file":       file,
 		"reactions":  reactions,
@@ -129,7 +129,7 @@ func (s *Service) packMessageLiteForRoom(ctx context.Context, message *sqlc.Chat
 		return nil, err
 	}
 
-	fromUser, err := s.userFrom(ctx, message.FromUserId, users)
+	fromUser, err := s.userFrom(ctx, message.FromUserID, users)
 	if err != nil {
 		return nil, err
 	}
@@ -165,9 +165,9 @@ func (s *Service) packMessageLiteForRoom(ctx context.Context, message *sqlc.Chat
 		"id":         message.ID,
 		"createdAt":  createdAt,
 		"text":       message.Text,
-		"fromUserId": message.FromUserId,
+		"fromUserId": message.FromUserID,
 		"fromUser":   fromUser,
-		"toRoomId":   textValue(message.ToRoomId),
+		"toRoomId":   textValue(message.ToRoomID),
 		"fileId":     message.FileID,
 		"file":       file,
 		"reactions":  reactions,
@@ -218,25 +218,25 @@ func (s *Service) packMessageDetailed(ctx context.Context, message *sqlc.ChatMes
 		pageRooms = hint.rooms
 	}
 
-	fromUser, err := s.userFrom(ctx, message.FromUserId, pageUsers)
+	fromUser, err := s.userFrom(ctx, message.FromUserID, pageUsers)
 	if err != nil {
 		return nil, err
 	}
 	if fromUser == nil {
-		fromUser, err = s.packUser(ctx, message.FromUserId, me)
+		fromUser, err = s.packUser(ctx, message.FromUserID, me)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	var toUser any
-	if message.ToUserId != nil {
-		packed, err := s.userFrom(ctx, *message.ToUserId, pageUsers)
+	if message.ToUserID != nil {
+		packed, err := s.userFrom(ctx, *message.ToUserID, pageUsers)
 		if err != nil {
 			return nil, err
 		}
 		if packed == nil {
-			packed, err = s.packUser(ctx, *message.ToUserId, me)
+			packed, err = s.packUser(ctx, *message.ToUserID, me)
 			if err != nil {
 				return nil, err
 			}
@@ -245,12 +245,12 @@ func (s *Service) packMessageDetailed(ctx context.Context, message *sqlc.ChatMes
 	}
 
 	var toRoom any
-	if message.ToRoomId != nil {
+	if message.ToRoomID != nil {
 		if pageRooms != nil {
-			toRoom = pageRooms[*message.ToRoomId]
+			toRoom = pageRooms[*message.ToRoomID]
 		}
 		if toRoom == nil {
-			room, err := s.FindRoom(ctx, *message.ToRoomId)
+			room, err := s.FindRoom(ctx, *message.ToRoomID)
 			if err != nil {
 				return nil, err
 			}
@@ -300,11 +300,11 @@ func (s *Service) packMessageDetailed(ctx context.Context, message *sqlc.ChatMes
 		"id":         message.ID,
 		"createdAt":  createdAt,
 		"text":       message.Text,
-		"fromUserId": message.FromUserId,
+		"fromUserId": message.FromUserID,
 		"fromUser":   fromUser,
-		"toUserId":   message.ToUserId,
+		"toUserId":   message.ToUserID,
 		"toUser":     toUser,
-		"toRoomId":   message.ToRoomId,
+		"toRoomId":   message.ToRoomID,
 		"toRoom":     toRoom,
 		"fileId":     message.FileID,
 		"file":       file,
@@ -322,9 +322,9 @@ func (s *Service) PackMessagesDetailed(ctx context.Context, messages []sqlc.Chat
 	fileIDs := make([]string, 0, len(messages))
 	roomIDs := make([]string, 0, len(messages))
 	for i := range messages {
-		userIDs = append(userIDs, messages[i].FromUserId)
-		if messages[i].ToUserId != nil {
-			userIDs = append(userIDs, *messages[i].ToUserId)
+		userIDs = append(userIDs, messages[i].FromUserID)
+		if messages[i].ToUserID != nil {
+			userIDs = append(userIDs, *messages[i].ToUserID)
 		}
 		for _, record := range messages[i].Reactions {
 			if parts := strings.SplitN(record, "/", 2); len(parts) == 2 {
@@ -334,8 +334,8 @@ func (s *Service) PackMessagesDetailed(ctx context.Context, messages []sqlc.Chat
 		if messages[i].FileID != nil {
 			fileIDs = append(fileIDs, *messages[i].FileID)
 		}
-		if messages[i].ToRoomId != nil {
-			roomIDs = append(roomIDs, *messages[i].ToRoomId)
+		if messages[i].ToRoomID != nil {
+			roomIDs = append(roomIDs, *messages[i].ToRoomID)
 		}
 	}
 
@@ -371,14 +371,14 @@ func (s *Service) PackRoom(ctx context.Context, room *sqlc.ChatRoom, me *sqlc.Us
 		return nil, err
 	}
 
-	owner, err := s.packUser(ctx, room.OwnerId, me)
+	owner, err := s.packUser(ctx, room.OwnerID, me)
 	if err != nil {
 		return nil, err
 	}
 
 	var membership *sqlc.ChatRoomMembership
 	var invitation *sqlc.ChatRoomInvitation
-	if me != nil && me.ID != room.OwnerId {
+	if me != nil && me.ID != room.OwnerID {
 		row, err := s.queries.ChatRoomMembershipOfUserRoom(ctx, sqlc.ChatRoomMembershipOfUserRoomParams{
 			UserID: me.ID,
 			RoomID: room.ID,
@@ -406,7 +406,7 @@ func (s *Service) PackRoom(ctx context.Context, room *sqlc.ChatRoom, me *sqlc.Us
 		"createdAt":        createdAt,
 		"name":             room.Name,
 		"description":      room.Description,
-		"ownerId":          room.OwnerId,
+		"ownerId":          room.OwnerID,
 		"owner":            owner,
 		"isMuted":          isMuted,
 		"invitationExists": invitation != nil,
@@ -433,7 +433,7 @@ func (s *Service) PackRoomInvitation(ctx context.Context, invitation *sqlc.ChatR
 		return nil, err
 	}
 
-	room, err := s.FindRoom(ctx, invitation.RoomId)
+	room, err := s.FindRoom(ctx, invitation.RoomID)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +453,7 @@ func (s *Service) PackRoomInvitation(ctx context.Context, invitation *sqlc.ChatR
 	return map[string]any{
 		"id":        invitation.ID,
 		"createdAt": createdAt,
-		"roomId":    invitation.RoomId,
+		"roomId":    invitation.RoomID,
 		"room":      packedRoom,
 		"userId":    invitation.UserID,
 		"user":      account,
@@ -503,7 +503,7 @@ func (s *Service) PackRoomMembership(ctx context.Context, membership *sqlc.ChatR
 		"id":        membership.ID,
 		"createdAt": createdAt,
 		"userId":    membership.UserID,
-		"roomId":    membership.RoomId,
+		"roomId":    membership.RoomID,
 	}
 
 	if withUser {
@@ -514,7 +514,7 @@ func (s *Service) PackRoomMembership(ctx context.Context, membership *sqlc.ChatR
 		out["user"] = packed
 	}
 	if withRoom {
-		room, err := s.FindRoom(ctx, membership.RoomId)
+		room, err := s.FindRoom(ctx, membership.RoomID)
 		if err != nil {
 			return nil, err
 		}
@@ -546,7 +546,7 @@ func (s *Service) PackRoomMemberships(ctx context.Context, memberships []sqlc.Ch
 func (s *Service) packUsersAndFilesOf(ctx context.Context, messages []sqlc.ChatMessage) (map[string]map[string]any, map[string]map[string]any, error) {
 	userIDs := make([]string, 0, len(messages))
 	for i := range messages {
-		userIDs = append(userIDs, messages[i].FromUserId)
+		userIDs = append(userIDs, messages[i].FromUserID)
 		for _, record := range messages[i].Reactions {
 			if parts := strings.SplitN(record, "/", 2); len(parts) == 2 {
 				userIDs = append(userIDs, parts[0])

@@ -479,7 +479,7 @@ ORDER BY e.position
 
 type StudioChapterBatchParams struct {
 	CollectionID string
-	ContentIds   []string
+	ContentIDs   []string
 }
 
 type StudioChapterBatchRow struct {
@@ -496,7 +496,7 @@ type StudioChapterBatchRow struct {
 //	  AND c.deleted_at IS NULL
 //	ORDER BY e.position
 func (q *Queries) StudioChapterBatch(ctx context.Context, arg StudioChapterBatchParams) ([]StudioChapterBatchRow, error) {
-	rows, err := q.db.Query(ctx, studioChapterBatch, arg.CollectionID, arg.ContentIds)
+	rows, err := q.db.Query(ctx, studioChapterBatch, arg.CollectionID, arg.ContentIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -1048,7 +1048,7 @@ WHERE e.content_id = ranks.id AND e.collection_id = $1
 
 type StudioWriteChapterRanksParams struct {
 	CollectionID string
-	ContentIds   []string
+	ContentIDs   []string
 	Positions    []int64
 }
 
@@ -1059,7 +1059,7 @@ type StudioWriteChapterRanksParams struct {
 //	FROM (SELECT unnest($2::varchar[]) AS id, unnest($3::bigint[]) AS position) AS ranks
 //	WHERE e.content_id = ranks.id AND e.collection_id = $1
 func (q *Queries) StudioWriteChapterRanks(ctx context.Context, arg StudioWriteChapterRanksParams) error {
-	_, err := q.db.Exec(ctx, studioWriteChapterRanks, arg.CollectionID, arg.ContentIds, arg.Positions)
+	_, err := q.db.Exec(ctx, studioWriteChapterRanks, arg.CollectionID, arg.ContentIDs, arg.Positions)
 	return err
 }
 
@@ -1072,7 +1072,7 @@ WHERE v.id = ranks.id AND v.project_id = $1
 
 type StudioWriteVolumeRanksParams struct {
 	ProjectID string
-	VolumeIds []string
+	VolumeIDs []string
 	Positions []int64
 }
 
@@ -1083,6 +1083,6 @@ type StudioWriteVolumeRanksParams struct {
 //	FROM (SELECT unnest($2::varchar[]) AS id, unnest($3::bigint[]) AS position) AS ranks
 //	WHERE v.id = ranks.id AND v.project_id = $1
 func (q *Queries) StudioWriteVolumeRanks(ctx context.Context, arg StudioWriteVolumeRanksParams) error {
-	_, err := q.db.Exec(ctx, studioWriteVolumeRanks, arg.ProjectID, arg.VolumeIds, arg.Positions)
+	_, err := q.db.Exec(ctx, studioWriteVolumeRanks, arg.ProjectID, arg.VolumeIDs, arg.Positions)
 	return err
 }

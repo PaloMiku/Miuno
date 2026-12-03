@@ -224,7 +224,7 @@ func TestMessageToUserChecksTheScopeAndKeepsTheApproval(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the approvals: %v", err)
 	}
-	if len(approvals) != 1 || approvals[0].UserID != alice.ID || approvals[0].OtherId != bob.ID {
+	if len(approvals) != 1 || approvals[0].UserID != alice.ID || approvals[0].OtherID != bob.ID {
 		t.Fatalf("the approvals are %+v", approvals)
 	}
 
@@ -274,7 +274,7 @@ func TestMessageToUserChecksTheScopeAndKeepsTheApproval(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the timeline: %v", err)
 	}
-	if len(messages) != 2 || messages[0].FromUserId != bob.ID || messages[1].FromUserId != alice.ID {
+	if len(messages) != 2 || messages[0].FromUserID != bob.ID || messages[1].FromUserID != alice.ID {
 		t.Fatalf("the timeline is %+v", messages)
 	}
 
@@ -376,7 +376,7 @@ func TestARoomInvitesJoinsMutesAndLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create the room: %v", err)
 	}
-	if room.Name != "the room" || room.Description != "the description" || room.OwnerId != alice.ID {
+	if room.Name != "the room" || room.Description != "the description" || room.OwnerID != alice.ID {
 		t.Fatalf("the room is %+v", room)
 	}
 
@@ -532,9 +532,9 @@ func TestHistoryAndSearchReadTheConversationsOfTheCaller(t *testing.T) {
 	}
 	latest := make(map[string]string, len(history))
 	for _, message := range history {
-		other := message.FromUserId
+		other := message.FromUserID
 		if other == alice.ID {
-			other = *message.ToUserId
+			other = *message.ToUserID
 		}
 		if other == bob.ID || other == carol.ID || other == dave.ID {
 			latest[other] = *message.Text
@@ -553,7 +553,7 @@ func TestHistoryAndSearchReadTheConversationsOfTheCaller(t *testing.T) {
 		t.Fatalf("the muted history holds %d conversations", len(history))
 	}
 	for _, message := range history {
-		if message.FromUserId == bob.ID || (message.ToUserId != nil && *message.ToUserId == bob.ID) {
+		if message.FromUserID == bob.ID || (message.ToUserID != nil && *message.ToUserID == bob.ID) {
 			t.Fatalf("the history still holds bob: %+v", message)
 		}
 	}

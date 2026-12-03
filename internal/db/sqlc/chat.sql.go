@@ -63,7 +63,7 @@ func (q *Queries) ChatApprovalsOfPair(ctx context.Context, arg ChatApprovalsOfPa
 	items := []ChatApproval{}
 	for rows.Next() {
 		var i ChatApproval
-		if err := rows.Scan(&i.ID, &i.UserID, &i.OtherId); err != nil {
+		if err := rows.Scan(&i.ID, &i.UserID, &i.OtherID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -127,9 +127,9 @@ func (q *Queries) ChatMessageCreate(ctx context.Context, arg ChatMessageCreatePa
 	var i ChatMessage
 	err := row.Scan(
 		&i.ID,
-		&i.FromUserId,
-		&i.ToUserId,
-		&i.ToRoomId,
+		&i.FromUserID,
+		&i.ToUserID,
+		&i.ToRoomID,
 		&i.Text,
 		&i.URI,
 		&i.Reads,
@@ -163,9 +163,9 @@ func (q *Queries) ChatMessageOfID(ctx context.Context, id string) (ChatMessage, 
 	var i ChatMessage
 	err := row.Scan(
 		&i.ID,
-		&i.FromUserId,
-		&i.ToUserId,
-		&i.ToRoomId,
+		&i.FromUserID,
+		&i.ToUserID,
+		&i.ToRoomID,
 		&i.Text,
 		&i.URI,
 		&i.Reads,
@@ -194,9 +194,9 @@ func (q *Queries) ChatMessageOfIDAndSender(ctx context.Context, arg ChatMessageO
 	var i ChatMessage
 	err := row.Scan(
 		&i.ID,
-		&i.FromUserId,
-		&i.ToUserId,
-		&i.ToRoomId,
+		&i.FromUserID,
+		&i.ToUserID,
+		&i.ToRoomID,
 		&i.Text,
 		&i.URI,
 		&i.Reads,
@@ -271,9 +271,9 @@ func (q *Queries) ChatMessagesOfFile(ctx context.Context, arg ChatMessagesOfFile
 		var i ChatMessage
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,
@@ -374,9 +374,9 @@ func (q *Queries) ChatMessagesSearch(ctx context.Context, arg ChatMessagesSearch
 		var i ChatMessage
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,
@@ -422,7 +422,7 @@ func (q *Queries) ChatRoomCreate(ctx context.Context, arg ChatRoomCreateParams) 
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.OwnerId,
+		&i.OwnerID,
 		&i.Description,
 		&i.IsArchived,
 	)
@@ -482,9 +482,9 @@ func (q *Queries) ChatRoomHistory(ctx context.Context, arg ChatRoomHistoryParams
 		var i ChatMessage
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,
@@ -524,7 +524,7 @@ func (q *Queries) ChatRoomInvitationCreate(ctx context.Context, arg ChatRoomInvi
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.RoomId,
+		&i.RoomID,
 		&i.Ignored,
 	)
 	return i, err
@@ -555,7 +555,7 @@ func (q *Queries) ChatRoomInvitationOfID(ctx context.Context, id string) (ChatRo
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.RoomId,
+		&i.RoomID,
 		&i.Ignored,
 	)
 	return i, err
@@ -581,7 +581,7 @@ func (q *Queries) ChatRoomInvitationOfRoomUser(ctx context.Context, arg ChatRoom
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.RoomId,
+		&i.RoomID,
 		&i.Ignored,
 	)
 	return i, err
@@ -651,7 +651,7 @@ func (q *Queries) ChatRoomInvitationsOfRoom(ctx context.Context, arg ChatRoomInv
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
-			&i.RoomId,
+			&i.RoomID,
 			&i.Ignored,
 		); err != nil {
 			return nil, err
@@ -717,7 +717,7 @@ func (q *Queries) ChatRoomInvitationsOfUser(ctx context.Context, arg ChatRoomInv
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
-			&i.RoomId,
+			&i.RoomID,
 			&i.Ignored,
 		); err != nil {
 			return nil, err
@@ -767,7 +767,7 @@ func (q *Queries) ChatRoomMembershipCreate(ctx context.Context, arg ChatRoomMemb
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.RoomId,
+		&i.RoomID,
 		&i.IsMuted,
 	)
 	return i, err
@@ -805,7 +805,7 @@ func (q *Queries) ChatRoomMembershipOfUserRoom(ctx context.Context, arg ChatRoom
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.RoomId,
+		&i.RoomID,
 		&i.IsMuted,
 	)
 	return i, err
@@ -847,7 +847,7 @@ func (q *Queries) ChatRoomMembershipsAllOfRoom(ctx context.Context, roomID strin
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
-			&i.RoomId,
+			&i.RoomID,
 			&i.IsMuted,
 		); err != nil {
 			return nil, err
@@ -907,7 +907,7 @@ func (q *Queries) ChatRoomMembershipsOfRoom(ctx context.Context, arg ChatRoomMem
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
-			&i.RoomId,
+			&i.RoomID,
 			&i.IsMuted,
 		); err != nil {
 			return nil, err
@@ -967,7 +967,7 @@ func (q *Queries) ChatRoomMembershipsOfUser(ctx context.Context, arg ChatRoomMem
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
-			&i.RoomId,
+			&i.RoomID,
 			&i.IsMuted,
 		); err != nil {
 			return nil, err
@@ -993,7 +993,7 @@ func (q *Queries) ChatRoomOfID(ctx context.Context, id string) (ChatRoom, error)
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.OwnerId,
+		&i.OwnerID,
 		&i.Description,
 		&i.IsArchived,
 	)
@@ -1018,7 +1018,7 @@ func (q *Queries) ChatRoomOfIDAndOwner(ctx context.Context, arg ChatRoomOfIDAndO
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.OwnerId,
+		&i.OwnerID,
 		&i.Description,
 		&i.IsArchived,
 	)
@@ -1071,9 +1071,9 @@ func (q *Queries) ChatRoomTimeline(ctx context.Context, arg ChatRoomTimelinePara
 		var i ChatMessage
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,
@@ -1129,7 +1129,7 @@ func (q *Queries) ChatRoomUpdate(ctx context.Context, arg ChatRoomUpdateParams) 
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.OwnerId,
+		&i.OwnerID,
 		&i.Description,
 		&i.IsArchived,
 	)
@@ -1183,7 +1183,7 @@ func (q *Queries) ChatRoomsOfOwner(ctx context.Context, arg ChatRoomsOfOwnerPara
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.OwnerId,
+			&i.OwnerID,
 			&i.Description,
 			&i.IsArchived,
 		); err != nil {
@@ -1228,9 +1228,9 @@ type ChatUserHistoryParams struct {
 
 type ChatUserHistoryRow struct {
 	ID         string
-	FromUserId string
-	ToUserId   *string
-	ToRoomId   *string
+	FromUserID string
+	ToUserID   *string
+	ToRoomID   *string
 	Text       *string
 	URI        *string
 	Reads      []string
@@ -1273,9 +1273,9 @@ func (q *Queries) ChatUserHistory(ctx context.Context, arg ChatUserHistoryParams
 		var i ChatUserHistoryRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,
@@ -1343,9 +1343,9 @@ func (q *Queries) ChatUserTimeline(ctx context.Context, arg ChatUserTimelinePara
 		var i ChatMessage
 		if err := rows.Scan(
 			&i.ID,
-			&i.FromUserId,
-			&i.ToUserId,
-			&i.ToRoomId,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.ToRoomID,
 			&i.Text,
 			&i.URI,
 			&i.Reads,

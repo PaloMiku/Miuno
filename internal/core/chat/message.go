@@ -286,17 +286,17 @@ func (s *Service) DeleteMessage(ctx context.Context, message *sqlc.ChatMessage) 
 		return fmt.Errorf("chat: delete the message: %w", err)
 	}
 
-	if message.ToUserId != nil {
-		if s.isLocalUser(ctx, message.FromUserId) {
-			s.publishUser(message.FromUserId, *message.ToUserId, stream.EventChatDeleted, message.ID)
+	if message.ToUserID != nil {
+		if s.isLocalUser(ctx, message.FromUserID) {
+			s.publishUser(message.FromUserID, *message.ToUserID, stream.EventChatDeleted, message.ID)
 		}
-		if s.isLocalUser(ctx, *message.ToUserId) {
-			s.publishUser(*message.ToUserId, message.FromUserId, stream.EventChatDeleted, message.ID)
+		if s.isLocalUser(ctx, *message.ToUserID) {
+			s.publishUser(*message.ToUserID, message.FromUserID, stream.EventChatDeleted, message.ID)
 		}
 		return nil
 	}
-	if message.ToRoomId != nil {
-		s.publishRoom(*message.ToRoomId, stream.EventChatDeleted, message.ID)
+	if message.ToRoomID != nil {
+		s.publishRoom(*message.ToRoomID, stream.EventChatDeleted, message.ID)
 	}
 	return nil
 }
@@ -338,9 +338,9 @@ func (s *Service) UserHistory(ctx context.Context, meID string, limit int) ([]sq
 	for _, row := range rows {
 		out = append(out, sqlc.ChatMessage{
 			ID:         row.ID,
-			FromUserId: row.FromUserId,
-			ToUserId:   row.ToUserId,
-			ToRoomId:   row.ToRoomId,
+			FromUserID: row.FromUserID,
+			ToUserID:   row.ToUserID,
+			ToRoomID:   row.ToRoomID,
 			Text:       row.Text,
 			URI:        row.URI,
 			Reads:      row.Reads,
@@ -365,9 +365,9 @@ func (s *Service) RoomHistory(ctx context.Context, meID string, limit int) ([]sq
 	for _, row := range rows {
 		out = append(out, sqlc.ChatMessage{
 			ID:         row.ID,
-			FromUserId: row.FromUserId,
-			ToUserId:   row.ToUserId,
-			ToRoomId:   row.ToRoomId,
+			FromUserID: row.FromUserID,
+			ToUserID:   row.ToUserID,
+			ToRoomID:   row.ToRoomID,
 			Text:       row.Text,
 			URI:        row.URI,
 			Reads:      row.Reads,
@@ -418,10 +418,10 @@ func (s *Service) React(ctx context.Context, messageID, userID, raw string) erro
 	if message == nil {
 		return ErrMessageAccess
 	}
-	if message.FromUserId == userID {
+	if message.FromUserID == userID {
 		return ErrMessageAccess
 	}
-	if message.ToRoomId == nil && (message.ToUserId == nil || *message.ToUserId != userID) {
+	if message.ToRoomID == nil && (message.ToUserID == nil || *message.ToUserID != userID) {
 		return ErrMessageAccess
 	}
 
@@ -464,8 +464,8 @@ func (s *Service) React(ctx context.Context, messageID, userID, raw string) erro
 	}
 
 	body := map[string]any{"messageId": message.ID, "reaction": reaction}
-	s.publishUser(message.FromUserId, *message.ToUserId, stream.EventChatReact, body)
-	s.publishUser(*message.ToUserId, message.FromUserId, stream.EventChatReact, body)
+	s.publishUser(message.FromUserID, *message.ToUserID, stream.EventChatReact, body)
+	s.publishUser(*message.ToUserID, message.FromUserID, stream.EventChatReact, body)
 	return nil
 }
 
@@ -500,7 +500,7 @@ func (s *Service) Unreact(ctx context.Context, messageID, userID, raw string) er
 		if !member {
 			return ErrMessageAccess
 		}
-	} else if message.FromUserId != userID && (message.ToUserId == nil || *message.ToUserId != userID) {
+	} else if message.FromUserID != userID && (message.ToUserID == nil || *message.ToUserID != userID) {
 		return ErrMessageAccess
 	}
 
@@ -525,8 +525,8 @@ func (s *Service) Unreact(ctx context.Context, messageID, userID, raw string) er
 	}
 
 	body := map[string]any{"messageId": message.ID, "reaction": reaction}
-	s.publishUser(message.FromUserId, *message.ToUserId, stream.EventChatUnreact, body)
-	s.publishUser(*message.ToUserId, message.FromUserId, stream.EventChatUnreact, body)
+	s.publishUser(message.FromUserID, *message.ToUserID, stream.EventChatUnreact, body)
+	s.publishUser(*message.ToUserID, message.FromUserID, stream.EventChatUnreact, body)
 	return nil
 }
 

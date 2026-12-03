@@ -1786,14 +1786,14 @@ type ChartUsers struct {
 type ChatApproval struct {
 	ID      string
 	UserID  string
-	OtherId string
+	OtherID string
 }
 
 type ChatMessage struct {
 	ID         string
-	FromUserId string
-	ToUserId   *string
-	ToRoomId   *string
+	FromUserID string
+	ToUserID   *string
+	ToRoomID   *string
 	Text       *string
 	URI        *string
 	Reads      []string
@@ -1804,7 +1804,7 @@ type ChatMessage struct {
 type ChatRoom struct {
 	ID          string
 	Name        string
-	OwnerId     string
+	OwnerID     string
 	Description string
 	IsArchived  bool
 }
@@ -1812,14 +1812,14 @@ type ChatRoom struct {
 type ChatRoomInvitation struct {
 	ID      string
 	UserID  string
-	RoomId  string
+	RoomID  string
 	Ignored bool
 }
 
 type ChatRoomMembership struct {
 	ID      string
 	UserID  string
-	RoomId  string
+	RoomID  string
 	IsMuted bool
 }
 
@@ -2646,7 +2646,7 @@ type ReversiGame struct {
 type ReversiMatching struct {
 	ID       string
 	ParentID string
-	ChildId  string
+	ChildID  string
 }
 
 type Role struct {
