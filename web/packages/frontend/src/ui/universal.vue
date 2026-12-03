@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<XTitlebar v-if="prefer.r.showTitlebar.value" style="flex-shrink: 0;"/>
 
 	<div :class="$style.nonTitlebarArea">
-		<XSidebar v-if="!isMobile" :class="$style.sidebar" :showWidgetButton="!showWidgetsSide" @widgetButtonClick="widgetsShowing = true"/>
+		<XSidebar v-if="!isMobile" :class="$style.sidebar" :showWidgetButton="!isWideScreen" @widgetButtonClick="toggleWidgets"/>
 
 		<div :class="[$style.contents, !isMobile && prefer.r.showTitlebar.value ? $style.withSidebarAndTitlebar : null]" @contextmenu.stop="onContextmenu">
 			<div>
@@ -67,17 +67,27 @@ const DESKTOP_THRESHOLD = 1100;
 const MOBILE_THRESHOLD = 500;
 
 // デスクトップでウィンドウを狭くしたときモバイルUIが表示されて欲しいことはあるので deviceKind === 'desktop' の判定は行わない
-const showWidgetsSide = window.innerWidth >= DESKTOP_THRESHOLD;
+const isWideScreen = ref(window.innerWidth >= DESKTOP_THRESHOLD);
+const widgetsSideExpanded = ref(false);
+const showWidgetsSide = computed(() => isWideScreen.value && widgetsSideExpanded.value);
 
 const isMobile = ref(deviceKind === 'smartphone' || window.innerWidth <= MOBILE_THRESHOLD);
-window.addEventListener('resize', () => {
+window.addEventListener('resize', onResize);
+
+function onResize() {
+	isWideScreen.value = window.innerWidth >= DESKTOP_THRESHOLD;
 	isMobile.value = deviceKind === 'smartphone' || window.innerWidth <= MOBILE_THRESHOLD;
-});
+}
 
 const pageMetadata = ref<null | PageMetadata>(null);
 const widgetsShowing = ref(false);
 
 provide(DI.router, mainRouter);
+provide(DI.widgetsSide, {
+	isWideScreen,
+	expanded: widgetsSideExpanded,
+	toggle: toggleWidgets,
+});
 provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();
 	pageMetadata.value = info;
@@ -92,6 +102,14 @@ provideMetadataReceiver((metadataGetter) => {
 provideReactiveMetadata(pageMetadata);
 
 const drawerMenuShowing = ref(false);
+
+function toggleWidgets() {
+	if (isWideScreen.value) {
+		widgetsSideExpanded.value = !widgetsSideExpanded.value;
+	} else {
+		widgetsShowing.value = true;
+	}
+}
 
 mainRouter.on('change', () => {
 	drawerMenuShowing.value = false;

@@ -28,10 +28,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<XTabs v-if="!narrow || hideTitle" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
-		<div v-if="(!thin_ && narrow && !hideTitle) || (actions && actions.length > 0)" :class="$style.buttons">
+		<div v-if="(!thin_ && narrow && !hideTitle) || (actions && actions.length > 0) || hasWidgetsSideToggle" :class="$style.buttons">
 			<template v-for="action in actions">
 				<button v-tooltip.noDelay="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler" @touchstart="preventDrag"><i :class="action.icon"></i></button>
 			</template>
+			<button v-if="hasWidgetsSideToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: widgetsSide?.expanded.value }]" @click.stop="widgetsSide?.toggle()"><i class="ti ti-apps"></i></button>
 		</div>
 	</div>
 	<div v-if="(narrow && !hideTitle) && hasTabs" :class="[$style.lower, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
@@ -65,6 +66,7 @@ import { getAccountMenu } from '@/accounts.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { $i } from '@/i.js';
 import { DI } from '@/di.js';
+import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 
 const props = withDefaults(defineProps<PageHeaderProps>(), {
@@ -78,6 +80,8 @@ const emit = defineEmits<{
 //const viewId = inject(DI.viewId);
 const injectedPageMetadata = inject(DI.pageMetadata, ref(null));
 const pageMetadata = computed(() => props.overridePageMetadata ?? injectedPageMetadata.value);
+const widgetsSide = inject(DI.widgetsSide, null);
+const hasWidgetsSideToggle = computed(() => widgetsSide?.isWideScreen.value ?? false);
 
 const hideTitle = computed(() => inject('shouldOmitHeaderTitle', false) || props.hideTitle || (props.canOmitTitle && props.tabs.length > 0));
 const thin_ = props.thin || inject('shouldHeaderThin', false);
@@ -87,7 +91,7 @@ const narrow = ref(false);
 const hasTabs = computed(() => props.tabs.length > 0);
 const hasActions = computed(() => props.actions && props.actions.length > 0);
 const show = computed(() => {
-	return !hideTitle.value || hasTabs.value || hasActions.value;
+	return !hideTitle.value || hasTabs.value || hasActions.value || hasWidgetsSideToggle.value;
 });
 
 const preventDrag = (ev: TouchEvent) => {
