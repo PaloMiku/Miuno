@@ -42,6 +42,14 @@ func decodeProtocolConfig[T any](settings StorageConfig) (T, error) {
 	return config, nil
 }
 
+func decodeDirectProtocolConfig[T any](settings StorageConfig) (T, error) {
+	var config T
+	if err := settings.Decode(&config); err != nil {
+		return config, storage.ErrConfig
+	}
+	return config, nil
+}
+
 func protocolPrevious[T any](settings StorageConfig, kind string, baseURL string, build func(T, string) (storage.Store, error)) []storage.Store {
 	var selection protocolConfig
 	if settings.Decode(&selection) != nil || len(selection.DrivePreviousStorage) == 0 {
@@ -82,6 +90,13 @@ func (webdavBackend) Current(settings StorageConfig, baseURL string) (storage.St
 	}
 	return storage.NewWebDAV(config, baseURL)
 }
+func (webdavBackend) NewInstance(settings StorageConfig, baseURL string) (storage.Store, error) {
+	config, err := decodeDirectProtocolConfig[storage.WebDAVConfig](settings)
+	if err != nil {
+		return nil, err
+	}
+	return storage.NewWebDAV(config, baseURL)
+}
 func (webdavBackend) Previous(settings StorageConfig, baseURL string) []storage.Store {
 	return protocolPrevious(settings, "webdav", baseURL, func(config storage.WebDAVConfig, base string) (storage.Store, error) {
 		return storage.NewWebDAV(config, base)
@@ -108,6 +123,13 @@ func (sftpBackend) Current(settings StorageConfig, baseURL string) (storage.Stor
 	}
 	return storage.NewSFTP(config, baseURL)
 }
+func (sftpBackend) NewInstance(settings StorageConfig, baseURL string) (storage.Store, error) {
+	config, err := decodeDirectProtocolConfig[storage.SFTPConfig](settings)
+	if err != nil {
+		return nil, err
+	}
+	return storage.NewSFTP(config, baseURL)
+}
 func (sftpBackend) Previous(settings StorageConfig, baseURL string) []storage.Store {
 	return protocolPrevious(settings, "sftp", baseURL, func(config storage.SFTPConfig, base string) (storage.Store, error) {
 		return storage.NewSFTP(config, base)
@@ -129,6 +151,13 @@ func (ftpsBackend) Matches(settings StorageConfig) bool { return selectedProtoco
 func (ftpsBackend) SelectionPriority() int              { return 10 }
 func (ftpsBackend) Current(settings StorageConfig, baseURL string) (storage.Store, error) {
 	config, err := decodeProtocolConfig[storage.FTPSConfig](settings)
+	if err != nil {
+		return nil, err
+	}
+	return storage.NewFTPS(config, baseURL)
+}
+func (ftpsBackend) NewInstance(settings StorageConfig, baseURL string) (storage.Store, error) {
+	config, err := decodeDirectProtocolConfig[storage.FTPSConfig](settings)
 	if err != nil {
 		return nil, err
 	}

@@ -35,7 +35,7 @@ func TestColumnsOfFindsEveryColumn(t *testing.T) {
 		t.Fatalf("read the schema of the instance: %v", err)
 	}
 
-	const want = 700
+	const want = 717
 	if len(columns) != want {
 		t.Errorf("the schema of the instance holds %d columns, the extractor found %d", want, len(columns))
 	}

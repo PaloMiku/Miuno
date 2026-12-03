@@ -116,7 +116,7 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 		for _, key := range uploaded {
 			if err := store.Delete(context.WithoutCancel(ctx), key); err != nil {
 				slog.Warn("a new derivative of a repaired file stayed in the storage",
-					"file", fileID, "key", key, "error", err)
+					"file", fileID, "key", key, "error", withStoreContext(store, "delete", err))
 			}
 		}
 	}
@@ -128,7 +128,7 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 		})
 		if err != nil {
 			removeUploaded()
-			return DerivativeRepair{FileID: fileID, Status: "upload_failed"}, err
+			return DerivativeRepair{FileID: fileID, Status: "upload_failed"}, withStoreContext(store, "put", err)
 		}
 		uploaded = append(uploaded, object.key)
 	}
@@ -150,7 +150,7 @@ func (s *Service) RepairDerivatives(ctx context.Context, fileID string) (Derivat
 		}
 		rows, err = q.DriveStorageReplaceKeys(ctx, sqlc.DriveStorageReplaceKeysParams{
 			FileID: fileID, ObjectKeys: newKeys, PublicURLs: newURLs,
-			OldObjectKeys: location.ObjectKeys, OldPublicUrls: location.PublicURLs,
+			OldObjectKeys: location.ObjectKeys, OldPublicURLs: location.PublicURLs,
 		})
 		if err != nil {
 			return err

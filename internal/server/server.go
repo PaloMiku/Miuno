@@ -125,6 +125,8 @@ type Server struct {
 	// that a flood of uploads cannot ask the instance for more temporary
 	// files and memory than the instance has room for.
 	uploadSlots chan struct{}
+	// fileReadSlots bounds streams open to storage backends at once.
+	fileReadSlots chan struct{}
 	// pages serves the pages of the browser.
 	//
 	// The upstream backend serves the pages of the browser on the same
@@ -196,6 +198,7 @@ func New(cfg *config.Config) *Server {
 		// then asked whether it may count there (see `SetDeps`).
 		endpointLimiter: ratelimit.NewLimiter(),
 		uploadSlots:     make(chan struct{}, maxConcurrentUploads),
+		fileReadSlots:   make(chan struct{}, maxConcurrentFileReads),
 		proxy: proxy.NewService(proxy.Options{
 			UserAgent:              proxyUserAgent(cfg),
 			Proxy:                  cfg.Proxy,
@@ -685,7 +688,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 			}
 			defer release()
 
-			file, params, err = s.decodeMultipart(r)
+			file, params, err = s.decodeMultipart(r, spec.MaxFileSize)
 			if err != nil {
 				if errors.Is(err, errFileTooLarge) || errors.Is(err, errRequestTooLarge) {
 					// The upstream backend answers with the status of a
@@ -1238,7 +1241,7 @@ func parseForm(raw []byte) (url.Values, error) {
 // The rules are the ones of the upstream ApiCallService.handleMultipartRequest:
 // the fields of the request become the parameters of the call, and the query
 // string holds the rest.
-func (s *Server) decodeMultipart(r *http.Request) (*api.File, api.Params, error) {
+func (s *Server) decodeMultipart(r *http.Request, maxFileSizeOverride int64) (*api.File, api.Params, error) {
 	params := api.Params{}
 	for key, values := range r.URL.Query() {
 		if len(values) == 0 {
@@ -1247,7 +1250,11 @@ func (s *Server) decodeMultipart(r *http.Request) (*api.File, api.Params, error)
 		params[key] = values[0]
 	}
 
-	file, fields, err := parseMultipart(r, s.maxFileSize())
+	maxFileSize := s.maxFileSize()
+	if maxFileSizeOverride > 0 {
+		maxFileSize = maxFileSizeOverride
+	}
+	file, fields, err := parseMultipart(r, maxFileSize)
 	if err != nil {
 		return nil, nil, err
 	}

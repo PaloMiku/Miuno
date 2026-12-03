@@ -16,6 +16,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 type WebDAVConfig struct {
@@ -74,6 +76,9 @@ func (s *WebDAV) Key(name string) string {
 	return s.prefix + "/" + name
 }
 func (s *WebDAV) URL(key string) string { return s.url + key }
+func (*WebDAV) Capabilities() publicstorage.Capabilities {
+	return publicstorage.Capabilities{RangeRead: publicstorage.CapabilityConditional}
+}
 
 func (s *WebDAV) Put(ctx context.Context, key string, src io.ReadSeeker, opts Options) error {
 	if err := validateKey(key); err != nil {
@@ -133,7 +138,44 @@ func (s *WebDAV) Open(ctx context.Context, key string) (io.ReadCloser, Info, err
 		response.Body.Close()
 		return nil, Info{}, webdavStatus(response.StatusCode)
 	}
-	return response.Body, Info{Size: response.ContentLength, ContentType: response.Header.Get("Content-Type")}, nil
+	return &mappedReadCloser{ReadCloser: response.Body, mapError: func(err error) error {
+		return webdavStreamError("read response body", err)
+	}}, Info{Size: response.ContentLength, ContentType: response.Header.Get("Content-Type")}, nil
+}
+
+func (s *WebDAV) OpenRange(ctx context.Context, key string, start, length int64) (io.ReadCloser, Info, error) {
+	if err := validateKey(key); err != nil {
+		return nil, Info{}, err
+	}
+	if !validRangeRequest(start, length) {
+		return nil, Info{}, ErrRangeNotSatisfiable
+	}
+	target, err := s.objectURL(key)
+	if err != nil {
+		return nil, Info{}, err
+	}
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+length-1))
+	response, err := s.do(request)
+	if err != nil {
+		return nil, Info{}, err
+	}
+	if response.StatusCode == http.StatusOK {
+		response.Body.Close()
+		return nil, Info{}, ErrUnsupported
+	}
+	if response.StatusCode != http.StatusPartialContent {
+		response.Body.Close()
+		return nil, Info{}, webdavStatus(response.StatusCode)
+	}
+	size, err := parseContentRange(response.Header.Get("Content-Range"), start, length)
+	if err != nil {
+		response.Body.Close()
+		return nil, Info{}, err
+	}
+	return &mappedReadCloser{ReadCloser: response.Body, mapError: func(err error) error {
+		return webdavStreamError("read response range", err)
+	}}, Info{Size: size, ContentType: response.Header.Get("Content-Type")}, nil
 }
 
 func (s *WebDAV) Head(ctx context.Context, key string) (Info, error) {
@@ -186,17 +228,20 @@ func (s *WebDAV) Health(ctx context.Context) error {
 func (s *WebDAV) requestBody(ctx context.Context, method string, target *url.URL, body io.Reader, opts Options) error {
 	request, err := http.NewRequestWithContext(ctx, method, target.String(), body)
 	if err != nil {
-		return ErrConfig
+		return operationError("webdav", "build upload request", ErrConfig, err)
 	}
 	if seeker, ok := body.(io.Seeker); ok {
 		position, err := seeker.Seek(0, io.SeekCurrent)
 		if err != nil {
-			return ErrOperation
+			return operationError("webdav", "inspect upload body", nil, err)
 		}
 		end, err := seeker.Seek(0, io.SeekEnd)
 		_, restoreErr := seeker.Seek(position, io.SeekStart)
-		if err != nil || restoreErr != nil || end < position {
-			return ErrOperation
+		if err != nil || restoreErr != nil {
+			return operationError("webdav", "inspect upload body", nil, errors.Join(err, restoreErr))
+		}
+		if end < position {
+			return operationError("webdav", "inspect upload body", nil, errors.New("invalid seek range"))
 		}
 		request.ContentLength = end - position
 	}
@@ -277,23 +322,48 @@ func (s *WebDAV) do(request *http.Request) (*http.Response, error) {
 		}
 		var network net.Error
 		if errors.As(err, &network) {
-			return nil, ErrConnection
+			return nil, operationError("webdav", "send request", ErrConnection, err)
 		}
-		return nil, ErrOperation
+		return nil, operationError("webdav", "send request", nil, err)
 	}
 	return response, nil
 }
 
+func webdavStreamError(operation string, err error) error {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	var network net.Error
+	if errors.As(err, &network) {
+		return operationError("webdav", operation, ErrConnection, err)
+	}
+	return operationError("webdav", operation, nil, err)
+}
+
 func webdavStatus(status int) error {
+	cause := webdavStatusError(status)
 	switch status {
 	case http.StatusNotFound:
-		return ErrNotFound
+		return operationError("webdav", "request", ErrNotFound, cause)
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrAuth
+		return operationError("webdav", "request", ErrAuth, cause)
+	case http.StatusRequestedRangeNotSatisfiable:
+		return operationError("webdav", "read range", ErrRangeNotSatisfiable, cause)
+	case http.StatusInsufficientStorage:
+		return operationError("webdav", "request", ErrQuotaExceeded, cause)
+	case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
+		http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return operationError("webdav", "request", ErrConnection, cause)
+	case http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		return operationError("webdav", "request", ErrUnsupported, cause)
 	default:
-		return fmt.Errorf("%w: WebDAV returned HTTP %d", ErrOperation, status)
+		return operationError("webdav", "request", nil, cause)
 	}
 }
+
+type webdavStatusError int
+
+func (e webdavStatusError) Error() string { return fmt.Sprintf("WebDAV returned HTTP %d", int(e)) }
 
 func cleanRemoteRoot(value string) string {
 	cleaned := path.Clean("/" + strings.TrimSpace(value))
@@ -304,3 +374,5 @@ func cleanRemoteRoot(value string) string {
 }
 
 var _ Store = (*WebDAV)(nil)
+var _ publicstorage.RangeStore = (*WebDAV)(nil)
+var _ publicstorage.CapabilityReporter = (*WebDAV)(nil)

@@ -15,6 +15,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 type Local struct {
@@ -65,6 +67,9 @@ func (s *Local) Folder() string { return s.folder }
 func (s *Local) DurableWrites() bool    { return s.durable }
 func (s *Local) Key(name string) string { return name }
 func (s *Local) URL(key string) string  { return s.base + "/files/" + key }
+func (*Local) Capabilities() publicstorage.Capabilities {
+	return publicstorage.Capabilities{RangeRead: publicstorage.CapabilitySupported}
+}
 
 // Path is retained for callers that only need the legacy relative layout.
 func (s *Local) Path(key string) (string, error) {
@@ -83,22 +88,22 @@ func (s *Local) Put(ctx context.Context, key string, src io.ReadSeeker, _ Option
 		return err
 	}
 	if err := os.MkdirAll(s.folder, 0o755); err != nil {
-		return err
+		return localError("create storage directory", err)
 	}
 	root, err := os.OpenRoot(s.folder)
 	if err != nil {
-		return err
+		return localError("open storage root", err)
 	}
 	defer func() { _ = root.Close() }()
 
 	var suffix [16]byte
 	if _, err := rand.Read(suffix[:]); err != nil {
-		return err
+		return localError("create temporary object name", err)
 	}
 	temp := fmt.Sprintf(".upload-%x", suffix)
 	file, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 	if err != nil {
-		return err
+		return localError("create temporary object", err)
 	}
 	defer func() { _ = root.Remove(temp) }()
 	_, writeErr := io.Copy(file, contextReader{ctx: ctx, src: src})
@@ -107,7 +112,7 @@ func (s *Local) Put(ctx context.Context, key string, src io.ReadSeeker, _ Option
 		syncErr = s.syncFile(file)
 	}
 	if err := errors.Join(writeErr, syncErr, file.Close(), ctx.Err()); err != nil {
-		return err
+		return localError("write object", err)
 	}
 
 	// Link publishes a complete file and refuses to replace another object.
@@ -121,11 +126,11 @@ func (s *Local) Put(ctx context.Context, key string, src io.ReadSeeker, _ Option
 	// let the storage journal reclaim or retain the object, which is what the
 	// upload compensation does.
 	if err := root.Link(temp, key); err != nil {
-		return err
+		return localError("publish object", err)
 	}
 	if s.durable {
 		if err := s.syncDir(root); err != nil {
-			return fmt.Errorf("storage: sync the folder of the file: %w", err)
+			return localError("sync storage directory", err)
 		}
 	}
 	return nil
@@ -155,18 +160,18 @@ func (s *Local) openRegular(ctx context.Context, key string) (*os.File, os.FileI
 	}
 	root, err := os.OpenRoot(s.folder)
 	if err != nil {
-		return nil, nil, localError(err)
+		return nil, nil, localError("open object", err)
 	}
 	defer func() { _ = root.Close() }()
 
 	file, err := root.Open(key)
 	if err != nil {
-		return nil, nil, localError(err)
+		return nil, nil, localError("open object", err)
 	}
 	info, err := file.Stat()
 	if err != nil {
 		file.Close()
-		return nil, nil, err
+		return nil, nil, localError("read object metadata", err)
 	}
 	if !info.Mode().IsRegular() {
 		file.Close()
@@ -185,7 +190,28 @@ func (s *Local) Open(ctx context.Context, key string) (io.ReadCloser, Info, erro
 	if err != nil {
 		return nil, Info{}, err
 	}
-	return file, Info{Size: info.Size()}, nil
+	return &mappedReadCloser{ReadCloser: file, mapError: func(err error) error { return localError("read object", err) }}, Info{Size: info.Size()}, nil
+}
+
+func (s *Local) OpenRange(ctx context.Context, key string, start, length int64) (io.ReadCloser, Info, error) {
+	file, stat, err := s.openRegular(ctx, key)
+	if err != nil {
+		return nil, Info{}, err
+	}
+	size := stat.Size()
+	if start < 0 || length <= 0 || start >= size || length > size-start {
+		_ = file.Close()
+		return nil, Info{}, ErrRangeNotSatisfiable
+	}
+	var head [512]byte
+	n, readErr := file.ReadAt(head[:], 0)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		_ = file.Close()
+		return nil, Info{}, localError("read object metadata", readErr)
+	}
+	return &mappedReadCloser{ReadCloser: readCloser{Reader: io.NewSectionReader(file, start, length), Closer: file},
+			mapError: func(err error) error { return localError("read object range", err) }},
+		Info{Size: size, ContentType: http.DetectContentType(head[:n])}, nil
 }
 
 // Head reads the kind of the contents, which the request handler needs for a
@@ -200,7 +226,7 @@ func (s *Local) Head(ctx context.Context, key string) (Info, error) {
 	var head [512]byte
 	n, err := file.ReadAt(head[:], 0)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return Info{}, err
+		return Info{}, localError("read object metadata", err)
 	}
 	return Info{Size: info.Size(), ContentType: http.DetectContentType(head[:n])}, nil
 }
@@ -217,23 +243,23 @@ func (s *Local) Delete(ctx context.Context, key string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return localError("open storage root", err)
 	}
 	defer func() { _ = root.Close() }()
 	info, err := root.Lstat(key)
 	if errors.Is(err, os.ErrNotExist) {
-		return syncDirectory(root)
+		return localError("sync storage directory", syncDirectory(root))
 	}
 	if err != nil {
-		return err
+		return localError("inspect object before deleting", err)
 	}
 	if !info.Mode().IsRegular() {
 		return ErrInvalidKey
 	}
 	if err := root.Remove(key); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return localError("delete object", err)
 	}
-	return syncDirectory(root)
+	return localError("sync storage directory", syncDirectory(root))
 }
 
 func (s *Local) Health(ctx context.Context) error {
@@ -242,19 +268,24 @@ func (s *Local) Health(ctx context.Context) error {
 	}
 	root, err := os.OpenRoot(s.folder)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) {
-			return ErrAuth
-		}
-		return ErrConfig
+		return localError("check storage health", err)
 	}
-	return root.Close()
+	return localError("check storage health", root.Close())
 }
 
-func localError(err error) error {
-	if errors.Is(err, os.ErrNotExist) {
-		return ErrNotFound
+func localError(operation string, err error) error {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
 	}
-	return err
+	if errors.Is(err, os.ErrNotExist) {
+		return operationError("local", operation, ErrNotFound, err)
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return operationError("local", operation, ErrAuth, err)
+	}
+	return operationError("local", operation, nil, err)
 }
 
 var _ Store = (*Local)(nil)
+var _ publicstorage.RangeStore = (*Local)(nil)
+var _ publicstorage.CapabilityReporter = (*Local)(nil)

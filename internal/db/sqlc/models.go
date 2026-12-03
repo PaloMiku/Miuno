@@ -1894,6 +1894,8 @@ type DriveFile struct {
 	// The URI of the DriveFile. it will be null when the DriveFile is local.
 	URI *string
 	Src *string
+	// The SHA-256 digest of the DriveFile contents, encoded as lowercase hexadecimal.
+	SHA256 string
 }
 
 type DriveFileReference struct {
@@ -1924,6 +1926,38 @@ type DriveStorage struct {
 	NextAttempt             pgtype.Timestamptz
 	LastError               *string
 	UnpublishedCompensation bool
+}
+
+type DriveUploadPart struct {
+	SessionID  string
+	PartNumber int32
+	Size       int64
+	SHA256     string
+	Token      string
+	State      string
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type DriveUploadSession struct {
+	ID                string
+	UserID            string
+	Directory         string
+	Name              string
+	StoragePurpose    string
+	StorageInstanceID string
+	ExpectedSize      int64
+	PartSize          int32
+	TotalParts        int32
+	ExpectedSHA256    string
+	FolderID          *string
+	Comment           *string
+	IsSensitive       bool
+	State             string
+	CompletionToken   *string
+	FileID            *string
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
 }
 
 type Emoji struct {

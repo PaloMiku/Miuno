@@ -62,6 +62,7 @@ sql:
           "enableIpLogging": EnableIPLogging
           "enableTruemailApi": EnableTruemailAPI
           "enableVerifymailApi": EnableVerifymailAPI
+          "expected_sha256": ExpectedSHA256
           "eyeCatchingImageId": EyeCatchingImageID
           "faviconUrl": FaviconURL
           "feedbackUrl": FeedbackURL
@@ -196,6 +197,7 @@ sql:
           "item_ids": ItemIDs
           "moved_to_uri": MovedToURI
           "note_ids": NoteIDs
+          "old_public_urls": OldPublicURLs
           "original_url": OriginalURL
           "page_ids": PageIDs
           "pinned_note_ids": PinnedNoteIDs

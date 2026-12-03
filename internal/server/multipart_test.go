@@ -7,6 +7,9 @@ package server
 
 import (
 	"bytes"
+	"crypto/md5" //nolint:gosec // The upload API preserves its compatibility digest.
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"mime/multipart"
@@ -138,8 +141,34 @@ func TestTheFileAndTheFieldsOfARequestAreRead(t *testing.T) {
 	if file == nil || file.Size != 8 {
 		t.Fatalf("the file is %v, want the file of eight bytes", file)
 	}
+	md5Digest := md5.Sum([]byte("12345678"))
+	sha256Digest := sha256.Sum256([]byte("12345678"))
+	if file.MD5 != hex.EncodeToString(md5Digest[:]) || file.SHA256 != hex.EncodeToString(sha256Digest[:]) {
+		t.Fatalf("streamed digests = %q/%q", file.MD5, file.SHA256)
+	}
 	if params["name"] != "a.txt" || params["comment"] != "a file" {
 		t.Fatalf("the fields are %v, want the two fields of the request", params)
+	}
+}
+
+func TestMultipartEndpointLimitOverridesServerDefault(t *testing.T) {
+	request := uploadRequest(t, func(writer *multipart.Writer) {
+		file, err := writer.CreateFormFile("file", "a.txt")
+		if err != nil {
+			t.Fatalf("write the file: %v", err)
+		}
+		if _, err := file.Write([]byte("12345678")); err != nil {
+			t.Fatalf("write the file: %v", err)
+		}
+	})
+	server := New(&config.Config{MaxFileSize: 4})
+	file, _, err := server.decodeMultipart(request, 8)
+	if err != nil {
+		t.Fatalf("read the multipart request with its endpoint limit: %v", err)
+	}
+	defer removeFile(file)
+	if file == nil || file.Size != 8 {
+		t.Fatalf("decoded file = %+v, want eight bytes", file)
 	}
 }
 

@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/jlaffaye/ftp"
+
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 type FTPSConfig struct {
@@ -63,9 +65,10 @@ func (s *FTPS) Key(name string) string {
 	}
 	return prefix + "/" + name
 }
-func (s *FTPS) URL(key string) string { return s.url + key }
+func (s *FTPS) URL(key string) string                  { return s.url + key }
+func (*FTPS) Capabilities() publicstorage.Capabilities { return publicstorage.Capabilities{} }
 
-func (s *FTPS) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options) error {
+func (s *FTPS) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options) (result error) {
 	if err := validateKey(key); err != nil {
 		return err
 	}
@@ -74,7 +77,7 @@ func (s *FTPS) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options
 		return err
 	}
 	defer stop()
-	defer client.Quit()
+	defer func() { result = errors.Join(result, closeFTP(ctx, client)) }()
 	remote := s.remotePath(key)
 	if err := s.makeDirs(client, path.Dir(remote)); err != nil {
 		return mapFTPError(ctx, err)
@@ -106,19 +109,18 @@ func (s *FTPS) Open(ctx context.Context, key string) (io.ReadCloser, Info, error
 	entry, err := client.GetEntry(s.remotePath(key))
 	if err != nil {
 		stop()
-		client.Quit()
-		return nil, Info{}, mapFTPError(ctx, err)
+		return nil, Info{}, errors.Join(mapFTPError(ctx, err), closeFTP(ctx, client))
 	}
 	response, err := client.Retr(s.remotePath(key))
 	if err != nil {
 		stop()
-		client.Quit()
-		return nil, Info{}, mapFTPError(ctx, err)
+		return nil, Info{}, errors.Join(mapFTPError(ctx, err), closeFTP(ctx, client))
 	}
-	return &ftpsReadCloser{Response: response, client: client, stop: stop}, Info{Size: int64(entry.Size)}, nil
+	reader := &ftpsReadCloser{Response: response, client: client, stop: stop}
+	return &mappedReadCloser{ReadCloser: reader, mapError: func(err error) error { return mapFTPError(ctx, err) }}, Info{Size: int64(entry.Size)}, nil
 }
 
-func (s *FTPS) Head(ctx context.Context, key string) (Info, error) {
+func (s *FTPS) Head(ctx context.Context, key string) (info Info, result error) {
 	if err := validateKey(key); err != nil {
 		return Info{}, err
 	}
@@ -127,7 +129,7 @@ func (s *FTPS) Head(ctx context.Context, key string) (Info, error) {
 		return Info{}, err
 	}
 	defer stop()
-	defer client.Quit()
+	defer func() { result = errors.Join(result, closeFTP(ctx, client)) }()
 	entry, err := client.GetEntry(s.remotePath(key))
 	if err != nil {
 		return Info{}, mapFTPError(ctx, err)
@@ -135,7 +137,7 @@ func (s *FTPS) Head(ctx context.Context, key string) (Info, error) {
 	return Info{Size: int64(entry.Size)}, nil
 }
 
-func (s *FTPS) Delete(ctx context.Context, key string) error {
+func (s *FTPS) Delete(ctx context.Context, key string) (result error) {
 	if err := validateKey(key); err != nil {
 		return err
 	}
@@ -144,7 +146,7 @@ func (s *FTPS) Delete(ctx context.Context, key string) error {
 		return err
 	}
 	defer stop()
-	defer client.Quit()
+	defer func() { result = errors.Join(result, closeFTP(ctx, client)) }()
 	if err := client.Delete(s.remotePath(key)); err != nil {
 		mapped := mapFTPError(ctx, err)
 		if errors.Is(mapped, ErrNotFound) {
@@ -155,13 +157,13 @@ func (s *FTPS) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-func (s *FTPS) Health(ctx context.Context) error {
+func (s *FTPS) Health(ctx context.Context) (result error) {
 	client, stop, err := s.connect(ctx)
 	if err != nil {
 		return err
 	}
 	defer stop()
-	defer client.Quit()
+	defer func() { result = errors.Join(result, closeFTP(ctx, client)) }()
 	if err := client.ChangeDir(s.config.Root); err != nil {
 		return mapFTPError(ctx, err)
 	}
@@ -194,12 +196,11 @@ func (s *FTPS) connect(ctx context.Context) (*ftp.ServerConn, func() bool, error
 	if err != nil {
 		stop()
 		connections.closeAll()
-		return nil, func() bool { return false }, mapNetworkError(ctx, err)
+		return nil, func() bool { return false }, mapNetworkError(ctx, "ftps", "connect", err)
 	}
 	if err := client.Login(s.config.Username, s.config.Password); err != nil {
 		stop()
-		client.Quit()
-		return nil, func() bool { return false }, mapFTPError(ctx, err)
+		return nil, func() bool { return false }, errors.Join(mapFTPError(ctx, err), closeFTP(ctx, client))
 	}
 	return client, stop, nil
 }
@@ -218,9 +219,7 @@ func (s *FTPS) makeDirs(client *ftp.ServerConn, target string) (result error) {
 		return err
 	}
 	defer func() {
-		if err := client.ChangeDir(working); result == nil {
-			result = err
-		}
+		result = errors.Join(result, client.ChangeDir(working))
 	}()
 	if !path.IsAbs(target) {
 		target = path.Join(working, target)
@@ -301,10 +300,14 @@ func (r *ftpsReadCloser) Close() error {
 	responseErr := r.Response.Close()
 	r.stop()
 	quitErr := r.client.Quit()
-	if responseErr != nil {
-		return responseErr
+	return errors.Join(responseErr, quitErr)
+}
+
+func closeFTP(ctx context.Context, client *ftp.ServerConn) error {
+	if err := client.Quit(); err != nil {
+		return mapFTPError(ctx, err)
 	}
-	return quitErr
+	return nil
 }
 
 func mapFTPError(ctx context.Context, err error) error {
@@ -313,19 +316,25 @@ func mapFTPError(ctx context.Context, err error) error {
 	}
 	var response *textproto.Error
 	if errors.As(err, &response) {
-		if response.Code == 550 {
-			return ErrNotFound
+		switch response.Code {
+		case 530, 532:
+			return operationError("ftps", "storage operation", ErrAuth, err)
+		case 552:
+			return operationError("ftps", "storage operation", ErrQuotaExceeded, err)
+		case 421, 425, 426, 450, 451, 452:
+			return operationError("ftps", "storage operation", ErrConnection, err)
+		default:
+			// FTP 550 is deliberately left unclassified: the protocol uses it
+			// for both missing files and access denial.
+			return operationError("ftps", "storage operation", nil, err)
 		}
-		if response.Code == 530 {
-			return ErrAuth
-		}
-		return ErrOperation
 	}
 	var network net.Error
 	if errors.As(err, &network) {
-		return ErrConnection
+		return operationError("ftps", "storage operation", ErrConnection, err)
 	}
-	return ErrOperation
+	return operationError("ftps", "storage operation", nil, err)
 }
 
 var _ Store = (*FTPS)(nil)
+var _ publicstorage.CapabilityReporter = (*FTPS)(nil)

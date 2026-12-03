@@ -84,6 +84,52 @@ func TestS3FailureClassification(t *testing.T) {
 	}
 }
 
+func TestS3OpenRangeRequestsAndReportsTheExactRange(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Range"); got != "bytes=2-5" {
+			t.Errorf("Range header = %q", got)
+		}
+		w.Header().Set("Content-Range", "bytes 2-5/10")
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = io.WriteString(w, "2345")
+	}))
+	defer server.Close()
+	store, err := storage.NewS3(s3Config(strings.TrimPrefix(server.URL, "http://"), "bucket"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, info, err := store.OpenRange(context.Background(), "object", 2, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "2345" || info.Size != 10 || info.ContentType != "application/octet-stream" {
+		t.Fatalf("range = %q, info = %+v", body, info)
+	}
+}
+
+func TestS3OpenRangeReportsUnsupportedWhenServerIgnoresRange(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "complete object")
+	}))
+	defer server.Close()
+	store, err := storage.NewS3(s3Config(strings.TrimPrefix(server.URL, "http://"), "bucket"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reader, _, err := store.OpenRange(context.Background(), "object", 2, 4); reader != nil || !errors.Is(err, storage.ErrUnsupported) {
+		if reader != nil {
+			reader.Close()
+		}
+		t.Fatalf("range reader = %v, error = %v", reader, err)
+	}
+}
+
 func s3Config(endpoint, bucket string) objectstorage.Config {
 	return objectstorage.Config{
 		Endpoint: endpoint, Bucket: bucket, Region: "us-east-1",

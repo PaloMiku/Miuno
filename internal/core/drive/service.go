@@ -13,6 +13,7 @@ import (
 	// instance of the upstream backend agree on the identity of a file.
 	// MD5 is the hash of that agreement, not one chosen for its strength.
 	"crypto/md5" //nolint:gosec // the hash of the upstream backend
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -72,6 +73,9 @@ var (
 	// ErrCannotUnmarkSensitive reports that the file may not lose the mark of
 	// a sensitive file.
 	ErrCannotUnmarkSensitive = errors.New("drive: the file may not lose the mark of a sensitive file")
+	// ErrFileDigestCollision reports that a legacy MD5 match does not have the
+	// same SHA-256 digest and therefore cannot be reused as the uploaded file.
+	ErrFileDigestCollision = errors.New("drive: legacy file digest collision")
 )
 
 // PoliciesProvider reads the policies of an account.
@@ -90,12 +94,15 @@ type PoliciesProvider interface {
 
 // Service keeps the drive of the instance.
 type Service struct {
-	pool     *db.Pool
-	queries  *sqlc.Queries
-	cfg      *config.Config
-	policies PoliciesProvider
-	storage  *StorageRegistry
+	pool       *db.Pool
+	queries    *sqlc.Queries
+	cfg        *config.Config
+	policies   PoliciesProvider
+	storage    *StorageRegistry
+	imageSlots chan struct{}
 }
+
+const maxConcurrentImageProcessing = 2
 
 // NewService returns a Service that works on the given pool and queries.
 //
@@ -114,11 +121,12 @@ func NewServiceWithStorageRegistry(pool *db.Pool, queries *sqlc.Queries, cfg *co
 		registry = NewStorageRegistry(DefaultStorageBackends()...)
 	}
 	service := &Service{
-		pool:     pool,
-		queries:  queries,
-		cfg:      cfg,
-		policies: policies,
-		storage:  registry,
+		pool:       pool,
+		queries:    queries,
+		cfg:        cfg,
+		policies:   policies,
+		storage:    registry,
+		imageSlots: make(chan struct{}, maxConcurrentImageProcessing),
 	}
 	return service
 }
@@ -213,12 +221,31 @@ type CreateOptions struct {
 	Force bool
 	// Sensitive marks the file as sensitive.
 	Sensitive bool
+	// StoragePurpose selects the enabled storage instance configured for this purpose.
+	// Empty uses the administrator's default storage instance.
+	StoragePurpose string
+	// StorageInstanceID pins a resumable upload to the instance selected when its
+	// session was created. Ordinary callers leave it empty.
+	StorageInstanceID string
 	// Ext is the extension of the name of the file.
 	//
 	// An empty text means that the extension of the kind of the contents is
 	// used. The upstream backend lets the caller name the extension of a file
 	// as well, and it uses it for the name of the file alone.
 	Ext string
+	// Digests contains hashes computed while the caller streamed the complete
+	// file into its temporary file. A nil value makes the drive compute them
+	// while inspecting the file itself.
+	Digests *ContentDigests
+}
+
+// ContentDigests are the content hashes of a complete file. The values use
+// lowercase hexadecimal encoding; MD5 remains for API compatibility and
+// SHA-256 is the collision-resistant identity used for reuse.
+type ContentDigests struct {
+	Size   int64
+	MD5    string
+	SHA256 string
 }
 
 // Create adds a file to the drive of an account.
@@ -227,6 +254,10 @@ type CreateOptions struct {
 // account already has is not added twice, the kind and the size of the file
 // must be allowed, and the drive of the account must have room for it.
 func (s *Service) Create(ctx context.Context, opts CreateOptions) (*sqlc.DriveFile, error) {
+	return s.create(ctx, opts, opts.Digests)
+}
+
+func (s *Service) create(ctx context.Context, opts CreateOptions, knownDigests *ContentDigests) (*sqlc.DriveFile, error) {
 	if opts.User == nil {
 		return nil, fmt.Errorf("drive: the file has no owner")
 	}
@@ -236,10 +267,11 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*sqlc.DriveFi
 		return nil, err
 	}
 
-	info, err := s.readInfo(ctx, opts.Path, opts.Name, opts.User, instance)
+	info, err := s.readInfoWithDigests(ctx, opts.Path, opts.Name, opts.User, instance, knownDigests)
 	if err != nil {
 		return nil, err
 	}
+	defer info.releaseImageProcessing()
 
 	// The name of the file is the name of the caller, or the kind of the
 	// contents when the caller names the file not at all.
@@ -254,11 +286,18 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*sqlc.DriveFi
 
 	// A file that the account already has is not added twice.
 	if !opts.Force {
-		matched, err := s.findByHash(ctx, info.md5, opts.User.ID)
+		matched, err := s.findByDigest(ctx, info.sha256, info.md5, opts.User.ID)
 		if err != nil {
 			return nil, err
 		}
 		if matched != nil {
+			matches, err := s.fileMatchesDigests(ctx, matched, info)
+			if err != nil {
+				return nil, err
+			}
+			if !matches {
+				return nil, ErrFileDigestCollision
+			}
 			if opts.Sensitive && !matched.IsSensitive {
 				if err := s.setSensitive(ctx, matched.ID, true); err != nil {
 					return nil, err
@@ -353,6 +392,10 @@ type SystemCreateOptions struct {
 	// An empty text means that the file has no name of its own, and that the
 	// name is made of the kind of the contents.
 	Name string
+	// StoragePurpose selects an enabled storage instance for this operation.
+	StoragePurpose string
+	// Digests contains hashes computed while the caller streamed the file.
+	Digests *ContentDigests
 }
 
 // CreateSystem adds a file to the drive of the instance.
@@ -366,14 +409,15 @@ func (s *Service) CreateSystem(ctx context.Context, opts SystemCreateOptions) (*
 		return nil, err
 	}
 
-	info, err := s.readInfo(ctx, opts.Path, opts.Name, nil, nil)
+	info, err := s.readInfoWithDigests(ctx, opts.Path, opts.Name, nil, nil, opts.Digests)
 	if err != nil {
 		return nil, err
 	}
+	defer info.releaseImageProcessing()
 
 	name := CorrectFilename(opts.Name, info.ext)
 
-	file, _, err := s.createStoredFile(ctx, CreateOptions{Path: opts.Path, Name: opts.Name}, info, instance, name, nil)
+	file, _, err := s.createStoredFile(ctx, CreateOptions{Path: opts.Path, Name: opts.Name, StoragePurpose: opts.StoragePurpose}, info, instance, name, nil)
 	return file, err
 }
 
@@ -383,6 +427,7 @@ func insert(ctx context.Context, queries *sqlc.Queries, file *sqlc.DriveFile) er
 		ID:                 file.ID,
 		UserID:             file.UserID,
 		MD5:                file.MD5,
+		SHA256:             file.SHA256,
 		Name:               file.Name,
 		Type:               file.Type,
 		Size:               file.Size,
@@ -468,21 +513,53 @@ func (s *Service) FindFileByAccessKey(ctx context.Context, key string) (*sqlc.Dr
 	return &file, nil
 }
 
-// findByHash returns the file of the account with the given hash.
-//
-// It returns nil when the account has no such file.
-func (s *Service) findByHash(ctx context.Context, hash, userID string) (*sqlc.DriveFile, error) {
-	file, err := s.queries.DriveFileOfHash(ctx, sqlc.DriveFileOfHashParams{
-		MD5:    hash,
-		UserID: userID,
+func (s *Service) findByDigest(ctx context.Context, sha256Digest, md5Digest, userID string) (*sqlc.DriveFile, error) {
+	file, err := s.queries.DriveFileOfDigest(ctx, sqlc.DriveFileOfDigestParams{
+		SHA256: sha256Digest, MD5: md5Digest, UserID: userID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("drive: look up the file: %w", err)
+		return nil, fmt.Errorf("drive: look up the file by digest: %w", err)
 	}
 	return &file, nil
+}
+
+// fileMatchesDigests confirms a legacy MD5 candidate using the bytes in its
+// stored object. New files use the persisted SHA-256 value and need no read.
+func (s *Service) fileMatchesDigests(ctx context.Context, file *sqlc.DriveFile, info *fileInfo) (bool, error) {
+	if file == nil || info == nil || file.Size < 0 || int64(file.Size) != info.size || file.MD5 != info.md5 {
+		return false, nil
+	}
+	if file.SHA256 != "" {
+		return file.SHA256 == info.sha256, nil
+	}
+
+	location, err := s.queries.DriveStorageOfFile(ctx, file.ID)
+	if err != nil && !isMissing(err) {
+		return false, err
+	}
+	object := &FileObject{File: *file}
+	if err == nil {
+		object.location = &location
+	}
+	reader, _, err := s.OpenObject(ctx, object, deref(file.AccessKey))
+	if err != nil {
+		return false, fmt.Errorf("drive: verify legacy duplicate bytes: %w", err)
+	}
+	defer reader.Close()
+
+	legacyMD5 := md5.New()
+	strong := sha256.New()
+	n, err := io.Copy(io.MultiWriter(legacyMD5, strong), io.LimitReader(reader, int64(file.Size)+1))
+	if err != nil {
+		return false, fmt.Errorf("drive: verify legacy duplicate bytes: %w", err)
+	}
+	if n != int64(file.Size) || hex.EncodeToString(legacyMD5.Sum(nil)) != file.MD5 {
+		return false, ErrFileDigestCollision
+	}
+	return hex.EncodeToString(strong.Sum(nil)) == info.sha256, nil
 }
 
 // FindFilesByHash returns the files of the account whose contents hash to the
@@ -1118,6 +1195,8 @@ func ValidateFileName(name string) bool {
 type fileInfo struct {
 	// md5 is the hash of the contents.
 	md5 string
+	// sha256 is the collision-resistant hash of the contents, in lowercase hex.
+	sha256 string
 	// mime is the kind of the contents.
 	mime string
 	// ext is the extension of the kind of the contents.
@@ -1136,7 +1215,9 @@ type fileInfo struct {
 	porn bool
 	// forced tells whether the file is marked as sensitive whatever the caller
 	// says.
-	forced bool
+	forced           bool
+	picture          image.Image
+	releaseImageSlot func()
 }
 
 // readInfo reads what the port knows about the contents of a file.
@@ -1150,40 +1231,57 @@ type fileInfo struct {
 // settings of the instance. The upstream FileInfoService asks the service of
 // the instance about the pictures of the files of the accounts.
 func (s *Service) readInfo(ctx context.Context, path string, name string, user *sqlc.User, instance *meta.Meta) (*fileInfo, error) {
+	return s.readInfoWithDigests(ctx, path, name, user, instance, nil)
+}
+
+func (s *Service) readInfoWithDigests(ctx context.Context, path string, name string, user *sqlc.User, instance *meta.Meta, known *ContentDigests) (*fileInfo, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("drive: open the file: %w", err)
 	}
 	defer file.Close()
 
-	// The column of the size of a file of the drive holds a number of the
-	// size of Go, and a file that is bigger than that number cannot be
-	// written into it.
-	if info, err := file.Stat(); err == nil && info.Size() > math.MaxInt32 {
-		return nil, ErrMaxFileSizeExceeded
-	}
-
 	hash := md5.New()
+	shaHash := sha256.New()
 	size := int64(0)
 	head := make([]byte, headSize)
 	read := int64(0)
-
-	buffer := make([]byte, 32*1024)
-	for {
-		n, err := file.Read(buffer)
-		if n > 0 {
-			hash.Write(buffer[:n])
-			size += int64(n)
-			if read < int64(len(head)) {
-				copied := copy(head[read:], buffer[:n])
-				read += int64(copied)
+	if known != nil {
+		info, err := file.Stat()
+		if err != nil {
+			return nil, fmt.Errorf("drive: inspect the file: %w", err)
+		}
+		size = info.Size()
+		if size > math.MaxInt32 {
+			return nil, ErrMaxFileSizeExceeded
+		}
+		n, err := io.ReadFull(file, head)
+		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, fmt.Errorf("drive: read the file header: %w", err)
+		}
+		read = int64(n)
+	} else {
+		buffer := make([]byte, 32*1024)
+		for {
+			n, err := file.Read(buffer)
+			if n > 0 {
+				hash.Write(buffer[:n])
+				shaHash.Write(buffer[:n])
+				size += int64(n)
+				if read < int64(len(head)) {
+					copied := copy(head[read:], buffer[:n])
+					read += int64(copied)
+				}
+			}
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return nil, fmt.Errorf("drive: read the file: %w", err)
 			}
 		}
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("drive: read the file: %w", err)
+		if size > math.MaxInt32 {
+			return nil, ErrMaxFileSizeExceeded
 		}
 	}
 
@@ -1257,7 +1355,16 @@ func (s *Service) readInfo(ctx context.Context, path string, name string, user *
 
 	// The picture of the file is read once, and the hash of it and the guess of
 	// the service of the instance about it are made out of it.
-	picture := decodePicture(path)
+	picture, releaseImageProcessing, err := s.decodePictureForProcessing(ctx, path, mime)
+	if err != nil {
+		return nil, err
+	}
+	keepImageProcessing := false
+	defer func() {
+		if !keepImageProcessing && releaseImageProcessing != nil {
+			releaseImageProcessing()
+		}
+	}()
 
 	pictureHash, err := blurhashOf(picture)
 	if err != nil {
@@ -1278,17 +1385,73 @@ func (s *Service) readInfo(ctx context.Context, path string, name string, user *
 		return nil, err
 	}
 
-	return &fileInfo{
-		md5:        hex.EncodeToString(hash.Sum(nil)),
-		mime:       mime,
-		ext:        ext,
-		size:       size,
-		properties: properties,
-		blurhash:   pictureHash,
-		sensitive:  sensitive,
-		porn:       porn,
-		forced:     forced,
-	}, nil
+	md5Digest := hex.EncodeToString(hash.Sum(nil))
+	sha256Digest := hex.EncodeToString(shaHash.Sum(nil))
+	if known != nil {
+		if known.Size != size || !validHexDigest(known.MD5, md5.Size) || !validHexDigest(known.SHA256, sha256.Size) {
+			return nil, ErrUploadDigestMismatch
+		}
+		md5Digest, sha256Digest = known.MD5, known.SHA256
+	}
+
+	info := &fileInfo{
+		md5:              md5Digest,
+		sha256:           sha256Digest,
+		mime:             mime,
+		ext:              ext,
+		size:             size,
+		properties:       properties,
+		blurhash:         pictureHash,
+		sensitive:        sensitive,
+		porn:             porn,
+		forced:           forced,
+		picture:          picture,
+		releaseImageSlot: releaseImageProcessing,
+	}
+	keepImageProcessing = true
+	return info, nil
+}
+
+func (s *Service) decodePictureForProcessing(ctx context.Context, path, mime string) (image.Image, func(), error) {
+	if !strings.HasPrefix(mime, "image/") {
+		return nil, nil, nil
+	}
+	release, ok := s.acquireImageProcessing(ctx)
+	if !ok {
+		return nil, nil, ctx.Err()
+	}
+	picture := decodePicture(path)
+	if picture == nil {
+		release()
+		return nil, nil, nil
+	}
+	return picture, release, nil
+}
+
+func (s *Service) acquireImageProcessing(ctx context.Context) (func(), bool) {
+	if s.imageSlots == nil {
+		return func() {}, true
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false
+	}
+	select {
+	case s.imageSlots <- struct{}{}:
+		return func() { <-s.imageSlots }, true
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+func (info *fileInfo) releaseImageProcessing() {
+	if info == nil {
+		return
+	}
+	info.picture = nil
+	if info.releaseImageSlot != nil {
+		info.releaseImageSlot()
+		info.releaseImageSlot = nil
+	}
 }
 
 // The number of the parts of the hash of a picture.
@@ -1330,6 +1493,13 @@ func decodePicture(path string) image.Image {
 		return nil
 	}
 	defer file.Close()
+	config, _, err := image.DecodeConfig(file)
+	if err != nil || !withinImageProcessingLimit(config.Width, config.Height) {
+		return nil
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil
+	}
 
 	picture, _, err := image.Decode(file)
 	if err != nil {
@@ -1337,6 +1507,10 @@ func decodePicture(path string) image.Image {
 	}
 
 	return picture
+}
+
+func withinImageProcessingLimit(width, height int) bool {
+	return width > 0 && height > 0 && int64(width) <= maxImageProcessingPixels/int64(height)
 }
 
 // pictureProperties returns the properties of a file of a picture.

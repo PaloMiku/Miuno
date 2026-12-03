@@ -131,6 +131,30 @@ func (r *StorageRegistry) ByKind(kind string) (StorageBackend, bool) {
 	return backend, ok
 }
 
+// Instance builds one independently configured provider instance.
+func (r *StorageRegistry) Instance(kind string, settings StorageConfig, baseURL, id string) (storage.Store, error) {
+	backend, ok := r.ByKind(kind)
+	if !ok {
+		return nil, ErrStorageBackendNotConfigured
+	}
+	factory, ok := backend.(publicstorage.InstanceFactory)
+	if !ok {
+		return nil, publicstorage.ErrUnsupported
+	}
+	store, err := factory.NewInstance(settings, baseURL)
+	if err != nil {
+		return nil, err
+	}
+	if store == nil || store.Kind() != kind || id == "" {
+		return nil, fmt.Errorf("drive: backend %q returned an invalid instance", kind)
+	}
+	config, err := json.Marshal(settings)
+	if err != nil {
+		return nil, err
+	}
+	return identifiedStore{Store: store, id: id, config: config}, nil
+}
+
 func (r *StorageRegistry) StoresOfKind(instance *meta.Meta, baseURL, kind string) []storage.Store {
 	backend, ok := r.ByKind(kind)
 	if !ok {
@@ -207,6 +231,13 @@ func (localBackend) Current(settings StorageConfig, baseURL string) (storage.Sto
 	}
 	return localStoreOf(instance, baseURL), nil
 }
+func (localBackend) NewInstance(settings StorageConfig, baseURL string) (storage.Store, error) {
+	instance, err := storageMeta(settings)
+	if err != nil {
+		return nil, err
+	}
+	return localStoreOf(instance, baseURL), nil
+}
 func (localBackend) Previous(settings StorageConfig, baseURL string) []storage.Store {
 	instance, err := storageMeta(settings)
 	if err != nil {
@@ -233,6 +264,14 @@ func (s3Backend) Matches(settings StorageConfig) bool {
 }
 func (s3Backend) SelectionPriority() int { return 0 }
 func (s3Backend) Current(settings StorageConfig, _ string) (storage.Store, error) {
+	instance, err := storageMeta(settings)
+	if err != nil {
+		return nil, err
+	}
+	return objectStoreOf(instance)
+}
+
+func (s3Backend) NewInstance(settings StorageConfig, _ string) (storage.Store, error) {
 	instance, err := storageMeta(settings)
 	if err != nil {
 		return nil, err

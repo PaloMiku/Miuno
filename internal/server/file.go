@@ -14,7 +14,10 @@ import (
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
+
+const maxConcurrentFileReads = 64
 
 // serveFile answers with the contents of a file of the drive.
 //
@@ -31,6 +34,15 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+
+	release, ok := s.acquireFileRead()
+	if !ok {
+		s.logger.Warn("file stream capacity reached", "path", r.URL.Path)
+		w.Header().Set("Retry-After", "1")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	defer release()
 
 	key := r.PathValue("key")
 	if key == "" {
@@ -69,12 +81,54 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contents, info, err := service.OpenObject(r.Context(), object, key)
+	var contents io.ReadCloser
+	var info publicstorage.Info
+	var partial *byteRange
+	if r.Method == http.MethodGet && r.Header.Get("Range") != "" && r.Header.Get("If-Range") == "" {
+		info, err = service.HeadObject(r.Context(), object, key)
+		if err != nil {
+			s.logger.Error("read the size of the file of the request", "key", key, "error", err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		requested, state := parseByteRange(r.Header.Get("Range"), info.Size)
+		if state == byteRangeUnsatisfiable {
+			w.Header().Set("Accept-Ranges", "bytes")
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", info.Size))
+			w.Header().Set("Content-Length", "0")
+			w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
+		if state == byteRangeSatisfiable {
+			contents, info, err = service.OpenObjectRange(r.Context(), object, key, requested.start, requested.length)
+			partial = &requested
+		} else {
+			contents, info, err = service.OpenObject(r.Context(), object, key)
+		}
+	} else {
+		contents, info, err = service.OpenObject(r.Context(), object, key)
+	}
 	if err != nil {
 		s.logger.Error("open the file of the request", "key", key, "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+	s.serveFileContents(w, r, file, role, key, contents, info, partial)
+}
+
+func (s *Server) acquireFileRead() (func(), bool) {
+	if s.fileReadSlots == nil {
+		return func() {}, true
+	}
+	select {
+	case s.fileReadSlots <- struct{}{}:
+		return func() { <-s.fileReadSlots }, true
+	default:
+		return nil, false
+	}
+}
+
+func (s *Server) serveFileContents(w http.ResponseWriter, r *http.Request, file *sqlc.DriveFile, role, key string, contents io.ReadCloser, info publicstorage.Info, partial *byteRange) {
 	defer contents.Close()
 	size := info.Size
 
@@ -102,21 +156,29 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 
 	// The upstream backend answers a part of the file when the client asks
 	// for one.
-	if source, seekable := contents.(io.ReaderAt); seekable {
-		if start, end, ok := parseRange(r.Header.Get("Range"), size); ok {
-			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, size))
-			w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
-			w.WriteHeader(http.StatusPartialContent)
-			if _, err := io.Copy(w, io.NewSectionReader(source, start, end-start+1)); err != nil {
+	if partial != nil {
+		end := partial.start + partial.length - 1
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", partial.start, end, size))
+		w.Header().Set("Content-Length", strconv.FormatInt(partial.length, 10))
+		w.WriteHeader(http.StatusPartialContent)
+		if r.Method != http.MethodHead {
+			if _, err := io.CopyN(w, contents, partial.length); err != nil {
 				s.logger.Error("write the file of the request", "key", key, "error", err)
 			}
-			return
 		}
-
+		return
 	}
-	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-	if _, err := io.Copy(w, contents); err != nil {
-		s.logger.Error("write the file of the request", "key", key, "error", err)
+	if size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}
+	if r.Method != http.MethodHead {
+		written, err := io.Copy(w, contents)
+		if err == nil && size >= 0 && written != size {
+			err = io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			s.logger.Error("write the file of the request", "key", key, "error", err)
+		}
 	}
 }
 
@@ -212,6 +274,80 @@ func extensionOf(mime string) string {
 		return ".svg"
 	}
 	return ".unknown"
+}
+
+type byteRange struct {
+	start  int64
+	length int64
+}
+
+type byteRangeState uint8
+
+const (
+	byteRangeIgnored byteRangeState = iota
+	byteRangeSatisfiable
+	byteRangeUnsatisfiable
+)
+
+func parseByteRange(header string, size int64) (byteRange, byteRangeState) {
+	if size < 0 {
+		return byteRange{}, byteRangeIgnored
+	}
+	unit, value, ok := strings.Cut(strings.TrimSpace(header), "=")
+	if !ok || !strings.EqualFold(strings.TrimSpace(unit), "bytes") {
+		return byteRange{}, byteRangeIgnored
+	}
+	value = strings.TrimSpace(value)
+	if value == "" || strings.Contains(value, ",") {
+		return byteRange{}, byteRangeIgnored
+	}
+	first, last, ok := strings.Cut(value, "-")
+	if !ok || strings.Contains(last, "-") {
+		return byteRange{}, byteRangeIgnored
+	}
+	if first == "" {
+		suffix, err := parseRangeDecimal(last)
+		if err != nil {
+			return byteRange{}, byteRangeIgnored
+		}
+		if suffix <= 0 || size <= 0 {
+			return byteRange{}, byteRangeUnsatisfiable
+		}
+		start := max(int64(0), size-suffix)
+		return byteRange{start: start, length: size - start}, byteRangeSatisfiable
+	}
+	start, err := parseRangeDecimal(first)
+	if err != nil || start < 0 {
+		return byteRange{}, byteRangeIgnored
+	}
+	if size <= 0 || start >= size {
+		return byteRange{}, byteRangeUnsatisfiable
+	}
+	end := size - 1
+	if strings.TrimSpace(last) != "" {
+		end, err = parseRangeDecimal(last)
+		if err != nil || end < 0 {
+			return byteRange{}, byteRangeIgnored
+		}
+		if end < start {
+			return byteRange{}, byteRangeUnsatisfiable
+		}
+		end = min(end, size-1)
+	}
+	return byteRange{start: start, length: end - start + 1}, byteRangeSatisfiable
+}
+
+func parseRangeDecimal(value string) (int64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, strconv.ErrSyntax
+	}
+	for _, char := range value {
+		if char < '0' || char > '9' {
+			return 0, strconv.ErrSyntax
+		}
+	}
+	return strconv.ParseInt(value, 10, 64)
 }
 
 // parseRange reads the range of the file the client asks for.

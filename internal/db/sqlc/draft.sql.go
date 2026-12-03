@@ -12,7 +12,7 @@ import (
 )
 
 const driveFileOfOwnerOrdered = `-- name: DriveFileOfOwnerOrdered :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userId" = $1 AND id = ANY($2::text[])
 ORDER BY array_position($2::text[], id)
 `
@@ -24,7 +24,7 @@ type DriveFileOfOwnerOrderedParams struct {
 
 // DriveFileOfOwnerOrdered
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userId" = $1 AND id = ANY($2::text[])
 //	ORDER BY array_position($2::text[], id)
 func (q *Queries) DriveFileOfOwnerOrdered(ctx context.Context, arg DriveFileOfOwnerOrderedParams) ([]DriveFile, error) {
@@ -64,6 +64,7 @@ func (q *Queries) DriveFileOfOwnerOrdered(ctx context.Context, arg DriveFileOfOw
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}

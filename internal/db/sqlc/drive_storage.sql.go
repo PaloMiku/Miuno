@@ -10,7 +10,7 @@ import (
 )
 
 const driveFileAndStorageOfKey = `-- name: DriveFileAndStorageOfKey :one
-SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
        location.backend_id, location.backend_kind, location.object_keys, location.state
 FROM drive_file AS file
 LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -31,7 +31,7 @@ type DriveFileAndStorageOfKeyRow struct {
 
 // DriveFileAndStorageOfKey
 //
-//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
 //	       location.backend_id, location.backend_kind, location.object_keys, location.state
 //	FROM drive_file AS file
 //	LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -70,6 +70,7 @@ func (q *Queries) DriveFileAndStorageOfKey(ctx context.Context, accessKey string
 		&i.DriveFile.UserHost,
 		&i.DriveFile.URI,
 		&i.DriveFile.Src,
+		&i.DriveFile.SHA256,
 		&i.LocationFileID,
 		&i.BackendID,
 		&i.BackendKind,
@@ -123,12 +124,12 @@ func (q *Queries) DriveFileDerivativesSet(ctx context.Context, arg DriveFileDeri
 }
 
 const driveFileForDelete = `-- name: DriveFileForDelete :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1 FOR UPDATE
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1 FOR UPDATE
 `
 
 // DriveFileForDelete
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1 FOR UPDATE
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1 FOR UPDATE
 func (q *Queries) DriveFileForDelete(ctx context.Context, id string) (DriveFile, error) {
 	row := q.db.QueryRow(ctx, driveFileForDelete, id)
 	var i DriveFile
@@ -160,6 +161,7 @@ func (q *Queries) DriveFileForDelete(ctx context.Context, id string) (DriveFile,
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }
@@ -188,6 +190,28 @@ SELECT drive_reference_lock($1::text)
 func (q *Queries) DriveReferenceLock(ctx context.Context, fileID string) error {
 	_, err := q.db.Exec(ctx, driveReferenceLock, fileID)
 	return err
+}
+
+const driveStorageBackendReferenced = `-- name: DriveStorageBackendReferenced :one
+SELECT EXISTS (
+    SELECT 1 FROM drive_storage
+    WHERE backend_id = $1::text
+      AND state <> 'deleted'
+)::boolean
+`
+
+// DriveStorageBackendReferenced
+//
+//	SELECT EXISTS (
+//	    SELECT 1 FROM drive_storage
+//	    WHERE backend_id = $1::text
+//	      AND state <> 'deleted'
+//	)::boolean
+func (q *Queries) DriveStorageBackendReferenced(ctx context.Context, backendID string) (bool, error) {
+	row := q.db.QueryRow(ctx, driveStorageBackendReferenced, backendID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const driveStorageClaim = `-- name: DriveStorageClaim :one
@@ -479,7 +503,7 @@ WITH page AS MATERIALIZED (
     SELECT candidate.id FROM drive_file AS candidate WHERE candidate.id > $1
     ORDER BY candidate.id LIMIT $2
 )
-SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id
+SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id
 FROM page
 JOIN drive_file AS file ON file.id = page.id
 LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -502,7 +526,7 @@ type DriveStorageLegacyPageRow struct {
 //	    SELECT candidate.id FROM drive_file AS candidate WHERE candidate.id > $1
 //	    ORDER BY candidate.id LIMIT $2
 //	)
-//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id
+//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id
 //	FROM page
 //	JOIN drive_file AS file ON file.id = page.id
 //	LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -544,6 +568,7 @@ func (q *Queries) DriveStorageLegacyPage(ctx context.Context, arg DriveStorageLe
 			&i.DriveFile.UserHost,
 			&i.DriveFile.URI,
 			&i.DriveFile.Src,
+			&i.DriveFile.SHA256,
 			&i.LocationFileID,
 		); err != nil {
 			return nil, err
@@ -703,7 +728,7 @@ func (q *Queries) DriveStorageQuarantine(ctx context.Context, arg DriveStorageQu
 }
 
 const driveStorageReadyPage = `-- name: DriveStorageReadyPage :many
-SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
        location.backend_id AS location_backend_id,
        location.backend_kind AS location_backend_kind,
        location.object_keys AS location_object_keys,
@@ -733,7 +758,7 @@ type DriveStorageReadyPageRow struct {
 
 // DriveStorageReadyPage
 //
-//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+//	SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
 //	       location.backend_id AS location_backend_id,
 //	       location.backend_kind AS location_backend_kind,
 //	       location.object_keys AS location_object_keys,
@@ -781,6 +806,7 @@ func (q *Queries) DriveStorageReadyPage(ctx context.Context, arg DriveStorageRea
 			&i.DriveFile.UserHost,
 			&i.DriveFile.URI,
 			&i.DriveFile.Src,
+			&i.DriveFile.SHA256,
 			&i.LocationFileID,
 			&i.LocationBackendID,
 			&i.LocationBackendKind,
@@ -914,7 +940,7 @@ type DriveStorageReplaceKeysParams struct {
 	PublicURLs    []string
 	FileID        string
 	OldObjectKeys []string
-	OldPublicUrls []string
+	OldPublicURLs []string
 }
 
 // DriveStorageReplaceKeys
@@ -931,7 +957,7 @@ func (q *Queries) DriveStorageReplaceKeys(ctx context.Context, arg DriveStorageR
 		arg.PublicURLs,
 		arg.FileID,
 		arg.OldObjectKeys,
-		arg.OldPublicUrls,
+		arg.OldPublicURLs,
 	)
 	if err != nil {
 		return 0, err
@@ -1057,5 +1083,733 @@ type DriveStorageRetainUnknownParams struct {
 //	ON CONFLICT (file_id) DO NOTHING
 func (q *Queries) DriveStorageRetainUnknown(ctx context.Context, arg DriveStorageRetainUnknownParams) error {
 	_, err := q.db.Exec(ctx, driveStorageRetainUnknown, arg.FileID, arg.ObjectKeys, arg.PublicURLs)
+	return err
+}
+
+const driveStorageSettingsLock = `-- name: DriveStorageSettingsLock :one
+SELECT id FROM meta ORDER BY id DESC LIMIT 1 FOR UPDATE
+`
+
+// DriveStorageSettingsLock
+//
+//	SELECT id FROM meta ORDER BY id DESC LIMIT 1 FOR UPDATE
+func (q *Queries) DriveStorageSettingsLock(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, driveStorageSettingsLock)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const driveUploadPartClaim = `-- name: DriveUploadPartClaim :execrows
+INSERT INTO drive_upload_part (session_id, part_number, size, sha256, token, state)
+SELECT session.id, $1, $2,
+       $3, $4, 'writing'
+FROM drive_upload_session AS session
+WHERE session.id = $5 AND session.user_id = $6
+  AND session.state = 'uploading' AND session.expires_at > now()
+ON CONFLICT (session_id, part_number) DO NOTHING
+`
+
+type DriveUploadPartClaimParams struct {
+	PartNumber int32
+	Size       int64
+	SHA256     string
+	Token      string
+	SessionID  string
+	UserID     string
+}
+
+// DriveUploadPartClaim
+//
+//	INSERT INTO drive_upload_part (session_id, part_number, size, sha256, token, state)
+//	SELECT session.id, $1, $2,
+//	       $3, $4, 'writing'
+//	FROM drive_upload_session AS session
+//	WHERE session.id = $5 AND session.user_id = $6
+//	  AND session.state = 'uploading' AND session.expires_at > now()
+//	ON CONFLICT (session_id, part_number) DO NOTHING
+func (q *Queries) DriveUploadPartClaim(ctx context.Context, arg DriveUploadPartClaimParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadPartClaim,
+		arg.PartNumber,
+		arg.Size,
+		arg.SHA256,
+		arg.Token,
+		arg.SessionID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadPartOfSession = `-- name: DriveUploadPartOfSession :one
+SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+WHERE session_id = $1 AND part_number = $2
+`
+
+type DriveUploadPartOfSessionParams struct {
+	SessionID  string
+	PartNumber int32
+}
+
+// DriveUploadPartOfSession
+//
+//	SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+//	WHERE session_id = $1 AND part_number = $2
+func (q *Queries) DriveUploadPartOfSession(ctx context.Context, arg DriveUploadPartOfSessionParams) (DriveUploadPart, error) {
+	row := q.db.QueryRow(ctx, driveUploadPartOfSession, arg.SessionID, arg.PartNumber)
+	var i DriveUploadPart
+	err := row.Scan(
+		&i.SessionID,
+		&i.PartNumber,
+		&i.Size,
+		&i.SHA256,
+		&i.Token,
+		&i.State,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const driveUploadPartReleaseClaim = `-- name: DriveUploadPartReleaseClaim :exec
+DELETE FROM drive_upload_part
+WHERE session_id = $1 AND part_number = $2
+  AND state = 'writing' AND token = $3
+`
+
+type DriveUploadPartReleaseClaimParams struct {
+	SessionID  string
+	PartNumber int32
+	Token      string
+}
+
+// DriveUploadPartReleaseClaim
+//
+//	DELETE FROM drive_upload_part
+//	WHERE session_id = $1 AND part_number = $2
+//	  AND state = 'writing' AND token = $3
+func (q *Queries) DriveUploadPartReleaseClaim(ctx context.Context, arg DriveUploadPartReleaseClaimParams) error {
+	_, err := q.db.Exec(ctx, driveUploadPartReleaseClaim, arg.SessionID, arg.PartNumber, arg.Token)
+	return err
+}
+
+const driveUploadPartRepair = `-- name: DriveUploadPartRepair :execrows
+UPDATE drive_upload_part AS part
+SET token = $1, state = 'writing', updated_at = now()
+WHERE part.session_id = $2 AND part.part_number = $3
+  AND part.state = 'ready' AND part.token = $4
+  AND EXISTS (
+      SELECT 1 FROM drive_upload_session AS session
+      WHERE session.id = part.session_id AND session.user_id = $5
+        AND session.state = 'uploading' AND session.expires_at > now()
+  )
+`
+
+type DriveUploadPartRepairParams struct {
+	NewToken   string
+	SessionID  string
+	PartNumber int32
+	OldToken   string
+	UserID     string
+}
+
+// DriveUploadPartRepair
+//
+//	UPDATE drive_upload_part AS part
+//	SET token = $1, state = 'writing', updated_at = now()
+//	WHERE part.session_id = $2 AND part.part_number = $3
+//	  AND part.state = 'ready' AND part.token = $4
+//	  AND EXISTS (
+//	      SELECT 1 FROM drive_upload_session AS session
+//	      WHERE session.id = part.session_id AND session.user_id = $5
+//	        AND session.state = 'uploading' AND session.expires_at > now()
+//	  )
+func (q *Queries) DriveUploadPartRepair(ctx context.Context, arg DriveUploadPartRepairParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadPartRepair,
+		arg.NewToken,
+		arg.SessionID,
+		arg.PartNumber,
+		arg.OldToken,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadPartSetReady = `-- name: DriveUploadPartSetReady :execrows
+UPDATE drive_upload_part
+SET state = 'ready', updated_at = now()
+WHERE session_id = $1 AND part_number = $2
+  AND state = 'writing' AND token = $3
+`
+
+type DriveUploadPartSetReadyParams struct {
+	SessionID  string
+	PartNumber int32
+	Token      string
+}
+
+// DriveUploadPartSetReady
+//
+//	UPDATE drive_upload_part
+//	SET state = 'ready', updated_at = now()
+//	WHERE session_id = $1 AND part_number = $2
+//	  AND state = 'writing' AND token = $3
+func (q *Queries) DriveUploadPartSetReady(ctx context.Context, arg DriveUploadPartSetReadyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadPartSetReady, arg.SessionID, arg.PartNumber, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadPartTakeStaleClaim = `-- name: DriveUploadPartTakeStaleClaim :execrows
+UPDATE drive_upload_part AS part
+SET size = $1, sha256 = $2, token = $3,
+    state = 'writing', updated_at = now()
+WHERE part.session_id = $4 AND part.part_number = $5
+  AND part.state = 'writing' AND part.updated_at <= now() - interval '5 minutes'
+  AND EXISTS (
+      SELECT 1 FROM drive_upload_session AS session
+      WHERE session.id = part.session_id AND session.user_id = $6
+        AND session.state = 'uploading' AND session.expires_at > now()
+  )
+`
+
+type DriveUploadPartTakeStaleClaimParams struct {
+	Size       int64
+	SHA256     string
+	Token      string
+	SessionID  string
+	PartNumber int32
+	UserID     string
+}
+
+// DriveUploadPartTakeStaleClaim
+//
+//	UPDATE drive_upload_part AS part
+//	SET size = $1, sha256 = $2, token = $3,
+//	    state = 'writing', updated_at = now()
+//	WHERE part.session_id = $4 AND part.part_number = $5
+//	  AND part.state = 'writing' AND part.updated_at <= now() - interval '5 minutes'
+//	  AND EXISTS (
+//	      SELECT 1 FROM drive_upload_session AS session
+//	      WHERE session.id = part.session_id AND session.user_id = $6
+//	        AND session.state = 'uploading' AND session.expires_at > now()
+//	  )
+func (q *Queries) DriveUploadPartTakeStaleClaim(ctx context.Context, arg DriveUploadPartTakeStaleClaimParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadPartTakeStaleClaim,
+		arg.Size,
+		arg.SHA256,
+		arg.Token,
+		arg.SessionID,
+		arg.PartNumber,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadPartsOfSession = `-- name: DriveUploadPartsOfSession :many
+SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+WHERE session_id = $1 AND state = 'ready'
+ORDER BY part_number
+`
+
+// DriveUploadPartsOfSession
+//
+//	SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+//	WHERE session_id = $1 AND state = 'ready'
+//	ORDER BY part_number
+func (q *Queries) DriveUploadPartsOfSession(ctx context.Context, sessionID string) ([]DriveUploadPart, error) {
+	rows, err := q.db.Query(ctx, driveUploadPartsOfSession, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DriveUploadPart{}
+	for rows.Next() {
+		var i DriveUploadPart
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.PartNumber,
+			&i.Size,
+			&i.SHA256,
+			&i.Token,
+			&i.State,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const driveUploadSessionBackendReferenced = `-- name: DriveUploadSessionBackendReferenced :one
+SELECT EXISTS (
+    SELECT 1 FROM drive_upload_session
+    WHERE storage_instance_id = $1::text
+      AND state IN ('uploading', 'completing') AND expires_at > now()
+)::boolean
+`
+
+// DriveUploadSessionBackendReferenced
+//
+//	SELECT EXISTS (
+//	    SELECT 1 FROM drive_upload_session
+//	    WHERE storage_instance_id = $1::text
+//	      AND state IN ('uploading', 'completing') AND expires_at > now()
+//	)::boolean
+func (q *Queries) DriveUploadSessionBackendReferenced(ctx context.Context, storageInstanceID string) (bool, error) {
+	row := q.db.QueryRow(ctx, driveUploadSessionBackendReferenced, storageInstanceID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const driveUploadSessionCancel = `-- name: DriveUploadSessionCancel :one
+UPDATE drive_upload_session
+SET state = 'canceled', completion_token = NULL, updated_at = now(), expires_at = now()
+WHERE id = $1 AND user_id = $2
+  AND (state = 'uploading' OR
+       (state = 'completing' AND updated_at <= now() - interval '2 minutes'))
+RETURNING id, directory
+`
+
+type DriveUploadSessionCancelParams struct {
+	ID     string
+	UserID string
+}
+
+type DriveUploadSessionCancelRow struct {
+	ID        string
+	Directory string
+}
+
+// DriveUploadSessionCancel
+//
+//	UPDATE drive_upload_session
+//	SET state = 'canceled', completion_token = NULL, updated_at = now(), expires_at = now()
+//	WHERE id = $1 AND user_id = $2
+//	  AND (state = 'uploading' OR
+//	       (state = 'completing' AND updated_at <= now() - interval '2 minutes'))
+//	RETURNING id, directory
+func (q *Queries) DriveUploadSessionCancel(ctx context.Context, arg DriveUploadSessionCancelParams) (DriveUploadSessionCancelRow, error) {
+	row := q.db.QueryRow(ctx, driveUploadSessionCancel, arg.ID, arg.UserID)
+	var i DriveUploadSessionCancelRow
+	err := row.Scan(&i.ID, &i.Directory)
+	return i, err
+}
+
+const driveUploadSessionCapacity = `-- name: DriveUploadSessionCapacity :one
+SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+FROM drive_upload_session
+WHERE user_id = $1::text
+  AND state IN ('uploading', 'completing') AND expires_at > now()
+`
+
+type DriveUploadSessionCapacityRow struct {
+	Sessions int64
+	Bytes    int64
+}
+
+// DriveUploadSessionCapacity
+//
+//	SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+//	FROM drive_upload_session
+//	WHERE user_id = $1::text
+//	  AND state IN ('uploading', 'completing') AND expires_at > now()
+func (q *Queries) DriveUploadSessionCapacity(ctx context.Context, userID string) (DriveUploadSessionCapacityRow, error) {
+	row := q.db.QueryRow(ctx, driveUploadSessionCapacity, userID)
+	var i DriveUploadSessionCapacityRow
+	err := row.Scan(&i.Sessions, &i.Bytes)
+	return i, err
+}
+
+const driveUploadSessionClaimComplete = `-- name: DriveUploadSessionClaimComplete :execrows
+UPDATE drive_upload_session AS session
+SET state = 'completing', completion_token = $1,
+    updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE session.id = $2 AND session.user_id = $3
+  AND session.expires_at > now()
+  AND (session.state = 'uploading' OR
+       (session.state = 'completing' AND session.updated_at <= now() - interval '2 minutes'))
+  AND (SELECT count(*) FROM drive_upload_part AS part
+       WHERE part.session_id = session.id AND part.state = 'ready') = session.total_parts
+`
+
+type DriveUploadSessionClaimCompleteParams struct {
+	Token  *string
+	ID     string
+	UserID string
+}
+
+// DriveUploadSessionClaimComplete
+//
+//	UPDATE drive_upload_session AS session
+//	SET state = 'completing', completion_token = $1,
+//	    updated_at = now(), expires_at = now() + interval '24 hours'
+//	WHERE session.id = $2 AND session.user_id = $3
+//	  AND session.expires_at > now()
+//	  AND (session.state = 'uploading' OR
+//	       (session.state = 'completing' AND session.updated_at <= now() - interval '2 minutes'))
+//	  AND (SELECT count(*) FROM drive_upload_part AS part
+//	       WHERE part.session_id = session.id AND part.state = 'ready') = session.total_parts
+func (q *Queries) DriveUploadSessionClaimComplete(ctx context.Context, arg DriveUploadSessionClaimCompleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadSessionClaimComplete, arg.Token, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadSessionCreate = `-- name: DriveUploadSessionCreate :exec
+INSERT INTO drive_upload_session (
+    id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts,
+    expected_sha256, folder_id, comment, is_sensitive, expires_at
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9,
+    $10, $11, $12,
+    $13, now() + interval '24 hours'
+)
+`
+
+type DriveUploadSessionCreateParams struct {
+	ID                string
+	UserID            string
+	Directory         string
+	Name              string
+	StoragePurpose    string
+	StorageInstanceID string
+	ExpectedSize      int64
+	PartSize          int32
+	TotalParts        int32
+	ExpectedSHA256    string
+	FolderID          *string
+	Comment           *string
+	IsSensitive       bool
+}
+
+// DriveUploadSessionCreate
+//
+//	INSERT INTO drive_upload_session (
+//	    id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts,
+//	    expected_sha256, folder_id, comment, is_sensitive, expires_at
+//	)
+//	VALUES (
+//	    $1, $2, $3, $4, $5, $6,
+//	    $7, $8, $9,
+//	    $10, $11, $12,
+//	    $13, now() + interval '24 hours'
+//	)
+func (q *Queries) DriveUploadSessionCreate(ctx context.Context, arg DriveUploadSessionCreateParams) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionCreate,
+		arg.ID,
+		arg.UserID,
+		arg.Directory,
+		arg.Name,
+		arg.StoragePurpose,
+		arg.StorageInstanceID,
+		arg.ExpectedSize,
+		arg.PartSize,
+		arg.TotalParts,
+		arg.ExpectedSHA256,
+		arg.FolderID,
+		arg.Comment,
+		arg.IsSensitive,
+	)
+	return err
+}
+
+const driveUploadSessionDeleteExpired = `-- name: DriveUploadSessionDeleteExpired :execrows
+DELETE FROM drive_upload_session
+WHERE id = $1 AND state IN ('canceled', 'expired')
+`
+
+// DriveUploadSessionDeleteExpired
+//
+//	DELETE FROM drive_upload_session
+//	WHERE id = $1 AND state IN ('canceled', 'expired')
+func (q *Queries) DriveUploadSessionDeleteExpired(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadSessionDeleteExpired, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadSessionDeleteParts = `-- name: DriveUploadSessionDeleteParts :exec
+DELETE FROM drive_upload_part WHERE session_id = $1
+`
+
+// DriveUploadSessionDeleteParts
+//
+//	DELETE FROM drive_upload_part WHERE session_id = $1
+func (q *Queries) DriveUploadSessionDeleteParts(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionDeleteParts, id)
+	return err
+}
+
+const driveUploadSessionExpirePage = `-- name: DriveUploadSessionExpirePage :many
+WITH expired AS (
+    SELECT id FROM drive_upload_session
+    WHERE state IN ('canceled', 'expired') OR
+          (expires_at <= now() AND (state <> 'completing' OR updated_at <= now() - interval '2 minutes'))
+    ORDER BY expires_at, id
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE drive_upload_session AS session
+SET state = 'expired', completion_token = NULL, updated_at = now()
+FROM expired
+WHERE session.id = expired.id
+RETURNING session.id, session.directory
+`
+
+type DriveUploadSessionExpirePageRow struct {
+	ID        string
+	Directory string
+}
+
+// DriveUploadSessionExpirePage
+//
+//	WITH expired AS (
+//	    SELECT id FROM drive_upload_session
+//	    WHERE state IN ('canceled', 'expired') OR
+//	          (expires_at <= now() AND (state <> 'completing' OR updated_at <= now() - interval '2 minutes'))
+//	    ORDER BY expires_at, id
+//	    LIMIT $1
+//	    FOR UPDATE SKIP LOCKED
+//	)
+//	UPDATE drive_upload_session AS session
+//	SET state = 'expired', completion_token = NULL, updated_at = now()
+//	FROM expired
+//	WHERE session.id = expired.id
+//	RETURNING session.id, session.directory
+func (q *Queries) DriveUploadSessionExpirePage(ctx context.Context, pageSize int32) ([]DriveUploadSessionExpirePageRow, error) {
+	rows, err := q.db.Query(ctx, driveUploadSessionExpirePage, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DriveUploadSessionExpirePageRow{}
+	for rows.Next() {
+		var i DriveUploadSessionExpirePageRow
+		if err := rows.Scan(&i.ID, &i.Directory); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const driveUploadSessionFinish = `-- name: DriveUploadSessionFinish :execrows
+UPDATE drive_upload_session
+SET state = 'completed', file_id = $1, completion_token = NULL,
+    updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = $2 AND user_id = $3
+  AND state = 'completing' AND completion_token = $4
+`
+
+type DriveUploadSessionFinishParams struct {
+	FileID *string
+	ID     string
+	UserID string
+	Token  *string
+}
+
+// DriveUploadSessionFinish
+//
+//	UPDATE drive_upload_session
+//	SET state = 'completed', file_id = $1, completion_token = NULL,
+//	    updated_at = now(), expires_at = now() + interval '24 hours'
+//	WHERE id = $2 AND user_id = $3
+//	  AND state = 'completing' AND completion_token = $4
+func (q *Queries) DriveUploadSessionFinish(ctx context.Context, arg DriveUploadSessionFinishParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadSessionFinish,
+		arg.FileID,
+		arg.ID,
+		arg.UserID,
+		arg.Token,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadSessionGlobalCapacity = `-- name: DriveUploadSessionGlobalCapacity :one
+SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+FROM drive_upload_session
+WHERE state IN ('uploading', 'completing') AND expires_at > now()
+`
+
+type DriveUploadSessionGlobalCapacityRow struct {
+	Sessions int64
+	Bytes    int64
+}
+
+// DriveUploadSessionGlobalCapacity
+//
+//	SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+//	FROM drive_upload_session
+//	WHERE state IN ('uploading', 'completing') AND expires_at > now()
+func (q *Queries) DriveUploadSessionGlobalCapacity(ctx context.Context) (DriveUploadSessionGlobalCapacityRow, error) {
+	row := q.db.QueryRow(ctx, driveUploadSessionGlobalCapacity)
+	var i DriveUploadSessionGlobalCapacityRow
+	err := row.Scan(&i.Sessions, &i.Bytes)
+	return i, err
+}
+
+const driveUploadSessionGlobalLock = `-- name: DriveUploadSessionGlobalLock :exec
+SELECT pg_advisory_xact_lock(75319840213)
+`
+
+// DriveUploadSessionGlobalLock
+//
+//	SELECT pg_advisory_xact_lock(75319840213)
+func (q *Queries) DriveUploadSessionGlobalLock(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionGlobalLock)
+	return err
+}
+
+const driveUploadSessionHeartbeat = `-- name: DriveUploadSessionHeartbeat :execrows
+UPDATE drive_upload_session
+SET updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = $1 AND user_id = $2
+  AND state = 'completing' AND completion_token = $3
+`
+
+type DriveUploadSessionHeartbeatParams struct {
+	ID     string
+	UserID string
+	Token  *string
+}
+
+// DriveUploadSessionHeartbeat
+//
+//	UPDATE drive_upload_session
+//	SET updated_at = now(), expires_at = now() + interval '24 hours'
+//	WHERE id = $1 AND user_id = $2
+//	  AND state = 'completing' AND completion_token = $3
+func (q *Queries) DriveUploadSessionHeartbeat(ctx context.Context, arg DriveUploadSessionHeartbeatParams) (int64, error) {
+	result, err := q.db.Exec(ctx, driveUploadSessionHeartbeat, arg.ID, arg.UserID, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const driveUploadSessionOfUser = `-- name: DriveUploadSessionOfUser :one
+SELECT id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts, expected_sha256, folder_id, comment, is_sensitive, state, completion_token, file_id, created_at, updated_at, expires_at FROM drive_upload_session
+WHERE id = $1 AND user_id = $2
+`
+
+type DriveUploadSessionOfUserParams struct {
+	ID     string
+	UserID string
+}
+
+// DriveUploadSessionOfUser
+//
+//	SELECT id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts, expected_sha256, folder_id, comment, is_sensitive, state, completion_token, file_id, created_at, updated_at, expires_at FROM drive_upload_session
+//	WHERE id = $1 AND user_id = $2
+func (q *Queries) DriveUploadSessionOfUser(ctx context.Context, arg DriveUploadSessionOfUserParams) (DriveUploadSession, error) {
+	row := q.db.QueryRow(ctx, driveUploadSessionOfUser, arg.ID, arg.UserID)
+	var i DriveUploadSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Directory,
+		&i.Name,
+		&i.StoragePurpose,
+		&i.StorageInstanceID,
+		&i.ExpectedSize,
+		&i.PartSize,
+		&i.TotalParts,
+		&i.ExpectedSHA256,
+		&i.FolderID,
+		&i.Comment,
+		&i.IsSensitive,
+		&i.State,
+		&i.CompletionToken,
+		&i.FileID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const driveUploadSessionReleaseComplete = `-- name: DriveUploadSessionReleaseComplete :exec
+UPDATE drive_upload_session
+SET state = 'uploading', completion_token = NULL, updated_at = now(),
+    expires_at = now() + interval '24 hours'
+WHERE id = $1 AND user_id = $2
+  AND state = 'completing' AND completion_token = $3
+`
+
+type DriveUploadSessionReleaseCompleteParams struct {
+	ID     string
+	UserID string
+	Token  *string
+}
+
+// DriveUploadSessionReleaseComplete
+//
+//	UPDATE drive_upload_session
+//	SET state = 'uploading', completion_token = NULL, updated_at = now(),
+//	    expires_at = now() + interval '24 hours'
+//	WHERE id = $1 AND user_id = $2
+//	  AND state = 'completing' AND completion_token = $3
+func (q *Queries) DriveUploadSessionReleaseComplete(ctx context.Context, arg DriveUploadSessionReleaseCompleteParams) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionReleaseComplete, arg.ID, arg.UserID, arg.Token)
+	return err
+}
+
+const driveUploadSessionTouch = `-- name: DriveUploadSessionTouch :exec
+UPDATE drive_upload_session
+SET updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = $1 AND user_id = $2 AND state = 'uploading'
+`
+
+type DriveUploadSessionTouchParams struct {
+	ID     string
+	UserID string
+}
+
+// DriveUploadSessionTouch
+//
+//	UPDATE drive_upload_session
+//	SET updated_at = now(), expires_at = now() + interval '24 hours'
+//	WHERE id = $1 AND user_id = $2 AND state = 'uploading'
+func (q *Queries) DriveUploadSessionTouch(ctx context.Context, arg DriveUploadSessionTouchParams) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionTouch, arg.ID, arg.UserID)
+	return err
+}
+
+const driveUploadSessionUserLock = `-- name: DriveUploadSessionUserLock :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// DriveUploadSessionUserLock
+//
+//	SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+func (q *Queries) DriveUploadSessionUserLock(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, driveUploadSessionUserLock, userID)
 	return err
 }

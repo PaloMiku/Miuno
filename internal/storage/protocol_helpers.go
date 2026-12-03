@@ -8,13 +8,12 @@ package storage
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
 )
 
 func randomSuffix() (string, error) {
 	var bytes [12]byte
 	if _, err := rand.Read(bytes[:]); err != nil {
-		return "", fmt.Errorf("%w: cannot create temporary object name: %v", ErrOperation, err)
+		return "", operationError("storage", "create temporary object name", nil, err)
 	}
 	return hex.EncodeToString(bytes[:]), nil
 }

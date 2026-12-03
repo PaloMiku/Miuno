@@ -34,18 +34,59 @@ func fieldType(fset *token.FileSet, field *ast.Field) string {
 //
 // Both shapes the tree uses count: the field of the literal (`queries:
 // queries`) and the assignment that follows it (`s.queries = queries`).
-func receiverFilledQueries(fset *token.FileSet, fn *ast.FuncDecl) bool {
+func receiverFilledQueries(fset *token.FileSet, fn *ast.FuncDecl, constructors map[string]*ast.FuncDecl, seen map[*ast.FuncDecl]bool) bool {
 	if fn.Body == nil {
 		return false
 	}
+	if seen[fn] {
+		return false
+	}
+	seen[fn] = true
 	var buf bytes.Buffer
 	_ = printer.Fprint(&buf, fset, fn.Body)
 	body := buf.String()
 	// The literal and the assignment are matched loosely, because gofmt aligns
 	// the keys of a literal with the spaces of the widest key.
-	return strings.Contains(body, "queries: queries") ||
+	if strings.Contains(body, "queries: queries") ||
 		queriesLiteral.MatchString(body) ||
-		strings.Contains(body, ".queries = queries")
+		strings.Contains(body, ".queries = queries") {
+		return true
+	}
+	if len(constructors) == 0 {
+		return false
+	}
+
+	kept := false
+	ast.Inspect(fn.Body, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		var name string
+		switch callee := call.Fun.(type) {
+		case *ast.Ident:
+			name = callee.Name
+		case *ast.SelectorExpr:
+			name = callee.Sel.Name
+		}
+		helper := constructors[name]
+		if helper == nil {
+			return true
+		}
+		forwardsQueries := false
+		for _, argument := range call.Args {
+			if ident, ok := argument.(*ast.Ident); ok && ident.Name == "queries" {
+				forwardsQueries = true
+				break
+			}
+		}
+		if forwardsQueries && receiverFilledQueries(fset, helper, constructors, seen) {
+			kept = true
+			return false
+		}
+		return true
+	})
+	return kept
 }
 
 // TestServiceConstructorsFillQueries holds every service that reads through the
@@ -97,6 +138,7 @@ func TestServiceConstructorsFillQueries(t *testing.T) {
 			if !ok || fn.Body == nil || !strings.HasPrefix(fn.Name.Name, "New") {
 				continue
 			}
+			constructors[fn.Name.Name] = fn
 			constructors[strings.TrimPrefix(fn.Name.Name, "New")] = fn
 		}
 
@@ -133,7 +175,7 @@ func TestServiceConstructorsFillQueries(t *testing.T) {
 				if !ok {
 					continue
 				}
-				if !receiverFilledQueries(fset, ctor) {
+				if !receiverFilledQueries(fset, ctor, constructors, make(map[*ast.FuncDecl]bool)) {
 					missing = append(missing, service{
 						name: typeSpec.Name.Name,
 						file: path,

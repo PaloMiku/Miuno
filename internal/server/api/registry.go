@@ -72,6 +72,9 @@ type Spec struct {
 	// (`requireFile` upstream): the body is a multipart body and the first file
 	// of it is handed to the handler.
 	RequireFile bool
+	// MaxFileSize overrides the configured per-request upload limit for this
+	// endpoint. A zero value uses the server configuration.
+	MaxFileSize int64
 	// ProhibitMoved refuses an account that moved (`prohibitMoved` upstream),
 	// before the handler of the endpoint runs.
 	ProhibitMoved bool

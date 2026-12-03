@@ -1650,6 +1650,30 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/drive/upload_sessions_dbtest_test.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx supplies ErrNoRows for the test assertion"
+  },
+  {
+   "file": "internal/core/drive/upload_sessions_dbtest_test.go",
+   "key": "5125eacf9b02bac3",
+   "line": 112,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "the test expires a persisted upload session to verify cleanup"
+  },
+  {
+   "file": "internal/core/drive/upload_sessions_dbtest_test.go",
+   "key": "9af0e16f90524f20",
+   "line": 112,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "the test expires a persisted upload session to verify cleanup"
+  },
+  {
    "file": "internal/core/emoji/admin.go",
    "key": "774981e35f5d6c62",
    "line": 6,

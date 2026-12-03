@@ -135,7 +135,7 @@ func (q *Queries) FederationDriveFileLinkCreate(ctx context.Context, arg Federat
 }
 
 const federationDriveFileOfURIAndUser = `-- name: FederationDriveFileOfURIAndUser :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE uri = $1 AND "userId" IS NOT DISTINCT FROM $2::text
 LIMIT 1
 `
@@ -147,7 +147,7 @@ type FederationDriveFileOfURIAndUserParams struct {
 
 // FederationDriveFileOfURIAndUser
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE uri = $1 AND "userId" IS NOT DISTINCT FROM $2::text
 //	LIMIT 1
 func (q *Queries) FederationDriveFileOfURIAndUser(ctx context.Context, arg FederationDriveFileOfURIAndUserParams) (DriveFile, error) {
@@ -181,6 +181,7 @@ func (q *Queries) FederationDriveFileOfURIAndUser(ctx context.Context, arg Feder
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }

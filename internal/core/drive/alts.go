@@ -7,10 +7,8 @@ package drive
 
 import (
 	"context"
-	"fmt"
 	"image"
 	"log/slog"
-	"os"
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/imageproc"
@@ -26,6 +24,8 @@ const (
 	thumbnailPrefix = "thumbnail-"
 	webpublicPrefix = "webpublic-"
 )
+
+const maxImageProcessingPixels int64 = 16 << 20
 
 // alts holds the other pictures of a file.
 //
@@ -64,16 +64,19 @@ func (s *Service) makeAlts(ctx context.Context, path, mime string) (*alts, error
 	if strings.HasPrefix(mime, "video/") {
 		return s.videoAlts(ctx, path)
 	}
-
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("drive: open the file: %w", err)
+	release, ok := s.acquireImageProcessing(ctx)
+	if !ok {
+		return nil, ctx.Err()
 	}
-	defer file.Close()
+	defer release()
+	return s.makeAltsWithPicture(ctx, path, mime, decodePicture(path))
+}
 
-	picture, _, err := image.Decode(file)
-	if err != nil {
-		// A file that holds no picture holds no thumbnail.
+func (s *Service) makeAltsWithPicture(ctx context.Context, path, mime string, picture image.Image) (*alts, error) {
+	if strings.HasPrefix(mime, "video/") {
+		return s.videoAlts(ctx, path)
+	}
+	if picture == nil {
 		return nil, nil
 	}
 

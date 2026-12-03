@@ -32,6 +32,13 @@ SELECT * FROM drive_file
 WHERE md5 = sqlc.arg('md5')::text AND "userId" = sqlc.arg('user_id')::text
 LIMIT 1;
 
+-- name: DriveFileOfDigest :one
+SELECT * FROM drive_file
+WHERE "userId" = sqlc.arg('user_id')::text AND "isLink" = FALSE
+  AND (sha256 = sqlc.arg('sha256')::text OR md5 = sqlc.arg('md5')::text)
+ORDER BY CASE WHEN sha256 = sqlc.arg('sha256')::text THEN 0 ELSE 1 END
+LIMIT 1;
+
 -- name: DriveFilesOfHash :many
 SELECT * FROM drive_file
 WHERE md5 = sqlc.arg('md5')::text AND "userId" = sqlc.arg('user_id')::text;
@@ -47,13 +54,13 @@ SELECT * FROM drive_file WHERE id = ANY(sqlc.arg('ids')::text[]);
 
 -- name: DriveFileCreate :exec
 INSERT INTO drive_file (
-  id, "userId", md5, name, type, size, comment, properties,
+  id, "userId", md5, sha256, name, type, size, comment, properties,
   "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey",
   "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive",
   "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp",
   "maybeSensitive", "maybePorn", "userHost", uri, src
 ) VALUES (
-  sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('md5'), sqlc.arg('name'), sqlc.arg('type'),
+  sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('md5'), sqlc.arg('sha256'), sqlc.arg('name'), sqlc.arg('type'),
   sqlc.arg('size'), sqlc.arg('comment'), sqlc.arg('properties')::jsonb,
   sqlc.arg('stored_internal'), sqlc.arg('url'), sqlc.arg('thumbnail_url'),
   sqlc.arg('webpublic_url'), sqlc.arg('access_key'), sqlc.arg('thumbnail_access_key'),

@@ -4676,4 +4676,50 @@ the flag.`},
 	"bubble_game_record.score":          {Table: "bubble_game_record", Column: "score", Doc: "The score the game ended with."},
 	"bubble_game_record.logs":           {Table: "bubble_game_record", Column: "logs", Doc: "The actions of the game, in the order they were made."},
 	"bubble_game_record.isVerified":     {Table: "bubble_game_record", Column: "isVerified", Doc: "Whether the server verified the score against the logs."},
+
+	// The SHA-256 value was added to Drive rows to identify content without
+	// relying on the historical MD5 digest. Old rows keep an empty value until
+	// the bytes can be verified and backfilled.
+	"drive_file.sha256": {Table: "drive_file", Column: "sha256", Doc: "The lowercase hexadecimal SHA-256 digest of the file, or empty for an older row not yet backfilled."},
+
+	// Resumable uploads keep their session and part state in the database while
+	// part bytes live in private files under the configured Drive directory.
+	"drive_upload_part.session_id":             {Table: "drive_upload_part", Column: "session_id", Doc: "The upload session that owns this part; deleting the session cascades to its parts."},
+	"drive_upload_part.part_number":            {Table: "drive_upload_part", Column: "part_number", Doc: "The zero-based position of this part in the upload session."},
+	"drive_upload_part.size":                   {Table: "drive_upload_part", Column: "size", Doc: "The expected byte count of this part."},
+	"drive_upload_part.sha256":                 {Table: "drive_upload_part", Column: "sha256", Doc: "The lowercase hexadecimal SHA-256 digest verified for this part."},
+	"drive_upload_part.token":                  {Table: "drive_upload_part", Column: "token", Doc: "The random claim token that names the private part file currently owned by this row."},
+	"drive_upload_part.state":                  {Table: "drive_upload_part", Column: "state", Doc: "Whether the part is being written or is complete and ready for assembly."},
+	"drive_upload_part.updated_at":             {Table: "drive_upload_part", Column: "updated_at", Doc: "When the current part claim was last changed, used to reclaim stale writes."},
+	"drive_upload_session.id":                  {Table: "drive_upload_session", Column: "id", Doc: "The random identifier of the upload session."},
+	"drive_upload_session.user_id":             {Table: "drive_upload_session", Column: "user_id", Doc: "The account that owns the upload session and may resume or complete it."},
+	"drive_upload_session.directory":           {Table: "drive_upload_session", Column: "directory", Doc: "The absolute private staging root that contains the parts of this session."},
+	"drive_upload_session.name":                {Table: "drive_upload_session", Column: "name", Doc: "The caller-provided filename to use when the completed file is created."},
+	"drive_upload_session.storage_purpose":     {Table: "drive_upload_session", Column: "storage_purpose", Doc: "The storage purpose selected when the session began."},
+	"drive_upload_session.storage_instance_id": {Table: "drive_upload_session", Column: "storage_instance_id", Doc: "The selected backend instance pinned for this session; empty for the legacy backend."},
+	"drive_upload_session.expected_size":       {Table: "drive_upload_session", Column: "expected_size", Doc: "The declared total size in bytes of the completed file."},
+	"drive_upload_session.part_size":           {Table: "drive_upload_session", Column: "part_size", Doc: "The fixed byte size of each non-final part."},
+	"drive_upload_session.total_parts":         {Table: "drive_upload_session", Column: "total_parts", Doc: "The number of parts required to complete the file."},
+	"drive_upload_session.expected_sha256":     {Table: "drive_upload_session", Column: "expected_sha256", Doc: "The optional lowercase hexadecimal SHA-256 digest expected for the complete file."},
+	"drive_upload_session.folder_id":           {Table: "drive_upload_session", Column: "folder_id", Doc: "The optional Drive folder that must own the completed file."},
+	"drive_upload_session.comment":             {Table: "drive_upload_session", Column: "comment", Doc: "The optional comment to save with the completed Drive file."},
+	"drive_upload_session.is_sensitive":        {Table: "drive_upload_session", Column: "is_sensitive", Doc: "Whether the completed Drive file is marked sensitive."},
+	"drive_upload_session.state":               {Table: "drive_upload_session", Column: "state", Doc: "Whether the session is accepting parts, completing, completed, canceled, or expired."},
+	"drive_upload_session.completion_token":    {Table: "drive_upload_session", Column: "completion_token", Doc: "The lease token that fences the worker assembling and storing the file."},
+	"drive_upload_session.file_id":             {Table: "drive_upload_session", Column: "file_id", Doc: "The Drive file created by a completed session, used for idempotent retries."},
+	"drive_upload_session.created_at":          {Table: "drive_upload_session", Column: "created_at", Doc: "When the upload session was created."},
+	"drive_upload_session.updated_at":          {Table: "drive_upload_session", Column: "updated_at", Doc: "When the session or its completion lease was last renewed."},
+	"drive_upload_session.expires_at":          {Table: "drive_upload_session", Column: "expires_at", Doc: "When the session expires unless activity or a completion lease extends it."},
+
+	// These columns belong to the pre-existing drive-storage configuration.
+	// The values may be retained for legacy installations while instances are
+	// introduced alongside them.
+	"meta.driveFolder":                {Table: "meta", Column: "driveFolder", Doc: "The local directory used by the legacy Drive storage backend and its upload staging."},
+	"meta.driveBaseUrl":               {Table: "meta", Column: "driveBaseUrl", Doc: "The optional public base URL of files held by the legacy local backend."},
+	"meta.driveAllowNonDurableWrites": {Table: "meta", Column: "driveAllowNonDurableWrites", Doc: "Whether the legacy local backend may acknowledge writes before syncing their bytes to disk."},
+	"meta.drivePreviousFolders":       {Table: "meta", Column: "drivePreviousFolders", Doc: "The legacy local directories retained for reading older Drive files."},
+	"meta.drivePreviousS3":            {Table: "meta", Column: "drivePreviousS3", Doc: "The legacy S3 locations retained for reading older Drive files."},
+	"meta.driveStorageBackend":        {Table: "meta", Column: "driveStorageBackend", Doc: "The legacy storage provider selected before per-instance storage configuration."},
+	"meta.driveStorageConfig":         {Table: "meta", Column: "driveStorageConfig", Doc: "The legacy provider settings and the configured Drive storage instances."},
+	"meta.drivePreviousStorage":       {Table: "meta", Column: "drivePreviousStorage", Doc: "The legacy storage configurations retained for reading older Drive files."},
 }

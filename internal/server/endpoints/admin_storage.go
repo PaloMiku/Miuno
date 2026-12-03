@@ -7,13 +7,64 @@ package endpoints
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 
+	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
+	"github.com/PaloMiku/miuno/internal/storage"
 )
 
 func registerAdminStorage(r *api.Registry) {
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instances", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "read:admin:drive", Description: "List configured Drive storage instances without exposing credentials.",
+		Response: api.JSON(api.ArrayOf(storageInstanceSchema())), Handler: adminStorageInstances,
+	})
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instance-create", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances/create"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "write:admin:drive", Description: "Create an independently configured Drive storage instance.",
+		Response: api.JSON(storageInstanceSchema()), Handler: adminStorageInstanceCreate,
+	})
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instance-update", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances/update"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "write:admin:drive", Description: "Update a Drive storage instance that has no stored file references.",
+		Response: api.JSON(storageInstanceSchema()), Handler: adminStorageInstanceUpdate,
+	})
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instance-delete", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances/delete"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "write:admin:drive", Description: "Remove an unreferenced Drive storage instance.",
+		Response: api.JSON(api.Object(map[string]api.Schema{"deleted": api.Boolean()})), Handler: adminStorageInstanceDelete,
+	})
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instance-default", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances/default"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "write:admin:drive", Description: "Choose the default instance for new Drive uploads; an empty ID selects legacy settings.",
+		Response: api.JSON(api.Object(map[string]api.Schema{"updated": api.Boolean()})), Handler: adminStorageInstanceDefault,
+	})
+	r.Register(api.Spec{
+		Name: "admin/drive/storage-instance-health", Tags: []string{"admin"},
+		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/instances/health"},
+		RequireCredential: true, RequireAdmin: true, Secure: true,
+		AppPermission: "read:admin:drive", Description: "Check one configured Drive storage instance.",
+		Response: api.JSON(api.Object(map[string]api.Schema{
+			"backendId": api.String(), "kind": api.String(), "status": api.String(),
+			"capabilities": api.Object(map[string]api.Schema{
+				"rangeRead": api.String(), "multipartWrite": api.String(), "presignedURL": api.String(), "objectCopy": api.String(),
+			}),
+		})), Handler: adminStorageInstanceHealth,
+	})
 	r.Register(api.Spec{
 		Name: "admin/drive/storage-health", Tags: []string{"admin"},
 		Native:            api.NativeRoute{Method: http.MethodPost, Path: "/admin/drive/storage/health"},
@@ -21,6 +72,10 @@ func registerAdminStorage(r *api.Registry) {
 		AppPermission: "read:admin:drive", Description: "Check the selected Drive storage configuration and read access.",
 		Response: api.JSON(api.Object(map[string]api.Schema{
 			"backendId": api.String(), "kind": api.String(), "status": api.String(),
+			"capabilities": api.Object(map[string]api.Schema{
+				"rangeRead": api.String(), "multipartWrite": api.String(),
+				"presignedURL": api.String(), "objectCopy": api.String(),
+			}),
 		})),
 		Handler: adminStorageHealth,
 	})
@@ -97,9 +152,139 @@ func registerAdminStorage(r *api.Registry) {
 	})
 }
 
+func storageInstanceSchema() api.Schema {
+	return api.Object(map[string]api.Schema{
+		"id": api.String(), "name": api.String(), "kind": api.String(), "purpose": api.String(),
+		"enabled": api.Boolean(), "isDefault": api.Boolean(),
+		"config": api.ObjectMap(api.Any()),
+		"capabilities": api.Object(map[string]api.Schema{
+			"rangeRead": api.String(), "multipartWrite": api.String(),
+			"presignedURL": api.String(), "objectCopy": api.String(),
+		}),
+	})
+}
+
+func adminStorageInstances(ctx context.Context, req *api.Request) (any, error) {
+	return driveService(req).StorageInstances(ctx)
+}
+
+func adminStorageInstanceCreate(ctx context.Context, req *api.Request) (any, error) {
+	name, err := requiredStringParam(req.Params, "name")
+	if err != nil {
+		return nil, err
+	}
+	kind, err := requiredStringParam(req.Params, "kind")
+	if err != nil {
+		return nil, err
+	}
+	purpose, err := requiredStringParam(req.Params, "purpose")
+	if err != nil {
+		return nil, err
+	}
+	config, err := storageInstanceConfigParam(req)
+	if err != nil {
+		return nil, err
+	}
+	result, err := driveService(req).CreateStorageInstance(ctx, name, kind, purpose, config)
+	if err != nil {
+		return nil, storageInstanceAPIError(err)
+	}
+	return result, nil
+}
+
+func adminStorageInstanceUpdate(ctx context.Context, req *api.Request) (any, error) {
+	id, err := requiredStringParam(req.Params, "id")
+	if err != nil {
+		return nil, err
+	}
+	name, err := requiredStringParam(req.Params, "name")
+	if err != nil {
+		return nil, err
+	}
+	purpose, err := requiredStringParam(req.Params, "purpose")
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := requiredBoolParam(req.Params, "enabled")
+	if err != nil {
+		return nil, err
+	}
+	config, err := storageInstanceConfigParam(req)
+	if err != nil {
+		return nil, err
+	}
+	result, err := driveService(req).UpdateStorageInstance(ctx, id, name, purpose, enabled, config)
+	if err != nil {
+		return nil, storageInstanceAPIError(err)
+	}
+	return result, nil
+}
+
+func adminStorageInstanceDelete(ctx context.Context, req *api.Request) (any, error) {
+	id, err := requiredStringParam(req.Params, "id")
+	if err != nil {
+		return nil, err
+	}
+	if err := driveService(req).DeleteStorageInstance(ctx, id); err != nil {
+		return nil, storageInstanceAPIError(err)
+	}
+	return map[string]any{"deleted": true}, nil
+}
+
+func adminStorageInstanceDefault(ctx context.Context, req *api.Request) (any, error) {
+	id, err := requiredStringParam(req.Params, "id")
+	if err != nil {
+		return nil, err
+	}
+	if err := driveService(req).SetDefaultStorageInstance(ctx, id); err != nil {
+		return nil, storageInstanceAPIError(err)
+	}
+	return map[string]any{"updated": true}, nil
+}
+
+func adminStorageInstanceHealth(ctx context.Context, req *api.Request) (any, error) {
+	id, err := requiredStringParam(req.Params, "id")
+	if err != nil {
+		return nil, err
+	}
+	return driveService(req).CheckStorageInstance(ctx, id), nil
+}
+
+func storageInstanceConfigParam(req *api.Request) (json.RawMessage, error) {
+	config, err := requiredObjectParam(req.Params, "config")
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(config)
+	if err != nil || len(encoded) > 16*1024 {
+		return nil, apierr.NewInvalidParam()
+	}
+	return encoded, nil
+}
+
+func storageInstanceAPIError(err error) error {
+	switch {
+	case errors.Is(err, drive.ErrStorageInstanceNotFound):
+		return apierr.NewInvalidParamWithReason("storage instance does not exist")
+	case errors.Is(err, drive.ErrStorageInstanceInUse):
+		return apierr.NewInvalidParamWithReason("storage instance is referenced by stored files or active uploads")
+	case errors.Is(err, drive.ErrStorageInstanceChanged):
+		return apierr.NewInvalidParamWithReason("storage instance changed while the upload was starting")
+	case errors.Is(err, drive.ErrStorageInstanceDefault):
+		return apierr.NewInvalidParamWithReason("select another default before changing this instance")
+	case errors.Is(err, drive.ErrStoragePurposeInUse):
+		return apierr.NewInvalidParamWithReason("another storage instance already uses this purpose")
+	case errors.Is(err, drive.ErrStorageBackendNotConfigured), errors.Is(err, storage.ErrConfig),
+		errors.Is(err, storage.ErrInvalidConfiguration), errors.Is(err, storage.ErrUnsupported):
+		return apierr.NewInvalidParamWithReason("storage provider configuration is invalid or unsupported")
+	default:
+		return err
+	}
+}
+
 func adminStorageHealth(ctx context.Context, req *api.Request) (any, error) {
 	kind, err := requiredStringParam(req.Params, "kind")
-	if err != nil || (kind != "local" && kind != "s3") {
+	if err != nil || (kind != "local" && kind != "s3" && kind != "webdav" && kind != "sftp" && kind != "ftps") {
 		return nil, apierr.NewInvalidParam()
 	}
 	return driveService(req).CheckStorage(ctx, kind), nil

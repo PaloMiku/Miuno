@@ -8,6 +8,7 @@ package drive
 import (
 	"context"
 	"crypto/md5" //nolint:gosec // The historical Drive compatibility digest.
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -17,12 +18,14 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/storage"
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 type StorageCheck struct {
-	BackendID string `json:"backendId"`
-	Kind      string `json:"kind"`
-	Status    string `json:"status"`
+	BackendID    string                     `json:"backendId"`
+	Kind         string                     `json:"kind"`
+	Status       string                     `json:"status"`
+	Capabilities publicstorage.Capabilities `json:"capabilities"`
 }
 
 func (s *Service) CheckStorage(ctx context.Context, kind string) StorageCheck {
@@ -44,7 +47,11 @@ func (s *Service) CheckStorage(ctx context.Context, kind string) StorageCheck {
 	if err != nil {
 		return StorageCheck{Kind: kind, Status: storageStatus(err)}
 	}
-	return StorageCheck{store.ID(), kind, storageStatus(store.Health(ctx))}
+	var capabilities publicstorage.Capabilities
+	if provider, ok := store.(publicstorage.CapabilityReporter); ok {
+		capabilities = provider.Capabilities()
+	}
+	return StorageCheck{BackendID: store.ID(), Kind: kind, Status: storageStatus(store.Health(ctx)), Capabilities: capabilities}
 }
 
 type StorageReviewItem struct {
@@ -176,13 +183,17 @@ func (s *Service) verifyStoredFile(ctx context.Context, store storage.Store, fil
 		}
 		return false, storageStatus(err)
 	}
-	digest := md5.New() //nolint:gosec // Verifies the digest stored by legacy uploads.
-	n, err := io.Copy(digest, io.LimitReader(body, int64(file.Size)+1))
+	legacyDigest := md5.New() //nolint:gosec // Verifies the digest stored by legacy uploads.
+	strongDigest := sha256.New()
+	n, err := io.Copy(io.MultiWriter(legacyDigest, strongDigest), io.LimitReader(body, int64(file.Size)+1))
 	closeErr := body.Close()
 	if err != nil || closeErr != nil {
 		return false, storageStatus(errors.Join(err, closeErr))
 	}
-	if n != int64(file.Size) || opened.Size != n || hex.EncodeToString(digest.Sum(nil)) != file.MD5 {
+	if n != int64(file.Size) || opened.Size != n || hex.EncodeToString(legacyDigest.Sum(nil)) != file.MD5 {
+		return false, "original_content_mismatch"
+	}
+	if file.SHA256 != "" && hex.EncodeToString(strongDigest.Sum(nil)) != file.SHA256 {
 		return false, "original_content_mismatch"
 	}
 

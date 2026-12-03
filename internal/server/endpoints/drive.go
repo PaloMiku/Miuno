@@ -7,6 +7,9 @@ package endpoints
 
 import (
 	"context"
+	"crypto/md5" //nolint:gosec // The Drive API keeps the legacy hash beside SHA-256.
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -161,6 +164,10 @@ func driveFilesCreate(ctx context.Context, req *api.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	storagePurpose, err := optionalStringParam(req.Params, "storagePurpose")
+	if err != nil || storagePurpose != nil && len(*storagePurpose) > 200 {
+		return nil, apierr.NewInvalidParam()
+	}
 
 	sensitive, err := boolParam(req.Params, "isSensitive")
 	if err != nil {
@@ -174,14 +181,20 @@ func driveFilesCreate(ctx context.Context, req *api.Request) (any, error) {
 
 	service := driveService(req)
 
+	storagePurposeValue := ""
+	if storagePurpose != nil {
+		storagePurposeValue = *storagePurpose
+	}
 	file, err := service.Create(ctx, drive.CreateOptions{
-		User:      me,
-		Path:      req.File.Path,
-		Name:      name,
-		Comment:   comment,
-		FolderID:  folderID,
-		Force:     force != nil && *force,
-		Sensitive: sensitive != nil && *sensitive,
+		User:           me,
+		Path:           req.File.Path,
+		Name:           name,
+		Comment:        comment,
+		FolderID:       folderID,
+		Force:          force != nil && *force,
+		Sensitive:      sensitive != nil && *sensitive,
+		StoragePurpose: storagePurposeValue,
+		Digests:        &drive.ContentDigests{Size: req.File.Size, MD5: req.File.MD5, SHA256: req.File.SHA256},
 	})
 	if err != nil {
 		return nil, driveCreateError(err)
@@ -604,7 +617,7 @@ func driveFilesUploadFromURL(ctx context.Context, req *api.Request) (any, error)
 		return nil, err
 	}
 
-	name, path, cleanup, err := driveDownload(ctx, req, address)
+	name, path, digests, cleanup, err := driveDownload(ctx, req, address)
 	if err != nil {
 		return nil, err
 	}
@@ -620,6 +633,7 @@ func driveFilesUploadFromURL(ctx context.Context, req *api.Request) (any, error)
 		FolderID:  folderID,
 		Force:     force != nil && *force,
 		Sensitive: sensitive != nil && *sensitive,
+		Digests:   &digests,
 	})
 	if err != nil {
 		return nil, driveCreateError(err)
@@ -636,6 +650,138 @@ func driveFilesUploadFromURL(ctx context.Context, req *api.Request) (any, error)
 	publishDriveUploadFinished(me.ID, marker, packed)
 
 	return nil, nil
+}
+
+func driveUploadsCreate(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	size, ok := req.Params.Int("size")
+	if !ok || size < 0 {
+		return nil, apierr.NewInvalidParam()
+	}
+	name, err := driveFileName(req)
+	if err != nil {
+		return nil, err
+	}
+	folderID, err := driveFolderParam(req.Params, "folderId")
+	if err != nil {
+		return nil, err
+	}
+	comment, err := driveCommentParam(req.Params)
+	if err != nil {
+		return nil, err
+	}
+	storagePurpose, err := optionalStringParam(req.Params, "storagePurpose")
+	if err != nil || storagePurpose != nil && len(*storagePurpose) > 200 {
+		return nil, apierr.NewInvalidParam()
+	}
+	sensitive, err := boolParam(req.Params, "isSensitive")
+	if err != nil {
+		return nil, err
+	}
+	sha256Digest := ""
+	if value, present := req.Params["sha256"]; present {
+		sha256Digest, ok = value.(string)
+		if !ok || len(sha256Digest) != 64 {
+			return nil, apierr.NewInvalidParam()
+		}
+	}
+	storagePurposeValue := ""
+	if storagePurpose != nil {
+		storagePurposeValue = *storagePurpose
+	}
+	status, err := driveService(req).StartUploadSession(ctx, drive.StartUploadSessionOptions{
+		UserID: me.ID, Size: int64(size), Name: name, StoragePurpose: storagePurposeValue, SHA256: sha256Digest,
+		FolderID: folderID, Comment: comment, Sensitive: sensitive != nil && *sensitive,
+	})
+	if err != nil {
+		return nil, driveUploadSessionError(err)
+	}
+	return status, nil
+}
+
+func driveUploadsStatus(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := requiredIDParam(req.Params, "uploadId")
+	if err != nil {
+		return nil, err
+	}
+	status, err := driveService(req).UploadSessionStatus(ctx, me.ID, id)
+	if err != nil {
+		return nil, driveUploadSessionError(err)
+	}
+	return status, nil
+}
+
+func driveUploadsPart(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := requiredIDParam(req.Params, "uploadId")
+	if err != nil {
+		return nil, err
+	}
+	partNumber, ok := req.Params.Int("partNumber")
+	if !ok || partNumber < 0 || partNumber > 255 || req.File == nil {
+		return nil, apierr.NewInvalidParam()
+	}
+	part, err := driveService(req).AddUploadSessionPart(ctx, me.ID, id, int32(partNumber), req.File.Path)
+	if err != nil {
+		return nil, driveUploadSessionError(err)
+	}
+	return part, nil
+}
+
+func driveUploadsComplete(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := requiredIDParam(req.Params, "uploadId")
+	if err != nil {
+		return nil, err
+	}
+	file, err := driveService(req).CompleteUploadSession(ctx, me.ID, id)
+	if err != nil {
+		return nil, driveUploadSessionError(err)
+	}
+	return packDriveFile(ctx, req, file, drive.PackOptions{Self: true})
+}
+
+func driveUploadsCancel(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := requiredIDParam(req.Params, "uploadId")
+	if err != nil {
+		return nil, err
+	}
+	if err := driveService(req).CancelUploadSession(ctx, me.ID, id); err != nil {
+		return nil, driveUploadSessionError(err)
+	}
+	return map[string]bool{"canceled": true}, nil
+}
+
+func driveUploadSessionError(err error) error {
+	switch {
+	case errors.Is(err, drive.ErrUploadSessionNotFound):
+		return apierr.NewInvalidParam()
+	case errors.Is(err, drive.ErrUploadSessionFull), errors.Is(err, drive.ErrUploadSessionBusy), errors.Is(err, drive.ErrUploadPartBusy):
+		return apierr.NewRateLimitExceeded()
+	case errors.Is(err, drive.ErrUploadSessionParts), errors.Is(err, drive.ErrUploadPartConflict), errors.Is(err, drive.ErrUploadDigestMismatch):
+		return apierr.NewInvalidParam()
+	case errors.Is(err, drive.ErrStorageInstanceChanged), errors.Is(err, drive.ErrStorageInstanceNotFound):
+		return apierr.NewInvalidParamWithReason("the storage instance selected for this upload is no longer available")
+	default:
+		return driveCreateError(err)
+	}
 }
 
 // driveFolders lists the folders of the drive of the caller.
@@ -1181,6 +1327,10 @@ func driveCreateError(err error) error {
 		// The upstream backend looks the folder up with a query that fails
 		// when there is no such folder, so it answers with an internal error.
 		return apierr.NewInternalError()
+	case errors.Is(err, drive.ErrStoragePurposeNotFound), errors.Is(err, drive.ErrStoragePurposeAmbiguous):
+		return apierr.NewInvalidParamWithReason("no unique enabled storage instance matches this purpose")
+	case errors.Is(err, drive.ErrStorageInstanceChanged), errors.Is(err, drive.ErrStorageInstanceNotFound):
+		return apierr.NewInvalidParamWithReason("the selected storage instance is no longer available")
 	default:
 		return err
 	}
@@ -1195,7 +1345,7 @@ func driveCreateError(err error) error {
 // names the address of a service of the machine, or of the network of it, is
 // an account that reads the service, because the answer of the fetch is stored
 // as a file of the drive.
-func driveDownload(ctx context.Context, req *api.Request, address string) (string, string, func(), error) {
+func driveDownload(ctx context.Context, req *api.Request, address string) (string, string, drive.ContentDigests, func(), error) {
 	limit := req.Deps.Config.MaxFileSize
 	if limit <= 0 {
 		limit = 50 * 1024 * 1024
@@ -1215,39 +1365,41 @@ func driveDownload(ctx context.Context, req *api.Request, address string) (strin
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return "", "", nil, apierr.NewInvalidParam()
+		return "", "", drive.ContentDigests{}, nil, apierr.NewInvalidParam()
 	}
 
 	response, err := client.Do(request)
 	if err != nil {
-		return "", "", nil, apierr.NewInvalidParam()
+		return "", "", drive.ContentDigests{}, nil, apierr.NewInvalidParam()
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
 		// A redirect is answered as it is: the fetch reads the address the
 		// caller named, and it does not follow the request to another one.
-		return "", "", nil, apierr.NewInvalidParam()
+		return "", "", drive.ContentDigests{}, nil, apierr.NewInvalidParam()
 	}
 
 	out, err := os.CreateTemp("", "miuno-download-*")
 	if err != nil {
-		return "", "", nil, fmt.Errorf("drive: create the temporary file: %w", err)
+		return "", "", drive.ContentDigests{}, nil, fmt.Errorf("drive: create the temporary file: %w", err)
 	}
 
-	written, err := io.Copy(out, io.LimitReader(response.Body, limit+1))
+	md5Hash := md5.New()
+	sha256Hash := sha256.New()
+	written, err := io.Copy(io.MultiWriter(out, md5Hash, sha256Hash), io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		out.Close()
 		_ = os.Remove(out.Name())
-		return "", "", nil, fmt.Errorf("drive: download the file: %w", err)
+		return "", "", drive.ContentDigests{}, nil, fmt.Errorf("drive: download the file: %w", err)
 	}
 	if err := out.Close(); err != nil {
 		_ = os.Remove(out.Name())
-		return "", "", nil, fmt.Errorf("drive: download the file: %w", err)
+		return "", "", drive.ContentDigests{}, nil, fmt.Errorf("drive: download the file: %w", err)
 	}
 	if written > limit {
 		_ = os.Remove(out.Name())
-		return "", "", nil, newDriveError(
+		return "", "", drive.ContentDigests{}, nil, newDriveError(
 			"Cannot upload the file because it exceeds the maximum file size.",
 			"MAX_FILE_SIZE_EXCEEDED", errIDMaxFileSizeExceeded, http.StatusRequestEntityTooLarge)
 	}
@@ -1260,7 +1412,8 @@ func driveDownload(ctx context.Context, req *api.Request, address string) (strin
 	}
 
 	cleanup := func() { _ = os.Remove(out.Name()) }
-	return name, out.Name(), cleanup, nil
+	digests := drive.ContentDigests{Size: written, MD5: hex.EncodeToString(md5Hash.Sum(nil)), SHA256: hex.EncodeToString(sha256Hash.Sum(nil))}
+	return name, out.Name(), digests, cleanup, nil
 }
 
 // driveNameOfURL returns the name of the file of an address.

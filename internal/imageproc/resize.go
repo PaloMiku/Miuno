@@ -33,23 +33,62 @@ func Resize(picture image.Image, width, height int, enlarge bool) *image.NRGBA {
 
 	scaledWidth, scaledHeight := fit(sourceWidth, sourceHeight, width, height, enlarge)
 
-	// The picture is scaled in two steps, the rows first and then the columns,
-	// for the work to stay small.
-	rows := scaleRows(picture, scaledWidth, sourceWidth, sourceHeight)
-
 	scaled := image.NewNRGBA(image.Rect(0, 0, scaledWidth, scaledHeight))
-	weights := rowWeights(scaledHeight, sourceHeight)
-	for y := 0; y < scaledHeight; y++ {
-		for x := 0; x < scaledWidth; x++ {
+	xFilters := axisFilters(scaledWidth, sourceWidth)
+	yFilters := axisFilters(scaledHeight, sourceHeight)
+	type activeRow struct {
+		pixels []float64
+	}
+	rows := make([]activeRow, scaledHeight)
+	activeRows := make([]int, 0, scaledHeight)
+	horizontal := make([]float64, scaledWidth*4)
+	nextRow := 0
+	for sourceY := 0; sourceY < sourceHeight; sourceY++ {
+		for nextRow < scaledHeight && yFilters[nextRow].first <= sourceY {
+			activeRows = append(activeRows, nextRow)
+			nextRow++
+		}
+
+		for x, filter := range xFilters {
 			red, green, blue, alpha := 0.0, 0.0, 0.0, 0.0
-			for _, w := range weights[y] {
-				at := (x*sourceHeight + w.at) * 4
-				red += rows[at] * w.value
-				green += rows[at+1] * w.value
-				blue += rows[at+2] * w.value
-				alpha += rows[at+3] * w.value
+			for sourceX := filter.first; sourceX <= filter.last; sourceX++ {
+				weight := axisWeight(sourceX, filter)
+				r, g, b, a := read(picture, sourceX, sourceY)
+				red += r * weight
+				green += g * weight
+				blue += b * weight
+				alpha += a * weight
 			}
-			scaled.SetNRGBA(x, y, colour(red, green, blue, alpha))
+			at := x * 4
+			horizontal[at], horizontal[at+1], horizontal[at+2], horizontal[at+3] = red, green, blue, alpha
+		}
+
+		for active := 0; active < len(activeRows); {
+			y := activeRows[active]
+			filter := yFilters[y]
+			if sourceY > filter.last {
+				activeRows = append(activeRows[:active], activeRows[active+1:]...)
+				continue
+			}
+			weight := axisWeight(sourceY, filter)
+			row := rows[y].pixels
+			if row == nil {
+				row = make([]float64, scaledWidth*4)
+				rows[y].pixels = row
+			}
+			for at, value := range horizontal {
+				row[at] += value * weight
+			}
+			if sourceY == filter.last {
+				for x := 0; x < scaledWidth; x++ {
+					at := x * 4
+					scaled.SetNRGBA(x, y, colour(row[at], row[at+1], row[at+2], row[at+3]))
+				}
+				rows[y].pixels = nil
+				activeRows = append(activeRows[:active], activeRows[active+1:]...)
+				continue
+			}
+			active++
 		}
 	}
 
@@ -93,34 +132,6 @@ func fit(width, height, boxWidth, boxHeight int, enlarge bool) (int, int) {
 	return scaledWidth, scaledHeight
 }
 
-// scaleRows scales the columns of a picture and holds the colours of the
-// result.
-//
-// The colours are held as the light of the screen with the transparency they
-// hold, for the edges of the picture to keep their colours.
-func scaleRows(picture image.Image, width, sourceWidth, sourceHeight int) []float64 {
-	rows := make([]float64, width*sourceHeight*4)
-	weights := rowWeights(width, sourceWidth)
-	for y := 0; y < sourceHeight; y++ {
-		for x := range weights {
-			red, green, blue, alpha := 0.0, 0.0, 0.0, 0.0
-			for _, w := range weights[x] {
-				r, g, b, a := read(picture, w.at, y)
-				red += r * w.value
-				green += g * w.value
-				blue += b * w.value
-				alpha += a * w.value
-			}
-			at := (x*sourceHeight + y) * 4
-			rows[at] = red
-			rows[at+1] = green
-			rows[at+2] = blue
-			rows[at+3] = alpha
-		}
-	}
-	return rows
-}
-
 // A weight weighs a place of the source.
 //
 // The rules are the ones of the library of the images of the upstream backend:
@@ -131,6 +142,54 @@ type weight struct {
 	at int
 	// value is how much of it belongs to the place of the result.
 	value float64
+}
+
+type axisFilter struct {
+	first   int
+	last    int
+	total   float64
+	centre  float64
+	stretch float64
+}
+
+// axisFilters describes each output coordinate without retaining every
+// source weight. Its memory use follows the output size, even for very tall or
+// wide source images.
+func axisFilters(size, sourceSize int) []axisFilter {
+	filters := make([]axisFilter, size)
+	scale := float64(size) / float64(sourceSize)
+	stretch := 1.0
+	if scale < 1 {
+		stretch = 1 / scale
+	}
+	support := float64(lobes) * stretch
+	for target := 0; target < size; target++ {
+		centre := (float64(target)+0.5)/scale - 0.5
+		first := int(math.Ceil(centre - support))
+		last := int(math.Floor(centre + support))
+		if first < 0 {
+			first = 0
+		}
+		if last > sourceSize-1 {
+			last = sourceSize - 1
+		}
+		if first > last {
+			first = last
+		}
+		total := 0.0
+		for source := first; source <= last; source++ {
+			total += lanczos3((float64(source) - centre) / stretch)
+		}
+		if total == 0 || first > last {
+			first, last, total = 0, 0, 1
+		}
+		filters[target] = axisFilter{first: first, last: last, total: total, centre: centre, stretch: stretch}
+	}
+	return filters
+}
+
+func axisWeight(source int, filter axisFilter) float64 {
+	return lanczos3((float64(source)-filter.centre)/filter.stretch) / filter.total
 }
 
 // rowWeights weighs the places of the source that every place of the result

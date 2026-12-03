@@ -25,20 +25,20 @@ func (q *Queries) DriveFileChildCount(ctx context.Context, folderID string) (int
 
 const driveFileCreate = `-- name: DriveFileCreate :exec
 INSERT INTO drive_file (
-  id, "userId", md5, name, type, size, comment, properties,
+  id, "userId", md5, sha256, name, type, size, comment, properties,
   "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey",
   "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive",
   "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp",
   "maybeSensitive", "maybePorn", "userHost", uri, src
 ) VALUES (
-  $1, $2, $3, $4, $5,
-  $6, $7, $8::jsonb,
-  $9, $10, $11,
-  $12, $13, $14,
-  $15, $16, $17,
-  $18, $19, $20,
-  $21::jsonb, $22, $23,
-  $24, $25, $26, $27
+  $1, $2, $3, $4, $5, $6,
+  $7, $8, $9::jsonb,
+  $10, $11, $12,
+  $13, $14, $15,
+  $16, $17, $18,
+  $19, $20, $21,
+  $22::jsonb, $23, $24,
+  $25, $26, $27, $28
 )
 `
 
@@ -46,6 +46,7 @@ type DriveFileCreateParams struct {
 	ID                 string
 	UserID             *string
 	MD5                string
+	SHA256             string
 	Name               string
 	Type               string
 	Size               int32
@@ -75,26 +76,27 @@ type DriveFileCreateParams struct {
 // DriveFileCreate
 //
 //	INSERT INTO drive_file (
-//	  id, "userId", md5, name, type, size, comment, properties,
+//	  id, "userId", md5, sha256, name, type, size, comment, properties,
 //	  "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey",
 //	  "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive",
 //	  "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp",
 //	  "maybeSensitive", "maybePorn", "userHost", uri, src
 //	) VALUES (
-//	  $1, $2, $3, $4, $5,
-//	  $6, $7, $8::jsonb,
-//	  $9, $10, $11,
-//	  $12, $13, $14,
-//	  $15, $16, $17,
-//	  $18, $19, $20,
-//	  $21::jsonb, $22, $23,
-//	  $24, $25, $26, $27
+//	  $1, $2, $3, $4, $5, $6,
+//	  $7, $8, $9::jsonb,
+//	  $10, $11, $12,
+//	  $13, $14, $15,
+//	  $16, $17, $18,
+//	  $19, $20, $21,
+//	  $22::jsonb, $23, $24,
+//	  $25, $26, $27, $28
 //	)
 func (q *Queries) DriveFileCreate(ctx context.Context, arg DriveFileCreateParams) error {
 	_, err := q.db.Exec(ctx, driveFileCreate,
 		arg.ID,
 		arg.UserID,
 		arg.MD5,
+		arg.SHA256,
 		arg.Name,
 		arg.Type,
 		arg.Size,
@@ -181,7 +183,7 @@ func (q *Queries) DriveFileFolderSet(ctx context.Context, arg DriveFileFolderSet
 }
 
 const driveFileOfAccessKey = `-- name: DriveFileOfAccessKey :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "accessKey" = $1::text
   OR "thumbnailAccessKey" = $1::text
   OR "webpublicAccessKey" = $1::text
@@ -190,7 +192,7 @@ LIMIT 1
 
 // DriveFileOfAccessKey
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "accessKey" = $1::text
 //	  OR "thumbnailAccessKey" = $1::text
 //	  OR "webpublicAccessKey" = $1::text
@@ -226,12 +228,70 @@ func (q *Queries) DriveFileOfAccessKey(ctx context.Context, accessKey string) (D
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
+	)
+	return i, err
+}
+
+const driveFileOfDigest = `-- name: DriveFileOfDigest :one
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
+WHERE "userId" = $1::text AND "isLink" = FALSE
+  AND (sha256 = $2::text OR md5 = $3::text)
+ORDER BY CASE WHEN sha256 = $2::text THEN 0 ELSE 1 END
+LIMIT 1
+`
+
+type DriveFileOfDigestParams struct {
+	UserID string
+	SHA256 string
+	MD5    string
+}
+
+// DriveFileOfDigest
+//
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
+//	WHERE "userId" = $1::text AND "isLink" = FALSE
+//	  AND (sha256 = $2::text OR md5 = $3::text)
+//	ORDER BY CASE WHEN sha256 = $2::text THEN 0 ELSE 1 END
+//	LIMIT 1
+func (q *Queries) DriveFileOfDigest(ctx context.Context, arg DriveFileOfDigestParams) (DriveFile, error) {
+	row := q.db.QueryRow(ctx, driveFileOfDigest, arg.UserID, arg.SHA256, arg.MD5)
+	var i DriveFile
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.MD5,
+		&i.Name,
+		&i.Type,
+		&i.Size,
+		&i.Comment,
+		&i.Properties,
+		&i.StoredInternal,
+		&i.URL,
+		&i.ThumbnailURL,
+		&i.WebpublicURL,
+		&i.AccessKey,
+		&i.ThumbnailAccessKey,
+		&i.WebpublicAccessKey,
+		&i.FolderID,
+		&i.IsSensitive,
+		&i.IsLink,
+		&i.Blurhash,
+		&i.WebpublicType,
+		&i.RequestHeaders,
+		&i.RequestIP,
+		&i.MaybeSensitive,
+		&i.MaybePorn,
+		&i.UserHost,
+		&i.URI,
+		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }
 
 const driveFileOfHash = `-- name: DriveFileOfHash :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE md5 = $1::text AND "userId" = $2::text
 LIMIT 1
 `
@@ -243,7 +303,7 @@ type DriveFileOfHashParams struct {
 
 // DriveFileOfHash
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE md5 = $1::text AND "userId" = $2::text
 //	LIMIT 1
 func (q *Queries) DriveFileOfHash(ctx context.Context, arg DriveFileOfHashParams) (DriveFile, error) {
@@ -277,13 +337,14 @@ func (q *Queries) DriveFileOfHash(ctx context.Context, arg DriveFileOfHashParams
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }
 
 const driveFileOfID = `-- name: DriveFileOfID :one
 
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1
 `
 
 // SPDX-FileCopyrightText: Miuno
@@ -293,7 +354,7 @@ SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal
 //
 // The upstream implementation lives in packages/backend/src/core/DriveService.ts.
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1
 func (q *Queries) DriveFileOfID(ctx context.Context, id string) (DriveFile, error) {
 	row := q.db.QueryRow(ctx, driveFileOfID, id)
 	var i DriveFile
@@ -325,12 +386,13 @@ func (q *Queries) DriveFileOfID(ctx context.Context, id string) (DriveFile, erro
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }
 
 const driveFileOfURL = `-- name: DriveFileOfURL :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE url = $1::text
   OR "webpublicUrl" = $1::text
   OR "thumbnailUrl" = $1::text
@@ -339,7 +401,7 @@ LIMIT 1
 
 // DriveFileOfURL
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE url = $1::text
 //	  OR "webpublicUrl" = $1::text
 //	  OR "thumbnailUrl" = $1::text
@@ -375,6 +437,7 @@ func (q *Queries) DriveFileOfURL(ctx context.Context, url string) (DriveFile, er
 		&i.UserHost,
 		&i.URI,
 		&i.Src,
+		&i.SHA256,
 	)
 	return i, err
 }
@@ -467,7 +530,7 @@ func (q *Queries) DriveFileUsage(ctx context.Context, userID string) (int64, err
 }
 
 const driveFilesAdmin = `-- name: DriveFilesAdmin :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE ($1::text IS NULL OR "userId" = $1::text)
   AND ($2::text IS NULL OR "userHost" = $2::text)
   AND (
@@ -499,7 +562,7 @@ type DriveFilesAdminParams struct {
 
 // DriveFilesAdmin
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE ($1::text IS NULL OR "userId" = $1::text)
 //	  AND ($2::text IS NULL OR "userHost" = $2::text)
 //	  AND (
@@ -562,6 +625,7 @@ func (q *Queries) DriveFilesAdmin(ctx context.Context, arg DriveFilesAdminParams
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -574,7 +638,7 @@ func (q *Queries) DriveFilesAdmin(ctx context.Context, arg DriveFilesAdminParams
 }
 
 const driveFilesOfHash = `-- name: DriveFilesOfHash :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE md5 = $1::text AND "userId" = $2::text
 `
 
@@ -585,7 +649,7 @@ type DriveFilesOfHashParams struct {
 
 // DriveFilesOfHash
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE md5 = $1::text AND "userId" = $2::text
 func (q *Queries) DriveFilesOfHash(ctx context.Context, arg DriveFilesOfHashParams) ([]DriveFile, error) {
 	rows, err := q.db.Query(ctx, driveFilesOfHash, arg.MD5, arg.UserID)
@@ -624,6 +688,7 @@ func (q *Queries) DriveFilesOfHash(ctx context.Context, arg DriveFilesOfHashPara
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -636,7 +701,7 @@ func (q *Queries) DriveFilesOfHash(ctx context.Context, arg DriveFilesOfHashPara
 }
 
 const driveFilesOfHostPage = `-- name: DriveFilesOfHostPage :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userHost" = $1::text
   AND ($2::text IS NULL OR id > $2::text)
 ORDER BY id
@@ -651,7 +716,7 @@ type DriveFilesOfHostPageParams struct {
 
 // DriveFilesOfHostPage
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userHost" = $1::text
 //	  AND ($2::text IS NULL OR id > $2::text)
 //	ORDER BY id
@@ -693,6 +758,7 @@ func (q *Queries) DriveFilesOfHostPage(ctx context.Context, arg DriveFilesOfHost
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -705,12 +771,12 @@ func (q *Queries) DriveFilesOfHostPage(ctx context.Context, arg DriveFilesOfHost
 }
 
 const driveFilesOfIDs = `-- name: DriveFilesOfIDs :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = ANY($1::text[])
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = ANY($1::text[])
 `
 
 // DriveFilesOfIDs
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = ANY($1::text[])
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = ANY($1::text[])
 func (q *Queries) DriveFilesOfIDs(ctx context.Context, ids []string) ([]DriveFile, error) {
 	rows, err := q.db.Query(ctx, driveFilesOfIDs, ids)
 	if err != nil {
@@ -748,6 +814,7 @@ func (q *Queries) DriveFilesOfIDs(ctx context.Context, ids []string) ([]DriveFil
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -760,7 +827,7 @@ func (q *Queries) DriveFilesOfIDs(ctx context.Context, ids []string) ([]DriveFil
 }
 
 const driveFilesOfName = `-- name: DriveFilesOfName :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE name = $1::text
   AND "userId" = $2::text
   AND "folderId" IS NOT DISTINCT FROM $3::text
@@ -774,7 +841,7 @@ type DriveFilesOfNameParams struct {
 
 // DriveFilesOfName
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE name = $1::text
 //	  AND "userId" = $2::text
 //	  AND "folderId" IS NOT DISTINCT FROM $3::text
@@ -815,6 +882,7 @@ func (q *Queries) DriveFilesOfName(ctx context.Context, arg DriveFilesOfNamePara
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -827,7 +895,7 @@ func (q *Queries) DriveFilesOfName(ctx context.Context, arg DriveFilesOfNamePara
 }
 
 const driveFilesOfUser = `-- name: DriveFilesOfUser :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userId" = $1::text
   AND ($2::boolean OR "folderId" IS NOT DISTINCT FROM $3::text)
   AND ($4::text IS NULL OR type = $4::text)
@@ -861,7 +929,7 @@ type DriveFilesOfUserParams struct {
 
 // DriveFilesOfUser
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userId" = $1::text
 //	  AND ($2::boolean OR "folderId" IS NOT DISTINCT FROM $3::text)
 //	  AND ($4::text IS NULL OR type = $4::text)
@@ -926,6 +994,7 @@ func (q *Queries) DriveFilesOfUser(ctx context.Context, arg DriveFilesOfUserPara
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -938,7 +1007,7 @@ func (q *Queries) DriveFilesOfUser(ctx context.Context, arg DriveFilesOfUserPara
 }
 
 const driveFilesOfUserInOrder = `-- name: DriveFilesOfUserInOrder :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userId" = $1::text AND id = ANY($2::text[])
 ORDER BY array_position($2::text[], id)
 `
@@ -950,7 +1019,7 @@ type DriveFilesOfUserInOrderParams struct {
 
 // DriveFilesOfUserInOrder
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userId" = $1::text AND id = ANY($2::text[])
 //	ORDER BY array_position($2::text[], id)
 func (q *Queries) DriveFilesOfUserInOrder(ctx context.Context, arg DriveFilesOfUserInOrderParams) ([]DriveFile, error) {
@@ -990,6 +1059,7 @@ func (q *Queries) DriveFilesOfUserInOrder(ctx context.Context, arg DriveFilesOfU
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -1002,7 +1072,7 @@ func (q *Queries) DriveFilesOfUserInOrder(ctx context.Context, arg DriveFilesOfU
 }
 
 const driveFilesOfUserPage = `-- name: DriveFilesOfUserPage :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userId" = $1::text
   AND ($2::text IS NULL OR id > $2::text)
 ORDER BY id
@@ -1017,7 +1087,7 @@ type DriveFilesOfUserPageParams struct {
 
 // DriveFilesOfUserPage
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userId" = $1::text
 //	  AND ($2::text IS NULL OR id > $2::text)
 //	ORDER BY id
@@ -1059,6 +1129,7 @@ func (q *Queries) DriveFilesOfUserPage(ctx context.Context, arg DriveFilesOfUser
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -1071,7 +1142,7 @@ func (q *Queries) DriveFilesOfUserPage(ctx context.Context, arg DriveFilesOfUser
 }
 
 const driveFilesOrphanedPage = `-- name: DriveFilesOrphanedPage :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userId" IS NULL
   AND ($1::text IS NULL OR id > $1::text)
 ORDER BY id
@@ -1085,7 +1156,7 @@ type DriveFilesOrphanedPageParams struct {
 
 // DriveFilesOrphanedPage
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userId" IS NULL
 //	  AND ($1::text IS NULL OR id > $1::text)
 //	ORDER BY id
@@ -1127,6 +1198,7 @@ func (q *Queries) DriveFilesOrphanedPage(ctx context.Context, arg DriveFilesOrph
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}
@@ -1139,7 +1211,7 @@ func (q *Queries) DriveFilesOrphanedPage(ctx context.Context, arg DriveFilesOrph
 }
 
 const driveFilesRemotePage = `-- name: DriveFilesRemotePage :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 WHERE "userHost" IS NOT NULL
   AND ($1::text IS NULL OR id > $1::text)
 ORDER BY id
@@ -1153,7 +1225,7 @@ type DriveFilesRemotePageParams struct {
 
 // DriveFilesRemotePage
 //
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 //	WHERE "userHost" IS NOT NULL
 //	  AND ($1::text IS NULL OR id > $1::text)
 //	ORDER BY id
@@ -1195,6 +1267,7 @@ func (q *Queries) DriveFilesRemotePage(ctx context.Context, arg DriveFilesRemote
 			&i.UserHost,
 			&i.URI,
 			&i.Src,
+			&i.SHA256,
 		); err != nil {
 			return nil, err
 		}

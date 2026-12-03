@@ -53,9 +53,9 @@ UPDATE meta SET
   "driveFolder" = CASE WHEN $51::boolean THEN $52::text ELSE "driveFolder" END,
   "drivePreviousFolders" = CASE WHEN $53::boolean THEN $54::text[] ELSE "drivePreviousFolders" END,
   "drivePreviousS3" = CASE WHEN $55::boolean THEN $56::jsonb ELSE "drivePreviousS3" END,
-  "driveStorageBackend" = CASE WHEN $57::boolean THEN $58::text ELSE "driveStorageBackend" END,
-  "driveStorageConfig" = CASE WHEN $59::boolean THEN $60::jsonb ELSE "driveStorageConfig" END,
-  "drivePreviousStorage" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "drivePreviousStorage" END,
+  "drivePreviousStorage" = CASE WHEN $57::boolean THEN $58::jsonb ELSE "drivePreviousStorage" END,
+  "driveStorageBackend" = CASE WHEN $59::boolean THEN $60::text ELSE "driveStorageBackend" END,
+  "driveStorageConfig" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "driveStorageConfig" END,
   "email" = CASE WHEN $63::boolean THEN $64::text ELSE "email" END,
   "emailRequiredForSignup" = CASE WHEN $65::boolean THEN $66::boolean ELSE "emailRequiredForSignup" END,
   "enableActiveEmailValidation" = CASE WHEN $67::boolean THEN $68::boolean ELSE "enableActiveEmailValidation" END,
@@ -236,12 +236,12 @@ type MetaAdminUpdateParams struct {
 	Drivepreviousfolders                                   []string
 	GivenDrivepreviouss3                                   bool
 	Drivepreviouss3                                        []byte
+	GivenDrivepreviousstorage                              bool
+	Drivepreviousstorage                                   []byte
 	GivenDrivestoragebackend                               bool
 	Drivestoragebackend                                    *string
 	GivenDrivestorageconfig                                bool
 	Drivestorageconfig                                     []byte
-	GivenDrivepreviousstorage                              bool
-	Drivepreviousstorage                                   []byte
 	GivenEmail                                             bool
 	Email                                                  *string
 	GivenEmailrequiredforsignup                            bool
@@ -519,9 +519,9 @@ type MetaAdminUpdateParams struct {
 //	  "driveFolder" = CASE WHEN $51::boolean THEN $52::text ELSE "driveFolder" END,
 //	  "drivePreviousFolders" = CASE WHEN $53::boolean THEN $54::text[] ELSE "drivePreviousFolders" END,
 //	  "drivePreviousS3" = CASE WHEN $55::boolean THEN $56::jsonb ELSE "drivePreviousS3" END,
-//	  "driveStorageBackend" = CASE WHEN $57::boolean THEN $58::text ELSE "driveStorageBackend" END,
-//	  "driveStorageConfig" = CASE WHEN $59::boolean THEN $60::jsonb ELSE "driveStorageConfig" END,
-//	  "drivePreviousStorage" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "drivePreviousStorage" END,
+//	  "drivePreviousStorage" = CASE WHEN $57::boolean THEN $58::jsonb ELSE "drivePreviousStorage" END,
+//	  "driveStorageBackend" = CASE WHEN $59::boolean THEN $60::text ELSE "driveStorageBackend" END,
+//	  "driveStorageConfig" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "driveStorageConfig" END,
 //	  "email" = CASE WHEN $63::boolean THEN $64::text ELSE "email" END,
 //	  "emailRequiredForSignup" = CASE WHEN $65::boolean THEN $66::boolean ELSE "emailRequiredForSignup" END,
 //	  "enableActiveEmailValidation" = CASE WHEN $67::boolean THEN $68::boolean ELSE "enableActiveEmailValidation" END,
@@ -701,12 +701,12 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 		arg.Drivepreviousfolders,
 		arg.GivenDrivepreviouss3,
 		arg.Drivepreviouss3,
+		arg.GivenDrivepreviousstorage,
+		arg.Drivepreviousstorage,
 		arg.GivenDrivestoragebackend,
 		arg.Drivestoragebackend,
 		arg.GivenDrivestorageconfig,
 		arg.Drivestorageconfig,
-		arg.GivenDrivepreviousstorage,
-		arg.Drivepreviousstorage,
 		arg.GivenEmail,
 		arg.Email,
 		arg.GivenEmailrequiredforsignup,

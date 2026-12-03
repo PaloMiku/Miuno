@@ -6,6 +6,9 @@
 package server
 
 import (
+	"crypto/md5" //nolint:gosec // The API compatibility digest is computed beside SHA-256.
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -157,7 +160,7 @@ func parseMultipart(r *http.Request, maxSize int64) (*api.File, api.Params, erro
 			continue
 		}
 
-		written, err := writePartToTemp(part, maxSize)
+		written, md5Digest, sha256Digest, err := writePartToTemp(part, maxSize)
 		if err != nil {
 			removeFile(file)
 			if body.read > total {
@@ -167,9 +170,11 @@ func parseMultipart(r *http.Request, maxSize int64) (*api.File, api.Params, erro
 		}
 
 		file = &api.File{
-			Path: written,
-			Name: part.FileName(),
-			Size: sizeOf(written),
+			Path:   written,
+			Name:   part.FileName(),
+			Size:   sizeOf(written),
+			MD5:    md5Digest,
+			SHA256: sha256Digest,
 		}
 	}
 
@@ -202,29 +207,31 @@ func (c *countedReader) Read(p []byte) (int, error) {
 //
 // The file is removed when it is too big, so that a request that is too large
 // leaves nothing behind.
-func writePartToTemp(part *multipart.Part, maxSize int64) (string, error) {
+func writePartToTemp(part *multipart.Part, maxSize int64) (string, string, string, error) {
 	out, err := os.CreateTemp("", "miuno-upload-*")
 	if err != nil {
-		return "", fmt.Errorf("server: create the temporary file: %w", err)
+		return "", "", "", fmt.Errorf("server: create the temporary file: %w", err)
 	}
 
-	written, err := io.Copy(out, io.LimitReader(part, maxSize+1))
+	md5Hash := md5.New()
+	sha256Hash := sha256.New()
+	written, err := io.Copy(io.MultiWriter(out, md5Hash, sha256Hash), io.LimitReader(part, maxSize+1))
 	if err != nil {
 		out.Close()
 		_ = os.Remove(out.Name())
-		return "", fmt.Errorf("server: write the temporary file: %w", err)
+		return "", "", "", fmt.Errorf("server: write the temporary file: %w", err)
 	}
 	if err := out.Close(); err != nil {
 		_ = os.Remove(out.Name())
-		return "", fmt.Errorf("server: write the temporary file: %w", err)
+		return "", "", "", fmt.Errorf("server: write the temporary file: %w", err)
 	}
 
 	if written > maxSize {
 		_ = os.Remove(out.Name())
-		return "", errFileTooLarge
+		return "", "", "", errFileTooLarge
 	}
 
-	return out.Name(), nil
+	return out.Name(), hex.EncodeToString(md5Hash.Sum(nil)), hex.EncodeToString(sha256Hash.Sum(nil)), nil
 }
 
 // sizeOf returns the number of the bytes the file holds.

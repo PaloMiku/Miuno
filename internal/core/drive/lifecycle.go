@@ -11,11 +11,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/storage"
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 var ErrStorageLocationUnknown = errors.New("drive: storage location is unavailable")
@@ -27,6 +29,18 @@ func (s *Service) storeAt(ctx context.Context, location sqlc.DriveStorage) (stor
 		return nil, err
 	}
 	backendID := deref(location.BackendID)
+	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
+	if err != nil {
+		return nil, err
+	}
+	if hasInstances {
+		for _, item := range configured.Instances {
+			if item.ID != backendID || item.Kind != deref(location.BackendKind) {
+				continue
+			}
+			return s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
+		}
+	}
 	for _, store := range s.storage.StoresOfKind(instance, s.instanceURL(), deref(location.BackendKind)) {
 		if store.ID() == backendID {
 			return store, nil
@@ -89,7 +103,126 @@ func (s *Service) OpenObject(ctx context.Context, object *FileObject, key string
 	if err != nil {
 		return nil, storage.Info{}, err
 	}
-	return store.Open(ctx, key)
+	reader, info, err := store.Open(ctx, key)
+	if err != nil {
+		return nil, storage.Info{}, withStoreContext(store, "open", err)
+	}
+	return contextualStoreReader{ReadCloser: reader, store: store, operation: "read"}, info, nil
+}
+
+func (s *Service) HeadObject(ctx context.Context, object *FileObject, key string) (storage.Info, error) {
+	store, err := s.storeForRead(ctx, object, key)
+	if err != nil {
+		return storage.Info{}, err
+	}
+	info, err := store.Head(ctx, key)
+	return info, withStoreContext(store, "head", err)
+}
+
+func (s *Service) OpenObjectRange(ctx context.Context, object *FileObject, key string, start, length int64) (io.ReadCloser, storage.Info, error) {
+	store, err := s.storeForRead(ctx, object, key)
+	if err != nil {
+		return nil, storage.Info{}, err
+	}
+	reader, info, err := openStoreRange(ctx, store, key, start, length)
+	if err != nil {
+		return nil, storage.Info{}, withStoreContext(store, "open range", err)
+	}
+	return contextualStoreReader{ReadCloser: reader, store: store, operation: "read range"}, info, nil
+}
+
+func withStoreContext(store storage.Store, operation string, err error) error {
+	if err == nil || store == nil {
+		return err
+	}
+	return &publicstorage.OperationError{Provider: store.Kind(), BackendID: store.ID(), Operation: operation, Err: err}
+}
+
+type contextualStoreReader struct {
+	io.ReadCloser
+	store     storage.Store
+	operation string
+}
+
+func (r contextualStoreReader) Read(buffer []byte) (int, error) {
+	n, err := r.ReadCloser.Read(buffer)
+	if err == io.EOF {
+		return n, err
+	}
+	return n, withStoreContext(r.store, r.operation, err)
+}
+
+func (r contextualStoreReader) Close() error {
+	return withStoreContext(r.store, "close", r.ReadCloser.Close())
+}
+
+func openStoreRange(ctx context.Context, store storage.Store, key string, start, length int64) (io.ReadCloser, storage.Info, error) {
+	if start < 0 || length <= 0 || start > math.MaxInt64-(length-1) {
+		return nil, storage.Info{}, publicstorage.ErrRangeNotSatisfiable
+	}
+	if ranged, ok := store.(publicstorage.RangeStore); ok {
+		reader, info, err := ranged.OpenRange(ctx, key, start, length)
+		if err == nil {
+			if reader == nil {
+				return nil, storage.Info{}, errors.New("drive: range store returned no reader")
+			}
+			if info.Size < 0 || start >= info.Size || length > info.Size-start {
+				_ = reader.Close()
+				return nil, storage.Info{}, publicstorage.ErrRangeNotSatisfiable
+			}
+			return readCloser{Reader: &exactRangeReader{reader: reader, remaining: length}, Closer: reader}, info, nil
+		}
+		if reader != nil {
+			_ = reader.Close()
+		}
+		if !errors.Is(err, publicstorage.ErrUnsupported) {
+			return nil, storage.Info{}, err
+		}
+	}
+
+	reader, info, err := store.Open(ctx, key)
+	if err != nil {
+		return nil, storage.Info{}, err
+	}
+	if reader == nil {
+		return nil, storage.Info{}, errors.New("drive: storage returned no reader")
+	}
+	if info.Size < 0 || start >= info.Size || length > info.Size-start {
+		_ = reader.Close()
+		return nil, storage.Info{}, publicstorage.ErrRangeNotSatisfiable
+	}
+	if start != 0 {
+		if _, err := io.CopyN(io.Discard, reader, start); err != nil {
+			_ = reader.Close()
+			return nil, storage.Info{}, fmt.Errorf("drive: skip to byte range: %w", err)
+		}
+	}
+	return readCloser{Reader: &exactRangeReader{reader: reader, remaining: length}, Closer: reader}, info, nil
+}
+
+type exactRangeReader struct {
+	reader    io.Reader
+	remaining int64
+}
+
+func (r *exactRangeReader) Read(buffer []byte) (int, error) {
+	if r.remaining == 0 {
+		return 0, io.EOF
+	}
+	if int64(len(buffer)) > r.remaining {
+		buffer = buffer[:r.remaining]
+	}
+	n, err := r.reader.Read(buffer)
+	r.remaining -= int64(n)
+	if errors.Is(err, io.EOF) && r.remaining > 0 {
+		return n, io.ErrUnexpectedEOF
+	}
+	return n, err
+}
+
+type readCloser struct {
+	io.Reader
+	io.Closer
 }
 
 // ReadOriginal is for importers which already enforce file ownership and size.
@@ -213,6 +346,9 @@ func (s *Service) RunStorageRecovery(ctx context.Context, logger *slog.Logger) e
 				break
 			}
 		}
+		if err := s.CleanupExpiredUploadSessions(ctx); err != nil && ctx.Err() == nil {
+			logger.Warn("drive upload session cleanup could not process expired data", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -294,7 +430,7 @@ func (s *Service) removeUnpublished(ctx context.Context, job sqlc.DriveStorage) 
 	}
 	for _, key := range job.ObjectKeys {
 		if err := store.Delete(ctx, key); err != nil {
-			return "pending", storageStatus(err)
+			return "pending", storageStatus(withStoreContext(store, "delete", err))
 		}
 	}
 	return "deleted", ""

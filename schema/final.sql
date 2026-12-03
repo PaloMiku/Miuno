@@ -2567,7 +2567,8 @@ CREATE TABLE public.drive_file (
     "maybePorn" boolean DEFAULT false NOT NULL,
     "userHost" character varying(128),
     uri character varying(1024),
-    src character varying(1024)
+    src character varying(1024),
+    sha256 character varying(64) DEFAULT ''::character varying NOT NULL
 );
 
 
@@ -2691,6 +2692,13 @@ COMMENT ON COLUMN public.drive_file.uri IS 'The URI of the DriveFile. it will be
 
 
 --
+-- Name: COLUMN drive_file.sha256; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.drive_file.sha256 IS 'The SHA-256 digest of the DriveFile contents, encoded as lowercase hexadecimal.';
+
+
+--
 -- Name: drive_file_reference; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2751,11 +2759,62 @@ CREATE TABLE public.drive_storage (
     last_error text,
     unpublished_compensation boolean DEFAULT false NOT NULL,
     CONSTRAINT drive_storage_attempts_check CHECK ((attempts >= 0)),
-    CONSTRAINT drive_storage_backend_kind_check CHECK ((backend_kind = ANY (ARRAY['local'::text, 's3'::text]))),
+    CONSTRAINT drive_storage_backend_kind_check CHECK (((backend_kind IS NULL) OR (backend_kind = ANY (ARRAY['local'::text, 's3'::text, 'webdav'::text, 'sftp'::text, 'ftps'::text])))),
     CONSTRAINT drive_storage_check CHECK (((backend_id IS NULL) = (backend_kind IS NULL))),
     CONSTRAINT drive_storage_check1 CHECK (((state = 'retained'::text) OR (backend_id IS NOT NULL))),
     CONSTRAINT drive_storage_check2 CHECK ((((cardinality(object_keys) >= 1) AND (cardinality(object_keys) <= 3)) AND (cardinality(object_keys) = cardinality(public_urls)))),
     CONSTRAINT drive_storage_state_check CHECK ((state = ANY (ARRAY['writing'::text, 'ready'::text, 'pending'::text, 'quarantined'::text, 'deleted'::text, 'failed'::text, 'retained'::text])))
+);
+
+
+--
+-- Name: drive_upload_part; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_upload_part (
+    session_id character varying(32) NOT NULL,
+    part_number integer NOT NULL,
+    size bigint NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    token character varying(64) NOT NULL,
+    state text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT drive_upload_part_part_number_check CHECK ((part_number >= 0)),
+    CONSTRAINT drive_upload_part_sha256_check CHECK (((sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT drive_upload_part_size_check CHECK ((size >= 0)),
+    CONSTRAINT drive_upload_part_state_check CHECK ((state = ANY (ARRAY['writing'::text, 'ready'::text])))
+);
+
+
+--
+-- Name: drive_upload_session; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_upload_session (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    directory text NOT NULL,
+    name character varying(200) DEFAULT ''::character varying NOT NULL,
+    storage_purpose character varying(200) DEFAULT ''::character varying NOT NULL,
+    storage_instance_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    expected_size bigint NOT NULL,
+    part_size integer NOT NULL,
+    total_parts integer NOT NULL,
+    expected_sha256 character varying(64) DEFAULT ''::character varying NOT NULL,
+    folder_id character varying(32),
+    comment character varying(512),
+    is_sensitive boolean DEFAULT false NOT NULL,
+    state text DEFAULT 'uploading'::text NOT NULL,
+    completion_token character varying(64),
+    file_id character varying(32),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT drive_upload_session_expected_sha256_check CHECK ((((expected_sha256)::text = ''::text) OR ((expected_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT drive_upload_session_expected_size_check CHECK (((expected_size >= 0) AND (expected_size <= 2147483647))),
+    CONSTRAINT drive_upload_session_part_size_check CHECK ((part_size > 0)),
+    CONSTRAINT drive_upload_session_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'completing'::text, 'completed'::text, 'canceled'::text, 'expired'::text]))),
+    CONSTRAINT drive_upload_session_total_parts_check CHECK (((total_parts >= 1) AND (total_parts <= 256)))
 );
 
 
@@ -6550,6 +6609,22 @@ ALTER TABLE ONLY public.drive_storage
 
 
 --
+-- Name: drive_upload_part drive_upload_part_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_part
+    ADD CONSTRAINT drive_upload_part_pkey PRIMARY KEY (session_id, part_number);
+
+
+--
+-- Name: drive_upload_session drive_upload_session_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_session
+    ADD CONSTRAINT drive_upload_session_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: followed_tag followed_tag_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8900,6 +8975,13 @@ CREATE INDEX drive_file_reference_owner_idx ON public.drive_file_reference USING
 
 
 --
+-- Name: drive_file_sha256_user_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX drive_file_sha256_user_unique ON public.drive_file USING btree (sha256, "userId") WHERE (("userId" IS NOT NULL) AND ((sha256)::text <> ''::text) AND ("isLink" = false));
+
+
+--
 -- Name: drive_file_uri_user_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8932,6 +9014,27 @@ CREATE INDEX drive_storage_read_idx ON public.drive_storage USING btree (file_id
 --
 
 CREATE INDEX drive_storage_state_file_idx ON public.drive_storage USING btree (state, file_id);
+
+
+--
+-- Name: drive_upload_session_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_expiry_idx ON public.drive_upload_session USING btree (expires_at, id);
+
+
+--
+-- Name: drive_upload_session_storage_instance_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_storage_instance_idx ON public.drive_upload_session USING btree (storage_instance_id, state, expires_at) WHERE ((storage_instance_id)::text <> ''::text);
+
+
+--
+-- Name: drive_upload_session_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_user_idx ON public.drive_upload_session USING btree (user_id, state, expires_at);
 
 
 --
@@ -10011,6 +10114,14 @@ ALTER TABLE ONLY public.blog_post
 
 ALTER TABLE ONLY public.blog_remote_tombstone
     ADD CONSTRAINT "blog_remote_tombstone_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: drive_upload_part drive_upload_part_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_part
+    ADD CONSTRAINT drive_upload_part_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.drive_upload_session(id) ON DELETE CASCADE;
 
 
 --

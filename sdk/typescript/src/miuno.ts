@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 503 operations, 89 components.
+// 514 operations, 89 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -56,6 +56,12 @@ export type OperationName =
   | "admin/drive/storage-cache"
   | "admin/drive/storage-derivatives"
   | "admin/drive/storage-health"
+  | "admin/drive/storage-instance-create"
+  | "admin/drive/storage-instance-default"
+  | "admin/drive/storage-instance-delete"
+  | "admin/drive/storage-instance-health"
+  | "admin/drive/storage-instance-update"
+  | "admin/drive/storage-instances"
   | "admin/drive/storage-jobs"
   | "admin/drive/storage-reclaim"
   | "admin/drive/storage-reconcile"
@@ -249,6 +255,11 @@ export type OperationName =
   | "drive/folders/show"
   | "drive/folders/update"
   | "drive/stream"
+  | "drive/uploads/cancel"
+  | "drive/uploads/complete"
+  | "drive/uploads/create"
+  | "drive/uploads/part"
+  | "drive/uploads/status"
   | "email-address/available"
   | "emoji"
   | "emojis"
@@ -561,6 +572,12 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/drive/storage-cache": { method: "POST", path: "/admin/drive/storage/cache", pathParams: [], queryParams: [], bodyParams: ["after", "limit"], multipart: false },
   "admin/drive/storage-derivatives": { method: "POST", path: "/admin/drive/storage/derivatives", pathParams: [], queryParams: [], bodyParams: ["after", "limit", "repair"], multipart: false },
   "admin/drive/storage-health": { method: "POST", path: "/admin/drive/storage/health", pathParams: [], queryParams: [], bodyParams: ["kind"], multipart: false },
+  "admin/drive/storage-instance-create": { method: "POST", path: "/admin/drive/storage/instances/create", pathParams: [], queryParams: [], bodyParams: ["config", "kind", "name", "purpose"], multipart: false },
+  "admin/drive/storage-instance-default": { method: "POST", path: "/admin/drive/storage/instances/default", pathParams: [], queryParams: [], bodyParams: ["id"], multipart: false },
+  "admin/drive/storage-instance-delete": { method: "POST", path: "/admin/drive/storage/instances/delete", pathParams: [], queryParams: [], bodyParams: ["id"], multipart: false },
+  "admin/drive/storage-instance-health": { method: "POST", path: "/admin/drive/storage/instances/health", pathParams: [], queryParams: [], bodyParams: ["id"], multipart: false },
+  "admin/drive/storage-instance-update": { method: "POST", path: "/admin/drive/storage/instances/update", pathParams: [], queryParams: [], bodyParams: ["config", "enabled", "id", "name", "purpose"], multipart: false },
+  "admin/drive/storage-instances": { method: "POST", path: "/admin/drive/storage/instances", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "admin/drive/storage-jobs": { method: "POST", path: "/admin/drive/storage/jobs", pathParams: [], queryParams: [], bodyParams: ["after", "limit", "state"], multipart: false },
   "admin/drive/storage-reclaim": { method: "POST", path: "/admin/drive/storage/reclaim", pathParams: [], queryParams: [], bodyParams: ["fileId", "reason"], multipart: false },
   "admin/drive/storage-reconcile": { method: "POST", path: "/admin/drive/storage/reconcile", pathParams: [], queryParams: [], bodyParams: ["after", "limit"], multipart: false },
@@ -739,7 +756,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "drive/files/attached-chat-messages": { method: "GET", path: "/drive/files/{fileId}/chat-messages", pathParams: ["fileId"], queryParams: ["sinceId", "untilId", "sinceDate", "untilDate", "limit"], bodyParams: [], multipart: false },
   "drive/files/attached-notes": { method: "GET", path: "/drive/files/{fileId}/notes", pathParams: ["fileId"], queryParams: ["sinceId", "untilId", "sinceDate", "untilDate", "limit"], bodyParams: [], multipart: false },
   "drive/files/check-existence": { method: "GET", path: "/drive/files/existence", pathParams: [], queryParams: ["md5"], bodyParams: [], multipart: false },
-  "drive/files/create": { method: "POST", path: "/drive/files", pathParams: [], queryParams: [], bodyParams: ["comment", "file", "folderId", "force", "isSensitive", "name"], multipart: true },
+  "drive/files/create": { method: "POST", path: "/drive/files", pathParams: [], queryParams: [], bodyParams: ["comment", "file", "folderId", "force", "isSensitive", "name", "storagePurpose"], multipart: true },
   "drive/files/delete": { method: "DELETE", path: "/drive/files/{fileId}", pathParams: ["fileId"], queryParams: [], bodyParams: [], multipart: false },
   "drive/files/find": { method: "GET", path: "/drive/files/lookup", pathParams: [], queryParams: ["name", "folderId"], bodyParams: [], multipart: false },
   "drive/files/find-by-hash": { method: "GET", path: "/drive/files/by-hash", pathParams: [], queryParams: ["md5"], bodyParams: [], multipart: false },
@@ -754,6 +771,11 @@ export const operations: Record<OperationName, OperationSpec> = {
   "drive/folders/show": { method: "GET", path: "/drive/folders/{folderId}", pathParams: ["folderId"], queryParams: [], bodyParams: [], multipart: false },
   "drive/folders/update": { method: "PATCH", path: "/drive/folders/{folderId}", pathParams: ["folderId"], queryParams: [], bodyParams: ["name", "parentId"], multipart: false },
   "drive/stream": { method: "GET", path: "/drive/files/recent", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "type"], bodyParams: [], multipart: false },
+  "drive/uploads/cancel": { method: "POST", path: "/drive/uploads/{uploadId}/cancel", pathParams: ["uploadId"], queryParams: [], bodyParams: [], multipart: false },
+  "drive/uploads/complete": { method: "POST", path: "/drive/uploads/{uploadId}/complete", pathParams: ["uploadId"], queryParams: [], bodyParams: [], multipart: false },
+  "drive/uploads/create": { method: "POST", path: "/drive/uploads/create", pathParams: [], queryParams: [], bodyParams: ["comment", "folderId", "isSensitive", "name", "sha256", "size", "storagePurpose"], multipart: false },
+  "drive/uploads/part": { method: "POST", path: "/drive/uploads/{uploadId}/parts/{partNumber}", pathParams: ["uploadId", "partNumber"], queryParams: [], bodyParams: ["file"], multipart: true },
+  "drive/uploads/status": { method: "GET", path: "/drive/uploads/{uploadId}", pathParams: ["uploadId"], queryParams: [], bodyParams: [], multipart: false },
   "email-address/available": { method: "POST", path: "/accounts/email-availability", pathParams: [], queryParams: [], bodyParams: ["emailAddress"], multipart: false },
   "emoji": { method: "GET", path: "/emojis/lookup", pathParams: [], queryParams: ["name"], bodyParams: [], multipart: false },
   "emojis": { method: "GET", path: "/emojis", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
@@ -1066,7 +1088,13 @@ export interface OperationInputs {
   "admin/drive/storage-audit": { "after"?: string; "backfill"?: boolean; "limit"?: number; };
   "admin/drive/storage-cache": { "after"?: string; "limit"?: number; };
   "admin/drive/storage-derivatives": { "after"?: string; "limit"?: number; "repair"?: boolean; };
-  "admin/drive/storage-health": { "kind": "local" | "s3"; };
+  "admin/drive/storage-health": { "kind": "ftps" | "local" | "s3" | "sftp" | "webdav"; };
+  "admin/drive/storage-instance-create": { "config": Record<string, unknown>; "kind": "ftps" | "local" | "s3" | "sftp" | "webdav"; "name": string; "purpose": string; };
+  "admin/drive/storage-instance-default": { "id": string; };
+  "admin/drive/storage-instance-delete": { "id": string; };
+  "admin/drive/storage-instance-health": { "id": string; };
+  "admin/drive/storage-instance-update": { "config": Record<string, unknown>; "enabled": boolean; "id": string; "name": string; "purpose": string; };
+  "admin/drive/storage-instances": Record<string, never>;
   "admin/drive/storage-jobs": { "after"?: string; "limit"?: number; "state": "deleted" | "failed" | "pending" | "quarantined" | "ready" | "retained" | "writing"; };
   "admin/drive/storage-reclaim": { "fileId": string; "reason"?: string | null; };
   "admin/drive/storage-reconcile": { "after"?: string; "limit"?: number; };
@@ -1245,7 +1273,7 @@ export interface OperationInputs {
   "drive/files/attached-chat-messages": { "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "limit"?: number; "fileId": string; };
   "drive/files/attached-notes": { "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "limit"?: number; "fileId": string; };
   "drive/files/check-existence": { "md5": string; };
-  "drive/files/create": { "comment"?: string | null; "file": Blob; "folderId"?: string | null; "force"?: boolean; "isSensitive"?: boolean; "name"?: string | null; };
+  "drive/files/create": { "comment"?: string | null; "file": Blob; "folderId"?: string | null; "force"?: boolean; "isSensitive"?: boolean; "name"?: string | null; "storagePurpose"?: string; };
   "drive/files/delete": { "fileId": string; };
   "drive/files/find": { "name": string; "folderId"?: string | null; };
   "drive/files/find-by-hash": { "md5": string; };
@@ -1260,6 +1288,11 @@ export interface OperationInputs {
   "drive/folders/show": { "folderId": string; };
   "drive/folders/update": { "folderId": string; "name"?: string; "parentId"?: string | null; };
   "drive/stream": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "type"?: string; };
+  "drive/uploads/cancel": { "uploadId": string; };
+  "drive/uploads/complete": { "uploadId": string; };
+  "drive/uploads/create": { "comment"?: string | null; "folderId"?: string | null; "isSensitive"?: boolean; "name"?: string; "sha256"?: string; "size": number; "storagePurpose"?: string; };
+  "drive/uploads/part": { "uploadId": string; "partNumber": number; "file": Blob; };
+  "drive/uploads/status": { "uploadId": string; };
   "email-address/available": { "emailAddress": string; };
   "emoji": { "name": string; };
   "emojis": Record<string, never>;
@@ -1572,7 +1605,13 @@ export interface OperationOutputs {
   "admin/drive/storage-audit": { "backfilled"?: number; "items"?: Array<{ "fileId"?: string; "reason"?: string; }>; "next"?: string; };
   "admin/drive/storage-cache": { "items"?: Array<{ "action"?: string; "classification"?: string; "fileId"?: string; }>; "next"?: string; };
   "admin/drive/storage-derivatives": { "items"?: Array<{ "fileId"?: string; "repaired"?: boolean; "status"?: string; }>; "next"?: string; "repaired"?: number; };
-  "admin/drive/storage-health": { "backendId"?: string; "kind"?: string; "status"?: string; };
+  "admin/drive/storage-health": { "backendId"?: string; "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "kind"?: string; "status"?: string; };
+  "admin/drive/storage-instance-create": { "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; };
+  "admin/drive/storage-instance-default": { "updated"?: boolean; };
+  "admin/drive/storage-instance-delete": { "deleted"?: boolean; };
+  "admin/drive/storage-instance-health": { "backendId"?: string; "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "kind"?: string; "status"?: string; };
+  "admin/drive/storage-instance-update": { "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; };
+  "admin/drive/storage-instances": Array<{ "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; }>;
   "admin/drive/storage-jobs": Array<{ "attempts"?: number; "backendId"?: string; "fileId"?: string; "reason"?: string; "state"?: string; }>;
   "admin/drive/storage-reclaim": { "requeued"?: boolean; };
   "admin/drive/storage-reconcile": { "duplicateKeys"?: Array<{ "backendId"?: string; "objectKey"?: string; "uses"?: number; }>; "items"?: Array<{ "fileId"?: string; "reason"?: string; "state"?: string; }>; "next"?: string; };
@@ -1766,6 +1805,11 @@ export interface OperationOutputs {
   "drive/folders/show": DriveFolder;
   "drive/folders/update": DriveFolder;
   "drive/stream": Array<DriveFile>;
+  "drive/uploads/cancel": { "canceled"?: boolean; };
+  "drive/uploads/complete": unknown;
+  "drive/uploads/create": { "expiresAt"?: string; "fileId"?: string; "partSize"?: number; "parts"?: Array<{ "number"?: number; "sha256"?: string; "size"?: number; }>; "size"?: number; "state"?: string; "totalParts"?: number; "uploadId"?: string; };
+  "drive/uploads/part": { "number"?: number; "sha256"?: string; "size"?: number; };
+  "drive/uploads/status": { "expiresAt"?: string; "fileId"?: string; "partSize"?: number; "parts"?: Array<{ "number"?: number; "sha256"?: string; "size"?: number; }>; "size"?: number; "state"?: string; "totalParts"?: number; "uploadId"?: string; };
   "email-address/available": { "available": boolean; "reason": string | null; };
   "emoji": EmojiDetailed;
   "emojis": { "emojis": Array<EmojiSimple>; };
@@ -2289,7 +2333,19 @@ export interface AdminOperations {
   /** Review or rebuild the derivatives of published Drive files. */
   driveStorageDerivatives(input?: OperationInputs["admin/drive/storage-derivatives"]): Promise<{ "items"?: Array<{ "fileId"?: string; "repaired"?: boolean; "status"?: string; }>; "next"?: string; "repaired"?: number; }>;
   /** Check the selected Drive storage configuration and read access. */
-  driveStorageHealth(input: OperationInputs["admin/drive/storage-health"]): Promise<{ "backendId"?: string; "kind"?: string; "status"?: string; }>;
+  driveStorageHealth(input: OperationInputs["admin/drive/storage-health"]): Promise<{ "backendId"?: string; "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "kind"?: string; "status"?: string; }>;
+  /** Create an independently configured Drive storage instance. */
+  driveStorageInstanceCreate(input: OperationInputs["admin/drive/storage-instance-create"]): Promise<{ "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; }>;
+  /** Choose the default instance for new Drive uploads; an empty ID selects legacy settings. */
+  driveStorageInstanceDefault(input: OperationInputs["admin/drive/storage-instance-default"]): Promise<{ "updated"?: boolean; }>;
+  /** Remove an unreferenced Drive storage instance. */
+  driveStorageInstanceDelete(input: OperationInputs["admin/drive/storage-instance-delete"]): Promise<{ "deleted"?: boolean; }>;
+  /** Check one configured Drive storage instance. */
+  driveStorageInstanceHealth(input: OperationInputs["admin/drive/storage-instance-health"]): Promise<{ "backendId"?: string; "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "kind"?: string; "status"?: string; }>;
+  /** Update a Drive storage instance that has no stored file references. */
+  driveStorageInstanceUpdate(input: OperationInputs["admin/drive/storage-instance-update"]): Promise<{ "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; }>;
+  /** List configured Drive storage instances without exposing credentials. */
+  driveStorageInstances(): Promise<Array<{ "capabilities"?: { "multipartWrite"?: string; "objectCopy"?: string; "presignedURL"?: string; "rangeRead"?: string; }; "config"?: Record<string, unknown>; "enabled"?: boolean; "id"?: string; "isDefault"?: boolean; "kind"?: string; "name"?: string; "purpose"?: string; }>>;
   /** List storage journal entries of a selected state. */
   driveStorageJobs(input: OperationInputs["admin/drive/storage-jobs"]): Promise<Array<{ "attempts"?: number; "backendId"?: string; "fileId"?: string; "reason"?: string; "state"?: string; }>>;
   /** Recheck one retained object after the operator reviewed its references. */
@@ -2712,6 +2768,16 @@ export interface DriveOperations {
   foldersUpdate(input: OperationInputs["drive/folders/update"]): Promise<DriveFolder>;
   /** List every file of the drive of the authenticated user. */
   stream(input?: OperationInputs["drive/stream"]): Promise<Array<DriveFile>>;
+  /** Cancel a resumable Drive upload owned by the authenticated user. */
+  uploadsCancel(input: OperationInputs["drive/uploads/cancel"]): Promise<{ "canceled"?: boolean; }>;
+  /** Verify and finish a resumable Drive upload. */
+  uploadsComplete(input: OperationInputs["drive/uploads/complete"]): Promise<unknown>;
+  /** Create a resumable Drive upload session. */
+  uploadsCreate(input: OperationInputs["drive/uploads/create"]): Promise<{ "expiresAt"?: string; "fileId"?: string; "partSize"?: number; "parts"?: Array<{ "number"?: number; "sha256"?: string; "size"?: number; }>; "size"?: number; "state"?: string; "totalParts"?: number; "uploadId"?: string; }>;
+  /** Upload one bounded part of a resumable Drive upload. */
+  uploadsPart(input: OperationInputs["drive/uploads/part"]): Promise<{ "number"?: number; "sha256"?: string; "size"?: number; }>;
+  /** Read the resumable upload progress owned by the authenticated user. */
+  uploadsStatus(input: OperationInputs["drive/uploads/status"]): Promise<{ "expiresAt"?: string; "fileId"?: string; "partSize"?: number; "parts"?: Array<{ "number"?: number; "sha256"?: string; "size"?: number; }>; "size"?: number; "state"?: string; "totalParts"?: number; "uploadId"?: string; }>;
 }
 
 export interface EmailAddressOperations {
@@ -3500,6 +3566,12 @@ export class MiunoClient {
     driveStorageCache: (input) => this.request("admin/drive/storage-cache", input),
     driveStorageDerivatives: (input) => this.request("admin/drive/storage-derivatives", input),
     driveStorageHealth: (input) => this.request("admin/drive/storage-health", input),
+    driveStorageInstanceCreate: (input) => this.request("admin/drive/storage-instance-create", input),
+    driveStorageInstanceDefault: (input) => this.request("admin/drive/storage-instance-default", input),
+    driveStorageInstanceDelete: (input) => this.request("admin/drive/storage-instance-delete", input),
+    driveStorageInstanceHealth: (input) => this.request("admin/drive/storage-instance-health", input),
+    driveStorageInstanceUpdate: (input) => this.request("admin/drive/storage-instance-update", input),
+    driveStorageInstances: () => this.request("admin/drive/storage-instances"),
     driveStorageJobs: (input) => this.request("admin/drive/storage-jobs", input),
     driveStorageReclaim: (input) => this.request("admin/drive/storage-reclaim", input),
     driveStorageReconcile: (input) => this.request("admin/drive/storage-reconcile", input),
@@ -3729,6 +3801,11 @@ export class MiunoClient {
     foldersShow: (input) => this.request("drive/folders/show", input),
     foldersUpdate: (input) => this.request("drive/folders/update", input),
     stream: (input) => this.request("drive/stream", input),
+    uploadsCancel: (input) => this.request("drive/uploads/cancel", input),
+    uploadsComplete: (input) => this.request("drive/uploads/complete", input),
+    uploadsCreate: (input) => this.request("drive/uploads/create", input),
+    uploadsPart: (input) => this.request("drive/uploads/part", input),
+    uploadsStatus: (input) => this.request("drive/uploads/status", input),
   };
 
   readonly emailAddress: EmailAddressOperations = {

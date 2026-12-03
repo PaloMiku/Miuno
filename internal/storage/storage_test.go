@@ -21,6 +21,29 @@ func TestLocalContract(t *testing.T) {
 	testContract(t, store)
 }
 
+func TestLocalOpenRange(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocal(t.TempDir(), "")
+	if err := store.Put(ctx, "range-object", strings.NewReader("0123456789"), storage.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	reader, info, err := store.OpenRange(ctx, "range-object", 3, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "3456" || info.Size != 10 {
+		t.Fatalf("range = %q, info = %+v", body, info)
+	}
+	if _, _, err := store.OpenRange(ctx, "range-object", 9, 2); !errors.Is(err, storage.ErrRangeNotSatisfiable) {
+		t.Fatalf("out of bounds range: %v", err)
+	}
+}
+
 func testContract(t *testing.T, store storage.Store) {
 	t.Helper()
 	ctx := context.Background()

@@ -198,6 +198,29 @@ var EndpointParams = map[string][]Param{
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 50, HasMaximum: true, Default: "20", HasDefault: true},
 		{Name: "backfill", Type: "Boolean"},
 	},
+	"admin/drive/storage-instances": {},
+	"admin/drive/storage-instance-create": {
+		{Name: "name", Type: "String", Required: true, MaxLength: 100},
+		{Name: "kind", Type: "String", Required: true, Enum: []string{"local", "s3", "webdav", "sftp", "ftps"}},
+		{Name: "purpose", Type: "String", Required: true, MaxLength: 200},
+		{Name: "config", Type: "Object", Required: true},
+	},
+	"admin/drive/storage-instance-update": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+		{Name: "name", Type: "String", Required: true, MaxLength: 100},
+		{Name: "purpose", Type: "String", Required: true, MaxLength: 200},
+		{Name: "enabled", Type: "Boolean", Required: true},
+		{Name: "config", Type: "Object", Required: true},
+	},
+	"admin/drive/storage-instance-delete": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
+	"admin/drive/storage-instance-default": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
+	"admin/drive/storage-instance-health": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
 	"admin/drive/storage-cache": {
 		{Name: "after", Type: "String", MaxLength: 32},
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 50, HasMaximum: true, Default: "20", HasDefault: true},
@@ -208,7 +231,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "repair", Type: "Boolean"},
 	},
 	"admin/drive/storage-health": {
-		{Name: "kind", Type: "String", Required: true, Enum: []string{"local", "s3"}},
+		{Name: "kind", Type: "String", Required: true, Enum: []string{"local", "s3", "webdav", "sftp", "ftps"}},
 	},
 	"admin/drive/storage-jobs": {
 		{Name: "state", Type: "String", Required: true, Enum: []string{"writing", "ready", "retained", "pending", "quarantined", "failed", "deleted"}},
@@ -1212,6 +1235,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "folderId", Type: "String", Nullable: true},
 		{Name: "name", Type: "String", Nullable: true},
 		{Name: "comment", Type: "String", Nullable: true},
+		{Name: "storagePurpose", Type: "String", MaxLength: 200},
 		{Name: "isSensitive", Type: "Boolean", Default: "false", HasDefault: true},
 		{Name: "force", Type: "Boolean", Default: "false", HasDefault: true},
 	},
@@ -1247,6 +1271,28 @@ var EndpointParams = map[string][]Param{
 		{Name: "comment", Type: "String", Nullable: true, MaxLength: 512},
 		{Name: "marker", Type: "String", Nullable: true},
 		{Name: "force", Type: "Boolean", Default: "false", HasDefault: true},
+	},
+	"drive/uploads/create": {
+		{Name: "size", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 2147483647, HasMaximum: true},
+		{Name: "name", Type: "String", MaxLength: 200},
+		{Name: "sha256", Type: "String", MinLength: 64, MaxLength: 64},
+		{Name: "folderId", Type: "String", Nullable: true},
+		{Name: "comment", Type: "String", Nullable: true, MaxLength: 512},
+		{Name: "storagePurpose", Type: "String", MaxLength: 200},
+		{Name: "isSensitive", Type: "Boolean"},
+	},
+	"drive/uploads/status": {
+		{Name: "uploadId", Type: "String", Required: true, MinLength: 32, MaxLength: 32},
+	},
+	"drive/uploads/part": {
+		{Name: "uploadId", Type: "String", Required: true, MinLength: 32, MaxLength: 32},
+		{Name: "partNumber", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 255, HasMaximum: true},
+	},
+	"drive/uploads/complete": {
+		{Name: "uploadId", Type: "String", Required: true, MinLength: 32, MaxLength: 32},
+	},
+	"drive/uploads/cancel": {
+		{Name: "uploadId", Type: "String", Required: true, MinLength: 32, MaxLength: 32},
 	},
 	"drive/folders": {
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},

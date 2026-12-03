@@ -8,11 +8,13 @@ package drive
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
@@ -36,7 +38,14 @@ func newUploadObject(backend StorageBackend, store storage.Store, prefix, mime, 
 }
 
 func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info *fileInfo, instance *meta.Meta, name string, folderID *string) (*sqlc.DriveFile, bool, error) {
-	backend, store, err := s.storage.Current(instance, s.instanceURL())
+	var backend StorageBackend
+	var store storage.Store
+	var err error
+	if opts.StorageInstanceID != "" {
+		backend, store, err = s.storageInstanceByID(instance, opts.StorageInstanceID)
+	} else {
+		backend, store, err = s.storageForPurpose(instance, opts.StoragePurpose)
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -52,13 +61,14 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 	}
 	file := &sqlc.DriveFile{
 		ID: mid.AID(time.Now()), UserID: userIDOf(opts), FolderID: folderID,
-		MD5: info.md5, Name: name, Type: info.mime, Size: int32(info.size),
+		MD5: info.md5, SHA256: info.sha256, Name: name, Type: info.mime, Size: int32(info.size),
 		Comment: opts.Comment, Properties: info.properties, Blurhash: info.blurhash,
 		StoredInternal: backend.StoredInternal(), URL: original.url, AccessKey: &original.key,
 		IsSensitive: opts.Sensitive || info.forced, MaybeSensitive: info.sensitive, MaybePorn: info.porn,
 	}
 
-	alts, err := s.makeAlts(ctx, opts.Path, info.mime)
+	alts, err := s.makeAltsWithPicture(ctx, opts.Path, info.mime, info.picture)
+	info.releaseImageProcessing()
 	if err != nil {
 		return nil, false, err
 	}
@@ -84,7 +94,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 
 	keys, urls := keysAndURLs(file)
 	backendID, backendKind := store.ID(), store.Kind()
-	if err := s.queries.DriveStorageReserve(ctx, sqlc.DriveStorageReserveParams{
+	if err := s.reserveStorage(ctx, store, sqlc.DriveStorageReserveParams{
 		FileID: file.ID, BackendID: &backendID, BackendKind: &backendKind, ObjectKeys: keys, PublicURLs: urls,
 	}); err != nil {
 		return nil, false, fmt.Errorf("drive: reserve object keys: %w", err)
@@ -99,7 +109,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 			// The failed Put may have been applied, or the destination may be
 			// occupied by an untracked legacy object. Preserve the journal.
 			s.abandonUpload(ctx, file.ID, "put_outcome_unknown")
-			return nil, false, fmt.Errorf("drive: write storage object: %w", err)
+			return nil, false, fmt.Errorf("drive: write storage object: %w", withStoreContext(store, "put", err))
 		}
 	}
 
@@ -118,13 +128,72 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 		// Drive metadata became visible atomically and the job is untouched.
 		s.abandonUpload(ctx, file.ID, "")
 		if isDuplicateKey(err) && opts.User != nil {
-			if matched, findErr := s.findByHash(ctx, info.md5, opts.User.ID); findErr == nil && matched != nil {
+			if matched, findErr := s.findByDigest(ctx, info.sha256, info.md5, opts.User.ID); findErr == nil && matched != nil {
+				matches, matchErr := s.fileMatchesDigests(ctx, matched, info)
+				if matchErr != nil {
+					return nil, false, matchErr
+				}
+				if !matches {
+					return nil, false, ErrFileDigestCollision
+				}
 				return matched, false, nil
 			}
 		}
 		return nil, false, err
 	}
 	return file, true, nil
+}
+
+func (s *Service) reserveStorage(ctx context.Context, store storage.Store, params sqlc.DriveStorageReserveParams) error {
+	return s.inTransaction(ctx, func(q *sqlc.Queries) error {
+		if strings.HasPrefix(deref(params.BackendID), "store_") {
+			configuredStore, hasConfig := store.(interface{ InstanceConfig() json.RawMessage })
+			if !hasConfig {
+				return ErrStorageInstanceChanged
+			}
+			if _, err := q.DriveStorageSettingsLock(ctx); err != nil {
+				return err
+			}
+			encoded, err := q.MetaAdmin(ctx)
+			if err != nil {
+				return err
+			}
+			var settings struct {
+				DriveStorageConfig json.RawMessage `json:"driveStorageConfig"`
+			}
+			if err := json.Unmarshal(encoded, &settings); err != nil {
+				return err
+			}
+			_, configured, hasInstances, err := readConfiguredStorage(settings.DriveStorageConfig)
+			if err != nil {
+				return err
+			}
+			valid := false
+			if hasInstances {
+				for _, item := range configured.Instances {
+					if item.ID == deref(params.BackendID) && item.Kind == deref(params.BackendKind) {
+						if !jsonEqual(item.Config, configuredStore.InstanceConfig()) {
+							return ErrStorageInstanceChanged
+						}
+						valid = item.Enabled
+						if !valid {
+							// A session pins its selected instance. Disabling it blocks new
+							// sessions but lets an already active session finish there.
+							valid, err = q.DriveUploadSessionBackendReferenced(ctx, item.ID)
+							if err != nil {
+								return err
+							}
+						}
+						break
+					}
+				}
+			}
+			if !valid {
+				return ErrStorageInstanceNotFound
+			}
+		}
+		return q.DriveStorageReserve(ctx, params)
+	})
 }
 
 func (s *Service) abandonUpload(ctx context.Context, fileID, reason string) {
@@ -162,7 +231,81 @@ func keysAndURLs(file *sqlc.DriveFile) ([]string, []string) {
 	return keys, urls
 }
 
-func (s *Service) defaultStore(instance *meta.Meta) (storage.Store, error) {
-	_, store, err := s.storage.Current(instance, s.instanceURL())
-	return store, err
+func (s *Service) currentStorage(instance *meta.Meta) (StorageBackend, storage.Store, error) {
+	return s.storageForPurpose(instance, "")
+}
+
+func (s *Service) storageForPurpose(instance *meta.Meta, purpose string) (StorageBackend, storage.Store, error) {
+	if instance == nil {
+		return nil, nil, storage.ErrConfig
+	}
+	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
+	if err != nil {
+		return nil, nil, err
+	}
+	var selected *configuredStorageInstance
+	if purpose != "" {
+		if !hasInstances {
+			return nil, nil, ErrStoragePurposeNotFound
+		}
+		for _, item := range configured.Instances {
+			if !strings.EqualFold(strings.TrimSpace(item.Purpose), strings.TrimSpace(purpose)) {
+				continue
+			}
+			if selected != nil {
+				return nil, nil, ErrStoragePurposeAmbiguous
+			}
+			selected = &item
+		}
+		if selected == nil || !selected.Enabled {
+			return nil, nil, ErrStoragePurposeNotFound
+		}
+	} else if hasInstances && configured.DefaultInstanceID != "" {
+		for i := range configured.Instances {
+			if configured.Instances[i].ID == configured.DefaultInstanceID {
+				selected = &configured.Instances[i]
+				break
+			}
+		}
+		if selected == nil {
+			return nil, nil, ErrStorageInstanceNotFound
+		}
+		if !selected.Enabled {
+			return nil, nil, ErrStorageInstanceDefault
+		}
+	}
+	if selected != nil {
+		backend, ok := s.storage.ByKind(selected.Kind)
+		if !ok {
+			return nil, nil, ErrStorageBackendNotConfigured
+		}
+		store, err := s.storage.Instance(selected.Kind, instanceSettings(selected.Config), s.instanceURL(), selected.ID)
+		return backend, store, err
+	}
+	return s.storage.Current(instance, s.instanceURL())
+}
+
+func (s *Service) storageInstanceByID(instance *meta.Meta, id string) (StorageBackend, storage.Store, error) {
+	if instance == nil || id == "" {
+		return nil, nil, ErrStorageInstanceNotFound
+	}
+	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !hasInstances {
+		return nil, nil, ErrStorageInstanceNotFound
+	}
+	for _, item := range configured.Instances {
+		if item.ID != id {
+			continue
+		}
+		backend, ok := s.storage.ByKind(item.Kind)
+		if !ok {
+			return nil, nil, ErrStorageBackendNotConfigured
+		}
+		store, err := s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
+		return backend, store, err
+	}
+	return nil, nil, ErrStorageInstanceNotFound
 }

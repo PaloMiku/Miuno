@@ -483,7 +483,7 @@ func adminEmojiCopy(ctx context.Context, req *api.Request) (any, error) {
 		address = target.PublicURL
 	}
 
-	name, path, cleanup, err := driveDownload(ctx, req, address)
+	name, path, digests, cleanup, err := driveDownload(ctx, req, address)
 	if err != nil {
 		loggerOf(req).Error("the copy of the custom emoji failed",
 			"error", err, "emojiId", target.ID, "userId", me.ID)
@@ -498,8 +498,9 @@ func adminEmojiCopy(ctx context.Context, req *api.Request) (any, error) {
 	files := req.Deps.Drives
 
 	file, err := files.CreateSystem(ctx, drive.SystemCreateOptions{
-		Path: path,
-		Name: name,
+		Path:    path,
+		Name:    name,
+		Digests: &digests,
 	})
 	if err != nil {
 		loggerOf(req).Error("the copy of the custom emoji failed",

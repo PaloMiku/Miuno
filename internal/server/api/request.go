@@ -97,6 +97,9 @@ type File struct {
 	Name string
 	// Size is the number of the bytes the contents hold.
 	Size int64
+	// MD5 and SHA256 are computed as the parser streams the file to disk.
+	MD5    string
+	SHA256 string
 }
 
 // User is the authenticated caller of an API endpoint.

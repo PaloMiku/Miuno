@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path"
 	"strconv"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
+
+	publicstorage "github.com/PaloMiku/miuno/pkg/storage"
 )
 
 type SFTPConfig struct {
@@ -73,8 +76,11 @@ func (s *SFTP) Key(name string) string {
 	return prefix + "/" + name
 }
 func (s *SFTP) URL(key string) string { return s.url + key }
+func (*SFTP) Capabilities() publicstorage.Capabilities {
+	return publicstorage.Capabilities{RangeRead: publicstorage.CapabilitySupported}
+}
 
-func (s *SFTP) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options) error {
+func (s *SFTP) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options) (result error) {
 	if err := validateKey(key); err != nil {
 		return err
 	}
@@ -82,8 +88,11 @@ func (s *SFTP) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options
 	if err != nil {
 		return err
 	}
-	defer stop()
-	defer client.Close()
+	defer func() {
+		if err := closeSFTPConnection(stop, client); err != nil {
+			result = errors.Join(result, mapSFTPError(ctx, err))
+		}
+	}()
 	remote := s.remotePath(key)
 	parent := path.Dir(remote)
 	if err := client.MkdirAll(parent); err != nil {
@@ -102,10 +111,7 @@ func (s *SFTP) Put(ctx context.Context, key string, src io.ReadSeeker, _ Options
 	closeErr := file.Close()
 	if copyErr != nil || closeErr != nil {
 		_ = client.Remove(temp)
-		if copyErr != nil {
-			return mapSFTPError(ctx, copyErr)
-		}
-		return mapSFTPError(ctx, closeErr)
+		return mapSFTPError(ctx, errors.Join(copyErr, closeErr))
 	}
 	if err := client.Rename(temp, remote); err != nil {
 		_ = client.Remove(temp)
@@ -124,21 +130,51 @@ func (s *SFTP) Open(ctx context.Context, key string) (io.ReadCloser, Info, error
 	}
 	file, err := client.Open(s.remotePath(key))
 	if err != nil {
-		stop()
-		client.Close()
-		return nil, Info{}, mapSFTPError(ctx, err)
+		return nil, Info{}, mapSFTPError(ctx, errors.Join(err, closeSFTPConnection(stop, client)))
 	}
 	stat, err := file.Stat()
 	if err != nil {
-		file.Close()
-		stop()
-		client.Close()
-		return nil, Info{}, mapSFTPError(ctx, err)
+		return nil, Info{}, mapSFTPError(ctx, errors.Join(err, file.Close(), closeSFTPConnection(stop, client)))
 	}
-	return &sftpReadCloser{File: file, client: client, stop: stop}, Info{Size: stat.Size()}, nil
+	reader := &sftpReadCloser{File: file, client: client, stop: stop}
+	return &mappedReadCloser{ReadCloser: reader, mapError: func(err error) error { return mapSFTPError(ctx, err) }}, Info{Size: stat.Size()}, nil
 }
 
-func (s *SFTP) Head(ctx context.Context, key string) (Info, error) {
+func (s *SFTP) OpenRange(ctx context.Context, key string, start, length int64) (io.ReadCloser, Info, error) {
+	if err := validateKey(key); err != nil {
+		return nil, Info{}, err
+	}
+	if !validRangeRequest(start, length) {
+		return nil, Info{}, ErrRangeNotSatisfiable
+	}
+	client, stop, err := s.connect(ctx)
+	if err != nil {
+		return nil, Info{}, err
+	}
+	file, err := client.Open(s.remotePath(key))
+	if err != nil {
+		return nil, Info{}, mapSFTPError(ctx, errors.Join(err, closeSFTPConnection(stop, client)))
+	}
+	stat, err := file.Stat()
+	if err != nil {
+		return nil, Info{}, mapSFTPError(ctx, errors.Join(err, file.Close(), closeSFTPConnection(stop, client)))
+	}
+	size := stat.Size()
+	if start >= size || length > size-start {
+		return nil, Info{}, errors.Join(ErrRangeNotSatisfiable, file.Close(), closeSFTPConnection(stop, client))
+	}
+	var head [512]byte
+	n, readErr := file.ReadAt(head[:], 0)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		return nil, Info{}, mapSFTPError(ctx, errors.Join(readErr, file.Close(), closeSFTPConnection(stop, client)))
+	}
+	closer := &sftpReadCloser{File: file, client: client, stop: stop}
+	return &mappedReadCloser{ReadCloser: readCloser{Reader: io.NewSectionReader(file, start, length), Closer: closer},
+			mapError: func(err error) error { return mapSFTPError(ctx, err) }},
+		Info{Size: size, ContentType: http.DetectContentType(head[:n])}, nil
+}
+
+func (s *SFTP) Head(ctx context.Context, key string) (info Info, result error) {
 	if err := validateKey(key); err != nil {
 		return Info{}, err
 	}
@@ -146,8 +182,11 @@ func (s *SFTP) Head(ctx context.Context, key string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	defer stop()
-	defer client.Close()
+	defer func() {
+		if err := closeSFTPConnection(stop, client); err != nil {
+			result = errors.Join(result, mapSFTPError(ctx, err))
+		}
+	}()
 	stat, err := client.Stat(s.remotePath(key))
 	if err != nil {
 		return Info{}, mapSFTPError(ctx, err)
@@ -155,7 +194,7 @@ func (s *SFTP) Head(ctx context.Context, key string) (Info, error) {
 	return Info{Size: stat.Size()}, nil
 }
 
-func (s *SFTP) Delete(ctx context.Context, key string) error {
+func (s *SFTP) Delete(ctx context.Context, key string) (result error) {
 	if err := validateKey(key); err != nil {
 		return err
 	}
@@ -163,21 +202,27 @@ func (s *SFTP) Delete(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	defer stop()
-	defer client.Close()
+	defer func() {
+		if err := closeSFTPConnection(stop, client); err != nil {
+			result = errors.Join(result, mapSFTPError(ctx, err))
+		}
+	}()
 	if err := client.Remove(s.remotePath(key)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return mapSFTPError(ctx, err)
 	}
 	return nil
 }
 
-func (s *SFTP) Health(ctx context.Context) error {
+func (s *SFTP) Health(ctx context.Context) (result error) {
 	client, stop, err := s.connect(ctx)
 	if err != nil {
 		return err
 	}
-	defer stop()
-	defer client.Close()
+	defer func() {
+		if err := closeSFTPConnection(stop, client); err != nil {
+			result = errors.Join(result, mapSFTPError(ctx, err))
+		}
+	}()
 	if _, err := client.Stat(path.Clean(s.config.Root)); err != nil {
 		return mapSFTPError(ctx, err)
 	}
@@ -198,7 +243,7 @@ func (s *SFTP) connect(ctx context.Context) (*sftp.Client, func() bool, error) {
 	}
 	conn, err := (&net.Dialer{Timeout: 30 * time.Second}).DialContext(ctx, "tcp", s.addr)
 	if err != nil {
-		return nil, func() bool { return false }, mapNetworkError(ctx, err)
+		return nil, func() bool { return false }, mapNetworkError(ctx, "sftp", "connect", err)
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	if deadline, ok := ctx.Deadline(); ok {
@@ -211,16 +256,14 @@ func (s *SFTP) connect(ctx context.Context) (*sftp.Client, func() bool, error) {
 	})
 	if err != nil {
 		stop()
-		conn.Close()
-		return nil, func() bool { return false }, mapNetworkError(ctx, err)
+		return nil, func() bool { return false }, mapNetworkError(ctx, "sftp", "authenticate", errors.Join(err, conn.Close()))
 	}
 	_ = conn.SetDeadline(time.Time{})
 	client := ssh.NewClient(sshConn, chans, reqs)
 	sftpClient, err := sftp.NewClient(client)
 	if err != nil {
 		stop()
-		client.Close()
-		return nil, func() bool { return false }, mapNetworkError(ctx, err)
+		return nil, func() bool { return false }, mapNetworkError(ctx, "sftp", "open session", errors.Join(err, client.Close()))
 	}
 	return sftpClient, stop, nil
 }
@@ -243,31 +286,51 @@ func (r *sftpReadCloser) Close() error {
 	fileErr := r.File.Close()
 	r.stop()
 	clientErr := r.client.Close()
-	if fileErr != nil {
-		return fileErr
-	}
-	return clientErr
+	return errors.Join(fileErr, clientErr)
+}
+
+func closeSFTPConnection(stop func() bool, client *sftp.Client) error {
+	stop()
+	return client.Close()
 }
 
 func mapSFTPError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if errors.Is(err, os.ErrNotExist) {
-		return ErrNotFound
+	var status *sftp.StatusError
+	if errors.As(err, &status) {
+		switch status.FxCode() {
+		case sftp.ErrSSHFxNoSuchFile:
+			return operationError("sftp", "storage operation", ErrNotFound, err)
+		case sftp.ErrSSHFxPermissionDenied:
+			return operationError("sftp", "storage operation", ErrAuth, err)
+		case sftp.ErrSSHFxNoConnection, sftp.ErrSSHFxConnectionLost:
+			return operationError("sftp", "storage operation", ErrConnection, err)
+		case sftp.ErrSSHFxOpUnsupported:
+			return operationError("sftp", "storage operation", ErrUnsupported, err)
+		}
 	}
-	return mapNetworkError(ctx, err)
+	if errors.Is(err, os.ErrNotExist) {
+		return operationError("sftp", "storage operation", ErrNotFound, err)
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return operationError("sftp", "storage operation", ErrAuth, err)
+	}
+	return mapNetworkError(ctx, "sftp", "storage operation", err)
 }
 
-func mapNetworkError(ctx context.Context, err error) error {
+func mapNetworkError(ctx context.Context, provider, operation string, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	var network net.Error
 	if errors.As(err, &network) {
-		return ErrConnection
+		return operationError(provider, operation, ErrConnection, err)
 	}
-	return ErrOperation
+	return operationError(provider, operation, nil, err)
 }
 
 var _ Store = (*SFTP)(nil)
+var _ publicstorage.RangeStore = (*SFTP)(nil)
+var _ publicstorage.CapabilityReporter = (*SFTP)(nil)

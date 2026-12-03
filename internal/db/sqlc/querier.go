@@ -2967,7 +2967,7 @@ type Querier interface {
 	DiscoveryPageOfIDs(ctx context.Context, arg DiscoveryPageOfIDsParams) ([]Note, error)
 	//DriveFileAndStorageOfKey
 	//
-	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
 	//         location.backend_id, location.backend_kind, location.object_keys, location.state
 	//  FROM drive_file AS file
 	//  LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -2987,20 +2987,20 @@ type Querier interface {
 	//DriveFileCreate
 	//
 	//  INSERT INTO drive_file (
-	//    id, "userId", md5, name, type, size, comment, properties,
+	//    id, "userId", md5, sha256, name, type, size, comment, properties,
 	//    "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey",
 	//    "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive",
 	//    "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp",
 	//    "maybeSensitive", "maybePorn", "userHost", uri, src
 	//  ) VALUES (
-	//    $1, $2, $3, $4, $5,
-	//    $6, $7, $8::jsonb,
-	//    $9, $10, $11,
-	//    $12, $13, $14,
-	//    $15, $16, $17,
-	//    $18, $19, $20,
-	//    $21::jsonb, $22, $23,
-	//    $24, $25, $26, $27
+	//    $1, $2, $3, $4, $5, $6,
+	//    $7, $8, $9::jsonb,
+	//    $10, $11, $12,
+	//    $13, $14, $15,
+	//    $16, $17, $18,
+	//    $19, $20, $21,
+	//    $22::jsonb, $23, $24,
+	//    $25, $26, $27, $28
 	//  )
 	DriveFileCreate(ctx context.Context, arg DriveFileCreateParams) error
 	//DriveFileDelete
@@ -3031,7 +3031,7 @@ type Querier interface {
 	DriveFileFolderSet(ctx context.Context, arg DriveFileFolderSetParams) error
 	//DriveFileForDelete
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1 FOR UPDATE
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1 FOR UPDATE
 	DriveFileForDelete(ctx context.Context, id string) (DriveFile, error)
 	//DriveFileNotes
 	//
@@ -3085,15 +3085,23 @@ type Querier interface {
 	DriveFileNotes(ctx context.Context, arg DriveFileNotesParams) ([]Note, error)
 	//DriveFileOfAccessKey
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "accessKey" = $1::text
 	//    OR "thumbnailAccessKey" = $1::text
 	//    OR "webpublicAccessKey" = $1::text
 	//  LIMIT 1
 	DriveFileOfAccessKey(ctx context.Context, accessKey string) (DriveFile, error)
+	//DriveFileOfDigest
+	//
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
+	//  WHERE "userId" = $1::text AND "isLink" = FALSE
+	//    AND (sha256 = $2::text OR md5 = $3::text)
+	//  ORDER BY CASE WHEN sha256 = $2::text THEN 0 ELSE 1 END
+	//  LIMIT 1
+	DriveFileOfDigest(ctx context.Context, arg DriveFileOfDigestParams) (DriveFile, error)
 	//DriveFileOfHash
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE md5 = $1::text AND "userId" = $2::text
 	//  LIMIT 1
 	DriveFileOfHash(ctx context.Context, arg DriveFileOfHashParams) (DriveFile, error)
@@ -3105,17 +3113,17 @@ type Querier interface {
 	// The upstream implementation lives in packages/backend/src/core/DriveService.ts.
 	//
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = $1
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1
 	DriveFileOfID(ctx context.Context, id string) (DriveFile, error)
 	//DriveFileOfOwnerOrdered
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userId" = $1 AND id = ANY($2::text[])
 	//  ORDER BY array_position($2::text[], id)
 	DriveFileOfOwnerOrdered(ctx context.Context, arg DriveFileOfOwnerOrderedParams) ([]DriveFile, error)
 	//DriveFileOfURL
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE url = $1::text
 	//    OR "webpublicUrl" = $1::text
 	//    OR "thumbnailUrl" = $1::text
@@ -3148,7 +3156,7 @@ type Querier interface {
 	DriveFileUsage(ctx context.Context, userID string) (int64, error)
 	//DriveFilesAdmin
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE ($1::text IS NULL OR "userId" = $1::text)
 	//    AND ($2::text IS NULL OR "userHost" = $2::text)
 	//    AND (
@@ -3167,12 +3175,12 @@ type Querier interface {
 	DriveFilesAdmin(ctx context.Context, arg DriveFilesAdminParams) ([]DriveFile, error)
 	//DriveFilesOfHash
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE md5 = $1::text AND "userId" = $2::text
 	DriveFilesOfHash(ctx context.Context, arg DriveFilesOfHashParams) ([]DriveFile, error)
 	//DriveFilesOfHostPage
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userHost" = $1::text
 	//    AND ($2::text IS NULL OR id > $2::text)
 	//  ORDER BY id
@@ -3180,18 +3188,18 @@ type Querier interface {
 	DriveFilesOfHostPage(ctx context.Context, arg DriveFilesOfHostPageParams) ([]DriveFile, error)
 	//DriveFilesOfIDs
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file WHERE id = ANY($1::text[])
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = ANY($1::text[])
 	DriveFilesOfIDs(ctx context.Context, ids []string) ([]DriveFile, error)
 	//DriveFilesOfName
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE name = $1::text
 	//    AND "userId" = $2::text
 	//    AND "folderId" IS NOT DISTINCT FROM $3::text
 	DriveFilesOfName(ctx context.Context, arg DriveFilesOfNameParams) ([]DriveFile, error)
 	//DriveFilesOfUser
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userId" = $1::text
 	//    AND ($2::boolean OR "folderId" IS NOT DISTINCT FROM $3::text)
 	//    AND ($4::text IS NULL OR type = $4::text)
@@ -3211,13 +3219,13 @@ type Querier interface {
 	DriveFilesOfUser(ctx context.Context, arg DriveFilesOfUserParams) ([]DriveFile, error)
 	//DriveFilesOfUserInOrder
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userId" = $1::text AND id = ANY($2::text[])
 	//  ORDER BY array_position($2::text[], id)
 	DriveFilesOfUserInOrder(ctx context.Context, arg DriveFilesOfUserInOrderParams) ([]DriveFile, error)
 	//DriveFilesOfUserPage
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userId" = $1::text
 	//    AND ($2::text IS NULL OR id > $2::text)
 	//  ORDER BY id
@@ -3225,7 +3233,7 @@ type Querier interface {
 	DriveFilesOfUserPage(ctx context.Context, arg DriveFilesOfUserPageParams) ([]DriveFile, error)
 	//DriveFilesOrphanedPage
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userId" IS NULL
 	//    AND ($1::text IS NULL OR id > $1::text)
 	//  ORDER BY id
@@ -3233,7 +3241,7 @@ type Querier interface {
 	DriveFilesOrphanedPage(ctx context.Context, arg DriveFilesOrphanedPageParams) ([]DriveFile, error)
 	//DriveFilesRemotePage
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE "userHost" IS NOT NULL
 	//    AND ($1::text IS NULL OR id > $1::text)
 	//  ORDER BY id
@@ -3296,6 +3304,14 @@ type Querier interface {
 	//
 	//  SELECT drive_reference_lock($1::text)
 	DriveReferenceLock(ctx context.Context, fileID string) error
+	//DriveStorageBackendReferenced
+	//
+	//  SELECT EXISTS (
+	//      SELECT 1 FROM drive_storage
+	//      WHERE backend_id = $1::text
+	//        AND state <> 'deleted'
+	//  )::boolean
+	DriveStorageBackendReferenced(ctx context.Context, backendID string) (bool, error)
 	//DriveStorageClaim
 	//
 	//  WITH job AS (
@@ -3400,7 +3416,7 @@ type Querier interface {
 	//      SELECT candidate.id FROM drive_file AS candidate WHERE candidate.id > $1
 	//      ORDER BY candidate.id LIMIT $2
 	//  )
-	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id
+	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id
 	//  FROM page
 	//  JOIN drive_file AS file ON file.id = page.id
 	//  LEFT JOIN drive_storage AS location ON location.file_id = file.id
@@ -3437,7 +3453,7 @@ type Querier interface {
 	DriveStorageQuarantine(ctx context.Context, arg DriveStorageQuarantineParams) (int64, error)
 	//DriveStorageReadyPage
 	//
-	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, location.file_id AS location_file_id,
+	//  SELECT file.id, file."userId", file.md5, file.name, file.type, file.size, file.comment, file.properties, file."storedInternal", file.url, file."thumbnailUrl", file."webpublicUrl", file."accessKey", file."thumbnailAccessKey", file."webpublicAccessKey", file."folderId", file."isSensitive", file."isLink", file.blurhash, file."webpublicType", file."requestHeaders", file."requestIp", file."maybeSensitive", file."maybePorn", file."userHost", file.uri, file.src, file.sha256, location.file_id AS location_file_id,
 	//         location.backend_id AS location_backend_id,
 	//         location.backend_kind AS location_backend_kind,
 	//         location.object_keys AS location_object_keys,
@@ -3508,6 +3524,191 @@ type Querier interface {
 	//  VALUES ($1, $2, $3, 'retained', 'unknown_backend')
 	//  ON CONFLICT (file_id) DO NOTHING
 	DriveStorageRetainUnknown(ctx context.Context, arg DriveStorageRetainUnknownParams) error
+	//DriveStorageSettingsLock
+	//
+	//  SELECT id FROM meta ORDER BY id DESC LIMIT 1 FOR UPDATE
+	DriveStorageSettingsLock(ctx context.Context) (string, error)
+	//DriveUploadPartClaim
+	//
+	//  INSERT INTO drive_upload_part (session_id, part_number, size, sha256, token, state)
+	//  SELECT session.id, $1, $2,
+	//         $3, $4, 'writing'
+	//  FROM drive_upload_session AS session
+	//  WHERE session.id = $5 AND session.user_id = $6
+	//    AND session.state = 'uploading' AND session.expires_at > now()
+	//  ON CONFLICT (session_id, part_number) DO NOTHING
+	DriveUploadPartClaim(ctx context.Context, arg DriveUploadPartClaimParams) (int64, error)
+	//DriveUploadPartOfSession
+	//
+	//  SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+	//  WHERE session_id = $1 AND part_number = $2
+	DriveUploadPartOfSession(ctx context.Context, arg DriveUploadPartOfSessionParams) (DriveUploadPart, error)
+	//DriveUploadPartReleaseClaim
+	//
+	//  DELETE FROM drive_upload_part
+	//  WHERE session_id = $1 AND part_number = $2
+	//    AND state = 'writing' AND token = $3
+	DriveUploadPartReleaseClaim(ctx context.Context, arg DriveUploadPartReleaseClaimParams) error
+	//DriveUploadPartRepair
+	//
+	//  UPDATE drive_upload_part AS part
+	//  SET token = $1, state = 'writing', updated_at = now()
+	//  WHERE part.session_id = $2 AND part.part_number = $3
+	//    AND part.state = 'ready' AND part.token = $4
+	//    AND EXISTS (
+	//        SELECT 1 FROM drive_upload_session AS session
+	//        WHERE session.id = part.session_id AND session.user_id = $5
+	//          AND session.state = 'uploading' AND session.expires_at > now()
+	//    )
+	DriveUploadPartRepair(ctx context.Context, arg DriveUploadPartRepairParams) (int64, error)
+	//DriveUploadPartSetReady
+	//
+	//  UPDATE drive_upload_part
+	//  SET state = 'ready', updated_at = now()
+	//  WHERE session_id = $1 AND part_number = $2
+	//    AND state = 'writing' AND token = $3
+	DriveUploadPartSetReady(ctx context.Context, arg DriveUploadPartSetReadyParams) (int64, error)
+	//DriveUploadPartTakeStaleClaim
+	//
+	//  UPDATE drive_upload_part AS part
+	//  SET size = $1, sha256 = $2, token = $3,
+	//      state = 'writing', updated_at = now()
+	//  WHERE part.session_id = $4 AND part.part_number = $5
+	//    AND part.state = 'writing' AND part.updated_at <= now() - interval '5 minutes'
+	//    AND EXISTS (
+	//        SELECT 1 FROM drive_upload_session AS session
+	//        WHERE session.id = part.session_id AND session.user_id = $6
+	//          AND session.state = 'uploading' AND session.expires_at > now()
+	//    )
+	DriveUploadPartTakeStaleClaim(ctx context.Context, arg DriveUploadPartTakeStaleClaimParams) (int64, error)
+	//DriveUploadPartsOfSession
+	//
+	//  SELECT session_id, part_number, size, sha256, token, state, updated_at FROM drive_upload_part
+	//  WHERE session_id = $1 AND state = 'ready'
+	//  ORDER BY part_number
+	DriveUploadPartsOfSession(ctx context.Context, sessionID string) ([]DriveUploadPart, error)
+	//DriveUploadSessionBackendReferenced
+	//
+	//  SELECT EXISTS (
+	//      SELECT 1 FROM drive_upload_session
+	//      WHERE storage_instance_id = $1::text
+	//        AND state IN ('uploading', 'completing') AND expires_at > now()
+	//  )::boolean
+	DriveUploadSessionBackendReferenced(ctx context.Context, storageInstanceID string) (bool, error)
+	//DriveUploadSessionCancel
+	//
+	//  UPDATE drive_upload_session
+	//  SET state = 'canceled', completion_token = NULL, updated_at = now(), expires_at = now()
+	//  WHERE id = $1 AND user_id = $2
+	//    AND (state = 'uploading' OR
+	//         (state = 'completing' AND updated_at <= now() - interval '2 minutes'))
+	//  RETURNING id, directory
+	DriveUploadSessionCancel(ctx context.Context, arg DriveUploadSessionCancelParams) (DriveUploadSessionCancelRow, error)
+	//DriveUploadSessionCapacity
+	//
+	//  SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+	//  FROM drive_upload_session
+	//  WHERE user_id = $1::text
+	//    AND state IN ('uploading', 'completing') AND expires_at > now()
+	DriveUploadSessionCapacity(ctx context.Context, userID string) (DriveUploadSessionCapacityRow, error)
+	//DriveUploadSessionClaimComplete
+	//
+	//  UPDATE drive_upload_session AS session
+	//  SET state = 'completing', completion_token = $1,
+	//      updated_at = now(), expires_at = now() + interval '24 hours'
+	//  WHERE session.id = $2 AND session.user_id = $3
+	//    AND session.expires_at > now()
+	//    AND (session.state = 'uploading' OR
+	//         (session.state = 'completing' AND session.updated_at <= now() - interval '2 minutes'))
+	//    AND (SELECT count(*) FROM drive_upload_part AS part
+	//         WHERE part.session_id = session.id AND part.state = 'ready') = session.total_parts
+	DriveUploadSessionClaimComplete(ctx context.Context, arg DriveUploadSessionClaimCompleteParams) (int64, error)
+	//DriveUploadSessionCreate
+	//
+	//  INSERT INTO drive_upload_session (
+	//      id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts,
+	//      expected_sha256, folder_id, comment, is_sensitive, expires_at
+	//  )
+	//  VALUES (
+	//      $1, $2, $3, $4, $5, $6,
+	//      $7, $8, $9,
+	//      $10, $11, $12,
+	//      $13, now() + interval '24 hours'
+	//  )
+	DriveUploadSessionCreate(ctx context.Context, arg DriveUploadSessionCreateParams) error
+	//DriveUploadSessionDeleteExpired
+	//
+	//  DELETE FROM drive_upload_session
+	//  WHERE id = $1 AND state IN ('canceled', 'expired')
+	DriveUploadSessionDeleteExpired(ctx context.Context, id string) (int64, error)
+	//DriveUploadSessionDeleteParts
+	//
+	//  DELETE FROM drive_upload_part WHERE session_id = $1
+	DriveUploadSessionDeleteParts(ctx context.Context, id string) error
+	//DriveUploadSessionExpirePage
+	//
+	//  WITH expired AS (
+	//      SELECT id FROM drive_upload_session
+	//      WHERE state IN ('canceled', 'expired') OR
+	//            (expires_at <= now() AND (state <> 'completing' OR updated_at <= now() - interval '2 minutes'))
+	//      ORDER BY expires_at, id
+	//      LIMIT $1
+	//      FOR UPDATE SKIP LOCKED
+	//  )
+	//  UPDATE drive_upload_session AS session
+	//  SET state = 'expired', completion_token = NULL, updated_at = now()
+	//  FROM expired
+	//  WHERE session.id = expired.id
+	//  RETURNING session.id, session.directory
+	DriveUploadSessionExpirePage(ctx context.Context, pageSize int32) ([]DriveUploadSessionExpirePageRow, error)
+	//DriveUploadSessionFinish
+	//
+	//  UPDATE drive_upload_session
+	//  SET state = 'completed', file_id = $1, completion_token = NULL,
+	//      updated_at = now(), expires_at = now() + interval '24 hours'
+	//  WHERE id = $2 AND user_id = $3
+	//    AND state = 'completing' AND completion_token = $4
+	DriveUploadSessionFinish(ctx context.Context, arg DriveUploadSessionFinishParams) (int64, error)
+	//DriveUploadSessionGlobalCapacity
+	//
+	//  SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+	//  FROM drive_upload_session
+	//  WHERE state IN ('uploading', 'completing') AND expires_at > now()
+	DriveUploadSessionGlobalCapacity(ctx context.Context) (DriveUploadSessionGlobalCapacityRow, error)
+	//DriveUploadSessionGlobalLock
+	//
+	//  SELECT pg_advisory_xact_lock(75319840213)
+	DriveUploadSessionGlobalLock(ctx context.Context) error
+	//DriveUploadSessionHeartbeat
+	//
+	//  UPDATE drive_upload_session
+	//  SET updated_at = now(), expires_at = now() + interval '24 hours'
+	//  WHERE id = $1 AND user_id = $2
+	//    AND state = 'completing' AND completion_token = $3
+	DriveUploadSessionHeartbeat(ctx context.Context, arg DriveUploadSessionHeartbeatParams) (int64, error)
+	//DriveUploadSessionOfUser
+	//
+	//  SELECT id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts, expected_sha256, folder_id, comment, is_sensitive, state, completion_token, file_id, created_at, updated_at, expires_at FROM drive_upload_session
+	//  WHERE id = $1 AND user_id = $2
+	DriveUploadSessionOfUser(ctx context.Context, arg DriveUploadSessionOfUserParams) (DriveUploadSession, error)
+	//DriveUploadSessionReleaseComplete
+	//
+	//  UPDATE drive_upload_session
+	//  SET state = 'uploading', completion_token = NULL, updated_at = now(),
+	//      expires_at = now() + interval '24 hours'
+	//  WHERE id = $1 AND user_id = $2
+	//    AND state = 'completing' AND completion_token = $3
+	DriveUploadSessionReleaseComplete(ctx context.Context, arg DriveUploadSessionReleaseCompleteParams) error
+	//DriveUploadSessionTouch
+	//
+	//  UPDATE drive_upload_session
+	//  SET updated_at = now(), expires_at = now() + interval '24 hours'
+	//  WHERE id = $1 AND user_id = $2 AND state = 'uploading'
+	DriveUploadSessionTouch(ctx context.Context, arg DriveUploadSessionTouchParams) error
+	//DriveUploadSessionUserLock
+	//
+	//  SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+	DriveUploadSessionUserLock(ctx context.Context, userID string) error
 	//EmojiAll
 	//
 	//  SELECT id, "updatedAt", name, "originalUrl", type, aliases, category, "publicUrl", license, "localOnly", "isSensitive", "roleIdsThatCanBeUsedThisEmojiAsReaction", host, uri FROM emoji WHERE host IS NULL ORDER BY id ASC
@@ -3876,7 +4077,7 @@ type Querier interface {
 	FederationDriveFileLinkCreate(ctx context.Context, arg FederationDriveFileLinkCreateParams) error
 	//FederationDriveFileOfURIAndUser
 	//
-	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src FROM drive_file
+	//  SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
 	//  WHERE uri = $1 AND "userId" IS NOT DISTINCT FROM $2::text
 	//  LIMIT 1
 	FederationDriveFileOfURIAndUser(ctx context.Context, arg FederationDriveFileOfURIAndUserParams) (DriveFile, error)
@@ -5884,9 +6085,9 @@ type Querier interface {
 	//    "driveFolder" = CASE WHEN $51::boolean THEN $52::text ELSE "driveFolder" END,
 	//    "drivePreviousFolders" = CASE WHEN $53::boolean THEN $54::text[] ELSE "drivePreviousFolders" END,
 	//    "drivePreviousS3" = CASE WHEN $55::boolean THEN $56::jsonb ELSE "drivePreviousS3" END,
-	//    "driveStorageBackend" = CASE WHEN $57::boolean THEN $58::text ELSE "driveStorageBackend" END,
-	//    "driveStorageConfig" = CASE WHEN $59::boolean THEN $60::jsonb ELSE "driveStorageConfig" END,
-	//    "drivePreviousStorage" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "drivePreviousStorage" END,
+	//    "drivePreviousStorage" = CASE WHEN $57::boolean THEN $58::jsonb ELSE "drivePreviousStorage" END,
+	//    "driveStorageBackend" = CASE WHEN $59::boolean THEN $60::text ELSE "driveStorageBackend" END,
+	//    "driveStorageConfig" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "driveStorageConfig" END,
 	//    "email" = CASE WHEN $63::boolean THEN $64::text ELSE "email" END,
 	//    "emailRequiredForSignup" = CASE WHEN $65::boolean THEN $66::boolean ELSE "emailRequiredForSignup" END,
 	//    "enableActiveEmailValidation" = CASE WHEN $67::boolean THEN $68::boolean ELSE "enableActiveEmailValidation" END,

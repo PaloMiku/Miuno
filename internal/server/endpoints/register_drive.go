@@ -8,6 +8,7 @@ package endpoints
 import (
 	"time"
 
+	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
 
@@ -124,6 +125,49 @@ func registerDrive(r *api.Registry) {
 	})
 
 	r.Register(api.Spec{
+		Name: "drive/uploads/create", Tags: []string{"drive"},
+		Native:        api.NativeRoute{Method: "POST", Path: "/drive/uploads/create"},
+		AppPermission: "write:drive", RequireCredential: true, ProhibitMoved: true,
+		Limit:       &api.Limit{Duration: time.Hour, Max: 60},
+		Description: "Create a resumable Drive upload session.",
+		Response:    api.JSON(uploadSessionSchema()), Handler: driveUploadsCreate,
+	})
+	r.Register(api.Spec{
+		Name: "drive/uploads/status", Tags: []string{"drive"},
+		Native:        api.NativeRoute{Method: "GET", Path: "/drive/uploads/{uploadId}"},
+		AppPermission: "read:drive", RequireCredential: true, AllowGet: true,
+		Description: "Read the resumable upload progress owned by the authenticated user.",
+		Response:    api.JSON(uploadSessionSchema()), Handler: driveUploadsStatus,
+	})
+	r.Register(api.Spec{
+		Name: "drive/uploads/part", Tags: []string{"drive"},
+		Native:        api.NativeRoute{Method: "POST", Path: "/drive/uploads/{uploadId}/parts/{partNumber}"},
+		AppPermission: "write:drive", RequireCredential: true, ProhibitMoved: true,
+		RequireFile: true, MaxFileSize: drive.UploadPartSizeBytes,
+		Limit:       &api.Limit{Duration: time.Hour, Max: 2048},
+		Description: "Upload one bounded part of a resumable Drive upload.",
+		Response: api.JSON(api.Object(map[string]api.Schema{
+			"number": api.Integer(), "size": api.Integer(), "sha256": api.String(),
+		})), Handler: driveUploadsPart,
+	})
+	r.Register(api.Spec{
+		Name: "drive/uploads/complete", Tags: []string{"drive"},
+		Native:        api.NativeRoute{Method: "POST", Path: "/drive/uploads/{uploadId}/complete"},
+		AppPermission: "write:drive", RequireCredential: true, ProhibitMoved: true,
+		Limit:       &api.Limit{Duration: time.Hour, Max: 60},
+		Description: "Verify and finish a resumable Drive upload.",
+		Response:    api.JSON(api.Any()), Handler: driveUploadsComplete,
+	})
+	r.Register(api.Spec{
+		Name: "drive/uploads/cancel", Tags: []string{"drive"},
+		Native:        api.NativeRoute{Method: "POST", Path: "/drive/uploads/{uploadId}/cancel"},
+		AppPermission: "write:drive", RequireCredential: true,
+		Limit:       &api.Limit{Duration: time.Hour, Max: 60},
+		Description: "Cancel a resumable Drive upload owned by the authenticated user.",
+		Response:    api.JSON(api.Object(map[string]api.Schema{"canceled": api.Boolean()})), Handler: driveUploadsCancel,
+	})
+
+	r.Register(api.Spec{
 		Name:              "drive/files/attached-notes",
 		Tags:              []string{"drive", "notes"},
 		AppPermission:     "read:drive",
@@ -194,5 +238,16 @@ func registerDrive(r *api.Registry) {
 		RequireCredential: true,
 		Description:       "List every file of the drive of the authenticated user.",
 		Handler:           driveStream,
+	})
+}
+
+func uploadSessionSchema() api.Schema {
+	return api.Object(map[string]api.Schema{
+		"uploadId": api.String(), "state": api.String(), "size": api.Integer(),
+		"partSize": api.Integer(), "totalParts": api.Integer(), "fileId": api.String(),
+		"expiresAt": api.String(),
+		"parts": api.ArrayOf(api.Object(map[string]api.Schema{
+			"number": api.Integer(), "size": api.Integer(), "sha256": api.String(),
+		})),
 	})
 }

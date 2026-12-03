@@ -218,3 +218,171 @@ WHERE file."accessKey" = sqlc.arg('access_key')::text
    OR file."thumbnailAccessKey" = sqlc.arg('access_key')::text
    OR file."webpublicAccessKey" = sqlc.arg('access_key')::text
 LIMIT 1;
+
+-- name: DriveStorageBackendReferenced :one
+SELECT EXISTS (
+    SELECT 1 FROM drive_storage
+    WHERE backend_id = sqlc.arg('backend_id')::text
+      AND state <> 'deleted'
+)::boolean;
+
+-- name: DriveStorageSettingsLock :one
+SELECT id FROM meta ORDER BY id DESC LIMIT 1 FOR UPDATE;
+
+-- name: DriveUploadSessionUserLock :exec
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg('user_id')::text, 0));
+
+-- name: DriveUploadSessionGlobalLock :exec
+SELECT pg_advisory_xact_lock(75319840213);
+
+-- name: DriveUploadSessionCapacity :one
+SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+FROM drive_upload_session
+WHERE user_id = sqlc.arg('user_id')::text
+  AND state IN ('uploading', 'completing') AND expires_at > now();
+
+-- name: DriveUploadSessionGlobalCapacity :one
+SELECT count(*)::bigint AS sessions, COALESCE(sum(expected_size), 0)::bigint AS bytes
+FROM drive_upload_session
+WHERE state IN ('uploading', 'completing') AND expires_at > now();
+
+-- name: DriveUploadSessionBackendReferenced :one
+SELECT EXISTS (
+    SELECT 1 FROM drive_upload_session
+    WHERE storage_instance_id = sqlc.arg('storage_instance_id')::text
+      AND state IN ('uploading', 'completing') AND expires_at > now()
+)::boolean;
+
+-- name: DriveUploadSessionCreate :exec
+INSERT INTO drive_upload_session (
+    id, user_id, directory, name, storage_purpose, storage_instance_id, expected_size, part_size, total_parts,
+    expected_sha256, folder_id, comment, is_sensitive, expires_at
+)
+VALUES (
+    sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('directory'), sqlc.arg('name'), sqlc.arg('storage_purpose'), sqlc.arg('storage_instance_id'),
+    sqlc.arg('expected_size'), sqlc.arg('part_size'), sqlc.arg('total_parts'),
+    sqlc.arg('expected_sha256'), sqlc.narg('folder_id'), sqlc.narg('comment'),
+    sqlc.arg('is_sensitive'), now() + interval '24 hours'
+);
+
+-- name: DriveUploadSessionOfUser :one
+SELECT * FROM drive_upload_session
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id');
+
+-- name: DriveUploadPartOfSession :one
+SELECT * FROM drive_upload_part
+WHERE session_id = sqlc.arg('session_id') AND part_number = sqlc.arg('part_number');
+
+-- name: DriveUploadPartClaim :execrows
+INSERT INTO drive_upload_part (session_id, part_number, size, sha256, token, state)
+SELECT session.id, sqlc.arg('part_number'), sqlc.arg('size'),
+       sqlc.arg('sha256'), sqlc.arg('token'), 'writing'
+FROM drive_upload_session AS session
+WHERE session.id = sqlc.arg('session_id') AND session.user_id = sqlc.arg('user_id')
+  AND session.state = 'uploading' AND session.expires_at > now()
+ON CONFLICT (session_id, part_number) DO NOTHING;
+
+-- name: DriveUploadPartTakeStaleClaim :execrows
+UPDATE drive_upload_part AS part
+SET size = sqlc.arg('size'), sha256 = sqlc.arg('sha256'), token = sqlc.arg('token'),
+    state = 'writing', updated_at = now()
+WHERE part.session_id = sqlc.arg('session_id') AND part.part_number = sqlc.arg('part_number')
+  AND part.state = 'writing' AND part.updated_at <= now() - interval '5 minutes'
+  AND EXISTS (
+      SELECT 1 FROM drive_upload_session AS session
+      WHERE session.id = part.session_id AND session.user_id = sqlc.arg('user_id')
+        AND session.state = 'uploading' AND session.expires_at > now()
+  );
+
+-- name: DriveUploadPartSetReady :execrows
+UPDATE drive_upload_part
+SET state = 'ready', updated_at = now()
+WHERE session_id = sqlc.arg('session_id') AND part_number = sqlc.arg('part_number')
+  AND state = 'writing' AND token = sqlc.arg('token');
+
+-- name: DriveUploadPartReleaseClaim :exec
+DELETE FROM drive_upload_part
+WHERE session_id = sqlc.arg('session_id') AND part_number = sqlc.arg('part_number')
+  AND state = 'writing' AND token = sqlc.arg('token');
+
+-- name: DriveUploadPartRepair :execrows
+UPDATE drive_upload_part AS part
+SET token = sqlc.arg('new_token'), state = 'writing', updated_at = now()
+WHERE part.session_id = sqlc.arg('session_id') AND part.part_number = sqlc.arg('part_number')
+  AND part.state = 'ready' AND part.token = sqlc.arg('old_token')
+  AND EXISTS (
+      SELECT 1 FROM drive_upload_session AS session
+      WHERE session.id = part.session_id AND session.user_id = sqlc.arg('user_id')
+        AND session.state = 'uploading' AND session.expires_at > now()
+  );
+
+-- name: DriveUploadPartsOfSession :many
+SELECT * FROM drive_upload_part
+WHERE session_id = sqlc.arg('session_id') AND state = 'ready'
+ORDER BY part_number;
+
+-- name: DriveUploadSessionTouch :exec
+UPDATE drive_upload_session
+SET updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id') AND state = 'uploading';
+
+-- name: DriveUploadSessionClaimComplete :execrows
+UPDATE drive_upload_session AS session
+SET state = 'completing', completion_token = sqlc.arg('token'),
+    updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE session.id = sqlc.arg('id') AND session.user_id = sqlc.arg('user_id')
+  AND session.expires_at > now()
+  AND (session.state = 'uploading' OR
+       (session.state = 'completing' AND session.updated_at <= now() - interval '2 minutes'))
+  AND (SELECT count(*) FROM drive_upload_part AS part
+       WHERE part.session_id = session.id AND part.state = 'ready') = session.total_parts;
+
+-- name: DriveUploadSessionHeartbeat :execrows
+UPDATE drive_upload_session
+SET updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
+  AND state = 'completing' AND completion_token = sqlc.arg('token');
+
+-- name: DriveUploadSessionFinish :execrows
+UPDATE drive_upload_session
+SET state = 'completed', file_id = sqlc.arg('file_id'), completion_token = NULL,
+    updated_at = now(), expires_at = now() + interval '24 hours'
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
+  AND state = 'completing' AND completion_token = sqlc.arg('token');
+
+-- name: DriveUploadSessionReleaseComplete :exec
+UPDATE drive_upload_session
+SET state = 'uploading', completion_token = NULL, updated_at = now(),
+    expires_at = now() + interval '24 hours'
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
+  AND state = 'completing' AND completion_token = sqlc.arg('token');
+
+-- name: DriveUploadSessionDeleteParts :exec
+DELETE FROM drive_upload_part WHERE session_id = sqlc.arg('id');
+
+-- name: DriveUploadSessionCancel :one
+UPDATE drive_upload_session
+SET state = 'canceled', completion_token = NULL, updated_at = now(), expires_at = now()
+WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
+  AND (state = 'uploading' OR
+       (state = 'completing' AND updated_at <= now() - interval '2 minutes'))
+RETURNING id, directory;
+
+-- name: DriveUploadSessionExpirePage :many
+WITH expired AS (
+    SELECT id FROM drive_upload_session
+    WHERE state IN ('canceled', 'expired') OR
+          (expires_at <= now() AND (state <> 'completing' OR updated_at <= now() - interval '2 minutes'))
+    ORDER BY expires_at, id
+    LIMIT sqlc.arg('page_size')
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE drive_upload_session AS session
+SET state = 'expired', completion_token = NULL, updated_at = now()
+FROM expired
+WHERE session.id = expired.id
+RETURNING session.id, session.directory;
+
+-- name: DriveUploadSessionDeleteExpired :execrows
+DELETE FROM drive_upload_session
+WHERE id = sqlc.arg('id') AND state IN ('canceled', 'expired');
