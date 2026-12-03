@@ -22,6 +22,7 @@ import type { TransformResult } from 'rolldown';
 import path from 'node:path'
 import { hash, toBase62 } from '../vite.config';
 import { minimatch } from 'minimatch';
+import { parseSearchIndexFileId } from './search-index-module-id.mjs';
 import {
 	type AttributeNode,
 	type DirectiveNode,
@@ -698,17 +699,6 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 		return options.targetFilePaths.some(pat => minimatch(relativePath, pat))
 	}
 
-	function parseSearchIndexFileId(id: string): string | null {
-		const noQuery = id.split('?')[0];
-		if (noQuery.startsWith(searchIndexPrefix) && noQuery.endsWith(searchIndexSuffix)) {
-			const filePath = id.slice(searchIndexPrefix.length).slice(0, -searchIndexSuffix.length);
-			if (isTargetFile(filePath)) {
-				return filePath;
-			}
-		}
-		return null;
-	}
-
 	return {
 		name: 'generateSearchIndexVirtualModule',
 		// hotUpdate hook を vite:vue よりもあとに実行したいため enforce: post
@@ -719,7 +709,7 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 				return '\0' + allSearchIndexFile;
 			}
 
-			const searchIndexFilePath = parseSearchIndexFileId(id);
+			const searchIndexFilePath = parseSearchIndexFileId(id, searchIndexPrefix, searchIndexSuffix, isTargetFile);
 			if (searchIndexFilePath != null) {
 				return id;
 			}
@@ -742,7 +732,7 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 				return generatedFile;
 			}
 
-			const searchIndexFilePath = parseSearchIndexFileId(id);
+			const searchIndexFilePath = parseSearchIndexFileId(id, searchIndexPrefix, searchIndexSuffix, isTargetFile);
 			if (searchIndexFilePath != null) {
 				// call load to update the index file when the file is changed
 				this.addWatchFile(searchIndexFilePath);

@@ -67,6 +67,9 @@ command -v curl >/dev/null 2>&1 || die 'curl is not on PATH'
 [ -d "$MIUNO_FRONTEND_DIR/node_modules" ] || die "the client dependencies are not installed; run pnpm install in $MIUNO_FRONTEND_DIR"
 [ -f "$MIUNO_ROOT/.config.yaml" ] || die "the instance configuration is not there; create $MIUNO_ROOT/.config.yaml first"
 
+MIUNO_VERSION=$(node "$MIUNO_CLIENT_VERSION")
+export MIUNO_VERSION
+
 mkdir -p "$LogDir" "$DevDir" "$MIUNO_FRONTEND_DIR/.config"
 
 if [ ! -f "$FrontendConfig" ]; then
@@ -109,6 +112,8 @@ fi
 printf '== locales ==\n'
 (cd "$MIUNO_FRONTEND_DIR" && pnpm --filter i18n build)
 
+I18nPid=''
+
 rm -rf "$DevDir/dist"
 ln -s "$MIUNO_FRONTEND_DIR/built/_frontend_dist_" "$DevDir/dist"
 
@@ -121,12 +126,20 @@ ProxyPid=''
 
 cleanup() {
     trap - EXIT INT TERM
-    for pid in "$ProxyPid" "$VitePid" "$BackendPid"; do
+    for pid in "$ProxyPid" "$VitePid" "$I18nPid" "$BackendPid"; do
         [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
     done
     wait 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
+
+(
+    cd "$MIUNO_FRONTEND_DIR/packages/i18n"
+    PATH="$PWD/node_modules/.bin:$MIUNO_FRONTEND_DIR/node_modules/.bin:$PATH"
+    export PATH
+    exec node_modules/.bin/tsx ./build.ts --watch --no-clean
+) > "$LogDir/i18n.log" 2>&1 &
+I18nPid=$!
 
 if [ "$BackendWatch" -eq 1 ]; then
     (cd "$MIUNO_BACKEND_DIR" && exec node "$MIUNO_SCRIPTS_DIR/dev-backend.mjs" \
@@ -136,16 +149,27 @@ else
 fi
 BackendPid=$!
 
-(cd "$PackageDir" && exec node_modules/.bin/vite) > "$LogDir/vite.log" 2>&1 &
+(
+    cd "$PackageDir"
+    MIUNO_VITE_PORT=$VitePort exec node_modules/.bin/vite
+) > "$LogDir/vite.log" 2>&1 &
 VitePid=$!
 
 wait_for() {
     name=$1
-    url=$2
+    pid=$2
+    url=$3
     for _ in $(seq 1 60); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            printf 'frontend-dev: %s process exited before becoming ready\n' "$name" >&2
+            tail -20 "$LogDir/$name.log" >&2 || true
+            return 1
+        fi
         if curl -fsS -o /dev/null "$url" 2>/dev/null; then
-            printf '   %s ready\n' "$name"
-            return 0
+            if kill -0 "$pid" 2>/dev/null; then
+                printf '   %s ready\n' "$name"
+                return 0
+            fi
         fi
         sleep 1
     done
@@ -154,15 +178,38 @@ wait_for() {
     return 1
 }
 
-wait_for backend "http://127.0.0.1:$BackendPort/healthz"
-wait_for vite "http://127.0.0.1:$VitePort/vite/@vite/client"
+wait_for_log() {
+    name=$1
+    pid=$2
+    message=$3
+    for _ in $(seq 1 60); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            printf 'frontend-dev: %s process exited before becoming ready\n' "$name" >&2
+            tail -20 "$LogDir/$name.log" >&2 || true
+            return 1
+        fi
+        if grep -Fq "$message" "$LogDir/$name.log" 2>/dev/null; then
+            printf '   %s ready\n' "$name"
+            return 0
+        fi
+        sleep 1
+    done
+    printf 'frontend-dev: %s did not become ready\n' "$name" >&2
+    tail -20 "$LogDir/$name.log" >&2 || true
+    return 1
+}
+
+wait_for backend "$BackendPid" "http://127.0.0.1:$BackendPort/healthz"
+wait_for vite "$VitePid" "http://127.0.0.1:$VitePort/vite/@vite/client"
+wait_for_log i18n "$I18nPid" '[i18n] start watching...'
 
 MIUNO_DEV_PORT=$DevPort MIUNO_BACKEND_PORT=$BackendPort MIUNO_VITE_PORT=$VitePort \
     node "$MIUNO_FRONTEND_DIR/scripts/dev-proxy.mjs" &
 ProxyPid=$!
 
 printf '\nMiuno client development is on http://127.0.0.1:%s/\n' "$DevPort"
-printf 'logs: %s/{backend,vite}.log\n' "$LogDir"
+printf 'version: %s\n' "$MIUNO_VERSION"
+printf 'logs: %s/{backend,vite,i18n}.log\n' "$LogDir"
 printf 'stop: Ctrl+C\n\n'
 
 wait "$ProxyPid"

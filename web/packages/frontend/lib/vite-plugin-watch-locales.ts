@@ -6,8 +6,9 @@
 import path from 'node:path';
 import locales from 'i18n';
 import type { Plugin } from 'vite';
+import { version } from '../../../scripts/version.mjs';
 
-const localesDir = path.resolve(__dirname, '../../../locales')
+const frontendLocalesDir = path.resolve(__dirname, '../../../built/_frontend_dist_/locales');
 
 /**
  * 外部ファイルを監視し、必要に応じてwebSocketでメッセージを送るViteプラグイン
@@ -17,20 +18,27 @@ export default function pluginWatchLocales(): Plugin {
 		name: 'watch-locales',
 
 		configureServer(server) {
-			const localeYmlPaths = Object.keys(locales).map(locale => path.join(localesDir, `${locale}.yml`));
+			const localeJsonPaths = new Map(Object.keys(locales).map(locale => [
+				path.resolve(frontendLocalesDir, `${locale}.${version}.json`),
+				locale,
+			]));
 
-			// watcherにパスを追加
-			server.watcher.add(localeYmlPaths);
+			// i18n build が翻訳JSONを書き終えてからブラウザーに再読み込みを通知する。
+			server.watcher.add([...localeJsonPaths.keys()]);
 
-			server.watcher.on('change', (filePath) => {
-				if (localeYmlPaths.includes(filePath)) {
-					server.ws.send({
-						type: 'custom',
-						event: 'locale-update',
-						data: filePath.match(/([^\/]+)\.yml$/)?.[1] || null,
-					})
-				}
-			});
+			const notifyLocaleUpdate = (filePath: string) => {
+				const locale = localeJsonPaths.get(path.resolve(filePath));
+				if (locale == null) return;
+
+				server.ws.send({
+					type: 'custom',
+					event: 'locale-update',
+					data: locale,
+				});
+			};
+
+			server.watcher.on('add', notifyLocaleUpdate);
+			server.watcher.on('change', notifyLocaleUpdate);
 		},
 	};
 }

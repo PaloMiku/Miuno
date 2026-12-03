@@ -82,6 +82,9 @@ node "$MIUNO_CLIENT_SPDX"
 printf '== client: scripts ==\n'
 node --test "$MIUNO_FRONTEND_DIR"/scripts/*.test.mjs
 
+printf '== client: frontend plugin tests ==\n'
+(cd "$MIUNO_FRONTEND_DIR" && pnpm --filter frontend test)
+
 if [ "$Fast" -eq 1 ]; then
     printf '== client: lint (not run: --fast) ==\n'
 else

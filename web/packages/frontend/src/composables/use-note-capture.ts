@@ -63,39 +63,54 @@ function pollingDequeue(note: Pick<Misskey.entities.Note, 'id' | 'createdAt'>) {
 
 const CAPTURE_MAX = 30;
 const MIN_POLLING_INTERVAL = 1000 * 10;
-const POLLING_INTERVAL =
-	prefer.s.pollingInterval === 1 ? MIN_POLLING_INTERVAL * 1.5 * 1.5 :
-	prefer.s.pollingInterval === 2 ? MIN_POLLING_INTERVAL * 1.5 :
-	prefer.s.pollingInterval === 3 ? MIN_POLLING_INTERVAL :
-	MIN_POLLING_INTERVAL;
+let disposePollingInterval: (() => void) | null = null;
 
-// documentが非表示の間はポーリングを停止する
-createVisibilityAwareInterval(() => {
-	const ids = [...pollingQueue.entries()]
-		.filter(([k, v]) => Date.now() - v.lastAddedAt < 1000 * 60 * 5) // 追加されてから一定時間経過したものは省く
-		.map(([k, v]) => k)
-		.sort((a, b) => (a > b ? -1 : 1)) // 新しいものを優先するためにIDで降順ソート
-		.slice(0, CAPTURE_MAX);
+function startPollingInterval(): void {
+	if (disposePollingInterval != null) return;
 
-	if (ids.length === 0) return;
+	const pollingInterval =
+		prefer.s.pollingInterval === 1 ? MIN_POLLING_INTERVAL * 1.5 * 1.5 :
+		prefer.s.pollingInterval === 2 ? MIN_POLLING_INTERVAL * 1.5 :
+		prefer.s.pollingInterval === 3 ? MIN_POLLING_INTERVAL :
+		MIN_POLLING_INTERVAL;
 
-	// まとめてリクエストするのではなく、個別にHTTPリクエスト投げてCDNにキャッシュさせた方がサーバーの負荷低減には良いかもしれない？
-	misskeyApi('notes/show-partial-bulk', {
-		noteIds: ids,
-	}).then((items) => {
-		for (const item of items) {
-			fetchEvent.emit(item.id, {
-				reactions: item.reactions,
-				reactionEmojis: item.reactionEmojis,
-			});
-		}
+	// documentが非表示の間はポーリングを停止する
+	disposePollingInterval = createVisibilityAwareInterval(() => {
+		const ids = [...pollingQueue.entries()]
+			.filter(([k, v]) => Date.now() - v.lastAddedAt < 1000 * 60 * 5) // 追加されてから一定時間経過したものは省く
+			.map(([k, v]) => k)
+			.sort((a, b) => (a > b ? -1 : 1)) // 新しいものを優先するためにIDで降順ソート
+			.slice(0, CAPTURE_MAX);
+
+		if (ids.length === 0) return;
+
+		// まとめてリクエストするのではなく、個別にHTTPリクエスト投げてCDNにキャッシュさせた方がサーバーの負荷低減には良いかもしれない？
+		misskeyApi('notes/show-partial-bulk', {
+			noteIds: ids,
+		}).then((items) => {
+			for (const item of items) {
+				fetchEvent.emit(item.id, {
+					reactions: item.reactions,
+					reactionEmojis: item.reactionEmojis,
+				});
+			}
+		});
+	}, pollingInterval);
+}
+
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => {
+		disposePollingInterval?.();
+		disposePollingInterval = null;
 	});
-}, POLLING_INTERVAL);
+}
 
 function pollingSubscribe(props: {
 	note: Pick<Misskey.entities.Note, 'id' | 'createdAt'>;
 	$note: ReactiveNoteData;
 }) {
+	startPollingInterval();
+
 	const { note, $note } = props;
 
 	function onFetched(data: Pick<Misskey.entities.Note, 'reactions' | 'reactionEmojis'>): void {
