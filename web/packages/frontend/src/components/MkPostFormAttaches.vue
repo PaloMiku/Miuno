@@ -47,17 +47,14 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard';
 import MkDriveFileThumbnail from '@/components/MkDriveFileThumbnail.vue';
 import MkDraggable from '@/components/MkDraggable.vue';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
-import { globalEvents } from '@/events.js';
 import type { Content } from '@/components/MkLightbox.item.vue';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
 
 const props = defineProps<{
 	modelValue: Misskey.entities.DriveFile[];
-	detachMediaFn?: (id: string) => void;
 }>();
 
 const mock = inject(DI.mock, false);
@@ -67,6 +64,8 @@ const emit = defineEmits<{
 	(ev: 'detach', id: string): void;
 	(ev: 'changeSensitive', file: Misskey.entities.DriveFile, isSensitive: boolean): void;
 	(ev: 'changeName', file: Misskey.entities.DriveFile, newName: string): void;
+	(ev: 'changeComment', file: Misskey.entities.DriveFile, comment: Misskey.entities.DriveFile['comment']): void;
+	(ev: 'deleteFile', file: Misskey.entities.DriveFile): void;
 }>();
 
 let menuShowing = false;
@@ -74,11 +73,7 @@ let menuShowing = false;
 function detachMedia(id: string) {
 	if (mock) return;
 
-	if (props.detachMediaFn) {
-		props.detachMediaFn(id);
-	} else {
-		emit('detach', id);
-	}
+	emit('detach', id);
 }
 
 async function detachAndDeleteMedia(file: Misskey.entities.DriveFile) {
@@ -92,11 +87,7 @@ async function detachAndDeleteMedia(file: Misskey.entities.DriveFile) {
 	});
 	if (canceled) return;
 
-	await os.apiWithDialog('drive/files/delete', {
-		fileId: file.id,
-	});
-
-	globalEvents.emit('driveFilesDeleted', [file]);
+	emit('deleteFile', file);
 }
 
 function toggleSensitive(file: Misskey.entities.DriveFile) {
@@ -105,12 +96,7 @@ function toggleSensitive(file: Misskey.entities.DriveFile) {
 		return;
 	}
 
-	misskeyApi('drive/files/update', {
-		fileId: file.id,
-		isSensitive: !file.isSensitive,
-	}).then(() => {
-		emit('changeSensitive', file, !file.isSensitive);
-	});
+	emit('changeSensitive', file, !file.isSensitive);
 }
 
 async function rename(file: Misskey.entities.DriveFile) {
@@ -122,13 +108,7 @@ async function rename(file: Misskey.entities.DriveFile) {
 		minLength: 1,
 	});
 	if (canceled) return;
-	misskeyApi('drive/files/update', {
-		fileId: file.id,
-		name: result,
-	}).then(() => {
-		emit('changeName', file, result);
-		file.name = result;
-	});
+	emit('changeName', file, result);
 }
 
 async function describe(file: Misskey.entities.DriveFile) {
@@ -139,13 +119,8 @@ async function describe(file: Misskey.entities.DriveFile) {
 		file: file,
 	}, {
 		done: caption => {
-			let comment = caption.length === 0 ? null : caption;
-			misskeyApi('drive/files/update', {
-				fileId: file.id,
-				comment: comment,
-			}).then(() => {
-				file.comment = comment;
-			});
+			const comment = caption.length === 0 ? null : caption;
+			emit('changeComment', file, comment);
 		},
 		closed: () => dispose(),
 	});

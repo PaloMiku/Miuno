@@ -20,6 +20,7 @@ import type { Content } from '@/components/MkLightbox.item.vue';
 import * as os from '@/os.js';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
 import { ensureSignin } from '@/i.js';
+import { finalizePreprocessedFile } from './upload-preprocess.js';
 
 export type UploaderFeatures = {
 	imageEditing?: boolean;
@@ -744,13 +745,12 @@ export function useUploader(options: {
 		}
 
 		imageBitmap.close();
-
-		updateItemObjectUrls(item, preprocessedFile);
-		item.preprocessedFile = markRaw(preprocessedFile);
+		finalizePreprocessedFile(item, () => preprocessedFile, file => updateItemObjectUrls(item, file));
 	}
 
 	async function preprocessForVideo(item: UploaderItem): Promise<void> {
 		let preprocessedFile: Blob | File = item.file;
+		let createPreprocessedFile = () => preprocessedFile;
 
 		const needsCompress = item.compressionLevel !== 0 && VIDEO_COMPRESSION_SUPPORTED_TYPES.includes(preprocessedFile.type);
 
@@ -795,17 +795,18 @@ export function useUploader(options: {
 			await currentConversion.execute();
 
 			item.abortPreprocess = null;
-
-			preprocessedFile = new Blob([output.target.buffer!], { type: output.format.mimeType });
-			item.compressedSize = output.target.buffer!.byteLength;
-			item.suffix = '.mp4';
+			createPreprocessedFile = () => {
+				preprocessedFile = new Blob([output.target.buffer!], { type: output.format.mimeType });
+				item.compressedSize = output.target.buffer!.byteLength;
+				item.suffix = '.mp4';
+				return preprocessedFile;
+			};
 		} else {
 			item.compressedSize = null;
 			item.suffix = '';
 		}
 
-		updateItemObjectUrls(item, preprocessedFile);
-		item.preprocessedFile = markRaw(preprocessedFile);
+		finalizePreprocessedFile(item, createPreprocessedFile, file => updateItemObjectUrls(item, file));
 	}
 
 	function reset() {

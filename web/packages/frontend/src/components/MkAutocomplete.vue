@@ -61,38 +61,8 @@ import { miLocalStorage } from '@/local-storage.js';
 import { customEmojis } from '@/custom-emojis.js';
 import { searchEmoji, searchEmojiExact } from '@/utility/search-emoji.js';
 import { prefer } from '@/preferences.js';
-
-export type CompleteInfo = {
-	user: {
-		payload: Misskey.entities.User;
-		query: string | null;
-	},
-	hashtag: {
-		payload: string;
-		query: string;
-	},
-	// `:emo` -> `:emoji:` or some unicode emoji
-	emoji: {
-		payload: string;
-		query: string;
-	},
-	// like emoji but for `:emoji:` -> unicode emoji
-	emojiComplete: {
-		payload: string;
-		query: string;
-	},
-	mfmTag: {
-		payload: string;
-		query: string;
-	},
-	mfmParam: {
-		payload: string;
-		query: {
-			tag: string;
-			params: string[];
-		};
-	},
-};
+import { createAutocompleteRequestGate } from '@/composer/autocomplete.js';
+import type { CompleteInfo } from '@/composer/autocomplete.js';
 
 const lib = emojilist.filter(x => x.category !== 'flags');
 
@@ -194,6 +164,8 @@ const mfmTags = ref<string[]>([]);
 const mfmParams = ref<string[]>([]);
 const select = ref(-1);
 const zIndex = os.claimZIndex('high');
+const requestGate = createAutocompleteRequestGate();
+let queryDebounce: number | undefined;
 
 function completeMfmParam(param: string) {
 	if (props.type !== 'mfmParam') throw new Error('Invalid type');
@@ -228,6 +200,7 @@ function setPosition() {
 }
 
 function exec() {
+	const currentRequest = requestGate.begin();
 	select.value = -1;
 	if (suggests.value) {
 		for (const el of Array.from(items.value)) {
@@ -254,11 +227,15 @@ function exec() {
 				host: host,
 				limit: 10,
 				detail: false,
-			}).then(searchedUsers => {
-				users.value = searchedUsers;
-				fetching.value = false;
-				// キャッシュ
-				sessionStorage.setItem(cacheKey, JSON.stringify(searchedUsers));
+			}, undefined, currentRequest.signal).then(searchedUsers => {
+				requestGate.apply(currentRequest.id, searchedUsers, result => {
+					users.value = result;
+					fetching.value = false;
+					// キャッシュ
+					sessionStorage.setItem(cacheKey, JSON.stringify(result));
+				});
+			}).catch(error => {
+				if (!currentRequest.signal.aborted) throw error;
 			});
 		}
 	} else if (props.type === 'hashtag') {
@@ -276,11 +253,15 @@ function exec() {
 				misskeyApi('hashtags/search', {
 					query: props.q,
 					limit: 30,
-				}).then(searchedHashtags => {
-					hashtags.value = searchedHashtags;
-					fetching.value = false;
-					// キャッシュ
-					sessionStorage.setItem(cacheKey, JSON.stringify(searchedHashtags));
+				}, undefined, currentRequest.signal).then(searchedHashtags => {
+					requestGate.apply(currentRequest.id, searchedHashtags, result => {
+						hashtags.value = result;
+						fetching.value = false;
+						// キャッシュ
+						sessionStorage.setItem(cacheKey, JSON.stringify(result));
+					});
+				}).catch(error => {
+					if (!currentRequest.signal.aborted) throw error;
 				});
 			}
 		}
@@ -309,6 +290,16 @@ function exec() {
 
 		mfmParams.value = MFM_PARAMS[props.q.tag].filter(param => param.startsWith(props.q.params.at(-1) ?? ''));
 	}
+}
+
+function queueExec() {
+	if (queryDebounce != null) window.clearTimeout(queryDebounce);
+	requestGate.invalidate();
+	fetching.value = true;
+	queryDebounce = window.setTimeout(() => {
+		queryDebounce = undefined;
+		nextTick(exec);
+	}, 100);
 }
 
 function onMousedown(event: MouseEvent) {
@@ -416,14 +407,14 @@ onMounted(() => {
 		exec();
 
 		watch(() => props.q, () => {
-			nextTick(() => {
-				exec();
-			});
+			queueExec();
 		});
 	});
 });
 
 onBeforeUnmount(() => {
+	if (queryDebounce != null) window.clearTimeout(queryDebounce);
+	requestGate.invalidate();
 	props.textarea.removeEventListener('keydown', onKeydown);
 
 	window.document.body.removeEventListener('mousedown', onMousedown);

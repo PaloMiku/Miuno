@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-FileCopyrightText: Miuno
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
@@ -81,7 +82,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
-	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
+	<XPostFormAttaches
+		:modelValue="files"
+		@update:modelValue="media.replaceFiles"
+		@detach="media.detachFile"
+		@changeSensitive="updateFileSensitive"
+		@changeName="media.updateName"
+		@changeComment="media.updateComment"
+		@deleteFile="media.deleteFile"
+	/>
 	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
 		<MkTip k="postFormUploader">
 			{{ i18n.ts._postForm.uploaderTip }}
@@ -93,19 +102,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="showingOptions" style="padding: 8px 16px;">
 	</div>
 	<footer ref="footerEl" :class="$style.footer">
-		<div :class="$style.footerLeft">
-			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.upload + ')'" class="_button" :class="$style.footerButton" @click="chooseFileFromPc"><i class="ti ti-photo-plus"></i></button>
-			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.fromDrive + ')'" class="_button" :class="$style.footerButton" @click="chooseFileFromDrive"><i class="ti ti-cloud-download"></i></button>
-			<button v-tooltip="i18n.ts.poll" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: poll }]" @click="togglePoll"><i class="ti ti-chart-arrows"></i></button>
-			<button v-tooltip="i18n.ts.useCw" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: useCw }]" @click="useCw = !useCw"><i class="ti ti-eye-off"></i></button>
-			<button v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="withHashtags = !withHashtags"><i class="ti ti-hash"></i></button>
-			<button v-tooltip="i18n.ts.mention" class="_button" :class="$style.footerButton" @click="insertMention"><i class="ti ti-at"></i></button>
-			<button v-if="showAddMfmFunction" v-tooltip="i18n.ts.addMfmFunction" :class="['_button', $style.footerButton]" @click="insertMfmFunction"><i class="ti ti-palette"></i></button>
-			<button v-if="postFormActions.length > 0" v-tooltip="i18n.ts.plugins" class="_button" :class="$style.footerButton" @click="showActions"><i class="ti ti-plug"></i></button>
-		</div>
-		<div :class="$style.footerRight">
-			<button v-tooltip="i18n.ts.emoji" :class="['_button', $style.footerButton]" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
-		</div>
+		<MkPostFormToolbar
+			:hasPoll="poll != null"
+			:useCw="useCw"
+			:withHashtags="withHashtags"
+			:showAddMfmFunction="showAddMfmFunction"
+			:hasActions="postFormActions.length > 0"
+			@chooseFileFromPc="chooseFileFromPc"
+			@chooseFileFromDrive="chooseFileFromDrive"
+			@togglePoll="togglePoll"
+			@toggleCw="useCw = !useCw"
+			@toggleHashtags="withHashtags = !withHashtags"
+			@insertMention="insertMention"
+			@insertMfmFunction="insertMfmFunction"
+			@showActions="showActions"
+			@insertEmoji="insertEmoji"
+		/>
 	</footer>
 	<datalist id="hashtags">
 		<option v-for="hashtag in recentHashtags" :key="hashtag" :value="hashtag"></option>
@@ -114,19 +126,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, onUnmounted, onBeforeUnmount } from 'vue';
+import { watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, onBeforeUnmount, toRef } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
-import insertTextAtCursor from 'insert-text-at-cursor';
 import { toASCII } from 'punycode.js';
 import { host, url } from '@@/js/config.js';
 import MkUploaderItems from './MkUploaderItems.vue';
-import type { ShallowRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import type { MenuItem } from '@/types/menu.js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
 import type { UploaderItem } from '@/composables/use-uploader.js';
 import MkNotePreview from '@/components/MkNotePreview.vue';
+import MkPostFormToolbar from '@/components/MkPostFormToolbar.vue';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
@@ -155,9 +166,19 @@ import { getPluginHandlers } from '@/plugin.js';
 import { DI } from '@/di.js';
 import { globalEvents } from '@/events.js';
 import { checkDragDataType, getDragData } from '@/drag-and-drop.js';
-import { useUploader } from '@/composables/use-uploader.js';
 import { startTour } from '@/utility/tour.js';
 import { closeTip } from '@/tips.js';
+import { clearComposerText } from '@/composer/session.js';
+import { createLocalComposerDraftRepository, getComposerDraftKeys } from '@/composer/draft.js';
+import type { ComposerDraftV1 } from '@/composer/draft.js';
+import { hasBlockingComposerIssues, validateComposer } from '@/composer/validation.js';
+import { buildComposerPostRequest, createPublishLifecycle } from '@/composer/publication.js';
+import type { PublishPhase } from '@/composer/publication.js';
+import { createNote } from '@/composer/publication-infrastructure.js';
+import { addVisibleUserToList, hasMissingSpecifiedMention, removeVisibleUserFromList, resolveInitialVisibility } from '@/composer/visibility.js';
+import { useComposerMedia } from '@/composer/use-media.js';
+import { useComposerSession } from '@/composer/use-session.js';
+import { createTextareaAdapter } from '@/composer/textarea-adapter.js';
 
 const $i = ensureSignin();
 
@@ -193,19 +214,48 @@ const accountMenuEl = useTemplateRef('accountMenuEl');
 const footerEl = useTemplateRef('footerEl');
 const submitButtonEl = useTemplateRef('submitButtonEl');
 
+const composerSession = useComposerSession({
+	accountId: $i.id,
+	reply: props.reply ?? null,
+	renote: props.renote ?? null,
+	quoteId: null as string | null,
+	channel: props.channel ?? null,
+	editNote: props.initialNote ?? null,
+}, {
+	text: props.initialText ?? '',
+	useCw: !!props.initialCw,
+	cw: props.initialCw ?? null,
+	visibility: props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility),
+	localOnly: props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly),
+	files: props.initialFiles ?? [],
+});
+
+const media = useComposerMedia(composerSession, { mock: props.mock });
+
+const sessionContext = composerSession.context;
+const sessionState = composerSession.state;
+
+const text = toRef(sessionState, 'text');
+const useCw = toRef(sessionState, 'useCw');
+const cw = toRef(sessionState, 'cw');
+const localOnly = toRef(sessionState, 'localOnly');
+const visibility = toRef(sessionState, 'visibility');
+const files = media.files;
+const textInput = createTextareaAdapter(() => textareaEl.value, () => text.value, value => { text.value = value; });
+const renoteTargetNote = toRef(sessionContext, 'renote');
+const replyTargetNote = toRef(sessionContext, 'reply');
+const quoteId = toRef(sessionContext, 'quoteId');
+const targetChannel = toRef(sessionContext, 'channel');
+
 const posting = ref(false);
 const posted = ref(false);
-const text = ref(props.initialText ?? '');
-const files = ref(props.initialFiles ?? []);
+const publishState = ref<PublishPhase>('idle');
+const publishLifecycle = createPublishLifecycle(phase => { publishState.value = phase; });
 const poll = ref<PollEditorModelValue | null>(null);
-const useCw = ref<boolean>(!!props.initialCw);
 const showPreview = ref(store.s.showPreview);
 watch(showPreview, () => store.set('showPreview', showPreview.value));
 const showAddMfmFunction = ref(prefer.s.enableQuickAddMfmFunction);
 watch(showAddMfmFunction, () => prefer.commit('enableQuickAddMfmFunction', showAddMfmFunction.value));
-const cw = ref<string | null>(props.initialCw ?? null);
-const localOnly = ref(props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly));
-const visibility = ref(props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility));
 const visibleUsers = ref<Misskey.entities.UserDetailed[]>([]);
 if (props.initialVisibleUsers) {
 	props.initialVisibleUsers.forEach(u => pushVisibleUser(u));
@@ -213,17 +263,12 @@ if (props.initialVisibleUsers) {
 const reactionAcceptance = ref(store.s.reactionAcceptance);
 const scheduledAt = ref<number | null>(null);
 const draghover = ref(false);
-const quoteId = ref<string | null>(null);
 const hasNotSpecifiedMentions = ref(false);
 const recentHashtags = ref(JSON.parse(miLocalStorage.getItem('hashtags') ?? '[]'));
 const imeText = ref('');
 const showingOptions = ref(false);
 const textAreaReadOnly = ref(false);
 const justEndedComposition = ref(false);
-const renoteTargetNote: ShallowRef<PostFormProps['renote'] | null> = shallowRef(props.renote);
-const replyTargetNote: ShallowRef<PostFormProps['reply'] | null> = shallowRef(props.reply);
-const targetChannel = shallowRef(props.channel);
-
 const serverDraftId = ref<string | null>(null);
 const postFormActions = getPluginHandlers('post_form_action');
 
@@ -231,32 +276,20 @@ let textAutocomplete: Autocomplete | null = null;
 let cwAutocomplete: Autocomplete | null = null;
 let hashtagAutocomplete: Autocomplete | null = null;
 
-const uploader = useUploader({
-	multiple: true,
+const uploader = media.uploader;
+
+const draftKeys = computed(() => getComposerDraftKeys({
+	accountId: sessionContext.accountId,
+	channelId: targetChannel.value?.id ?? null,
+	renoteId: renoteTargetNote.value?.id ?? null,
+	replyId: replyTargetNote.value?.id ?? null,
+}));
+const localDrafts = createLocalComposerDraftRepository({
+	read: () => miLocalStorage.getItem('drafts'),
+	write: value => miLocalStorage.setItem('drafts', value),
 });
-
-onUnmounted(() => {
-	uploader.dispose();
-});
-
-uploader.events.on('itemUploaded', ctx => {
-	files.value.push(ctx.item.uploaded!);
-	uploader.removeItem(ctx.item);
-});
-
-const draftKey = computed((): string => {
-	let key = targetChannel.value ? `channel:${targetChannel.value.id}` : '';
-
-	if (renoteTargetNote.value) {
-		key += `renote:${renoteTargetNote.value.id}`;
-	} else if (replyTargetNote.value) {
-		key += `reply:${replyTargetNote.value.id}`;
-	} else {
-		key += `note:${$i.id}`;
-	}
-
-	return key;
-});
+let localDraftWriteBlocked = false;
+let suppressDraftSave = false;
 
 const placeholder = computed((): string => {
 	if (renoteTargetNote.value) {
@@ -306,26 +339,25 @@ const cwTextLength = computed((): number => {
 
 const maxCwTextLength = 100;
 
+const validationIssues = computed(() => validateComposer({
+	textLength: textLength.value,
+	maxTextLength: maxTextLength.value,
+	hasFiles: files.value.length > 0,
+	hasPendingUploads: uploader.items.value.length > 0,
+	hasPoll: poll.value != null,
+	pollChoiceCount: poll.value?.choices.length ?? null,
+	hasRenote: renoteTargetNote.value != null,
+	hasQuote: quoteId.value != null,
+	useCw: useCw.value,
+	cw: cw.value,
+	maxCwTextLength,
+	mediaReady: media.canPost.value,
+	hasMissingSpecifiedMention: hasNotSpecifiedMentions.value,
+}));
+
 const canPost = computed((): boolean => {
-	return !props.mock && !posting.value && !posted.value && !uploader.uploading.value && (uploader.items.value.length === 0 || uploader.readyForUpload.value) &&
-		(
-			1 <= textLength.value ||
-			1 <= files.value.length ||
-			1 <= uploader.items.value.length ||
-			poll.value != null ||
-			renoteTargetNote.value != null ||
-			quoteId.value != null
-		) &&
-		(textLength.value <= maxTextLength.value) &&
-		(
-			useCw.value ?
-				(
-					cw.value != null && cw.value.trim() !== '' &&
-					cwTextLength.value <= maxCwTextLength
-				) : true
-		) &&
-		(files.value.length <= 16) &&
-		(!poll.value || poll.value.choices.length >= 2);
+	return !props.mock && publishState.value === 'idle' && !posting.value && !posted.value &&
+		!hasBlockingComposerIssues(validationIssues.value);
 });
 
 // cannot save pure renote as draft
@@ -380,39 +412,31 @@ if (replyTargetNote.value && replyTargetNote.value.text != null) {
 	}
 }
 
-if ($i.isSilenced && visibility.value === 'public') {
-	visibility.value = 'home';
-}
-
 if (targetChannel.value) {
-	visibility.value = 'public';
 	localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
 }
 
-// 公開以外へのリプライ時は元の公開範囲を引き継ぐ
-if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTargetNote.value.visibility)) {
-	if (replyTargetNote.value.visibility === 'home' && visibility.value === 'followers') {
-		visibility.value = 'followers';
-	} else if (['home', 'followers'].includes(replyTargetNote.value.visibility) && visibility.value === 'specified') {
-		visibility.value = 'specified';
-	} else {
-		visibility.value = replyTargetNote.value.visibility;
+visibility.value = resolveInitialVisibility({
+	current: visibility.value,
+	isSilenced: $i.isSilenced,
+	isChannel: targetChannel.value != null,
+	replyVisibility: replyTargetNote.value?.visibility ?? null,
+});
+
+// 公開以外へのリプライでは指定ユーザーも引き継ぐ
+if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTargetNote.value.visibility) && visibility.value === 'specified') {
+	if (replyTargetNote.value.visibleUserIds) {
+		misskeyApi('users/show', {
+			userIds: replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId),
+		}).then(users => {
+			users.forEach(u => pushVisibleUser(u));
+		});
 	}
 
-	if (visibility.value === 'specified') {
-		if (replyTargetNote.value.visibleUserIds) {
-			misskeyApi('users/show', {
-				userIds: replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId),
-			}).then(users => {
-				users.forEach(u => pushVisibleUser(u));
-			});
-		}
-
-		if (replyTargetNote.value.userId !== $i.id) {
-			misskeyApi('users/show', { userId: replyTargetNote.value.userId }).then(user => {
-				pushVisibleUser(user);
-			});
-		}
+	if (replyTargetNote.value.userId !== $i.id) {
+		misskeyApi('users/show', { userId: replyTargetNote.value.userId }).then(user => {
+			pushVisibleUser(user);
+		});
 	}
 }
 
@@ -442,14 +466,12 @@ function watchForDraft() {
 
 function checkMissingMention() {
 	if (visibility.value === 'specified') {
-		const ast = mfm.parse(text.value);
-
-		for (const x of extractMentions(ast)) {
-			if (!visibleUsers.value.some(u => (u.username === x.username) && ((u.host === x.host) || (x.host === host && u.host == null)))) {
-				hasNotSpecifiedMentions.value = true;
-				return;
-			}
-		}
+		hasNotSpecifiedMentions.value = hasMissingSpecifiedMention({
+			mentions: extractMentions(mfm.parse(text.value)),
+			visibleUsers: visibleUsers.value,
+			localHost: host,
+		});
+		return;
 	}
 	hasNotSpecifiedMentions.value = false;
 }
@@ -481,13 +503,14 @@ function togglePoll() {
 
 function addTag(tag: string) {
 	if (textareaEl.value == null) return;
-	insertTextAtCursor(textareaEl.value, ` #${tag} `);
+	textInput.insertText(` #${tag} `);
 }
 
 function focus() {
 	if (textareaEl.value) {
-		textareaEl.value.focus();
-		textareaEl.value.setSelectionRange(textareaEl.value.value.length, textareaEl.value.value.length);
+		const end = textInput.getText().length;
+		textInput.focus();
+		textInput.setSelection({ start: end, end });
 	}
 }
 
@@ -496,7 +519,7 @@ function chooseFileFromPc(ev: PointerEvent) {
 
 	os.chooseFileFromPc({ multiple: true }).then(files => {
 		if (files.length === 0) return;
-		uploader.addFiles(files);
+		media.addLocalFiles(files);
 	});
 }
 
@@ -504,23 +527,15 @@ function chooseFileFromDrive(ev: PointerEvent) {
 	if (props.mock) return;
 
 	chooseDriveFile({ multiple: true }).then(driveFiles => {
-		files.value.push(...driveFiles);
+		media.addDriveFiles(driveFiles);
 	});
 }
 
-function detachFile(id: Misskey.entities.DriveFile['id']) {
-	files.value = files.value.filter(x => x.id !== id);
-}
-
-function updateFileSensitive(file: Misskey.entities.DriveFile, isSensitive: boolean) {
+async function updateFileSensitive(file: Misskey.entities.DriveFile, isSensitive: boolean) {
 	if (props.mock) {
 		emit('fileChangeSensitive', file.id, isSensitive);
 	}
-	files.value[files.value.findIndex(x => x.id === file.id)].isSensitive = isSensitive;
-}
-
-function updateFileName(file: Misskey.entities.DriveFile, name: Misskey.entities.DriveFile['name']) {
-	files.value[files.value.findIndex(x => x.id === file.id)].name = name;
+	await media.updateSensitive(file, isSensitive);
 }
 
 function setVisibility() {
@@ -693,9 +708,7 @@ function showOtherSettings() {
 //#endregion
 
 function pushVisibleUser(user: Misskey.entities.UserDetailed) {
-	if (!visibleUsers.value.some(u => u.username === user.username && u.host === user.host)) {
-		visibleUsers.value.push(user);
-	}
+	addVisibleUserToList(visibleUsers.value, user);
 }
 
 function addVisibleUser() {
@@ -709,17 +722,18 @@ function addVisibleUser() {
 }
 
 function removeVisibleUser(id: string) {
-	visibleUsers.value = visibleUsers.value.filter(u => u.id !== id);
+	visibleUsers.value = removeVisibleUserFromList(visibleUsers.value, id);
 }
 
 function clear() {
-	text.value = '';
-	cw.value = null;
-	files.value = [];
+	suppressDraftSave = true;
+	deleteDraft();
+	clearComposerText(composerSession);
 	poll.value = null;
-	quoteId.value = null;
 	scheduledAt.value = null;
-	uploader.reset();
+	media.replaceFiles([]);
+	media.reset();
+	nextTick(() => { suppressDraftSave = false; });
 }
 
 function onKeydown(ev: KeyboardEvent) {
@@ -764,7 +778,7 @@ async function onPaste(ev: ClipboardEvent) {
 	}
 	if (pastedFiles.length > 0) {
 		ev.preventDefault();
-		uploader.addFiles(pastedFiles);
+		media.addLocalFiles(pastedFiles);
 		return;
 	}
 
@@ -779,7 +793,7 @@ async function onPaste(ev: ClipboardEvent) {
 		});
 
 		if (canceled) {
-			insertTextAtCursor(textareaEl.value, paste);
+			textInput.insertText(paste);
 			return;
 		}
 
@@ -795,13 +809,13 @@ async function onPaste(ev: ClipboardEvent) {
 		});
 
 		if (canceled) {
-			insertTextAtCursor(textareaEl.value, paste);
+			textInput.insertText(paste);
 			return;
 		}
 
 		const fileName = formatTimeString(new Date(), pastedFileName).replace(/{{number}}/g, '0');
 		const file = new File([paste], `${fileName}.txt`, { type: 'text/plain' });
-		uploader.addFiles([file]);
+		media.addLocalFiles([file]);
 	}
 }
 
@@ -846,7 +860,7 @@ function onDrop(ev: DragEvent): void {
 	// ファイルだったら
 	if (ev.dataTransfer && ev.dataTransfer.files.length > 0) {
 		ev.preventDefault();
-		uploader.addFiles(Array.from(ev.dataTransfer.files));
+		media.addLocalFiles(Array.from(ev.dataTransfer.files));
 		return;
 	}
 
@@ -854,63 +868,76 @@ function onDrop(ev: DragEvent): void {
 	{
 		const droppedData = getDragData(ev, 'driveFiles');
 		if (droppedData != null) {
-			files.value.push(...droppedData);
+			media.addDriveFiles(droppedData);
 			ev.preventDefault();
 		}
 	}
 	//#endregion
 }
 
-type StoredDrafts = {
-	[key: string]: {
-		updatedAt: string;
-		data: {
-			text: string;
-			useCw: boolean;
-			cw: string | null;
-			visibility: 'public' | 'home' | 'followers' | 'specified';
-			localOnly: boolean;
-			files: Misskey.entities.DriveFile[];
-			poll: PollEditorModelValue | null;
-			visibleUserIds?: string[];
-			quoteId: string | null;
-			reactionAcceptance: 'likeOnly' | 'likeOnlyForRemote' | 'nonSensitiveOnly' | 'nonSensitiveOnlyForLocalLikeOnlyForRemote' | null;
-			scheduledAt: number | null;
-		};
-	};
-};
-
 function saveDraft() {
-	if (props.instant || props.mock) return;
+	if (props.instant || props.mock || localDraftWriteBlocked || suppressDraftSave) return;
 
-	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
-
-	draftsData[draftKey.value] = {
-		updatedAt: new Date().toISOString(),
-		data: {
-			text: text.value,
-			useCw: useCw.value,
-			cw: cw.value,
-			visibility: visibility.value,
-			localOnly: localOnly.value,
-			files: files.value,
-			poll: poll.value,
-			...( visibleUsers.value.length > 0 ? { visibleUserIds: visibleUsers.value.map(x => x.id) } : {}),
-			quoteId: quoteId.value,
-			reactionAcceptance: reactionAcceptance.value,
-			scheduledAt: scheduledAt.value,
-		},
-	};
-
-	miLocalStorage.setItem('drafts', JSON.stringify(draftsData));
+	const saved = localDrafts.save(draftKeys.value.key, sessionContext.accountId, composerSession.snapshot(), {
+		poll: poll.value,
+		visibleUserIds: visibleUsers.value.map(user => user.id),
+		reactionAcceptance: reactionAcceptance.value,
+		scheduledAt: scheduledAt.value,
+	});
+	if (!saved) {
+		localDraftWriteBlocked = true;
+		void os.alert({ type: 'warning', text: i18n.ts._postForm.localDraftUnavailable });
+	}
 }
 
 function deleteDraft() {
-	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
+	if (localDrafts.remove(draftKeys.value.key)) localDraftWriteBlocked = false;
+}
 
-	delete draftsData[draftKey.value];
+async function restoreLocalDraft(): Promise<ComposerDraftV1 | null> {
+	const keys = draftKeys.value;
+	const snapshot = composerSession.snapshot();
+	let result = localDrafts.load({ ...keys, accountId: sessionContext.accountId, snapshot });
 
-	miLocalStorage.setItem('drafts', JSON.stringify(draftsData));
+	if (result.status === 'legacy-unscoped') {
+		const { canceled } = await os.confirm({
+			type: 'warning',
+			text: i18n.ts._postForm.unscopedDraftConfirm,
+		});
+		if (canceled) return null;
+		result = localDrafts.adoptLegacy({
+			key: keys.key,
+			legacyKey: keys.legacyKey,
+			accountId: sessionContext.accountId,
+			snapshot,
+			legacy: result.legacy,
+		});
+	}
+
+	if (result.status === 'loaded') return result.draft;
+	if (result.status === 'incompatible' || result.status === 'storage-error') {
+		localDraftWriteBlocked = true;
+		await os.alert({ type: 'warning', text: i18n.ts._postForm.localDraftUnavailable });
+	}
+	return null;
+}
+
+function applyLocalDraft(draft: ComposerDraftV1) {
+	text.value = draft.snapshot.state.text;
+	useCw.value = draft.snapshot.state.useCw;
+	cw.value = draft.snapshot.state.cw;
+	visibility.value = draft.snapshot.state.visibility;
+	localOnly.value = draft.snapshot.state.localOnly;
+	media.replaceFiles(draft.snapshot.state.files.filter(file => file != null));
+	if (draft.poll) poll.value = draft.poll;
+	if (draft.visibleUserIds.length > 0) {
+		misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
+			users.forEach(user => pushVisibleUser(user));
+		});
+	}
+	quoteId.value = draft.snapshot.context.quoteId;
+	reactionAcceptance.value = draft.reactionAcceptance;
+	scheduledAt.value = draft.scheduledAt;
 }
 
 async function saveServerDraft(options: {
@@ -923,7 +950,7 @@ async function saveServerDraft(options: {
 		visibility: visibility.value,
 		localOnly: localOnly.value,
 		hashtag: hashtags.value,
-		fileIds: files.value.map(f => f.id),
+		fileIds: media.getFileIds(),
 		poll: poll.value,
 		visibleUserIds: visibleUsers.value.map(x => x.id),
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : null,
@@ -944,15 +971,12 @@ function isAnnoying(text: string): boolean {
 }
 
 async function uploadFiles() {
-	await uploader.upload();
-
-	for (const uploadedItem of uploader.items.value.filter(x => x.uploaded != null)) {
-		files.value.push(uploadedItem.uploaded!);
-		uploader.removeItem(uploadedItem);
-	}
+	await media.upload();
 }
 
 async function post(ev?: PointerEvent) {
+	if (!canPost.value || !publishLifecycle.begin()) return;
+
 	if (ev != null) {
 		const el = (ev.currentTarget ?? ev.target) as HTMLElement | null;
 
@@ -966,7 +990,52 @@ async function post(ev?: PointerEvent) {
 		}
 	}
 
-	if (scheduledAt.value != null) {
+	try {
+		if (scheduledAt.value != null) {
+			if (uploader.items.value.some(x => x.uploaded == null)) {
+				await uploadFiles();
+
+				// アップロード失敗したものがあったら中止
+				if (uploader.items.value.some(x => x.uploaded == null)) {
+					return;
+				}
+			}
+
+			await postAsScheduled();
+			clear();
+			publishLifecycle.transition('success');
+			return;
+		}
+
+		if (props.mock) return;
+
+		if (visibility.value === 'public' && (
+			(useCw.value && cw.value != null && cw.value.trim() !== '' && isAnnoying(cw.value)) || // CWが迷惑になる場合
+			((!useCw.value || cw.value == null || cw.value.trim() === '') && text.value != null && text.value.trim() !== '' && isAnnoying(text.value)) // CWが無い かつ 本文が迷惑になる場合
+		)) {
+			const { canceled, result } = await os.actions({
+				type: 'warning',
+				text: i18n.ts.thisPostMayBeAnnoying,
+				actions: [{
+					value: 'home',
+					text: i18n.ts.thisPostMayBeAnnoyingHome,
+					primary: true,
+				}, {
+					value: 'cancel',
+					text: i18n.ts.thisPostMayBeAnnoyingCancel,
+				}, {
+					value: 'ignore',
+					text: i18n.ts.thisPostMayBeAnnoyingIgnore,
+				}],
+			});
+
+			if (canceled) return;
+			if (result === 'cancel') return;
+			if (result === 'home') {
+				visibility.value = 'home';
+			}
+		}
+
 		if (uploader.items.value.some(x => x.uploaded == null)) {
 			await uploadFiles();
 
@@ -976,108 +1045,56 @@ async function post(ev?: PointerEvent) {
 			}
 		}
 
-		await postAsScheduled();
-		clear();
-		return;
-	}
+		if (hasBlockingComposerIssues(validationIssues.value)) return;
 
-	if (props.mock) return;
-
-	if (visibility.value === 'public' && (
-		(useCw.value && cw.value != null && cw.value.trim() !== '' && isAnnoying(cw.value)) || // CWが迷惑になる場合
-		((!useCw.value || cw.value == null || cw.value.trim() === '') && text.value != null && text.value.trim() !== '' && isAnnoying(text.value)) // CWが無い かつ 本文が迷惑になる場合
-	)) {
-		const { canceled, result } = await os.actions({
-			type: 'warning',
-			text: i18n.ts.thisPostMayBeAnnoying,
-			actions: [{
-				value: 'home',
-				text: i18n.ts.thisPostMayBeAnnoyingHome,
-				primary: true,
-			}, {
-				value: 'cancel',
-				text: i18n.ts.thisPostMayBeAnnoyingCancel,
-			}, {
-				value: 'ignore',
-				text: i18n.ts.thisPostMayBeAnnoyingIgnore,
-			}],
+		let postData = buildComposerPostRequest({
+			text: text.value,
+			fileIds: files.value.length > 0 ? media.getFileIds() : [],
+			replyId: replyTargetNote.value?.id ?? null,
+			renoteId: renoteTargetNote.value?.id ?? quoteId.value,
+			channelId: targetChannel.value?.id ?? null,
+			poll: poll.value,
+			useCw: useCw.value,
+			cw: cw.value,
+			localOnly: localOnly.value,
+			visibility: visibility.value,
+			visibleUserIds: visibleUsers.value.map(user => user.id),
+			reactionAcceptance: reactionAcceptance.value,
+			withHashtags: withHashtags.value,
+			hashtags: hashtags.value ?? '',
 		});
 
-		if (canceled) return;
-		if (result === 'cancel') return;
-		if (result === 'home') {
-			visibility.value = 'home';
+		// plugin
+		const notePostInterruptors = getPluginHandlers('note_post_interruptor');
+		if (notePostInterruptors.length > 0) {
+			for (const interruptor of notePostInterruptors) {
+				try {
+					postData = await interruptor.handler(deepClone(postData)) as typeof postData;
+				} catch (err) {
+					console.error(err);
+				}
+			}
 		}
-	}
 
-	if (uploader.items.value.some(x => x.uploaded == null)) {
-		await uploadFiles();
+		let token: string | undefined = undefined;
 
-		// アップロード失敗したものがあったら中止
-		if (uploader.items.value.some(x => x.uploaded == null)) {
-			return;
-		}
-	}
-
-	let postData = {
-		text: text.value === '' ? null : text.value,
-		fileIds: files.value.length > 0 ? files.value.map(f => f.id) : undefined,
-		replyId: replyTargetNote.value ? replyTargetNote.value.id : undefined,
-		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : undefined,
-		channelId: targetChannel.value ? targetChannel.value.id : undefined,
-		poll: poll.value,
-		cw: useCw.value ? cw.value ?? '' : null,
-		localOnly: visibility.value === 'specified' ? false : localOnly.value,
-		visibility: visibility.value,
-		visibleUserIds: visibility.value === 'specified' ? visibleUsers.value.map(u => u.id) : undefined,
-		reactionAcceptance: reactionAcceptance.value,
-	};
-
-	if (withHashtags.value && hashtags.value && hashtags.value.trim() !== '') {
-		const hashtags_ = hashtags.value.trim().split(' ').map(x => x.startsWith('#') ? x : '#' + x).join(' ');
-		if (!postData.text) {
-			postData.text = hashtags_;
-		} else {
-			const postTextLines = postData.text.split('\n');
-			if (postTextLines[postTextLines.length - 1].trim() === '') {
-				postTextLines[postTextLines.length - 1] += hashtags_;
+		if (postAccount.value) {
+			const storedAccounts = await getAccounts();
+			const storedAccount = storedAccounts.find(x => x.id === postAccount.value?.id);
+			if (storedAccount && storedAccount.token != null) {
+				token = storedAccount.token;
 			} else {
-				postTextLines[postTextLines.length - 1] += ' ' + hashtags_;
-			}
-			postData.text = postTextLines.join('\n');
-		}
-	}
-
-	// plugin
-	const notePostInterruptors = getPluginHandlers('note_post_interruptor');
-	if (notePostInterruptors.length > 0) {
-		for (const interruptor of notePostInterruptors) {
-			try {
-				postData = await interruptor.handler(deepClone(postData)) as typeof postData;
-			} catch (err) {
-				console.error(err);
+				await os.alert({
+					type: 'error',
+					text: 'cannot find the token of the selected account.',
+				});
+				return;
 			}
 		}
-	}
 
-	let token: string | undefined = undefined;
-
-	if (postAccount.value) {
-		const storedAccounts = await getAccounts();
-		const storedAccount = storedAccounts.find(x => x.id === postAccount.value?.id);
-		if (storedAccount && storedAccount.token != null) {
-			token = storedAccount.token;
-		} else {
-			await os.alert({
-				type: 'error',
-				text: 'cannot find the token of the selected account.',
-			});
-			return;
-		}
-	}
-
-	posting.value = true;
-	misskeyApi('notes/create', postData, token).then((res) => {
+		posting.value = true;
+		publishLifecycle.transition('publishing');
+		const res = await createNote(postData, token);
 		if (props.freezeAfterPosted) {
 			posted.value = true;
 		} else {
@@ -1085,6 +1102,7 @@ async function post(ev?: PointerEvent) {
 		}
 
 		globalEvents.emit('notePosted', res.createdNote);
+		publishLifecycle.transition('success');
 
 		nextTick(() => {
 			deleteDraft();
@@ -1143,13 +1161,17 @@ async function post(ev?: PointerEvent) {
 				misskeyApi('notes/drafts/delete', { draftId: serverDraftId.value });
 			}
 		});
-	}).catch(err => {
+	} catch (err) {
 		posting.value = false;
+		publishLifecycle.transition('failure');
+		const error = err as { message: string; id?: string };
 		os.alert({
 			type: 'error',
-			text: err.message + '\n' + (err as any).id,
+			text: error.message + '\n' + error.id,
 		});
-	});
+	} finally {
+		publishLifecycle.finish({ keepSuccess: posted.value });
+	}
 }
 
 async function postAsScheduled() {
@@ -1167,7 +1189,7 @@ function cancel() {
 function insertMention() {
 	os.selectUser({ localOnly: localOnly.value, includeSelf: true }).then(user => {
 		if (textareaEl.value == null) return;
-		insertTextAtCursor(textareaEl.value, '@' + Misskey.acct.toString(user) + ' ');
+		textInput.insertText('@' + Misskey.acct.toString(user) + ' ');
 	});
 }
 
@@ -1182,14 +1204,13 @@ async function insertEmoji(ev: PointerEvent) {
 	// See: https://github.com/misskey-dev/misskey/pull/14282
 	//      https://github.com/misskey-dev/misskey/issues/14274
 
-	let pos = textareaEl.value?.selectionStart ?? 0;
-	let posEnd = textareaEl.value?.selectionEnd ?? text.value.length;
+	const initialSelection = textInput.getSelection();
+	let pos = initialSelection.start;
+	let posEnd = initialSelection.end;
 	emojiPicker.show(
 		target as HTMLElement,
 		emoji => {
-			const textBefore = text.value.substring(0, pos);
-			const textAfter = text.value.substring(posEnd);
-			text.value = textBefore + emoji + textAfter;
+			textInput.replaceRange({ start: pos, end: posEnd }, emoji);
 			pos += emoji.length;
 			posEnd += emoji.length;
 		},
@@ -1197,8 +1218,8 @@ async function insertEmoji(ev: PointerEvent) {
 			textAreaReadOnly.value = false;
 			nextTick(() => {
 				if (textareaEl.value) {
-					textareaEl.value.focus();
-					textareaEl.value.setSelectionRange(pos, posEnd);
+					textInput.focus();
+					textInput.setSelection({ start: pos, end: posEnd });
 				}
 			});
 		},
@@ -1207,26 +1228,21 @@ async function insertEmoji(ev: PointerEvent) {
 
 async function insertMfmFunction(ev: PointerEvent) {
 	if (textareaEl.value == null) return;
-	let pos = textareaEl.value.selectionStart ?? 0;
-	let posEnd = textareaEl.value.selectionEnd ?? text.value.length;
+	const initialSelection = textInput.getSelection();
+	let pos = initialSelection.start;
+	let posEnd = initialSelection.end;
 	mfmFunctionPicker(
 		ev.currentTarget ?? ev.target,
 		(tag) => {
-			if (pos === posEnd) {
-				text.value = `${text.value.substring(0, pos)}$[${tag} ]${text.value.substring(pos)}`;
-				pos += tag.length + 3;
-				posEnd = pos;
-			} else {
-				text.value = `${text.value.substring(0, pos)}$[${tag} ${text.value.substring(pos, posEnd)}]${text.value.substring(posEnd)}`;
-				pos += tag.length + 3;
-				posEnd = pos;
-			}
+			const result = textInput.wrapRange({ start: pos, end: posEnd }, `$[${tag} `, ']');
+			pos = result.selection.start;
+			posEnd = result.selection.end;
 		},
 		() => {
 			nextTick(() => {
 				if (textareaEl.value) {
-					textareaEl.value.focus();
-					textareaEl.value.setSelectionRange(pos, posEnd);
+					textInput.focus();
+					textInput.setSelection({ start: pos, end: posEnd });
 				}
 			});
 		},
@@ -1264,7 +1280,7 @@ async function openAccountMenu(ev: PointerEvent) {
 				cw.value = draft.cw ?? null;
 				visibility.value = draft.visibility;
 				localOnly.value = draft.localOnly ?? false;
-				files.value = draft.files ?? [];
+				media.replaceFiles(draft.files ?? []);
 				hashtags.value = draft.hashtag ?? '';
 				if (draft.hashtag) withHashtags.value = true;
 				if (draft.poll) {
@@ -1285,8 +1301,8 @@ async function openAccountMenu(ev: PointerEvent) {
 					});
 				}
 				quoteId.value = draft.renoteId ?? null;
-				renoteTargetNote.value = draft.renote;
-				replyTargetNote.value = draft.reply;
+				renoteTargetNote.value = draft.renote ?? null;
+				replyTargetNote.value = draft.reply ?? null;
 				reactionAcceptance.value = draft.reactionAcceptance;
 				scheduledAt.value = draft.scheduledAt ?? null;
 				if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
@@ -1417,40 +1433,22 @@ onMounted(() => {
 	if (cwInputEl.value) cwAutocomplete = new Autocomplete(cwInputEl.value, cw);
 	if (hashtagsInputEl.value) hashtagAutocomplete = new Autocomplete(hashtagsInputEl.value, hashtags);
 
-	nextTick(() => {
+	nextTick(async () => {
 		// 書きかけの投稿を復元
 		if (!props.instant && !props.mention && !props.specified && !props.mock) {
-			const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value] as StoredDrafts[string] | undefined;
-			if (draft != null) {
-				text.value = draft.data.text;
-				useCw.value = draft.data.useCw;
-				cw.value = draft.data.cw;
-				visibility.value = draft.data.visibility;
-				localOnly.value = draft.data.localOnly;
-				files.value = (draft.data.files || []).filter(draftFile => draftFile);
-				if (draft.data.poll) {
-					poll.value = draft.data.poll;
-				}
-				if (draft.data.visibleUserIds) {
-					misskeyApi('users/show', { userIds: draft.data.visibleUserIds }).then(users => {
-						users.forEach(u => pushVisibleUser(u));
-					});
-				}
-				quoteId.value = draft.data.quoteId;
-				reactionAcceptance.value = draft.data.reactionAcceptance;
-				scheduledAt.value = draft.data.scheduledAt ?? null;
-			}
+			const draft = await restoreLocalDraft();
+			if (draft != null) applyLocalDraft(draft);
 		}
 
 		// 削除して編集
-		if (props.initialNote) {
-			const init = props.initialNote;
+		if (sessionContext.editNote) {
+			const init = sessionContext.editNote;
 			text.value = init.text ? init.text : '';
 			useCw.value = init.cw != null;
 			cw.value = init.cw ?? null;
 			visibility.value = init.visibility;
 			localOnly.value = init.localOnly ?? false;
-			files.value = init.files ?? [];
+			media.replaceFiles(init.files ?? []);
 			if (init.poll) {
 				poll.value = {
 					choices: init.poll.choices.map(x => x.text),
@@ -1801,42 +1799,6 @@ html[data-color-scheme=light] .preview {
 	font-size: 1em;
 }
 
-.footerLeft {
-	flex: 1;
-	display: grid;
-	grid-auto-flow: row;
-	grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-	grid-auto-rows: 40px;
-}
-
-.footerRight {
-	flex: 0;
-	margin-left: auto;
-	display: grid;
-	grid-auto-flow: row;
-	grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-	grid-auto-rows: 40px;
-	direction: rtl;
-}
-
-.footerButton {
-	display: inline-block;
-	padding: 0;
-	margin: 0;
-	font-size: 1em;
-	width: auto;
-	height: 100%;
-	border-radius: 6px;
-
-	&:hover {
-		background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
-	}
-
-	&.footerButtonActive {
-		color: var(--MI_THEME-accent);
-	}
-}
-
 .previewButtonActive {
 	color: var(--MI_THEME-accent);
 }
@@ -1883,14 +1845,6 @@ html[data-color-scheme=light] .preview {
 @container (max-width: 350px) {
 	.footer {
 		font-size: 0.9em;
-	}
-
-	.footerLeft {
-		grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
-	}
-
-	.footerRight {
-		grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
 	}
 
 	.headerRight {

@@ -10360,6 +10360,14 @@ export interface Locale extends ILocale {
          */
         "quitInspiteOfThereAreUnuploadedFilesConfirm": string;
         /**
+         * この返信または引用の下書きにはアカウント情報がなく、別アカウントのものかもしれません。端末には保持されています。現在のアカウントに復元しますか？
+         */
+        "unscopedDraftConfirm": string;
+        /**
+         * ローカル下書きを読み取れないか、このバージョンでは扱えない形式です。端末には保持し、この下書きへの保存を停止しました。
+         */
+        "localDraftUnavailable": string;
+        /**
          * ファイルはまだアップロードされていません。ファイルのメニューから、リネームや画像のクロップ、ウォーターマークの付与、圧縮の有無などを設定できます。ファイルはノート投稿時に自動でアップロードされます。
          */
         "uploaderTip": string;
