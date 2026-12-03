@@ -22,7 +22,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // The benchmark fixture uses the legacy file digest required for compatibility.
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
