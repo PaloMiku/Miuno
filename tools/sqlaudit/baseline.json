@@ -5067,19 +5067,19 @@
   },
   {
    "file": "internal/server/endpoints/miuno_emoji_dbtest_test.go",
-   "key": "64a3ff3ea658fc3e",
+   "key": "c0c3a91e7f5d1528",
    "line": 80,
    "count": 2,
    "disposition": "fixture",
-   "note": "the SQL of the test setup and probes is inline in the test"
+   "note": "the test sets the instance root user before importing emojis"
   },
   {
    "file": "internal/server/endpoints/miuno_emoji_dbtest_test.go",
-   "key": "5b989d531f36d497",
+   "key": "ca6c8b5f267b9d41",
    "line": 81,
    "count": 2,
    "disposition": "fixture",
-   "note": "the SQL of the test setup and probes is inline in the test"
+   "note": "the test sets the instance root user before importing emojis"
   },
   {
    "file": "internal/server/endpoints/perf_dbtest_test.go",
