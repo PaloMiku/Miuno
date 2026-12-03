@@ -20,13 +20,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<SearchMarker :keywords="['language']">
 							<MkSelect v-model="lang" :items="langs.map(x => ({ label: x[1], value: x[0] }))">
 								<template #label><SearchLabel>{{ i18n.ts.uiLanguage }}</SearchLabel></template>
-								<template #caption>
-									<I18n :src="i18n.ts.i18nInfo" tag="span">
-										<template #link>
-											<MkLink url="https://crowdin.com/project/misskey">Crowdin</MkLink>
-										</template>
-									</I18n>
-								</template>
 							</MkSelect>
 						</SearchMarker>
 
@@ -874,7 +867,6 @@ import MkFolder from '@/components/MkFolder.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkDisableSection from '@/components/MkDisableSection.vue';
 import FormLink from '@/components/form/link.vue';
-import MkLink from '@/components/MkLink.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { store } from '@/store.js';
 import * as os from '@/os.js';

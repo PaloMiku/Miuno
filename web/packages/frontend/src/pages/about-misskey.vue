@@ -60,7 +60,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</FormSection>
 				<FormSection>
-					<template #label>{{ i18n.ts._aboutMisskey.projectMembers }}</template>
+					<template #label>Miuno {{ i18n.ts._aboutMisskey.contributors }}</template>
+					<div :class="$style.contributors">
+						<a href="https://github.com/PaloMiku" target="_blank" :class="$style.contributor">
+							<img src="https://github.com/PaloMiku.png" :class="$style.contributorAvatar">
+							<span :class="$style.contributorUsername">@PaloMiku</span>
+						</a>
+					</div>
+				</FormSection>
+				<FormSection>
+					<template #label>Misskey {{ i18n.ts._aboutMisskey.contributors }}</template>
 					<div :class="$style.contributors">
 						<a href="https://github.com/syuilo" target="_blank" :class="$style.contributor">
 							<img src="https://avatars.githubusercontent.com/u/4439005?v=4" :class="$style.contributorAvatar">

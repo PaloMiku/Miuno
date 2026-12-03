@@ -219,6 +219,8 @@ function menuEdit() {
 	overflow: auto;
 	overflow-x: clip;
 	overscroll-behavior: contain;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
 	background: var(--MI_THEME-navBg);
 	contain: strict;
 
@@ -226,7 +228,9 @@ function menuEdit() {
 	display: flex;
 	flex-direction: column;
 
-	direction: rtl; /* スクロールバーを左に表示したいため */
+	&::-webkit-scrollbar {
+		display: none;
+	}
 }
 
 .top {

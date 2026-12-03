@@ -3057,10 +3057,6 @@ export interface Locale extends ILocale {
      */
     "private": string;
     /**
-     * Miunoは有志によって様々な言語に翻訳されています。{link}で翻訳に協力できます。
-     */
-    "i18nInfo": ParameterizedString<"link">;
-    /**
      * アクセストークンの管理
      */
     "manageAccessTokens": string;
