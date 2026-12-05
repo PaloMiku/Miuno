@@ -10,8 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { list } from 'tar';
 import { buildTarball } from './tarball.mjs';
-
-const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
+import { version } from './version.mjs';
 
 test('buildTarball writes a readable gzip archive with repository ignore rules', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'miuno-tarball-'));

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Miuno
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * @param {string} id
  * @param {string} prefix
