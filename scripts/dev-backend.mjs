@@ -93,7 +93,7 @@ const options = parseArgs(process.argv.slice(2));
 
 if (!existsSync(options.dir)) fail(`the backend directory is not there: ${options.dir}`);
 if (!existsSync(options.bin)) {
-	fail(`the backend is not built: ${options.bin}\n  build it with: go build -o ${options.bin} ./cmd/miuno`);
+	fail(`the backend is not built: ${options.bin}\n  build it with: OUT=${options.bin} bash scripts/build.sh`);
 }
 
 const nextBin = `${options.bin}.next`;
@@ -173,8 +173,9 @@ async function stopBackend() {
 function build() {
 	return new Promise((done) => {
 		const started = Date.now();
-		const child = spawn('go', ['build', '-o', nextBin, './cmd/miuno'], {
+		const child = spawn('bash', [resolve(options.dir, 'scripts/build.sh')], {
 			cwd: options.dir,
+			env: { ...process.env, OUT: nextBin },
 			stdio: ['ignore', 'inherit', 'inherit'],
 		});
 		child.on('error', (error) => {

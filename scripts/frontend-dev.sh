@@ -118,7 +118,7 @@ rm -rf "$DevDir/dist"
 ln -s "$MIUNO_FRONTEND_DIR/built/_frontend_dist_" "$DevDir/dist"
 
 printf '== backend ==\n'
-(cd "$MIUNO_BACKEND_DIR" && go build -o "$LogDir/miuno" ./cmd/miuno)
+(cd "$MIUNO_BACKEND_DIR" && OUT="$LogDir/miuno" bash "$MIUNO_SCRIPTS_DIR/build.sh")
 
 BackendPid=''
 VitePid=''
