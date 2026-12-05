@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="[$style.root, { [$style.warn]: warn }]" class="_selectable">
 	<i v-if="warn" class="ti ti-alert-triangle" :class="$style.i"></i>
 	<i v-else class="ti ti-info-circle" :class="$style.i"></i>
-	<div><slot></slot></div>
+	<div :class="$style.content"><slot></slot></div>
 	<button v-if="closable" :class="$style.button" class="_button" @click="close()"><i class="ti ti-x"></i></button>
 </div>
 </template>
@@ -33,7 +33,7 @@ function close() {
 <style lang="scss" module>
 .root {
 	display: flex;
-  align-items: center;
+	align-items: center;
 	padding: 12px 14px;
 	font-size: 90%;
 	background: var(--MI_THEME-infoBg);
@@ -48,7 +48,15 @@ function close() {
 	}
 }
 
+.content {
+	flex: 1;
+	min-width: 0;
+	text-align: start;
+	text-wrap: balance;
+}
+
 .i {
+	flex-shrink: 0;
 	margin-right: 4px;
 }
 

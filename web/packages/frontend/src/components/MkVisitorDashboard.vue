@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="instance" :class="$style.root">
 	<div :class="[$style.main, $style.panel]">
-		<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.mainIcon"/>
+		<img :src="instance.iconUrl || miunoSymbol" alt="" :class="$style.mainIcon"/>
 		<button class="_button _acrylic" :class="$style.mainMenu" @click="showMenu"><i class="ti ti-dots"></i></button>
 		<div :class="$style.mainFg">
 			<h1 :class="$style.mainTitle">
@@ -18,11 +18,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<!-- eslint-disable-next-line vue/no-v-html -->
 				<div v-html="instance.description || i18n.ts.headlineMisskey"></div>
 			</div>
-			<div v-if="instance.disableRegistration || instance.federation !== 'all'" :class="$style.mainWarn" class="_gaps_s">
-				<MkInfo v-if="instance.disableRegistration" warn>{{ i18n.ts.invitationRequiredToRegister }}</MkInfo>
-				<MkInfo v-if="instance.federation === 'specified'" warn>{{ i18n.ts.federationSpecified }}</MkInfo>
-				<MkInfo v-else-if="instance.federation === 'none'" warn>{{ i18n.ts.federationDisabled }}</MkInfo>
-			</div>
+			<section v-if="instance.disableRegistration || instance.federation !== 'all'" :class="$style.mainRules">
+				<h2 :class="$style.mainRulesTitle">{{ i18n.ts.serverRules }}</h2>
+				<table :class="$style.mainRulesTable">
+					<tbody>
+						<tr v-if="instance.federation === 'specified'" :class="$style.mainRuleFederation">
+							<th scope="row">{{ i18n.ts.federation }}</th>
+							<td>{{ i18n.ts.visitorDashboardFederationSpecified }}</td>
+						</tr>
+						<tr v-else-if="instance.federation === 'none'" :class="$style.mainRuleFederation">
+							<th scope="row">{{ i18n.ts.federation }}</th>
+							<td>{{ i18n.ts.visitorDashboardFederationDisabled }}</td>
+						</tr>
+						<tr v-if="instance.disableRegistration" :class="$style.mainRuleRegistration">
+							<th scope="row">{{ i18n.ts.visitorDashboardRegistrationLabel }}</th>
+							<td>{{ i18n.ts.visitorDashboardInviteCodeRequired }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
 			<div class="_gaps_s" :class="$style.mainActions">
 				<MkButton :class="$style.mainAction" full rounded gradate data-testid="signup" style="margin-right: 12px;" @click="signup()">{{ i18n.ts.joinThisServer }}</MkButton>
 				<MkButton :class="$style.mainAction" full rounded type="a" target="_blank" rel="noopener" href="https://misskey-hub.net/servers/">{{ i18n.ts.exploreOtherServers }}</MkButton>
@@ -61,7 +75,7 @@ import XSigninDialog from '@/components/MkSigninDialog.vue';
 import XSignupDialog from '@/components/MkSignupDialog.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
-import MkInfo from '@/components/MkInfo.vue';
+import miunoSymbol from '../../assets/miuno/brand/symbol.svg';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
@@ -159,8 +173,60 @@ function showMenu(ev: PointerEvent) {
 	padding: 0 32px;
 }
 
-.mainWarn {
-	padding: 32px 32px 0 32px;
+.mainRules {
+	margin: 24px 32px 0;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--MI_THEME-accent) 26%, var(--MI_THEME-divider));
+	border-radius: var(--MI-radius);
+	text-align: left;
+}
+
+.mainRulesTitle {
+	margin: 0;
+	padding: 12px 16px;
+	border-bottom: 1px solid color-mix(in srgb, var(--MI_THEME-accent) 26%, var(--MI_THEME-divider));
+	background: var(--MI-softAccentBg);
+	color: var(--MI_THEME-accent);
+	font-size: 0.95em;
+	font-weight: 600;
+}
+
+.mainRuleFederation {
+	--rule-color: var(--MI-softInfoText);
+	background: color-mix(in srgb, var(--MI_THEME-infoBg) 40%, var(--MI_THEME-panel));
+}
+
+.mainRuleRegistration {
+	--rule-color: var(--MI_THEME-accent);
+	background: color-mix(in srgb, var(--MI-softAccentBg) 40%, var(--MI_THEME-panel));
+}
+
+.mainRulesTable {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9em;
+}
+
+.mainRulesTable tr + tr {
+	border-top: 1px solid var(--MI_THEME-divider);
+}
+
+.mainRulesTable th,
+.mainRulesTable td {
+	padding: 12px 16px;
+	vertical-align: top;
+}
+
+.mainRulesTable th {
+	width: 1%;
+	color: var(--rule-color, color(from var(--MI_THEME-fg) srgb r g b / 0.7));
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.mainRulesTable td {
+	text-wrap: balance;
 }
 
 .mainActions {
