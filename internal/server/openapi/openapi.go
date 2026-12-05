@@ -406,6 +406,17 @@ func schemaOfParams(endpoint string, params []api.Param, file bool) schema {
 // schemaOfParam writes the shape of one parameter.
 func schemaOfParam(param api.Param) api.Schema {
 	out := schemaOfType(param.Type)
+	if param.Type == "Object" && len(param.Properties) > 0 {
+		properties := make(map[string]api.Schema, len(param.Properties))
+		required := make([]string, 0, len(param.Properties))
+		for _, property := range param.Properties {
+			properties[property.Name] = schemaOfParam(property)
+			if property.Required {
+				required = append(required, property.Name)
+			}
+		}
+		out = api.Object(properties, required...)
+	}
 	if len(param.Enum) > 0 {
 		out.Enum = enumOf(param.Enum)
 	}

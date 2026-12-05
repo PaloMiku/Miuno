@@ -55,24 +55,29 @@ const (
 
 	queueJobsName = prefix + "queue_jobs"
 
+	noteLotteryDrawAttemptsName       = prefix + "note_lottery_draw_attempts_total"
+	noteLotteryNotificationDeliveries = prefix + "note_lottery_notification_deliveries_total"
+
 	// The help texts. The format writes one of them for every name and for
 	// every series of that name, so they are declared once.
-	helpBuild             = "The build of the instance, with a value of one."
-	helpStart             = "The moment the process of the instance started, in seconds since the epoch."
-	helpGoroutines        = "The number of the goroutines that run."
-	helpAlloc             = "The bytes of the heap that are in use."
-	helpSys               = "The bytes of the memory that Go took from the operating system."
-	helpGC                = "The number of the collections of the garbage."
-	helpRequests          = "The requests of the instance, by method and by status code."
-	helpDuration          = "The time a request of the instance takes, in seconds."
-	helpPool              = "The connections of the pool of the database, in every state."
-	helpConnections       = "The connections of the stream that are open."
-	helpSubscriptions     = "The channels the connections of the stream are subscribed to."
-	helpOverflow          = "The connections of the stream that were closed because the client did not read its messages."
-	helpDropped           = "The events of the stream that were dropped because the hub did not take them in time."
-	helpClosed            = "The connections of the stream that ended, by the code of the close frame."
-	helpQueue             = "The jobs of the queues of the instance, by queue and by state."
-	helpRateLimitFailOpen = "The checks of the limits that were answered without the count of them, because the Redis of the limits did not answer."
+	helpBuild                             = "The build of the instance, with a value of one."
+	helpStart                             = "The moment the process of the instance started, in seconds since the epoch."
+	helpGoroutines                        = "The number of the goroutines that run."
+	helpAlloc                             = "The bytes of the heap that are in use."
+	helpSys                               = "The bytes of the memory that Go took from the operating system."
+	helpGC                                = "The number of the collections of the garbage."
+	helpRequests                          = "The requests of the instance, by method and by status code."
+	helpDuration                          = "The time a request of the instance takes, in seconds."
+	helpPool                              = "The connections of the pool of the database, in every state."
+	helpConnections                       = "The connections of the stream that are open."
+	helpSubscriptions                     = "The channels the connections of the stream are subscribed to."
+	helpOverflow                          = "The connections of the stream that were closed because the client did not read its messages."
+	helpDropped                           = "The events of the stream that were dropped because the hub did not take them in time."
+	helpClosed                            = "The connections of the stream that ended, by the code of the close frame."
+	helpQueue                             = "The jobs of the queues of the instance, by queue and by state."
+	helpRateLimitFailOpen                 = "The checks of the limits that were answered without the count of them, because the Redis of the limits did not answer."
+	helpNoteLotteryDrawAttempts           = "The attempts to draw due note lotteries, by outcome."
+	helpNoteLotteryNotificationDeliveries = "The note lottery notification deliveries, by outcome."
 )
 
 // durationBuckets are the buckets of the measure of the time a request takes.
@@ -220,7 +225,11 @@ var (
 	// document that carries the series only after the Redis stopped is a
 	// document whose reader cannot tell an instance that fails open from an
 	// instance that holds no limit at all.
-	rateLimitFailOpen = Add(rateLimitFailOpenName, helpRateLimitFailOpen)
+	rateLimitFailOpen              = Add(rateLimitFailOpenName, helpRateLimitFailOpen)
+	noteLotteryDrawSuccess         = Add(noteLotteryDrawAttemptsName, helpNoteLotteryDrawAttempts, L("result", "success"))
+	noteLotteryDrawFailure         = Add(noteLotteryDrawAttemptsName, helpNoteLotteryDrawAttempts, L("result", "failure"))
+	noteLotteryNotificationSuccess = Add(noteLotteryNotificationDeliveries, helpNoteLotteryNotificationDeliveries, L("result", "success"))
+	noteLotteryNotificationFailure = Add(noteLotteryNotificationDeliveries, helpNoteLotteryNotificationDeliveries, L("result", "failure"))
 )
 
 // registerStream binds the gauges of the stream to their series.
@@ -278,6 +287,18 @@ func StreamPublishDropped() { streamDropped.value.Inc() }
 // instance serves without its limits, which a caller cannot tell from a limit
 // it never reached.
 func RateLimitFailOpen() { rateLimitFailOpen.value.Inc() }
+
+// NoteLotteryDrawSucceeded records a due lottery whose verified proof was persisted.
+func NoteLotteryDrawSucceeded() { noteLotteryDrawSuccess.value.Inc() }
+
+// NoteLotteryDrawFailed records a due lottery that could not be drawn in this pass.
+func NoteLotteryDrawFailed() { noteLotteryDrawFailure.value.Inc() }
+
+// NoteLotteryNotificationDelivered records a persisted notification delivery.
+func NoteLotteryNotificationDelivered() { noteLotteryNotificationSuccess.value.Inc() }
+
+// NoteLotteryNotificationFailed records a notification writer failure.
+func NoteLotteryNotificationFailed() { noteLotteryNotificationFailure.value.Inc() }
 
 // StreamOverflowCount answers with the number of the overflows that the
 // instance had.

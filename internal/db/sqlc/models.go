@@ -2462,6 +2462,69 @@ type NoteFederationEvent struct {
 	LeaseUntil pgtype.Timestamptz
 }
 
+type NoteLottery struct {
+	ID               string
+	NoteID           *string
+	OwnerID          *string
+	State            string
+	WinnerCount      int32
+	EndsAt           pgtype.Timestamptz
+	FrozenAt         pgtype.Timestamptz
+	DrawnAt          pgtype.Timestamptz
+	CancelledAt      pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	SourceNoteID     *string
+	BeaconRound      *int64
+	Seed             []byte
+	SeedCommit       *string
+	ParticipantsHash *string
+	Proof            []byte
+}
+
+type NoteLotteryAudit struct {
+	ID        string
+	LotteryID string
+	ActorID   *string
+	Action    string
+	Payload   []byte
+	CreatedAt pgtype.Timestamptz
+}
+
+type NoteLotteryNotificationOutbox struct {
+	ID             string
+	LotteryID      string
+	RecipientID    string
+	EventType      string
+	NotificationID string
+	Attempts       int32
+	AvailableAt    pgtype.Timestamptz
+	ClaimedUntil   pgtype.Timestamptz
+	DeliveredAt    pgtype.Timestamptz
+	LastError      *string
+	CreatedAt      pgtype.Timestamptz
+}
+
+type NoteLotteryParticipant struct {
+	LotteryID   string
+	UserID      string
+	State       string
+	JoinedAt    pgtype.Timestamptz
+	WithdrawnAt pgtype.Timestamptz
+	Credential  string
+}
+
+type NoteLotterySnapshotEntry struct {
+	LotteryID string
+	UserID    string
+	Position  int32
+}
+
+type NoteLotteryWinner struct {
+	LotteryID string
+	UserID    string
+	Position  int32
+}
+
 type NoteReaction struct {
 	ID       string
 	UserID   string

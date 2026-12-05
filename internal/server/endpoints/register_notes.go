@@ -338,4 +338,6 @@ func registerNotes(r *api.Registry) {
 		Description:       "Change a draft of a note.",
 		Handler:           notesDraftsUpdate,
 	})
+
+	registerNoteLotteries(r)
 }

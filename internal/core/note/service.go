@@ -31,6 +31,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/featured"
 	"github.com/PaloMiku/miuno/internal/core/hashtag"
 	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/pollqueue"
@@ -105,6 +106,10 @@ var (
 	// ErrPostingNotAllowed is returned when the account may not write to the
 	// channel the note belongs to.
 	ErrPostingNotAllowed = errors.New("POSTING_NOT_ALLOWED")
+	// ErrInvalidLotteryNote is returned when the note cannot safely carry a
+	// local lottery.
+	ErrInvalidLotteryNote = errors.New("INVALID_LOTTERY_NOTE")
+	ErrLotteryPolicy      = errors.New("NOTE_LOTTERY_POLICY_REJECTED")
 )
 
 // The rules who may write to a channel. They mirror the rules of the channel
@@ -270,6 +275,19 @@ type PollOptions struct {
 	ExpiresAt *time.Time
 }
 
+// LotteryOptions describes a lottery attached atomically to a newly created
+// note.
+type LotteryOptions struct {
+	// EndsAt is the last moment at which a user may join or withdraw.
+	EndsAt time.Time
+	// WinnerCount is the number of users drawn after the participant snapshot
+	// is frozen.
+	WinnerCount int32
+	// ActiveLimit is resolved from the owner's role policies before the note
+	// transaction begins. The transaction enforces it under the owner row lock.
+	ActiveLimit int64
+}
+
 // CreateOptions describes a note that is created.
 type CreateOptions struct {
 	// CreatedAt is the moment of the note.
@@ -297,6 +315,8 @@ type CreateOptions struct {
 	FileIDs []string
 	// Poll is the poll of the note.
 	Poll *PollOptions
+	// Lottery is a local lottery created in the same transaction as the note.
+	Lottery *LotteryOptions
 	// NoExtractMentions keeps the mentions out of the note.
 	NoExtractMentions bool
 	// NoExtractHashtags keeps the hashtags out of the note.
@@ -326,15 +346,59 @@ type CreateOptions struct {
 // files must belong to the author, and the note may not hold a word the
 // instance forbids.
 func (s *Service) Create(ctx context.Context, author *sqlc.User, opts CreateOptions) (*sqlc.Note, error) {
+	now := time.Now().UTC()
+	if opts.CreatedAt.IsZero() || opts.CreatedAt.After(now) {
+		opts.CreatedAt = now
+	} else {
+		opts.CreatedAt = opts.CreatedAt.UTC()
+	}
+	if opts.Lottery != nil {
+		opts.Lottery.EndsAt = opts.Lottery.EndsAt.UTC()
+	}
 	visibility := opts.Visibility
 	if visibility == "" {
 		visibility = "public"
 	}
 	localOnly := opts.LocalOnly
+	if opts.Lottery != nil {
+		if author.Host != nil && *author.Host != "" ||
+			opts.ReplyID != nil || opts.RenoteID != nil || opts.ChannelID != nil ||
+			opts.Poll != nil || visibility != "public" || opts.Lottery.WinnerCount < 1 ||
+			opts.Lottery.WinnerCount > 1000 || !opts.Lottery.EndsAt.After(opts.CreatedAt) ||
+			opts.Lottery.EndsAt.After(opts.CreatedAt.Add(365*24*time.Hour)) {
+			return nil, ErrInvalidLotteryNote
+		}
+		localOnly = true
+	}
 
 	instance, err := meta.Load(ctx, s.pool)
 	if err != nil {
 		return nil, err
+	}
+	if opts.Lottery != nil {
+		lotteryPolicies, err := s.users.Policies(ctx, author.ID)
+		if err != nil {
+			return nil, err
+		}
+		if allowed, ok := lotteryPolicies["canCreateNoteLottery"].(bool); !ok || !allowed {
+			return nil, notelottery.ErrLotteryPolicyRejected
+		}
+		if maxWinners := lotteryPolicyLimit(lotteryPolicies, "noteLotteryMaxWinners", 100); int64(opts.Lottery.WinnerCount) > maxWinners {
+			return nil, ErrInvalidLotteryNote
+		}
+		if maxDuration := lotteryPolicyLimit(lotteryPolicies, "noteLotteryMaxDuration", 30*24*60*60); int64(opts.Lottery.EndsAt.Sub(opts.CreatedAt).Seconds()) > maxDuration {
+			return nil, ErrInvalidLotteryNote
+		}
+		opts.Lottery.ActiveLimit = lotteryPolicyLimit(lotteryPolicies, "noteLotteryLimit", 5)
+		if minAge := lotteryPolicyLimit(lotteryPolicies, "noteLotteryMinAccountAge", 7*24*60*60); minAge > 0 {
+			accountCreatedAt, err := mid.ParseAID(author.ID)
+			if err != nil {
+				return nil, fmt.Errorf("note: read the account creation time for lottery policy: %w", err)
+			}
+			if opts.CreatedAt.Sub(accountCreatedAt) < time.Duration(minAge)*time.Second {
+				return nil, notelottery.ErrLotteryPolicyRejected
+			}
+		}
 	}
 
 	// The users a note for the users it names is visible to.
@@ -626,6 +690,9 @@ func (s *Service) Create(ctx context.Context, author *sqlc.User, opts CreateOpti
 		if reply.LocalOnly && channel == nil {
 			localOnly = true
 		}
+	}
+	if opts.Lottery != nil && (visibility != "public" || channel != nil || reply != nil || renote != nil || opts.Poll != nil) {
+		return nil, ErrInvalidLotteryNote
 	}
 
 	text := trimText(opts.Text)
@@ -1153,6 +1220,15 @@ func (s *Service) insert(
 	var note *sqlc.Note
 	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		if opts.Lottery != nil {
+			enabled, err := q.NoteLotteryInstanceEnabledForShare(ctx)
+			if err != nil {
+				return fmt.Errorf("note: read instance lottery setting: %w", err)
+			}
+			if !enabled {
+				return notelottery.ErrLotteryDisabled
+			}
+		}
 		if err := q.NoteCreate(ctx, sqlc.NoteCreateParams{
 			ID:                   id,
 			ReplyID:              replyID,
@@ -1183,6 +1259,21 @@ func (s *Service) insert(
 			MentionedRemoteUsers: encodedMentioned,
 		}); err != nil {
 			return fmt.Errorf("note: insert the note: %w", err)
+		}
+		if opts.Lottery != nil {
+			if _, err := q.NoteLotteryOwnerLock(ctx, author.ID); err != nil {
+				return fmt.Errorf("note: lock owner for lottery limit: %w", err)
+			}
+			active, err := q.NoteLotteryOwnerActiveCount(ctx, author.ID)
+			if err != nil {
+				return fmt.Errorf("note: count active lotteries: %w", err)
+			}
+			if active >= opts.Lottery.ActiveLimit {
+				return notelottery.ErrLotteryLimitExceeded
+			}
+			if _, err := notelottery.CreateInTx(ctx, q, author.ID, id, opts.Lottery.WinnerCount, opts.Lottery.EndsAt, createdAt); err != nil {
+				return fmt.Errorf("note: insert the lottery: %w", err)
+			}
 		}
 
 		if opts.Poll != nil {
@@ -1228,6 +1319,32 @@ func (s *Service) insert(
 	}
 
 	return note, nil
+}
+
+func lotteryPolicyLimit(policies map[string]any, key string, fallback int64) int64 {
+	value, ok := policies[key]
+	if !ok {
+		return fallback
+	}
+	switch number := value.(type) {
+	case int:
+		if number >= 0 {
+			return int64(number)
+		}
+	case int32:
+		if number >= 0 {
+			return int64(number)
+		}
+	case int64:
+		if number >= 0 {
+			return number
+		}
+	case float64:
+		if number >= 0 && number <= float64(^uint64(0)>>1) {
+			return int64(number)
+		}
+	}
+	return fallback
 }
 
 // mentionedRemoteUsers returns the accounts of the other instances that the

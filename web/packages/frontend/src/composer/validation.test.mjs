@@ -13,6 +13,7 @@ const validInput = {
 	hasFiles: false,
 	hasPendingUploads: false,
 	hasPoll: false,
+	hasLottery: false,
 	pollChoiceCount: null,
 	hasRenote: false,
 	hasQuote: false,
@@ -73,6 +74,7 @@ test('polls, attachments, and renotes count as content', () => {
 		{ hasPoll: true, pollChoiceCount: 2 },
 		{ hasRenote: true },
 		{ hasQuote: true },
+		{ hasLottery: true },
 	]) {
 		assert.equal(validateComposer({ ...validInput, ...content }).some(issue => issue.code === 'empty'), false);
 	}

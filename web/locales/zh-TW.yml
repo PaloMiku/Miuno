@@ -1120,6 +1120,10 @@ disableFederationConfirm: "要停止聯邦功能嗎？"
 disableFederationConfirmWarn: "即使停止了聯邦功能，貼文也不會變成私密的。在大部分的情況下，沒有必要停止聯邦功能。"
 disableFederationOk: "停止聯邦功能"
 invitationRequiredToRegister: "目前這個伺服器為邀請制，必須擁有邀請碼才能註冊。"
+visitorDashboardFederationDisabled: "已關閉，無法與其他伺服器互通"
+visitorDashboardFederationSpecified: "僅可與管理員指定的伺服器互通"
+visitorDashboardInviteCodeRequired: "註冊需要邀請碼"
+visitorDashboardRegistrationLabel: "註冊"
 emailNotSupported: "這個伺服器不支援寄送郵件"
 postToTheChannel: "發佈到頻道"
 cannotBeChangedLater: "之後不能變更。"
@@ -3530,3 +3534,60 @@ _studio:
   publishing: "正在發佈…"
   withdrawing: "正在撤回…"
   unavailable: "此公開作品無法存取，可能已撤回。"
+
+_noteLottery:
+  enable: 附加抽獎
+  editorHint: 抽獎僅適用於立即發布的公開貼文，且不能同時使用投票。
+  endsAt: 報名截止時間
+  winnerCount: 中獎人數
+  participantCount: 參與人數
+  invalidConfiguration: 請檢查截止時間與中獎人數，並保持貼文為立即發布的公開貼文且不附帶投票。
+  title: 貼文抽獎
+  winnerNotification: 你在貼文抽獎中獲獎
+  cancelledNotification: 貼文抽獎已取消
+  states:
+    open: 報名中
+    frozen: 報名已截止
+    drawn: 已開獎
+    cancelled: 已取消
+  stageDescriptions:
+    open: 報名仍在進行，符合條件的帳號可以在截止前參加。
+    frozen: 報名已結束，參與名單已鎖定，等待開獎。
+    drawn: 開獎已完成，可查看中獎名單並在本頁驗證證明。
+    cancelled: 抽獎已取消，沒有產生有效的中獎結果。
+  joined: 你已報名
+  openDetails: 抽獎詳情
+  openPost: 查看貼文
+  join: 報名參加
+  leave: 退出報名
+  signInToJoin: 登入後即可參加抽獎。
+  cancel: 取消抽獎
+  cancelConfirm: 要取消此抽獎嗎？系統會通知已報名的參與者。
+  credential: 個人報名憑證
+  credentialDescription: 此憑證可用於核對報名狀態，請妥善保管，不要公開分享。
+  loadMoreParticipants: 載入更多參與者
+  participantSnapshot: 凍結後的參與名單
+  result: 中獎者
+  beaconRound: Drand 隨機輪次
+  verifying: 正在驗證證明…
+  verify: 在此瀏覽器中驗證證明
+  downloadProof: 下載證明
+  proofValid: 證明有效。瀏覽器已驗證 Quicknet 簽章並重新計算開獎結果。
+  proofInvalid: 無法驗證此開獎證明
+  audit: 活動記錄
+  manage: 管理抽獎
+  adminTitle: 原生貼文抽獎管理
+  filterAll: 所有狀態
+  loadMore: 載入更多
+  createdAt: 建立時間
+  owner: 建立者
+  moderationCancelReason: 管理員取消原因
+  moderationCancel: 管理員取消抽獎
+  instanceEnabled: 允許原生貼文抽獎
+  instanceEnabledDescription: 關閉後會拒絕新建抽獎與報名；已開始的抽獎仍會正常完成。
+  policies:
+    canCreateNoteLottery: 允許建立貼文抽獎
+    noteLotteryLimit: 最多同時進行的抽獎數
+    noteLotteryMaxDuration: 最長活動時間（秒）
+    noteLotteryMaxWinners: 單次抽獎最多中獎人數
+    noteLotteryMinAccountAge: 參與者最低帳號年齡（秒）

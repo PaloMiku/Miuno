@@ -1121,6 +1121,10 @@ disableFederationConfirm: "Really disable federation?"
 disableFederationConfirmWarn: "Even if defederated, posts will continue to be public unless set otherwise. You usually do not need to do this."
 disableFederationOk: "Disable"
 invitationRequiredToRegister: "This instance is invite-only. You must enter a valid invite code sign up."
+visitorDashboardFederationDisabled: "Disabled; cannot communicate with other servers."
+visitorDashboardFederationSpecified: "Can communicate only with administrator-approved servers."
+visitorDashboardInviteCodeRequired: "An invite code is required to register."
+visitorDashboardRegistrationLabel: "Registration"
 emailNotSupported: "This instance does not support sending emails"
 postToTheChannel: "Post to channel"
 cannotBeChangedLater: "This cannot be changed later."
@@ -3598,3 +3602,60 @@ _studio:
   publishing: "Publishing…"
   withdrawing: "Withdrawing…"
   unavailable: "This publication is unavailable. It may have been withdrawn."
+
+_noteLottery:
+  enable: Attach a lottery
+  editorHint: The lottery is limited to public, immediate posts without a poll.
+  endsAt: Entry deadline
+  winnerCount: Winners
+  participantCount: Participants
+  invalidConfiguration: Check the deadline and winner count, and keep the post public and immediate without a poll.
+  title: Note lottery
+  winnerNotification: You won a note lottery
+  cancelledNotification: A note lottery was cancelled
+  states:
+    open: Accepting entries
+    frozen: Entries closed
+    drawn: Draw complete
+    cancelled: Cancelled
+  stageDescriptions:
+    open: Entries are open. Eligible accounts can join before the deadline.
+    frozen: Entries are closed and the participant list is locked while the draw is prepared.
+    drawn: The draw is complete. Review the winners and verify the proof on this page.
+    cancelled: This lottery was cancelled and has no valid winners.
+  joined: You are entered
+  openDetails: Lottery details
+  openPost: View post
+  join: Enter lottery
+  leave: Withdraw
+  signInToJoin: Sign in to enter this lottery.
+  cancel: Cancel lottery
+  cancelConfirm: Cancel this lottery? Joined participants will be notified.
+  credential: Private entry receipt
+  credentialDescription: Keep this receipt private. It can be used to confirm your entry.
+  loadMoreParticipants: Load more participants
+  participantSnapshot: Frozen participant list
+  result: Winners
+  beaconRound: Drand round
+  verifying: Verifying proof…
+  verify: Verify proof in this browser
+  downloadProof: Download proof
+  proofValid: This proof is valid. The browser verified the Quicknet signature and recomputed the draw.
+  proofInvalid: The proof could not be verified
+  audit: Activity log
+  manage: Manage lotteries
+  adminTitle: Native post lotteries
+  filterAll: All states
+  loadMore: Load more
+  createdAt: Created
+  owner: Owner
+  moderationCancelReason: Moderation reason
+  moderationCancel: Cancel lottery as administrator
+  instanceEnabled: Allow native post lotteries
+  instanceEnabledDescription: When disabled, new lotteries and entries are refused; existing lotteries continue to completion.
+  policies:
+    canCreateNoteLottery: Can create post lotteries
+    noteLotteryLimit: Maximum active lotteries
+    noteLotteryMaxDuration: Maximum duration in seconds
+    noteLotteryMaxWinners: Maximum winners per lottery
+    noteLotteryMinAccountAge: Minimum account age in seconds

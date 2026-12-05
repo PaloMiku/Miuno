@@ -17,6 +17,7 @@ export type ComposerValidationInput = {
 	hasFiles: boolean;
 	hasPendingUploads: boolean;
 	hasPoll: boolean;
+	hasLottery?: boolean;
 	pollChoiceCount: number | null;
 	hasRenote: boolean;
 	hasQuote: boolean;
@@ -29,7 +30,7 @@ export type ComposerValidationInput = {
 
 export function validateComposer(input: ComposerValidationInput): ComposerValidationIssue[] {
 	const issues: ComposerValidationIssue[] = [];
-	const hasContent = input.textLength > 0 || input.hasFiles || input.hasPendingUploads || input.hasPoll || input.hasRenote || input.hasQuote;
+	const hasContent = input.textLength > 0 || input.hasFiles || input.hasPendingUploads || input.hasPoll || input.hasLottery || input.hasRenote || input.hasQuote;
 
 	if (!hasContent) issues.push({ source: 'content', field: 'content', severity: 'error', code: 'empty', display: 'submit' });
 	if (input.textLength > input.maxTextLength) issues.push({ source: 'text', field: 'text', severity: 'error', code: 'too-long', display: 'text-counter' });

@@ -129,6 +129,31 @@ func TestNativeDescriptionUsesEndpointNameAndHumanDescription(t *testing.T) {
 	}
 }
 
+func TestLotteryNoteSettingsArePresentInDescription(t *testing.T) {
+	raw, _ := writeDocument(t)
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("read the API description: %v", err)
+	}
+	paths := doc["paths"].(map[string]any)
+	create := paths["/notes/create"].(map[string]any)["post"].(map[string]any)
+	body := create["requestBody"].(map[string]any)
+	content := body["content"].(map[string]any)
+	schema := content["application/json"].(map[string]any)["schema"].(map[string]any)
+	properties := schema["properties"].(map[string]any)
+	lottery := properties["lottery"].(map[string]any)
+	lotteryProperties := lottery["properties"].(map[string]any)
+	for _, name := range []string{"endsAt", "winnerCount"} {
+		property := lotteryProperties[name].(map[string]any)
+		if property["type"] != "integer" {
+			t.Errorf("lottery.%s type is %v, want integer", name, property["type"])
+		}
+	}
+	if got := lottery["required"].([]any); len(got) != 2 {
+		t.Fatalf("lottery required fields are %v, want endsAt and winnerCount", got)
+	}
+}
+
 // assertRefsResolve checks that every reference of the description names a
 // component of it.
 func assertRefsResolve(t *testing.T, raw []byte, components map[string]any) {

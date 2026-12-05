@@ -131,7 +131,14 @@ UPDATE meta SET
   "perUserHomeTimelineCacheMax" = CASE WHEN sqlc.arg('given_Peruserhometimelinecachemax')::boolean THEN sqlc.narg('Peruserhometimelinecachemax')::integer ELSE "perUserHomeTimelineCacheMax" END,
   "perUserListTimelineCacheMax" = CASE WHEN sqlc.arg('given_Peruserlisttimelinecachemax')::boolean THEN sqlc.narg('Peruserlisttimelinecachemax')::integer ELSE "perUserListTimelineCacheMax" END,
   "pinnedUsers" = CASE WHEN sqlc.arg('given_Pinnedusers')::boolean THEN sqlc.narg('Pinnedusers')::text[] ELSE "pinnedUsers" END,
-  "policies" = CASE WHEN sqlc.arg('given_Policies')::boolean THEN sqlc.narg('Policies')::jsonb ELSE "policies" END,
+  "policies" = CASE
+    WHEN sqlc.arg('given_enable_note_lottery')::boolean AND sqlc.arg('given_Policies')::boolean
+      THEN jsonb_set(COALESCE(sqlc.narg('Policies')::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
+    WHEN sqlc.arg('given_enable_note_lottery')::boolean
+      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
+    WHEN sqlc.arg('given_Policies')::boolean THEN sqlc.narg('Policies')::jsonb
+    ELSE "policies"
+  END,
   "preservedUsernames" = CASE WHEN sqlc.arg('given_Preservedusernames')::boolean THEN sqlc.narg('Preservedusernames')::text[] ELSE "preservedUsernames" END,
   "privacyPolicyUrl" = CASE WHEN sqlc.arg('given_Privacypolicyurl')::boolean THEN sqlc.narg('Privacypolicyurl')::text ELSE "privacyPolicyUrl" END,
   "prohibitedWords" = CASE WHEN sqlc.arg('given_Prohibitedwords')::boolean THEN sqlc.narg('Prohibitedwords')::text[] ELSE "prohibitedWords" END,

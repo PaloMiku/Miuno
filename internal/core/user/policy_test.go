@@ -62,6 +62,7 @@ func TestChatAvailabilityResolvesToTheHighestChoice(t *testing.T) {
 	}
 }
 
+
 // numberOf reads a value of the defaults as a number.
 func numberOf(value any) (float64, bool) {
 	switch v := value.(type) {

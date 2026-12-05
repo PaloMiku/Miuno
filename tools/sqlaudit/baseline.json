@@ -98,14 +98,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/activitypub/ap_store.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/activitypub/ap_store_dbtest_test.go",
    "key": "dec70fb6bb571ab7",
    "line": 133,
@@ -282,6 +274,14 @@
    "note": "the SQL of the test fixtures lives in .sql files"
   },
   {
+   "file": "internal/core/activitypub/ap_store.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+  },
+  {
    "file": "internal/core/ad/ad.go",
    "key": "774981e35f5d6c62",
    "line": 10,
@@ -426,14 +426,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/blog/blog.go",
-   "key": "774981e35f5d6c62",
-   "line": 19,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/blog/blog_dbtest_test.go",
    "key": "1d34dfa4d4159368",
    "line": 39,
@@ -450,12 +442,12 @@
    "note": "the SQL of the test fixtures lives in .sql files"
   },
   {
-   "file": "internal/core/blog/federation_events.go",
+   "file": "internal/core/blog/blog.go",
    "key": "774981e35f5d6c62",
-   "line": 6,
+   "line": 19,
    "count": 1,
    "disposition": "pgx-api",
-   "note": "pgx transaction and ErrNoRows types"
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/blog/federation_events_dbtest_test.go",
@@ -464,6 +456,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/blog/federation_events.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx transaction and ErrNoRows types"
   },
   {
    "file": "internal/core/blog/remote.go",
@@ -890,14 +890,6 @@
    "note": "the SQL of the test fixtures lives in .sql files"
   },
   {
-   "file": "internal/core/draft/draft.go",
-   "key": "774981e35f5d6c62",
-   "line": 12,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/draft/draft_dbtest_test.go",
    "key": "2bf8e7ffe02a2ef2",
    "line": 137,
@@ -912,6 +904,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/draft/draft.go",
+   "key": "774981e35f5d6c62",
+   "line": 12,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/drive/dbtest_test.go",
@@ -1682,14 +1682,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/emoji/emoji.go",
-   "key": "774981e35f5d6c62",
-   "line": 11,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/emoji/emoji_dbtest_test.go",
    "key": "21dcc11a1edfd201",
    "line": 256,
@@ -1800,6 +1792,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test setup is inline in the test"
+  },
+  {
+   "file": "internal/core/emoji/emoji.go",
+   "key": "774981e35f5d6c62",
+   "line": 11,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/emoji/import.go",
@@ -1938,14 +1938,6 @@
    "note": "pgx for types and errors only (ErrNoRows, pgtype)"
   },
   {
-   "file": "internal/core/following/following.go",
-   "key": "774981e35f5d6c62",
-   "line": 13,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/following/following_dbtest_test.go",
    "key": "1f3f3e0da0043496",
    "line": 71,
@@ -2000,6 +1992,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/following/following.go",
+   "key": "774981e35f5d6c62",
+   "line": 13,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/following/perf_dbtest_test.go",
@@ -2243,6 +2243,86 @@
   },
   {
    "file": "internal/core/note/dbtest_test.go",
+   "key": "b28013fb770b920e",
+   "line": 627,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "9ad2ad5154c3c202",
+   "line": 630,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "64edb0fa82de6760",
+   "line": 645,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "6f37d1fe452deecd",
+   "line": 668,
+   "count": 2,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "fced44361c3134cb",
+   "line": 668,
+   "count": 2,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "52537782a1a833eb",
+   "line": 678,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "9925d2d4ccaa5ad1",
+   "line": 678,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "24c5b710da9c4c14",
+   "line": 681,
+   "count": 2,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "a8eb57896780fd6e",
+   "line": 688,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
+   "key": "c0d4e6ce7bb83991",
+   "line": 688,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/note/dbtest_test.go",
    "key": "98c87a53e4b85219",
    "line": 691,
    "count": 1,
@@ -2426,12 +2506,108 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/notification/endedpoll.go",
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "075634d5d5ade63c",
+   "line": 42,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "14279fa00c8ff2b2",
+   "line": 51,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "687900e1592d3141",
+   "line": 117,
+   "count": 1,
+   "disposition": "fixture",
+   "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "79004a3fe6ca30a3",
+   "line": 326,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "fee4f361f02980d9",
+   "line": 326,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "61b739ad4297ff2c",
+   "line": 374,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "74fbdcde719f63fa",
+   "line": 374,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "32c6c2afddda5468",
+   "line": 388,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "79afeafbdc17cb9f",
+   "line": 388,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "8e20d29490e80f57",
+   "line": 439,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/dbtest_test.go",
+   "key": "e46cdb03a637d847",
+   "line": 439,
+   "count": 1,
+   "disposition": "test-query",
+   "note": "read-only SQL assertion against persisted lottery state in a database test"
+  },
+  {
+   "file": "internal/core/notelottery/notelottery.go",
+   "key": "774981e35f5d6c62",
+   "line": 7,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for transaction callbacks and ErrNoRows only"
+  },
+  {
+   "file": "internal/core/notelottery/worker.go",
    "key": "774981e35f5d6c62",
    "line": 6,
    "count": 1,
    "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+   "note": "pgx import used for ErrNoRows classification only"
   },
   {
    "file": "internal/core/notification/endedpoll_dbtest_test.go",
@@ -2488,6 +2664,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/notification/endedpoll.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/notification/perf_dbtest_test.go",
@@ -2562,14 +2746,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/poll/poll.go",
-   "key": "774981e35f5d6c62",
-   "line": 12,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/poll/poll_dbtest_test.go",
    "key": "a590ded20e1afbed",
    "line": 82,
@@ -2608,6 +2784,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/poll/poll.go",
+   "key": "774981e35f5d6c62",
+   "line": 12,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/queue/redis/backend.go",
@@ -2794,38 +2978,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/search/index.go",
-   "key": "613badb21be3633a",
-   "line": 83,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
-  },
-  {
-   "file": "internal/core/search/index.go",
-   "key": "94cae01bdd15960e",
-   "line": 98,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
-  },
-  {
-   "file": "internal/core/search/index.go",
-   "key": "51b49c61d8dd5c1f",
-   "line": 101,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
-  },
-  {
-   "file": "internal/core/search/index.go",
-   "key": "2c2e399aee770722",
-   "line": 107,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
-  },
-  {
    "file": "internal/core/search/index_dbtest_test.go",
    "key": "774981e35f5d6c62",
    "line": 8,
@@ -2864,6 +3016,38 @@
    "count": 1,
    "disposition": "helper",
    "note": "pass-through helper of the tests, SQL comes from the caller"
+  },
+  {
+   "file": "internal/core/search/index.go",
+   "key": "613badb21be3633a",
+   "line": 83,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
+  },
+  {
+   "file": "internal/core/search/index.go",
+   "key": "94cae01bdd15960e",
+   "line": 98,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
+  },
+  {
+   "file": "internal/core/search/index.go",
+   "key": "51b49c61d8dd5c1f",
+   "line": 101,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
+  },
+  {
+   "file": "internal/core/search/index.go",
+   "key": "2c2e399aee770722",
+   "line": 107,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (extension, index, ANALYZE, catalog check)"
   },
   {
    "file": "internal/core/signupapproval/signupapproval.go",
@@ -2970,14 +3154,6 @@
    "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
   },
   {
-   "file": "internal/core/studio/organization.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
    "file": "internal/core/studio/organization_dbtest_test.go",
    "key": "774981e35f5d6c62",
    "line": 8,
@@ -3072,6 +3248,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "Executes a fixed Studio organization dbtest statement from testdata/sql/organization.sql."
+  },
+  {
+   "file": "internal/core/studio/organization.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
   },
   {
    "file": "internal/core/studio/public_gate_dbtest_test.go",
@@ -3240,14 +3424,6 @@
    "count": 1,
    "disposition": "fixture",
    "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
-  },
-  {
-   "file": "internal/core/studio/studio.go",
-   "key": "774981e35f5d6c62",
-   "line": 7,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
   },
   {
    "file": "internal/core/studio/studio_dbtest_test.go",
@@ -3458,6 +3634,14 @@
    "note": "Studio test fixture, schema assertion or injected fault in the disposable PostgreSQL database."
   },
   {
+   "file": "internal/core/studio/studio.go",
+   "key": "774981e35f5d6c62",
+   "line": 7,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
+  },
+  {
    "file": "internal/core/studio/write.go",
    "key": "774981e35f5d6c62",
    "line": 6,
@@ -3594,14 +3778,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/user/entity.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/user/entity_dbtest_test.go",
    "key": "700f75d23216b8d5",
    "line": 57,
@@ -3648,6 +3824,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/core/user/entity.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/user/pinning.go",
@@ -3778,78 +3962,6 @@
    "note": "the boundary of the database wrapper, sqlc and the assets pass here"
   },
   {
-   "file": "internal/db/migrate.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "driver-impl",
-   "note": "the boundary of the migration execution holds the pool"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "5635433f8926b6b3",
-   "line": 150,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "776cb25835874e38",
-   "line": 156,
-   "count": 2,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "f21064cbc480b275",
-   "line": 159,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "b4d6efbce244c48c",
-   "line": 176,
-   "count": 1,
-   "disposition": "migration-asset",
-   "note": "the execution of the content of a migration file"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "04fdc95b0226e092",
-   "line": 179,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "b76b47eaa6cc2dcc",
-   "line": 211,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "ce7059a06ac6dccd",
-   "line": 227,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "49b349c6da2bb166",
-   "line": 237,
-   "count": 2,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
-  },
-  {
    "file": "internal/db/migrate_concurrency_dbtest_test.go",
    "key": "774981e35f5d6c62",
    "line": 8,
@@ -3944,6 +4056,78 @@
    "count": 1,
    "disposition": "helper",
    "note": "pass-through helper of the tests, SQL comes from the caller"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "driver-impl",
+   "note": "the boundary of the migration execution holds the pool"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "5635433f8926b6b3",
+   "line": 150,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "776cb25835874e38",
+   "line": 156,
+   "count": 2,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (lock, init, version, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "f21064cbc480b275",
+   "line": 159,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (lock, init, version, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "b4d6efbce244c48c",
+   "line": 176,
+   "count": 1,
+   "disposition": "migration-asset",
+   "note": "the execution of the content of a migration file"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "04fdc95b0226e092",
+   "line": 179,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "b76b47eaa6cc2dcc",
+   "line": 211,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (lock, init, version, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "ce7059a06ac6dccd",
+   "line": 227,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (lock, init, version, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "49b349c6da2bb166",
+   "line": 237,
+   "count": 2,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (lock, init, version, search_path)"
   },
   {
    "file": "internal/db/sqlc/helpers.go",
@@ -4906,22 +5090,6 @@
    "note": "the enqueue of the job queue"
   },
   {
-   "file": "internal/server/endpoints/admin_stats.go",
-   "key": "12d446cb52b5f9d6",
-   "line": 32,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (the catalog queries of the admin stats)"
-  },
-  {
-   "file": "internal/server/endpoints/admin_stats.go",
-   "key": "8daa6cbf8eead21c",
-   "line": 77,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (the catalog queries of the admin stats)"
-  },
-  {
    "file": "internal/server/endpoints/admin_stats_dbtest_test.go",
    "key": "774981e35f5d6c62",
    "line": 8,
@@ -4944,6 +5112,22 @@
    "count": 1,
    "disposition": "helper",
    "note": "pass-through helper of the tests, SQL comes from the caller"
+  },
+  {
+   "file": "internal/server/endpoints/admin_stats.go",
+   "key": "12d446cb52b5f9d6",
+   "line": 32,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (the catalog queries of the admin stats)"
+  },
+  {
+   "file": "internal/server/endpoints/admin_stats.go",
+   "key": "8daa6cbf8eead21c",
+   "line": 77,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (the catalog queries of the admin stats)"
   },
   {
    "file": "internal/server/endpoints/ap_federation_helpers.go",
@@ -5082,6 +5266,14 @@
    "note": "the test sets the instance root user before importing emojis"
   },
   {
+   "file": "internal/server/endpoints/note_lottery.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx import used for ErrNoRows classification only"
+  },
+  {
    "file": "internal/server/endpoints/perf_dbtest_test.go",
    "key": "774981e35f5d6c62",
    "line": 8,
@@ -5170,14 +5362,6 @@
    "note": "URL query parsing"
   },
   {
-   "file": "internal/server/federation/documents.go",
-   "key": "e02ee6d2eee4ccb3",
-   "line": 616,
-   "count": 5,
-   "disposition": "url-query",
-   "note": "URL query parsing"
-  },
-  {
    "file": "internal/server/federation/documents_db_test.go",
    "key": "01a651c6212402d7",
    "line": 82,
@@ -5226,12 +5410,12 @@
    "note": "the SQL of the test fixtures lives in .sql files"
   },
   {
-   "file": "internal/server/federation/inbox.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+   "file": "internal/server/federation/documents.go",
+   "key": "e02ee6d2eee4ccb3",
+   "line": 616,
+   "count": 5,
+   "disposition": "url-query",
+   "note": "URL query parsing"
   },
   {
    "file": "internal/server/federation/inbox_actions.go",
@@ -5408,6 +5592,14 @@
    "count": 1,
    "disposition": "fixture",
    "note": "the SQL of the test fixtures lives in .sql files"
+  },
+  {
+   "file": "internal/server/federation/inbox.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/server/federation/poll_delivery.go",

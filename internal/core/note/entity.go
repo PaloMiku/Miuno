@@ -141,7 +141,14 @@ func (s *Service) PackPinnedNotes(ctx context.Context, noteIDs []string, me *sql
 // The federated fields of the upstream schema are always empty here, because
 // the port has no federation.
 func (s *Service) Pack(ctx context.Context, n *sqlc.Note, me *sqlc.User, opts PackOptions) (map[string]any, error) {
-	return s.newPacker(me).pack(ctx, n, opts)
+	p := s.newPacker(me)
+	if n == nil {
+		return p.pack(ctx, n, opts)
+	}
+	if err := p.prefetchLotteries(ctx, []*sqlc.Note{n}); err != nil {
+		return nil, err
+	}
+	return p.pack(ctx, n, opts)
 }
 
 // PackMany renders the notes of a batch in the packed form that the API
@@ -297,6 +304,12 @@ type packer struct {
 	files map[string]any
 	// polls holds the polls of the notes.
 	polls map[string]*sqlc.Poll
+	// lotteries holds the activities attached to notes, keyed by note ID.
+	lotteries map[string]sqlc.NoteLottery
+	// lotteryCounts holds the active participant counts, keyed by lottery ID.
+	lotteryCounts map[string]int64
+	// lotteryParticipation holds the viewer's active state, keyed by lottery ID.
+	lotteryParticipation map[string]string
 	// votes holds the choices the viewer voted for, by note.
 	votes map[string][]int
 	// reactions holds the reaction the viewer gave, by note.
@@ -321,21 +334,24 @@ type packer struct {
 // newPacker returns a packer for the viewer.
 func (s *Service) newPacker(me *sqlc.User) *packer {
 	return &packer{
-		service:   s,
-		me:        me,
-		userCache: s.users.NewPackCache(me),
-		notes:     map[string]*sqlc.Note{},
-		authors:   map[string]*sqlc.User{},
-		users:     map[string]map[string]any{},
-		files:     map[string]any{},
-		polls:     map[string]*sqlc.Poll{},
-		votes:     map[string][]int{},
-		reactions: map[string]string{},
-		channels:  map[string]map[string]any{},
-		following: map[string]bool{},
-		emojiURLs: map[string]string{},
-		emojiRead: map[string]bool{},
-		emojis:    emoji.NewService(s.pool, s.queries),
+		service:              s,
+		me:                   me,
+		userCache:            s.users.NewPackCache(me),
+		notes:                map[string]*sqlc.Note{},
+		authors:              map[string]*sqlc.User{},
+		users:                map[string]map[string]any{},
+		files:                map[string]any{},
+		polls:                map[string]*sqlc.Poll{},
+		lotteries:            map[string]sqlc.NoteLottery{},
+		lotteryCounts:        map[string]int64{},
+		lotteryParticipation: map[string]string{},
+		votes:                map[string][]int{},
+		reactions:            map[string]string{},
+		channels:             map[string]map[string]any{},
+		following:            map[string]bool{},
+		emojiURLs:            map[string]string{},
+		emojiRead:            map[string]bool{},
+		emojis:               emoji.NewService(s.pool, s.queries),
 	}
 }
 
@@ -365,6 +381,9 @@ func (p *packer) prefetch(ctx context.Context, notes []*sqlc.Note) error {
 		if n.HasPoll {
 			pollIDs = append(pollIDs, n.ID)
 		}
+	}
+	if err := p.prefetchLotteries(ctx, batch); err != nil {
+		return err
 	}
 
 	authors, err := p.service.users.FindByIDs(ctx, authorIDs)
@@ -403,6 +422,52 @@ func (p *packer) prefetch(ctx context.Context, notes []*sqlc.Note) error {
 		return err
 	}
 	return p.loadReactions(ctx, noteIDs)
+}
+
+func (p *packer) prefetchLotteries(ctx context.Context, notes []*sqlc.Note) error {
+	noteIDs := make([]string, 0, len(notes))
+	for _, n := range notes {
+		noteIDs = append(noteIDs, n.ID)
+	}
+	if len(noteIDs) == 0 {
+		return nil
+	}
+	lotteries, err := p.service.queries.NoteLotteryByNoteIDs(ctx, noteIDs)
+	if err != nil {
+		return fmt.Errorf("note: read lotteries of the packed notes: %w", err)
+	}
+	lotteryIDs := make([]string, 0, len(lotteries))
+	for _, lottery := range lotteries {
+		if lottery.NoteID == nil {
+			continue
+		}
+		p.lotteries[*lottery.NoteID] = lottery
+		lotteryIDs = append(lotteryIDs, lottery.ID)
+	}
+	if len(lotteryIDs) == 0 {
+		return nil
+	}
+	counts, err := p.service.queries.NoteLotteryParticipantCountsByLotteryIDs(ctx, lotteryIDs)
+	if err != nil {
+		return fmt.Errorf("note: count participants of packed lotteries: %w", err)
+	}
+	for _, count := range counts {
+		p.lotteryCounts[count.LotteryID] = count.ParticipantCount
+	}
+	if p.me == nil {
+		return nil
+	}
+	states, err := p.service.queries.NoteLotteryMyParticipationStatesByLotteryIDs(ctx, sqlc.NoteLotteryMyParticipationStatesByLotteryIDsParams{
+		Column1: lotteryIDs,
+		UserID:  p.me.ID,
+	})
+	if err != nil {
+		return fmt.Errorf("note: read the viewer's lottery participation states: %w", err)
+	}
+	for _, state := range states {
+		p.lotteryParticipation[state.LotteryID] = state.State
+	}
+	return nil
 }
 
 // related reads the notes that the notes of a batch answer or renote.
@@ -807,6 +872,32 @@ func (p *packer) pack(ctx context.Context, n *sqlc.Note, opts PackOptions) (map[
 		"renoteId":           n.RenoteID,
 		"isClosed":           n.IsClosed,
 		"acceptedAnswerId":   n.AcceptedAnswerID,
+	}
+	if lottery, ok := p.lotteries[n.ID]; ok {
+		lotteryView := map[string]any{
+			"id":               lottery.ID,
+			"state":            lottery.State,
+			"winnerCount":      lottery.WinnerCount,
+			"endsAt":           isoString(lottery.EndsAt.Time),
+			"participantCount": p.lotteryCounts[lottery.ID],
+			"beaconRound":      lottery.BeaconRound,
+			"seedCommit":       lottery.SeedCommit,
+		}
+		if lottery.FrozenAt.Valid {
+			lotteryView["frozenAt"] = isoString(lottery.FrozenAt.Time)
+			lotteryView["participantsHash"] = lottery.ParticipantsHash
+		}
+		if lottery.DrawnAt.Valid {
+			lotteryView["drawnAt"] = isoString(lottery.DrawnAt.Time)
+			lotteryView["proof"] = json.RawMessage(lottery.Proof)
+		}
+		if lottery.CancelledAt.Valid {
+			lotteryView["cancelledAt"] = isoString(lottery.CancelledAt.Time)
+		}
+		if p.me != nil {
+			lotteryView["myParticipation"] = p.lotteryParticipation[lottery.ID] == "joined"
+		}
+		out["lottery"] = lotteryView
 	}
 
 	if noteEmojis != nil {

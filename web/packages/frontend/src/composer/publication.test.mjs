@@ -14,6 +14,7 @@ const baseInput = {
 	renoteId: null,
 	channelId: null,
 	poll: null,
+	lottery: null,
 	useCw: false,
 	cw: null,
 	localOnly: false,

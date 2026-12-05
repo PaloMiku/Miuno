@@ -178,7 +178,9 @@ func aggregatePolicy(name string, values []any, maxFileSizeMb float64) any {
 		"webhookLimit", "clipLimit", "noteEachClipsLimit",
 		"userListLimit", "userEachUserListsLimit",
 		"rateLimitFactor", "avatarDecorationLimit",
-		"noteDraftLimit", "scheduledNoteLimit":
+		"noteDraftLimit", "scheduledNoteLimit",
+		"noteLotteryLimit", "noteLotteryMaxDuration", "noteLotteryMaxWinners",
+		"noteLotteryMinAccountAge":
 		return maxFloat(values)
 	default:
 		for _, value := range values {

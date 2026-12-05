@@ -520,6 +520,19 @@ CREATE FUNCTION public.get_birthday_date(birthday text) RETURNS smallint
 
 
 --
+-- Name: note_lottery_immutable_row(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.note_lottery_immutable_row() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION '% rows are immutable', TG_TABLE_NAME USING ERRCODE = 'check_violation';
+END;
+$$;
+
+
+--
 -- Name: studio_reject_snapshot_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3772,6 +3785,112 @@ ALTER SEQUENCE public.note_federation_event_id_seq OWNED BY public.note_federati
 
 
 --
+-- Name: note_lottery; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery (
+    id character varying(32) NOT NULL,
+    note_id character varying(32),
+    owner_id character varying(32),
+    state text DEFAULT 'open'::text NOT NULL,
+    winner_count integer NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    frozen_at timestamp with time zone,
+    drawn_at timestamp with time zone,
+    cancelled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    source_note_id character varying(32),
+    beacon_round bigint,
+    seed bytea,
+    seed_commit character varying(64),
+    participants_hash character varying(64),
+    proof jsonb,
+    CONSTRAINT note_lottery_beacon_round_check CHECK (((beacon_round IS NULL) OR (beacon_round > 0))),
+    CONSTRAINT note_lottery_draw_proof_check CHECK (((state <> 'drawn'::text) OR (seed IS NULL) OR ((proof IS NOT NULL) AND (participants_hash IS NOT NULL)))),
+    CONSTRAINT note_lottery_participants_hash_check CHECK (((participants_hash IS NULL) OR ((participants_hash)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT note_lottery_seed_commit_check CHECK (((seed_commit IS NULL) OR ((seed_commit)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT note_lottery_seed_size_check CHECK (((seed IS NULL) OR (octet_length(seed) = 32))),
+    CONSTRAINT note_lottery_state_check CHECK ((state = ANY (ARRAY['open'::text, 'frozen'::text, 'drawn'::text, 'cancelled'::text]))),
+    CONSTRAINT note_lottery_state_timestamps_check CHECK ((((state = 'open'::text) AND (frozen_at IS NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NULL)) OR ((state = 'frozen'::text) AND (frozen_at IS NOT NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NULL)) OR ((state = 'drawn'::text) AND (frozen_at IS NOT NULL) AND (drawn_at IS NOT NULL) AND (cancelled_at IS NULL)) OR ((state = 'cancelled'::text) AND (frozen_at IS NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NOT NULL)))),
+    CONSTRAINT note_lottery_winner_count_check CHECK ((winner_count > 0))
+);
+
+
+--
+-- Name: note_lottery_audit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_audit (
+    id character varying(32) NOT NULL,
+    lottery_id character varying(32) NOT NULL,
+    actor_id character varying(32),
+    action text NOT NULL,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: note_lottery_notification_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_notification_outbox (
+    id character varying(32) NOT NULL,
+    lottery_id character varying(32) NOT NULL,
+    recipient_id character varying(32) NOT NULL,
+    event_type text NOT NULL,
+    notification_id character varying(32) NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_until timestamp with time zone,
+    delivered_at timestamp with time zone,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT note_lottery_notification_outbox_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT note_lottery_notification_outbox_event_type_check CHECK ((event_type = ANY (ARRAY['winner'::text, 'cancelled'::text])))
+);
+
+
+--
+-- Name: note_lottery_participant; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_participant (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    state text DEFAULT 'joined'::text NOT NULL,
+    joined_at timestamp with time zone DEFAULT now() NOT NULL,
+    withdrawn_at timestamp with time zone,
+    credential character varying(64) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT note_lottery_participant_state_check CHECK ((((state = 'joined'::text) AND (withdrawn_at IS NULL)) OR ((state = 'withdrawn'::text) AND (withdrawn_at IS NOT NULL))))
+);
+
+
+--
+-- Name: note_lottery_snapshot_entry; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_snapshot_entry (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT note_lottery_snapshot_position_check CHECK (("position" > 0))
+);
+
+
+--
+-- Name: note_lottery_winner; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_winner (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT note_lottery_winner_position_check CHECK (("position" > 0))
+);
+
+
+--
 -- Name: note_reaction; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6697,6 +6816,94 @@ ALTER TABLE ONLY public.note_federation_event
 
 
 --
+-- Name: note_lottery_audit note_lottery_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery note_lottery_note_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_note_id_key UNIQUE (note_id);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_out_lottery_id_recipient_id_event_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_out_lottery_id_recipient_id_event_key UNIQUE (lottery_id, recipient_id, event_type);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_notification_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_notification_id_key UNIQUE (notification_id);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery note_lottery_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_entry_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_entry_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_position_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_position_unique UNIQUE (lottery_id, "position");
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_position_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_position_unique UNIQUE (lottery_id, "position");
+
+
+--
 -- Name: oauth_state oauth_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9052,6 +9259,34 @@ CREATE INDEX note_local_timeline_idx ON public.note USING btree (id DESC) WHERE 
 
 
 --
+-- Name: note_lottery_audit_lottery_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_audit_lottery_idx ON public.note_lottery_audit USING btree (lottery_id, id);
+
+
+--
+-- Name: note_lottery_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_due_idx ON public.note_lottery USING btree (ends_at, id) WHERE (state = 'open'::text);
+
+
+--
+-- Name: note_lottery_frozen_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_frozen_due_idx ON public.note_lottery USING btree (ends_at, id) WHERE (state = 'frozen'::text);
+
+
+--
+-- Name: note_lottery_notification_outbox_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_notification_outbox_due_idx ON public.note_lottery_notification_outbox USING btree (available_at, created_at, id) WHERE (delivered_at IS NULL);
+
+
+--
 -- Name: studio_content_owner_updated_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9189,6 +9424,27 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON pub
 --
 
 CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public."user" FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_audit_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_audit FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_snapshot_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_snapshot_entry FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_winner_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_winner FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
 
 
 --
@@ -10146,6 +10402,86 @@ ALTER TABLE ONLY public.mastodon_report
 
 ALTER TABLE ONLY public.note_edit
     ADD CONSTRAINT note_edit_note_fkey FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public."user"(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: note_lottery note_lottery_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.note(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_recipient_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery note_lottery_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public."user"(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_entry_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_entry_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_lottery_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_lottery_id_user_id_fkey FOREIGN KEY (lottery_id, user_id) REFERENCES public.note_lottery_snapshot_entry(lottery_id, user_id) ON DELETE RESTRICT;
 
 
 --

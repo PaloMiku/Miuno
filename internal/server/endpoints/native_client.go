@@ -83,6 +83,8 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"admin/invite/list", http.MethodGet, "/admin/invitations"},
 
 		{"admin/meta", http.MethodGet, "/admin/instance"},
+		{"admin/notes/lotteries/list", http.MethodGet, "/admin/note-lotteries"},
+		{"admin/notes/lotteries/cancel", http.MethodPost, "/admin/note-lotteries/{lotteryId}/cancel"},
 
 		{"admin/promo/create", http.MethodPost, "/admin/promotions"},
 
@@ -315,6 +317,12 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"notes/conversation", http.MethodGet, "/notes/{noteId}/conversation"},
 		{"notes/create", http.MethodPost, "/notes"},
 		{"notes/delete", http.MethodDelete, "/notes/{noteId}"},
+		{"notes/lotteries/cancel", http.MethodPost, "/note-lotteries/{lotteryId}/cancel"},
+		{"notes/lotteries/join", http.MethodPost, "/note-lotteries/{lotteryId}/join"},
+		{"notes/lotteries/leave", http.MethodPost, "/note-lotteries/{lotteryId}/leave"},
+		{"notes/lotteries/my-participation", http.MethodGet, "/me/note-lotteries/{lotteryId}/participation"},
+		{"notes/lotteries/participants", http.MethodGet, "/note-lotteries/{lotteryId}/participants"},
+		{"notes/lotteries/show", http.MethodGet, "/note-lotteries/{lotteryId}"},
 		{"notes/drafts/count", http.MethodGet, "/me/note-drafts/count"},
 		{"notes/drafts/create", http.MethodPost, "/me/note-drafts"},
 		{"notes/drafts/delete", http.MethodDelete, "/me/note-drafts/{draftId}"},

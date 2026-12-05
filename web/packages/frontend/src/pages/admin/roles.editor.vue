@@ -110,6 +110,15 @@ import { instance } from '@/instance.js';
 import { deepClone } from '@/utility/clone.js';
 import type { PolicyMeta } from './roles.policy-editor.vue';
 
+const noteLotteryPolicyNames = ['canCreateNoteLottery', 'noteLotteryLimit', 'noteLotteryMaxDuration', 'noteLotteryMaxWinners', 'noteLotteryMinAccountAge'] as const;
+const noteLotteryPolicyDefaults = {
+	canCreateNoteLottery: true,
+	noteLotteryLimit: 5,
+	noteLotteryMaxDuration: 30 * 24 * 60 * 60,
+	noteLotteryMaxWinners: 100,
+	noteLotteryMinAccountAge: 7 * 24 * 60 * 60,
+};
+
 type RoleLike = Pick<Misskey.entities.Role, 'name' | 'description' | 'isAdministrator' | 'isModerator' | 'color' | 'iconUrl' | 'target' | 'isPublic' | 'isExplorable' | 'asBadge' | 'canEditMembersByModerator' | 'displayOrder' | 'preserveAssignmentOnMoveAccount'> & {
 	id?: Misskey.entities.Role['id'] | null;
 	condFormula: any;
@@ -128,12 +137,14 @@ const props = defineProps<{
 const role = ref((() => {
 	const base = deepClone(props.modelValue);
 	// fill missing policy
-	for (const ROLE_POLICY of Misskey.rolePolicies) {
-		if (base.policies[ROLE_POLICY] == null) {
-			base.policies[ROLE_POLICY] = {
+	const policyNames = [...Misskey.rolePolicies, ...noteLotteryPolicyNames];
+	for (const policyName of policyNames) {
+		if (base.policies[policyName] == null) {
+			base.policies[policyName] = {
 				useDefault: true,
 				priority: 0,
-				value: instance.policies[ROLE_POLICY],
+				value: (instance.policies as unknown as Record<string, unknown>)[policyName]
+					?? noteLotteryPolicyDefaults[policyName as keyof typeof noteLotteryPolicyDefaults],
 			};
 		}
 	}

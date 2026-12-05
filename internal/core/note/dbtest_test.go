@@ -22,6 +22,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/note"
+	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
@@ -86,9 +87,16 @@ func TestMain(m *testing.M) {
 
 // anAccount writes an account down and answers with it.
 func anAccount(t *testing.T, ctx context.Context, pool *db.Pool, name string) *sqlc.User {
-	t.Helper()
+	return anAccountCreatedAt(t, ctx, pool, name, time.Now())
+}
 
-	id := mid.AID(time.Now())
+func anEstablishedAccount(t *testing.T, ctx context.Context, pool *db.Pool, name string) *sqlc.User {
+	return anAccountCreatedAt(t, ctx, pool, name, time.Now().Add(-8*24*time.Hour))
+}
+
+func anAccountCreatedAt(t *testing.T, ctx context.Context, pool *db.Pool, name string, createdAt time.Time) *sqlc.User {
+	t.Helper()
+	id := mid.AID(createdAt)
 	if _, err := pool.Exec(ctx, sqlFixturedbtesttestanAccount01, id, name); err != nil {
 		t.Fatalf("write the account %s: %v", name, err)
 	}
@@ -599,5 +607,154 @@ func TestAnArchivedChannelTakesNoNote(t *testing.T) {
 
 	if got := count(t, ctx, pool, countNotesSQL); got != 1 {
 		t.Fatalf("the channel holds %d notes, want the one it had", got)
+	}
+}
+
+func TestCreatingALotteryNoteWritesBothRecordsTogether(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	alice := anEstablishedAccount(t, ctx, pool, "lottery owner")
+	body := "A local lottery"
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	service := note.NewService(pool, sqlc.New(pool), &config.Config{})
+
+	written, err := service.Create(ctx, alice, note.CreateOptions{
+		Text: &body,
+		Lottery: &note.LotteryOptions{
+			WinnerCount: 2,
+			EndsAt:      now.Add(time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatalf("create lottery note: %v", err)
+	}
+	if !written.LocalOnly || written.Visibility != "public" {
+		t.Fatalf("lottery note has visibility %q and local-only %t", written.Visibility, written.LocalOnly)
+	}
+	if got := count(t, ctx, pool, `SELECT count(*) FROM public.note_lottery WHERE note_id = $1`, written.ID); got != 1 {
+		t.Fatalf("lottery count for note %s is %d, want 1", written.ID, got)
+	}
+	if got := count(t, ctx, pool, `SELECT count(*) FROM public.note_lottery_audit a JOIN public.note_lottery l ON l.id = a.lottery_id WHERE l.note_id = $1 AND a.action = 'created'`, written.ID); got != 1 {
+		t.Fatalf("creation audit count for note %s is %d, want 1", written.ID, got)
+	}
+
+	privateBody := "must be rejected"
+	if _, err := service.Create(ctx, alice, note.CreateOptions{
+		Text:       &privateBody,
+		Visibility: "followers",
+		Lottery: &note.LotteryOptions{
+			WinnerCount: 1,
+			EndsAt:      now.Add(2 * time.Hour),
+		},
+	}); !errors.Is(err, note.ErrInvalidLotteryNote) {
+		t.Fatalf("private lottery note error is %v, want %v", err, note.ErrInvalidLotteryNote)
+	}
+	if got := count(t, ctx, pool, `SELECT count(*) FROM public.note WHERE "text" = $1`, privateBody); got != 0 {
+		t.Fatalf("a rejected lottery note left %d notes behind", got)
+	}
+}
+
+func TestDeletingLotteryNoteCancelsTheActivityInTheSameTransaction(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	alice := anEstablishedAccount(t, ctx, pool, "lottery delete owner")
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	body := "lottery to delete"
+	service := note.NewService(pool, sqlc.New(pool), &config.Config{})
+	written, err := service.Create(ctx, alice, note.CreateOptions{
+		Text: &body,
+		Lottery: &note.LotteryOptions{
+			WinnerCount: 1,
+			EndsAt:      now.Add(time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatalf("create lottery note: %v", err)
+	}
+	var lotteryID string
+	if err := pool.QueryRow(ctx, `SELECT id FROM public.note_lottery WHERE note_id = $1`, written.ID).Scan(&lotteryID); err != nil {
+		t.Fatalf("read lottery ID: %v", err)
+	}
+
+	wrongOwner := *written
+	wrongOwner.UserID = mid.AID(time.Now())
+	if err := service.Delete(ctx, &wrongOwner, true); !errors.Is(err, note.ErrNoteGone) {
+		t.Fatalf("delete with the wrong owner error is %v, want note gone", err)
+	}
+	var state string
+	if err := pool.QueryRow(ctx, `SELECT state FROM public.note_lottery WHERE id = $1`, lotteryID).Scan(&state); err != nil || state != notelottery.StateOpen {
+		t.Fatalf("failed delete left activity state %q, error %v; want open", state, err)
+	}
+	if got := count(t, ctx, pool, `SELECT count(*) FROM public.note_lottery_audit WHERE lottery_id = $1 AND action = 'note_deleted'`, lotteryID); got != 0 {
+		t.Fatalf("failed delete wrote %d note_deleted audit events", got)
+	}
+
+	if err := service.Delete(ctx, written, true); err != nil {
+		t.Fatalf("delete lottery note: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT state FROM public.note_lottery WHERE id = $1 AND note_id IS NULL`, lotteryID).Scan(&state); err != nil || state != notelottery.StateCancelled {
+		t.Fatalf("deleted note left activity state %q, error %v; want cancelled", state, err)
+	}
+	if got := count(t, ctx, pool, `SELECT count(*) FROM public.note_lottery_audit WHERE lottery_id = $1 AND action = 'note_deleted'`, lotteryID); got != 1 {
+		t.Fatalf("successful delete wrote %d note_deleted audit events, want 1", got)
+	}
+}
+
+func TestLotteryNotePackingShowsOnlyPublicParticipationState(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	alice := anEstablishedAccount(t, ctx, pool, "lottery pack owner")
+	bob := anAccount(t, ctx, pool, "lottery pack participant")
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	body := "packed lottery"
+	queries := sqlc.New(pool)
+	notes := note.NewService(pool, queries, &config.Config{})
+	written, err := notes.Create(ctx, alice, note.CreateOptions{
+		Text: &body,
+		Lottery: &note.LotteryOptions{
+			WinnerCount: 1,
+			EndsAt:      now.Add(time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatalf("create lottery note: %v", err)
+	}
+	var lotteryID string
+	if err := pool.QueryRow(ctx, `SELECT id FROM public.note_lottery WHERE note_id = $1`, written.ID).Scan(&lotteryID); err != nil {
+		t.Fatalf("read lottery ID: %v", err)
+	}
+	if _, err := notelottery.NewService(pool, queries).JoinWithCredential(ctx, lotteryID, bob.ID, now); err != nil {
+		t.Fatalf("join lottery: %v", err)
+	}
+
+	for _, test := range []struct {
+		name string
+		me   *sqlc.User
+		mine bool
+	}{
+		{name: "visitor"},
+		{name: "participant", me: bob, mine: true},
+	} {
+		packed, err := notes.Pack(ctx, written, test.me, note.PackOptions{Detail: true})
+		if err != nil {
+			t.Fatalf("pack lottery note for %s: %v", test.name, err)
+		}
+		lottery, ok := packed["lottery"].(map[string]any)
+		if !ok {
+			t.Fatalf("packed note for %s has no lottery object: %v", test.name, packed["lottery"])
+		}
+		if lottery["participantCount"] != int64(1) {
+			t.Errorf("packed participant count for %s is %v, want 1", test.name, lottery["participantCount"])
+		}
+		if _, present := lottery["credential"]; present {
+			t.Errorf("packed lottery exposes a participation credential to %s", test.name)
+		}
+		if test.me == nil {
+			if _, present := lottery["myParticipation"]; present {
+				t.Error("anonymous packed lottery exposes a private participation state")
+			}
+		} else if lottery["myParticipation"] != test.mine {
+			t.Errorf("myParticipation for %s is %v, want %t", test.name, lottery["myParticipation"], test.mine)
+		}
 	}
 }

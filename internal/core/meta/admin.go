@@ -269,13 +269,25 @@ func AdminColumnName(name string) string {
 // them. A value that is nothing writes the column as nothing, the way the
 // upstream backend writes a setting that the caller takes away.
 func UpdateAdmin(ctx context.Context, queries *sqlc.Queries, sets map[string]any) error {
-	if len(sets) == 0 {
+	enableNoteLotteryRaw, updateNoteLottery := sets["enableNoteLottery"]
+	if len(sets) == 0 && !updateNoteLottery {
 		return nil
 	}
 
 	params := sqlc.MetaAdminUpdateParams{}
+	if updateNoteLottery {
+		enabled, ok := enableNoteLotteryRaw.(bool)
+		if !ok {
+			return fmt.Errorf("meta: enableNoteLottery must be boolean")
+		}
+		params.GivenEnableNoteLottery = true
+		params.EnableNoteLottery = &enabled
+	}
 
 	for column, value := range sets {
+		if column == "enableNoteLottery" {
+			continue
+		}
 		setter, ok := adminSetters[column]
 		if !ok {
 			continue

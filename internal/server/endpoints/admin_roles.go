@@ -478,22 +478,31 @@ func adminRolesUpdateDefaultPolicies(ctx context.Context, req *api.Request) (any
 	if !ok {
 		return nil, apierr.NewInvalidParam()
 	}
+	before, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return nil, err
+	}
 
 	policies = policy.Filter(policies)
+	if len(before.Policies) > 0 {
+		var instancePolicies map[string]any
+		if err := json.Unmarshal(before.Policies, &instancePolicies); err != nil {
+			return nil, err
+		}
+		if enabled, ok := instancePolicies["enableNoteLottery"].(bool); ok {
+			policies["enableNoteLottery"] = enabled
+		}
+	}
 
 	raw, err := json.Marshal(policies)
 	if err != nil {
 		return nil, fmt.Errorf("endpoints: read the policies: %w", err)
 	}
 
-	before, err := meta.Load(ctx, req.Deps.Pool)
-	if err != nil {
-		return nil, err
-	}
-
 	if err := req.Deps.Queries.MetaPoliciesSet(ctx, raw); err != nil {
 		return nil, fmt.Errorf("endpoints: write the policies: %w", err)
 	}
+	meta.Forget()
 
 	after, err := meta.Load(ctx, req.Deps.Pool)
 	if err != nil {

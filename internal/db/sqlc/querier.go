@@ -6156,58 +6156,65 @@ type Querier interface {
 	//    "perUserHomeTimelineCacheMax" = CASE WHEN $193::boolean THEN $194::integer ELSE "perUserHomeTimelineCacheMax" END,
 	//    "perUserListTimelineCacheMax" = CASE WHEN $195::boolean THEN $196::integer ELSE "perUserListTimelineCacheMax" END,
 	//    "pinnedUsers" = CASE WHEN $197::boolean THEN $198::text[] ELSE "pinnedUsers" END,
-	//    "policies" = CASE WHEN $199::boolean THEN $200::jsonb ELSE "policies" END,
-	//    "preservedUsernames" = CASE WHEN $201::boolean THEN $202::text[] ELSE "preservedUsernames" END,
-	//    "privacyPolicyUrl" = CASE WHEN $203::boolean THEN $204::text ELSE "privacyPolicyUrl" END,
-	//    "prohibitedWords" = CASE WHEN $205::boolean THEN $206::text[] ELSE "prohibitedWords" END,
-	//    "prohibitedWordsForNameOfUser" = CASE WHEN $207::boolean THEN $208::text[] ELSE "prohibitedWordsForNameOfUser" END,
-	//    "proxyRemoteFiles" = CASE WHEN $209::boolean THEN $210::boolean ELSE "proxyRemoteFiles" END,
-	//    "recaptchaSecretKey" = CASE WHEN $211::boolean THEN $212::text ELSE "recaptchaSecretKey" END,
-	//    "recaptchaSiteKey" = CASE WHEN $213::boolean THEN $214::text ELSE "recaptchaSiteKey" END,
-	//    "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $215::boolean THEN $216::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
-	//    "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $217::boolean THEN $218::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
-	//    "repositoryUrl" = CASE WHEN $219::boolean THEN $220::text ELSE "repositoryUrl" END,
-	//    "rootUserId" = CASE WHEN $221::boolean THEN $222::text ELSE "rootUserId" END,
-	//    "sensitiveMediaDetection" = CASE WHEN $223::boolean THEN $224::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
-	//    "sensitiveMediaDetectionApiKey" = CASE WHEN $225::boolean THEN $226::text ELSE "sensitiveMediaDetectionApiKey" END,
-	//    "sensitiveMediaDetectionApiUrl" = CASE WHEN $227::boolean THEN $228::text ELSE "sensitiveMediaDetectionApiUrl" END,
-	//    "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $229::boolean THEN $230::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
-	//    "sensitiveMediaDetectionSensitivity" = CASE WHEN $231::boolean THEN $232::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
-	//    "sensitiveMediaDetectionTimeout" = CASE WHEN $233::boolean THEN $234::integer ELSE "sensitiveMediaDetectionTimeout" END,
-	//    "sensitiveWords" = CASE WHEN $235::boolean THEN $236::text[] ELSE "sensitiveWords" END,
-	//    "serverErrorImageUrl" = CASE WHEN $237::boolean THEN $238::text ELSE "serverErrorImageUrl" END,
-	//    "serverRules" = CASE WHEN $239::boolean THEN $240::text[] ELSE "serverRules" END,
-	//    "setSensitiveFlagAutomatically" = CASE WHEN $241::boolean THEN $242::boolean ELSE "setSensitiveFlagAutomatically" END,
-	//    "shortName" = CASE WHEN $243::boolean THEN $244::text ELSE "shortName" END,
-	//    "showRoleBadgesOfRemoteUsers" = CASE WHEN $245::boolean THEN $246::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
-	//    "signToActivityPubGet" = CASE WHEN $247::boolean THEN $248::boolean ELSE "signToActivityPubGet" END,
-	//    "silencedHosts" = CASE WHEN $249::boolean THEN $250::text[] ELSE "silencedHosts" END,
-	//    "singleUserMode" = CASE WHEN $251::boolean THEN $252::boolean ELSE "singleUserMode" END,
-	//    "smtpHost" = CASE WHEN $253::boolean THEN $254::text ELSE "smtpHost" END,
-	//    "smtpPass" = CASE WHEN $255::boolean THEN $256::text ELSE "smtpPass" END,
-	//    "smtpPort" = CASE WHEN $257::boolean THEN $258::integer ELSE "smtpPort" END,
-	//    "smtpSecure" = CASE WHEN $259::boolean THEN $260::boolean ELSE "smtpSecure" END,
-	//    "smtpUser" = CASE WHEN $261::boolean THEN $262::text ELSE "smtpUser" END,
-	//    "swPrivateKey" = CASE WHEN $263::boolean THEN $264::text ELSE "swPrivateKey" END,
-	//    "swPublicKey" = CASE WHEN $265::boolean THEN $266::text ELSE "swPublicKey" END,
-	//    "termsOfServiceUrl" = CASE WHEN $267::boolean THEN $268::text ELSE "termsOfServiceUrl" END,
-	//    "themeColor" = CASE WHEN $269::boolean THEN $270::text ELSE "themeColor" END,
-	//    "truemailAuthKey" = CASE WHEN $271::boolean THEN $272::text ELSE "truemailAuthKey" END,
-	//    "truemailInstance" = CASE WHEN $273::boolean THEN $274::text ELSE "truemailInstance" END,
-	//    "turnstileSecretKey" = CASE WHEN $275::boolean THEN $276::text ELSE "turnstileSecretKey" END,
-	//    "turnstileSiteKey" = CASE WHEN $277::boolean THEN $278::text ELSE "turnstileSiteKey" END,
-	//    "twoFactorPolicy" = CASE WHEN $279::boolean THEN $280::text ELSE "twoFactorPolicy" END,
-	//    "ugcVisibilityForVisitor" = CASE WHEN $281::boolean THEN $282::text ELSE "ugcVisibilityForVisitor" END,
-	//    "urlPreviewAllowRedirect" = CASE WHEN $283::boolean THEN $284::boolean ELSE "urlPreviewAllowRedirect" END,
-	//    "urlPreviewEnabled" = CASE WHEN $285::boolean THEN $286::boolean ELSE "urlPreviewEnabled" END,
-	//    "urlPreviewMaximumContentLength" = CASE WHEN $287::boolean THEN $288::bigint ELSE "urlPreviewMaximumContentLength" END,
-	//    "urlPreviewRequireContentLength" = CASE WHEN $289::boolean THEN $290::boolean ELSE "urlPreviewRequireContentLength" END,
-	//    "urlPreviewSensitiveList" = CASE WHEN $291::boolean THEN $292::text[] ELSE "urlPreviewSensitiveList" END,
-	//    "urlPreviewSummaryProxyUrl" = CASE WHEN $293::boolean THEN $294::text ELSE "urlPreviewSummaryProxyUrl" END,
-	//    "urlPreviewTimeout" = CASE WHEN $295::boolean THEN $296::integer ELSE "urlPreviewTimeout" END,
-	//    "urlPreviewUserAgent" = CASE WHEN $297::boolean THEN $298::text ELSE "urlPreviewUserAgent" END,
-	//    "useObjectStorage" = CASE WHEN $299::boolean THEN $300::boolean ELSE "useObjectStorage" END,
-	//    "verifymailAuthKey" = CASE WHEN $301::boolean THEN $302::text ELSE "verifymailAuthKey" END
+	//    "policies" = CASE
+	//      WHEN $199::boolean AND $200::boolean
+	//        THEN jsonb_set(COALESCE($201::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
+	//      WHEN $199::boolean
+	//        THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
+	//      WHEN $200::boolean THEN $201::jsonb
+	//      ELSE "policies"
+	//    END,
+	//    "preservedUsernames" = CASE WHEN $203::boolean THEN $204::text[] ELSE "preservedUsernames" END,
+	//    "privacyPolicyUrl" = CASE WHEN $205::boolean THEN $206::text ELSE "privacyPolicyUrl" END,
+	//    "prohibitedWords" = CASE WHEN $207::boolean THEN $208::text[] ELSE "prohibitedWords" END,
+	//    "prohibitedWordsForNameOfUser" = CASE WHEN $209::boolean THEN $210::text[] ELSE "prohibitedWordsForNameOfUser" END,
+	//    "proxyRemoteFiles" = CASE WHEN $211::boolean THEN $212::boolean ELSE "proxyRemoteFiles" END,
+	//    "recaptchaSecretKey" = CASE WHEN $213::boolean THEN $214::text ELSE "recaptchaSecretKey" END,
+	//    "recaptchaSiteKey" = CASE WHEN $215::boolean THEN $216::text ELSE "recaptchaSiteKey" END,
+	//    "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $217::boolean THEN $218::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
+	//    "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $219::boolean THEN $220::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
+	//    "repositoryUrl" = CASE WHEN $221::boolean THEN $222::text ELSE "repositoryUrl" END,
+	//    "rootUserId" = CASE WHEN $223::boolean THEN $224::text ELSE "rootUserId" END,
+	//    "sensitiveMediaDetection" = CASE WHEN $225::boolean THEN $226::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
+	//    "sensitiveMediaDetectionApiKey" = CASE WHEN $227::boolean THEN $228::text ELSE "sensitiveMediaDetectionApiKey" END,
+	//    "sensitiveMediaDetectionApiUrl" = CASE WHEN $229::boolean THEN $230::text ELSE "sensitiveMediaDetectionApiUrl" END,
+	//    "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $231::boolean THEN $232::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
+	//    "sensitiveMediaDetectionSensitivity" = CASE WHEN $233::boolean THEN $234::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
+	//    "sensitiveMediaDetectionTimeout" = CASE WHEN $235::boolean THEN $236::integer ELSE "sensitiveMediaDetectionTimeout" END,
+	//    "sensitiveWords" = CASE WHEN $237::boolean THEN $238::text[] ELSE "sensitiveWords" END,
+	//    "serverErrorImageUrl" = CASE WHEN $239::boolean THEN $240::text ELSE "serverErrorImageUrl" END,
+	//    "serverRules" = CASE WHEN $241::boolean THEN $242::text[] ELSE "serverRules" END,
+	//    "setSensitiveFlagAutomatically" = CASE WHEN $243::boolean THEN $244::boolean ELSE "setSensitiveFlagAutomatically" END,
+	//    "shortName" = CASE WHEN $245::boolean THEN $246::text ELSE "shortName" END,
+	//    "showRoleBadgesOfRemoteUsers" = CASE WHEN $247::boolean THEN $248::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
+	//    "signToActivityPubGet" = CASE WHEN $249::boolean THEN $250::boolean ELSE "signToActivityPubGet" END,
+	//    "silencedHosts" = CASE WHEN $251::boolean THEN $252::text[] ELSE "silencedHosts" END,
+	//    "singleUserMode" = CASE WHEN $253::boolean THEN $254::boolean ELSE "singleUserMode" END,
+	//    "smtpHost" = CASE WHEN $255::boolean THEN $256::text ELSE "smtpHost" END,
+	//    "smtpPass" = CASE WHEN $257::boolean THEN $258::text ELSE "smtpPass" END,
+	//    "smtpPort" = CASE WHEN $259::boolean THEN $260::integer ELSE "smtpPort" END,
+	//    "smtpSecure" = CASE WHEN $261::boolean THEN $262::boolean ELSE "smtpSecure" END,
+	//    "smtpUser" = CASE WHEN $263::boolean THEN $264::text ELSE "smtpUser" END,
+	//    "swPrivateKey" = CASE WHEN $265::boolean THEN $266::text ELSE "swPrivateKey" END,
+	//    "swPublicKey" = CASE WHEN $267::boolean THEN $268::text ELSE "swPublicKey" END,
+	//    "termsOfServiceUrl" = CASE WHEN $269::boolean THEN $270::text ELSE "termsOfServiceUrl" END,
+	//    "themeColor" = CASE WHEN $271::boolean THEN $272::text ELSE "themeColor" END,
+	//    "truemailAuthKey" = CASE WHEN $273::boolean THEN $274::text ELSE "truemailAuthKey" END,
+	//    "truemailInstance" = CASE WHEN $275::boolean THEN $276::text ELSE "truemailInstance" END,
+	//    "turnstileSecretKey" = CASE WHEN $277::boolean THEN $278::text ELSE "turnstileSecretKey" END,
+	//    "turnstileSiteKey" = CASE WHEN $279::boolean THEN $280::text ELSE "turnstileSiteKey" END,
+	//    "twoFactorPolicy" = CASE WHEN $281::boolean THEN $282::text ELSE "twoFactorPolicy" END,
+	//    "ugcVisibilityForVisitor" = CASE WHEN $283::boolean THEN $284::text ELSE "ugcVisibilityForVisitor" END,
+	//    "urlPreviewAllowRedirect" = CASE WHEN $285::boolean THEN $286::boolean ELSE "urlPreviewAllowRedirect" END,
+	//    "urlPreviewEnabled" = CASE WHEN $287::boolean THEN $288::boolean ELSE "urlPreviewEnabled" END,
+	//    "urlPreviewMaximumContentLength" = CASE WHEN $289::boolean THEN $290::bigint ELSE "urlPreviewMaximumContentLength" END,
+	//    "urlPreviewRequireContentLength" = CASE WHEN $291::boolean THEN $292::boolean ELSE "urlPreviewRequireContentLength" END,
+	//    "urlPreviewSensitiveList" = CASE WHEN $293::boolean THEN $294::text[] ELSE "urlPreviewSensitiveList" END,
+	//    "urlPreviewSummaryProxyUrl" = CASE WHEN $295::boolean THEN $296::text ELSE "urlPreviewSummaryProxyUrl" END,
+	//    "urlPreviewTimeout" = CASE WHEN $297::boolean THEN $298::integer ELSE "urlPreviewTimeout" END,
+	//    "urlPreviewUserAgent" = CASE WHEN $299::boolean THEN $300::text ELSE "urlPreviewUserAgent" END,
+	//    "useObjectStorage" = CASE WHEN $301::boolean THEN $302::boolean ELSE "useObjectStorage" END,
+	//    "verifymailAuthKey" = CASE WHEN $303::boolean THEN $304::text ELSE "verifymailAuthKey" END
 	//  WHERE id = (SELECT id FROM meta ORDER BY id DESC LIMIT 1)
 	MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams) error
 	//MetaCreate
@@ -6846,6 +6853,214 @@ type Querier interface {
 	//  WHERE id = $1 AND "userId" = $2
 	//  FOR UPDATE
 	NoteLockArticleAnnouncement(ctx context.Context, arg NoteLockArticleAnnouncementParams) (Note, error)
+	//NoteLotteryAdminList
+	//
+	//  SELECT lottery.id, lottery.note_id, lottery.owner_id, lottery.state, lottery.winner_count, lottery.ends_at, lottery.frozen_at, lottery.drawn_at, lottery.cancelled_at, lottery.created_at, lottery.source_note_id, lottery.beacon_round, lottery.seed, lottery.seed_commit, lottery.participants_hash, lottery.proof,
+	//         (SELECT count(*)::bigint
+	//          FROM note_lottery_participant AS participant
+	//          WHERE participant.lottery_id = lottery.id AND participant.state = 'joined') AS participant_count
+	//  FROM note_lottery AS lottery
+	//  WHERE ($1::text IS NULL OR lottery.state = $1::text)
+	//    AND ($2::character varying(32) IS NULL OR lottery.id < $2::character varying(32))
+	//  ORDER BY lottery.created_at DESC, lottery.id DESC
+	//  LIMIT $3::integer
+	NoteLotteryAdminList(ctx context.Context, arg NoteLotteryAdminListParams) ([]NoteLotteryAdminListRow, error)
+	//NoteLotteryAuditInsert
+	//
+	//  INSERT INTO note_lottery_audit (id, lottery_id, actor_id, action, payload)
+	//  VALUES ($1, $2, $3, $4, $5)
+	NoteLotteryAuditInsert(ctx context.Context, arg NoteLotteryAuditInsertParams) error
+	//NoteLotteryAuditRead
+	//
+	//  SELECT id, lottery_id, actor_id, action, payload, created_at FROM note_lottery_audit WHERE lottery_id = $1 ORDER BY id
+	NoteLotteryAuditRead(ctx context.Context, lotteryID string) ([]NoteLotteryAudit, error)
+	//NoteLotteryByNoteID
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery WHERE note_id = $1
+	NoteLotteryByNoteID(ctx context.Context, noteID *string) (NoteLottery, error)
+	//NoteLotteryByNoteIDs
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery WHERE note_id = ANY($1::character varying[])
+	NoteLotteryByNoteIDs(ctx context.Context, dollar_1 []string) ([]NoteLottery, error)
+	//NoteLotteryCancel
+	//
+	//  UPDATE note_lottery SET state = 'cancelled', cancelled_at = $2
+	//  WHERE id = $1 AND state = 'open'
+	NoteLotteryCancel(ctx context.Context, arg NoteLotteryCancelParams) (int64, error)
+	//NoteLotteryClock
+	//
+	//  SELECT clock_timestamp()::timestamptz
+	NoteLotteryClock(ctx context.Context) (pgtype.Timestamptz, error)
+	//NoteLotteryCreate
+	//
+	//  INSERT INTO note_lottery (id, note_id, source_note_id, owner_id, winner_count, ends_at, beacon_round, seed, seed_commit)
+	//  SELECT $1, n.id, n.id, n."userId", $2, $3, $4, $5, $6
+	//  FROM note AS n
+	//  WHERE n.id = $7
+	//    AND n."userId" = $8
+	//  FOR KEY SHARE
+	//  RETURNING id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof
+	NoteLotteryCreate(ctx context.Context, arg NoteLotteryCreateParams) (NoteLottery, error)
+	//NoteLotteryDraw
+	//
+	//  UPDATE note_lottery SET state = 'drawn', drawn_at = $2, proof = $3
+	//  WHERE id = $1 AND state = 'frozen'
+	NoteLotteryDraw(ctx context.Context, arg NoteLotteryDrawParams) (int64, error)
+	//NoteLotteryDue
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery
+	//  WHERE ((state = 'open' AND ends_at <= $1) OR state = 'frozen')
+	//    AND seed IS NOT NULL
+	//    AND beacon_round IS NOT NULL
+	//  ORDER BY ends_at, id
+	//  LIMIT 100
+	NoteLotteryDue(ctx context.Context, endsAt pgtype.Timestamptz) ([]NoteLottery, error)
+	//NoteLotteryForUpdate
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery WHERE id = $1 FOR UPDATE
+	NoteLotteryForUpdate(ctx context.Context, id string) (NoteLottery, error)
+	//NoteLotteryForUpdateByNoteID
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery WHERE note_id = $1 FOR UPDATE
+	NoteLotteryForUpdateByNoteID(ctx context.Context, noteID *string) (NoteLottery, error)
+	//NoteLotteryFreeze
+	//
+	//  UPDATE note_lottery SET state = 'frozen', frozen_at = $2, participants_hash = $3
+	//  WHERE id = $1 AND state = 'open'
+	NoteLotteryFreeze(ctx context.Context, arg NoteLotteryFreezeParams) (int64, error)
+	//NoteLotteryInstanceEnabledForShare
+	//
+	//  SELECT COALESCE((
+	//      SELECT policies->'enableNoteLottery' <> 'false'::jsonb
+	//      FROM meta
+	//      ORDER BY id DESC
+	//      LIMIT 1
+	//      FOR SHARE
+	//  ), true)::boolean
+	NoteLotteryInstanceEnabledForShare(ctx context.Context) (bool, error)
+	//NoteLotteryJoinedParticipantIDs
+	//
+	//  SELECT user_id FROM note_lottery_participant
+	//  WHERE lottery_id = $1 AND state = 'joined'
+	//  ORDER BY user_id COLLATE "C"
+	NoteLotteryJoinedParticipantIDs(ctx context.Context, lotteryID string) ([]string, error)
+	//NoteLotteryMyParticipationStatesByLotteryIDs
+	//
+	//  SELECT lottery_id, state
+	//  FROM note_lottery_participant
+	//  WHERE lottery_id = ANY($1::character varying[]) AND user_id = $2
+	NoteLotteryMyParticipationStatesByLotteryIDs(ctx context.Context, arg NoteLotteryMyParticipationStatesByLotteryIDsParams) ([]NoteLotteryMyParticipationStatesByLotteryIDsRow, error)
+	//NoteLotteryNotificationOutboxClaim
+	//
+	//  WITH next AS (
+	//      SELECT id FROM note_lottery_notification_outbox
+	//      WHERE delivered_at IS NULL
+	//        AND available_at <= $2::timestamptz
+	//        AND (claimed_until IS NULL OR claimed_until <= $2::timestamptz)
+	//      ORDER BY available_at, created_at, id
+	//      FOR UPDATE SKIP LOCKED
+	//      LIMIT $3
+	//  )
+	//  UPDATE note_lottery_notification_outbox AS outbox
+	//  SET attempts = outbox.attempts + 1,
+	//      claimed_until = $1::timestamptz
+	//  FROM next
+	//  WHERE outbox.id = next.id
+	//  RETURNING outbox.id, outbox.lottery_id, outbox.recipient_id,
+	//            outbox.event_type, outbox.notification_id, outbox.attempts
+	NoteLotteryNotificationOutboxClaim(ctx context.Context, arg NoteLotteryNotificationOutboxClaimParams) ([]NoteLotteryNotificationOutboxClaimRow, error)
+	//NoteLotteryNotificationOutboxDelivered
+	//
+	//  UPDATE note_lottery_notification_outbox
+	//  SET delivered_at = $2, claimed_until = NULL, last_error = NULL
+	//  WHERE id = $1 AND delivered_at IS NULL
+	NoteLotteryNotificationOutboxDelivered(ctx context.Context, arg NoteLotteryNotificationOutboxDeliveredParams) (int64, error)
+	//NoteLotteryNotificationOutboxInsert
+	//
+	//  INSERT INTO note_lottery_notification_outbox (
+	//      id, lottery_id, recipient_id, event_type, notification_id, available_at, created_at
+	//  ) VALUES ($1, $2, $3, $4, $5, $6, $6)
+	//  ON CONFLICT (lottery_id, recipient_id, event_type) DO NOTHING
+	NoteLotteryNotificationOutboxInsert(ctx context.Context, arg NoteLotteryNotificationOutboxInsertParams) error
+	//NoteLotteryNotificationOutboxRetry
+	//
+	//  UPDATE note_lottery_notification_outbox
+	//  SET available_at = $2, claimed_until = NULL, last_error = $3
+	//  WHERE id = $1 AND delivered_at IS NULL
+	NoteLotteryNotificationOutboxRetry(ctx context.Context, arg NoteLotteryNotificationOutboxRetryParams) (int64, error)
+	//NoteLotteryOwnerActiveCount
+	//
+	//  SELECT count(*)::bigint FROM note_lottery
+	//  WHERE owner_id = $1::character varying(32) AND state IN ('open', 'frozen')
+	NoteLotteryOwnerActiveCount(ctx context.Context, ownerID string) (int64, error)
+	//NoteLotteryOwnerLock
+	//
+	//  SELECT id FROM "user" WHERE id = $1 FOR UPDATE
+	NoteLotteryOwnerLock(ctx context.Context, id string) (string, error)
+	//NoteLotteryParticipantCount
+	//
+	//  SELECT count(*)::bigint FROM note_lottery_participant
+	//  WHERE lottery_id = $1 AND state = 'joined'
+	NoteLotteryParticipantCount(ctx context.Context, lotteryID string) (int64, error)
+	//NoteLotteryParticipantCountsByLotteryIDs
+	//
+	//  SELECT lottery_id, count(*)::bigint AS participant_count
+	//  FROM note_lottery_participant
+	//  WHERE lottery_id = ANY($1::character varying[]) AND state = 'joined'
+	//  GROUP BY lottery_id
+	NoteLotteryParticipantCountsByLotteryIDs(ctx context.Context, dollar_1 []string) ([]NoteLotteryParticipantCountsByLotteryIDsRow, error)
+	//NoteLotteryParticipantCredentialSet
+	//
+	//  UPDATE note_lottery_participant SET credential = $3
+	//  WHERE lottery_id = $1 AND user_id = $2 AND state = 'joined' AND credential = ''
+	//  RETURNING lottery_id, user_id, state, joined_at, withdrawn_at, credential
+	NoteLotteryParticipantCredentialSet(ctx context.Context, arg NoteLotteryParticipantCredentialSetParams) (NoteLotteryParticipant, error)
+	//NoteLotteryParticipantJoin
+	//
+	//  INSERT INTO note_lottery_participant (lottery_id, user_id, state, joined_at, withdrawn_at, credential)
+	//  VALUES ($1, $2, 'joined', $3, NULL, $4)
+	//  ON CONFLICT (lottery_id, user_id) DO UPDATE
+	//  SET state = 'joined', joined_at = EXCLUDED.joined_at, withdrawn_at = NULL, credential = EXCLUDED.credential
+	//  WHERE note_lottery_participant.state = 'withdrawn'
+	//  RETURNING lottery_id, user_id, state, joined_at, withdrawn_at, credential
+	NoteLotteryParticipantJoin(ctx context.Context, arg NoteLotteryParticipantJoinParams) (NoteLotteryParticipant, error)
+	//NoteLotteryParticipantLeave
+	//
+	//  UPDATE note_lottery_participant
+	//  SET state = 'withdrawn', withdrawn_at = $3
+	//  WHERE lottery_id = $1 AND user_id = $2 AND state = 'joined'
+	//  RETURNING lottery_id, user_id, state, joined_at, withdrawn_at, credential
+	NoteLotteryParticipantLeave(ctx context.Context, arg NoteLotteryParticipantLeaveParams) (NoteLotteryParticipant, error)
+	//NoteLotteryParticipantRead
+	//
+	//  SELECT lottery_id, user_id, state, joined_at, withdrawn_at, credential FROM note_lottery_participant WHERE lottery_id = $1 AND user_id = $2
+	NoteLotteryParticipantRead(ctx context.Context, arg NoteLotteryParticipantReadParams) (NoteLotteryParticipant, error)
+	//NoteLotteryRead
+	//
+	//  SELECT id, note_id, owner_id, state, winner_count, ends_at, frozen_at, drawn_at, cancelled_at, created_at, source_note_id, beacon_round, seed, seed_commit, participants_hash, proof FROM note_lottery WHERE id = $1
+	NoteLotteryRead(ctx context.Context, id string) (NoteLottery, error)
+	//NoteLotterySnapshotInsert
+	//
+	//  INSERT INTO note_lottery_snapshot_entry (lottery_id, user_id, position)
+	//  SELECT $1::character varying(32), participant.user_id,
+	//         row_number() OVER (ORDER BY participant.user_id COLLATE "C")::integer
+	//  FROM note_lottery_participant AS participant
+	//  WHERE participant.lottery_id = $1 AND participant.state = 'joined'
+	NoteLotterySnapshotInsert(ctx context.Context, dollar_1 string) error
+	//NoteLotterySnapshotRead
+	//
+	//  SELECT lottery_id, user_id, position FROM note_lottery_snapshot_entry
+	//  WHERE lottery_id = $1 ORDER BY position
+	NoteLotterySnapshotRead(ctx context.Context, lotteryID string) ([]NoteLotterySnapshotEntry, error)
+	//NoteLotteryWinnerInsert
+	//
+	//  INSERT INTO note_lottery_winner (lottery_id, user_id, position)
+	//  VALUES ($1, $2, $3)
+	NoteLotteryWinnerInsert(ctx context.Context, arg NoteLotteryWinnerInsertParams) error
+	//NoteLotteryWinnersRead
+	//
+	//  SELECT lottery_id, user_id, position FROM note_lottery_winner WHERE lottery_id = $1 ORDER BY position
+	NoteLotteryWinnersRead(ctx context.Context, lotteryID string) ([]NoteLotteryWinner, error)
 	//NoteMentionedRemoteUsers
 	//
 	//  SELECT u.id, u.username, u.host, u.uri, profile.url

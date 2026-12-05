@@ -99,6 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:emojiUrls="appearNote.emojis"
 						:class="$style.poll"
 					/>
+					<MkNoteLottery v-if="noteLottery" :lottery="noteLottery"/>
 					<div v-if="isEnabledUrlPreview">
 						<MkUrlPreview v-for="url in urls" :key="url" :url="url" :compact="true" :detail="false" :class="$style.urlPreview"/>
 					</div>
@@ -220,6 +221,7 @@ import MkCwButton from '@/components/MkCwButton.vue';
 import MkPoll from '@/components/MkPoll.vue';
 import MkUrlPreview from '@/components/MkUrlPreview.vue';
 import MkInstanceTicker from '@/components/MkInstanceTicker.vue';
+import MkNoteLottery from '@/components/MkNoteLottery.vue';
 
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note;
@@ -303,6 +305,18 @@ provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNote固有
 const showSoftWordMutedWord = computed(() => prefer.s.showSoftWordMutedWord);
+
+type NoteWithLottery = Misskey.entities.Note & {
+	lottery?: {
+		id: string;
+		state: 'open' | 'frozen' | 'drawn' | 'cancelled';
+		winnerCount: number;
+		endsAt: string;
+		participantCount: number;
+		myParticipation?: boolean;
+	};
+};
+const noteLottery = computed(() => (appearNote as NoteWithLottery).lottery ?? null);
 
 function handleToggleReact() {
 	toggleReact((reaction) => {

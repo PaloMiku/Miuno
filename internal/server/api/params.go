@@ -61,6 +61,8 @@ type Param struct {
 	// The list is empty for a parameter that is not an alternative of
 	// another one.
 	Alternatives []string
+	// Properties describes the known fields of an object parameter.
+	Properties []Param
 }
 
 // ParamsOf returns the parameters of the endpoint with the given name.

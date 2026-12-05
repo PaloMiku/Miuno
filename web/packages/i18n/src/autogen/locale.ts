@@ -4501,6 +4501,22 @@ export interface Locale extends ILocale {
      */
     "invitationRequiredToRegister": string;
     /**
+     * 停止中（他のサーバーとは連合できません）
+     */
+    "visitorDashboardFederationDisabled": string;
+    /**
+     * 管理者が指定したサーバーとのみ連合できます
+     */
+    "visitorDashboardFederationSpecified": string;
+    /**
+     * 登録には招待コードが必要です
+     */
+    "visitorDashboardInviteCodeRequired": string;
+    /**
+     * 登録
+     */
+    "visitorDashboardRegistrationLabel": string;
+    /**
      * このサーバーではメール配信はサポートされていません
      */
     "emailNotSupported": string;
@@ -13966,5 +13982,221 @@ export interface Locale extends ILocale {
          * この公開文書は利用できません。公開が取り下げられた可能性があります。
          */
         "unavailable": string;
+    };
+    "_noteLottery": {
+        /**
+         * 抽選を追加
+         */
+        "enable": string;
+        /**
+         * 抽選は公開の即時投稿でのみ利用でき、投票とは併用できません。
+         */
+        "editorHint": string;
+        /**
+         * 受付終了時刻
+         */
+        "endsAt": string;
+        /**
+         * 当選人数
+         */
+        "winnerCount": string;
+        /**
+         * 参加者数
+         */
+        "participantCount": string;
+        /**
+         * 締切と当選人数を確認し、投票なしの公開即時投稿にしてください。
+         */
+        "invalidConfiguration": string;
+        /**
+         * 投稿抽選
+         */
+        "title": string;
+        /**
+         * 投稿抽選に当選しました
+         */
+        "winnerNotification": string;
+        /**
+         * 投稿抽選はキャンセルされました
+         */
+        "cancelledNotification": string;
+        "states": {
+            /**
+             * 受付中
+             */
+            "open": string;
+            /**
+             * 受付終了
+             */
+            "frozen": string;
+            /**
+             * 抽選済み
+             */
+            "drawn": string;
+            /**
+             * 中止
+             */
+            "cancelled": string;
+        };
+        "stageDescriptions": {
+            /**
+             * 受付中です。締切まで、参加条件を満たすアカウントから応募できます。
+             */
+            "open": string;
+            /**
+             * 受付は終了し、参加者一覧は確定しています。抽選結果をお待ちください。
+             */
+            "frozen": string;
+            /**
+             * 抽選が完了しました。当選者を確認し、このページで証明を検証できます。
+             */
+            "drawn": string;
+            /**
+             * 抽選は中止され、有効な当選者はいません。
+             */
+            "cancelled": string;
+        };
+        /**
+         * 参加中
+         */
+        "joined": string;
+        /**
+         * 抽選の詳細
+         */
+        "openDetails": string;
+        /**
+         * 投稿を見る
+         */
+        "openPost": string;
+        /**
+         * 抽選に参加
+         */
+        "join": string;
+        /**
+         * 参加を取り消す
+         */
+        "leave": string;
+        /**
+         * ログインすると抽選に参加できます。
+         */
+        "signInToJoin": string;
+        /**
+         * 抽選を中止
+         */
+        "cancel": string;
+        /**
+         * この抽選を中止しますか？参加者には通知が送られます。
+         */
+        "cancelConfirm": string;
+        /**
+         * 個人用参加証明
+         */
+        "credential": string;
+        /**
+         * 参加確認に使う証明です。公開せず、大切に保管してください。
+         */
+        "credentialDescription": string;
+        /**
+         * 参加者をさらに読み込む
+         */
+        "loadMoreParticipants": string;
+        /**
+         * 確定した参加者一覧
+         */
+        "participantSnapshot": string;
+        /**
+         * 当選者
+         */
+        "result": string;
+        /**
+         * Drand ラウンド
+         */
+        "beaconRound": string;
+        /**
+         * 証明を検証中…
+         */
+        "verifying": string;
+        /**
+         * このブラウザーで証明を検証
+         */
+        "verify": string;
+        /**
+         * 証明をダウンロード
+         */
+        "downloadProof": string;
+        /**
+         * 証明は有効です。Quicknet 署名を検証し、抽選結果を再計算しました。
+         */
+        "proofValid": string;
+        /**
+         * 抽選証明を検証できませんでした
+         */
+        "proofInvalid": string;
+        /**
+         * 活動履歴
+         */
+        "audit": string;
+        /**
+         * 抽選の管理
+         */
+        "manage": string;
+        /**
+         * ネイティブ投稿抽選の管理
+         */
+        "adminTitle": string;
+        /**
+         * すべての状態
+         */
+        "filterAll": string;
+        /**
+         * さらに読み込む
+         */
+        "loadMore": string;
+        /**
+         * 作成日時
+         */
+        "createdAt": string;
+        /**
+         * 作成者
+         */
+        "owner": string;
+        /**
+         * モデレーション理由
+         */
+        "moderationCancelReason": string;
+        /**
+         * 管理者として抽選を中止
+         */
+        "moderationCancel": string;
+        /**
+         * ネイティブ投稿抽選を許可
+         */
+        "instanceEnabled": string;
+        /**
+         * 無効にすると新しい抽選と参加を拒否します。開始済みの抽選は通常どおり完了します。
+         */
+        "instanceEnabledDescription": string;
+        "policies": {
+            /**
+             * 投稿抽選の作成を許可
+             */
+            "canCreateNoteLottery": string;
+            /**
+             * 同時開催できる抽選数
+             */
+            "noteLotteryLimit": string;
+            /**
+             * 最長開催時間（秒）
+             */
+            "noteLotteryMaxDuration": string;
+            /**
+             * 1 回の抽選の最大当選人数
+             */
+            "noteLotteryMaxWinners": string;
+            /**
+             * 参加に必要な最低アカウント年齢（秒）
+             */
+            "noteLotteryMinAccountAge": string;
+        };
     };
 }

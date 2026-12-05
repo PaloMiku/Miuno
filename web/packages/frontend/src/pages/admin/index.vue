@@ -172,6 +172,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/abuses',
 		active: currentPage.value?.route.name === 'abuses',
 	}, {
+		icon: 'ti ti-confetti',
+		text: i18n.ts._noteLottery.manage,
+		to: '/admin/note-lotteries',
+		active: currentPage.value?.route.name === 'noteLotteries',
+	}, {
 		icon: 'ti ti-list-search',
 		text: i18n.ts.moderationLogs,
 		to: '/admin/modlog',

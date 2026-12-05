@@ -242,8 +242,27 @@ func checkParam(param Param, raw any) error {
 			return fmt.Errorf("%s must be an array", param.Name)
 		}
 	case "Object":
-		if _, ok := raw.(map[string]any); !ok {
+		values, ok := raw.(map[string]any)
+		if !ok {
 			return fmt.Errorf("%s must be an object", param.Name)
+		}
+		for _, property := range param.Properties {
+			value, present := values[property.Name]
+			if !present {
+				if property.Required {
+					return fmt.Errorf("%s.%s is required", param.Name, property.Name)
+				}
+				continue
+			}
+			if value == nil {
+				if !property.Nullable {
+					return fmt.Errorf("%s.%s must not be null", param.Name, property.Name)
+				}
+				continue
+			}
+			if err := checkParam(property, value); err != nil {
+				return fmt.Errorf("%s.%w", param.Name, err)
+			}
 		}
 	case "Any":
 		// The empty schema {} of the upstream backend: a value of any

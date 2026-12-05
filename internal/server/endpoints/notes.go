@@ -16,6 +16,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/note"
+	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
@@ -290,16 +291,66 @@ func noteCreateOptions(req *api.Request) (note.CreateOptions, error) {
 		opts.Poll = poll
 		hasPoll = true
 	}
+	var hasLottery bool
+	if raw, present := params["lottery"]; present && raw != nil {
+		lottery, err := lotteryOptions(raw)
+		if err != nil {
+			return opts, err
+		}
+		opts.Lottery = lottery
+		hasLottery = true
+	}
 
-	// A note without a renote, without files and without a poll needs a
+	// A note without a renote, files, poll, or lottery needs a
 	// body that holds more than spaces.
-	if opts.RenoteID == nil && !hasFiles && !hasPoll {
+	if opts.RenoteID == nil && !hasFiles && !hasPoll && !hasLottery {
 		if !hasText || strings.TrimSpace(*opts.Text) == "" {
 			return opts, apierr.NewInvalidParam()
 		}
 	}
 
 	return opts, nil
+}
+
+func lotteryOptions(raw any) (*note.LotteryOptions, error) {
+	values, ok := raw.(map[string]any)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	endsAtValue, hasEndsAt := values["endsAt"]
+	winnerCountValue, hasWinnerCount := values["winnerCount"]
+	if !hasEndsAt || !hasWinnerCount {
+		return nil, apierr.NewInvalidParam()
+	}
+	endsAtMillis, ok := integerValue(endsAtValue)
+	if !ok || endsAtMillis <= 0 {
+		return nil, apierr.NewInvalidParam()
+	}
+	winnerCount, ok := integerValue(winnerCountValue)
+	if !ok || winnerCount < 1 || winnerCount > 1000 {
+		return nil, apierr.NewInvalidParam()
+	}
+	endsAt := time.UnixMilli(int64(endsAtMillis)).UTC()
+	if !endsAt.After(time.Now()) {
+		return nil, apierr.NewInvalidParam()
+	}
+	return &note.LotteryOptions{EndsAt: endsAt, WinnerCount: int32(winnerCount)}, nil
+}
+
+func integerValue(raw any) (int64, bool) {
+	switch value := raw.(type) {
+	case int:
+		return int64(value), true
+	case int64:
+		return value, true
+	case float64:
+		if value != float64(int64(value)) {
+			return 0, false
+		}
+		return int64(value), true
+	default:
+		return 0, false
+	}
 }
 
 // fileList reads the files of the create endpoint.
@@ -438,6 +489,14 @@ func pollOptions(raw any) (*note.PollOptions, error) {
 // noteCreateError renders the error of the create endpoint.
 func noteCreateError(err error) error {
 	switch {
+	case errors.Is(err, notelottery.ErrLotteryDisabled):
+		return lotteryError("Note lotteries are disabled by this instance.", "LOTTERY_DISABLED", http.StatusForbidden)
+	case errors.Is(err, notelottery.ErrLotteryPolicyRejected):
+		return lotteryError("You are not allowed to create note lotteries.", "LOTTERY_POLICY_REJECTED", http.StatusForbidden)
+	case errors.Is(err, notelottery.ErrLotteryLimitExceeded):
+		return newNoteError("You have reached the active lottery limit.", "LOTTERY_LIMIT_EXCEEDED", "07f0f26e-54f5-4711-a798-43bd3b956bea")
+	case errors.Is(err, note.ErrInvalidLotteryNote):
+		return newNoteError("The lottery settings are invalid.", "INVALID_LOTTERY", "75c3aa6a-b56f-4ed8-8399-31b869bac133")
 	case errors.Is(err, note.ErrNoSuchFile):
 		return newNoteError("Some files are not found.", "NO_SUCH_FILE", "b6992544-63e7-67f0-fa7f-32444b1b5306")
 	case errors.Is(err, note.ErrNoSuchRenoteTarget):

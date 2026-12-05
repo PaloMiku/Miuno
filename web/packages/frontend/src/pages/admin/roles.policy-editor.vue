@@ -397,6 +397,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkSwitch>
 			</template>
 		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._noteLottery.policies.canCreateNoteLottery, 'canCreateNoteLottery'])" v-model:policyMeta="policyMetaModel.canCreateNoteLottery" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._noteLottery.policies.canCreateNoteLottery }}</template>
+			<template #valueText>{{ valuesModel.canCreateNoteLottery ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canCreateNoteLottery" :disabled="disabled"><template #label>{{ i18n.ts.enable }}</template></MkSwitch>
+			</template>
+		</XFolder>
+		<XFolder v-if="matchQuery([i18n.ts._noteLottery.policies.noteLotteryLimit, 'noteLotteryLimit'])" v-model:policyMeta="policyMetaModel.noteLotteryLimit" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._noteLottery.policies.noteLotteryLimit }}</template>
+			<template #valueText>{{ valuesModel.noteLotteryLimit }}</template>
+			<template #default="{ disabled }"><MkInput :modelValue="valuesModel.noteLotteryLimit" type="number" :min="0" :disabled="disabled" @update:modelValue="valuesModel.noteLotteryLimit = Number($event)"/></template>
+		</XFolder>
+		<XFolder v-if="matchQuery([i18n.ts._noteLottery.policies.noteLotteryMaxDuration, 'noteLotteryMaxDuration'])" v-model:policyMeta="policyMetaModel.noteLotteryMaxDuration" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._noteLottery.policies.noteLotteryMaxDuration }}</template>
+			<template #valueText>{{ valuesModel.noteLotteryMaxDuration }}</template>
+			<template #default="{ disabled }"><MkInput :modelValue="valuesModel.noteLotteryMaxDuration" type="number" :min="60" :disabled="disabled" @update:modelValue="valuesModel.noteLotteryMaxDuration = Number($event)"/></template>
+		</XFolder>
+		<XFolder v-if="matchQuery([i18n.ts._noteLottery.policies.noteLotteryMaxWinners, 'noteLotteryMaxWinners'])" v-model:policyMeta="policyMetaModel.noteLotteryMaxWinners" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._noteLottery.policies.noteLotteryMaxWinners }}</template>
+			<template #valueText>{{ valuesModel.noteLotteryMaxWinners }}</template>
+			<template #default="{ disabled }"><MkInput :modelValue="valuesModel.noteLotteryMaxWinners" type="number" :min="1" :disabled="disabled" @update:modelValue="valuesModel.noteLotteryMaxWinners = Number($event)"/></template>
+		</XFolder>
+		<XFolder v-if="matchQuery([i18n.ts._noteLottery.policies.noteLotteryMinAccountAge, 'noteLotteryMinAccountAge'])" v-model:policyMeta="policyMetaModel.noteLotteryMinAccountAge" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._noteLottery.policies.noteLotteryMinAccountAge }}</template>
+			<template #valueText>{{ valuesModel.noteLotteryMinAccountAge }}</template>
+			<template #default="{ disabled }"><MkInput :modelValue="valuesModel.noteLotteryMinAccountAge" type="number" :min="0" :disabled="disabled" @update:modelValue="valuesModel.noteLotteryMinAccountAge = Number($event)"/></template>
+		</XFolder>
 	</div>
 </template>
 
@@ -409,8 +437,17 @@ export type PolicyMeta = {
 	priority: number;
 };
 
+type NoteLotteryPolicyKey = 'canCreateNoteLottery' | 'noteLotteryLimit' | 'noteLotteryMaxDuration' | 'noteLotteryMaxWinners' | 'noteLotteryMinAccountAge';
+type NoteLotteryPolicies = {
+	canCreateNoteLottery: boolean;
+	noteLotteryLimit: number;
+	noteLotteryMaxDuration: number;
+	noteLotteryMaxWinners: number;
+	noteLotteryMinAccountAge: number;
+};
+
 type PolicyMetaRecord = {
-	[K in keyof Misskey.entities.RolePolicies]: PolicyMeta;
+	[K in keyof Misskey.entities.RolePolicies | NoteLotteryPolicyKey]: PolicyMeta;
 };
 </script>
 
@@ -438,17 +475,18 @@ const emit = defineEmits<{
 	(event: 'update:policiesMeta', value: PolicyMetaRecord): void;
 }>();
 
-const valuesModel = ref(props.rolePolicies);
+const valuesModel = ref(props.rolePolicies as Misskey.entities.RolePolicies & NoteLotteryPolicies);
 watch(valuesModel, (newVal) => {
 	emit('update:rolePolicies', newVal);
 }, { deep: true });
 watch(() => props.rolePolicies, () => {
-	valuesModel.value = props.rolePolicies;
+		valuesModel.value = props.rolePolicies as Misskey.entities.RolePolicies & NoteLotteryPolicies;
 }, { deep: true });
 
 function setPolicyMeta(incoming: Partial<PolicyMetaRecord> | undefined): PolicyMetaRecord {
 	const meta: PolicyMetaRecord = {} as PolicyMetaRecord;
-	for (const ROLE_POLICY of Misskey.rolePolicies) {
+	const policyNames = [...Misskey.rolePolicies, 'canCreateNoteLottery', 'noteLotteryLimit', 'noteLotteryMaxDuration', 'noteLotteryMaxWinners', 'noteLotteryMinAccountAge'] as (keyof PolicyMetaRecord)[];
+	for (const ROLE_POLICY of policyNames) {
 		meta[ROLE_POLICY] = incoming?.[ROLE_POLICY] ?? {
 			useDefault: true,
 			priority: 0,

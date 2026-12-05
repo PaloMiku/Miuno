@@ -14,6 +14,40 @@ import "github.com/PaloMiku/miuno/internal/server/api"
 // so their names are the names of the port and the shapes are written here
 // rather than read from the upstream contract.
 func registerPortComponents(r *api.Registry) {
+	r.RegisterComponent("NoteLotteryProof", api.Object(map[string]api.Schema{
+		"protocolVersion":  api.String(),
+		"lotteryId":        api.String(),
+		"noteId":           api.String(),
+		"winnerCount":      api.Integer(),
+		"endsAt":           api.String().WithFormat("date-time"),
+		"frozenAt":         api.String().WithFormat("date-time"),
+		"participantIds":   api.ArrayOf(api.String()),
+		"participantsHash": api.String(),
+		"seed":             api.String(),
+		"seedCommit":       api.String(),
+		"chainHash":        api.String(),
+		"round":            api.Integer(),
+		"signature":        api.String(),
+		"randomness":       api.String(),
+		"winners":          api.ArrayOf(api.String()),
+	}, "protocolVersion", "lotteryId", "noteId", "winnerCount", "endsAt", "frozenAt", "participantIds", "participantsHash", "seed", "seedCommit", "chainHash", "round", "signature", "randomness", "winners"))
+
+	r.RegisterComponent("NoteLottery", api.Object(map[string]api.Schema{
+		"id":               api.String(),
+		"state":            api.EnumOf("open", "frozen", "drawn", "cancelled"),
+		"winnerCount":      api.Integer(),
+		"endsAt":           api.String().WithFormat("date-time"),
+		"participantCount": api.Integer(),
+		"beaconRound":      api.Integer().WithNullable(),
+		"seedCommit":       api.String().WithNullable(),
+		"frozenAt":         api.String().WithFormat("date-time").WithNullable(),
+		"drawnAt":          api.String().WithFormat("date-time").WithNullable(),
+		"cancelledAt":      api.String().WithFormat("date-time").WithNullable(),
+		"participantsHash": api.String().WithNullable(),
+		"proof":            api.Ref("NoteLotteryProof"),
+		"myParticipation":  api.Boolean(),
+	}, "id", "state", "winnerCount", "endsAt", "participantCount"))
+
 	r.RegisterComponent("MarketItem", api.Object(map[string]api.Schema{
 		"id":            api.String(),
 		"userId":        api.String(),

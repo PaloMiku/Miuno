@@ -436,6 +436,25 @@ type Meta struct {
 	DefaultFollowApprovalLocalSeconds int `db:"defaultFollowApprovalLocalSeconds"`
 }
 
+// NoteLotteryEnabled reports whether the instance allows new lotteries and
+// entries. The switch lives beside the instance's base policies, but is not a
+// role policy: role assignments cannot override an administrator's decision.
+// It defaults to true for existing instances and fresh installations.
+func (m *Meta) NoteLotteryEnabled() bool {
+	if m == nil || len(m.Policies) == 0 {
+		return true
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(m.Policies, &settings); err != nil {
+		return true
+	}
+	enabled, ok := settings["enableNoteLottery"].(bool)
+	if !ok {
+		return true
+	}
+	return enabled
+}
+
 // DriveS3Location is an object storage location that still holds files of the
 // drive. The settings of the instance keep these locations so an operator can
 // change the storage without making the files of the old one unreadable.
@@ -827,6 +846,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 	}
 
 	out := map[string]any{
+		"enableNoteLottery":              m.NoteLotteryEnabled(),
 		"maintainerName":                  m.MaintainerName,
 		"maintainerEmail":                 m.MaintainerEmail,
 		"version":                         appinfo.Version,

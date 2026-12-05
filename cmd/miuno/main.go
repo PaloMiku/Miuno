@@ -579,6 +579,7 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	schedulerCtx, schedulerCancel := context.WithCancel(ctx)
 	workersCtx, workersCancel := context.WithCancel(ctx)
 	streamCtx, streamCancel := context.WithCancel(ctx)
+	lotteryCtx, lotteryCancel := context.WithCancel(ctx)
 
 	// The components the readiness of the instance reads, in the state the
 	// registry of them holds.
@@ -587,6 +588,10 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		return deps.Drives.RunStorageRecovery(ctx, logger)
 	})
 	components = append(components, "drive-storage-recovery")
+	lotteryDone := lifecycle.Go("note-lottery-draw", lotteryCtx, logger, func(ctx context.Context) error {
+		return application.NoteLotteries.RunDueWorker(ctx, logger)
+	})
+	components = append(components, "note-lottery-draw")
 
 	// The reading of the events of the other nodes of the instance lasts as
 	// long as the instance does, and it reads in the background: the
@@ -658,8 +663,10 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	// other nodes goes after them, and the Redis of the queues closes last
 	// of the four. The pool of the database closes in the defer, after all
 	// of them.
+	lotteryCancel()
 	schedulerCancel()
 	workersCancel()
+	awaitComponent(logger, "note-lottery-draw", lotteryDone, 15*time.Second)
 	awaitComponent(logger, "drive-storage-recovery", storageDone, 10*time.Second)
 	awaitComponent(logger, "system-scheduler", schedulerDone, 10*time.Second)
 

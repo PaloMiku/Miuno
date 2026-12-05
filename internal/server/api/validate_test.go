@@ -26,6 +26,23 @@ func TestUpdateMuteWordsParams(t *testing.T) {
 	}
 }
 
+func TestLotteryNoteParametersDescribeAndValidateNestedSettings(t *testing.T) {
+	validLottery := map[string]any{
+		"endsAt":      float64(1_900_000_000_000),
+		"winnerCount": float64(2),
+	}
+	if err := api.ValidateParams("notes/create", api.Params{"lottery": validLottery}); err != nil {
+		t.Fatalf("valid lottery settings rejected: %v", err)
+	}
+
+	if err := api.ValidateParams("notes/create", api.Params{"lottery": map[string]any{"endsAt": float64(1_900_000_000_000)}}); err == nil || !strings.Contains(err.Error(), "lottery.winnerCount is required") {
+		t.Fatalf("lottery without winnerCount error is %v", err)
+	}
+	if err := api.ValidateParams("notes/create", api.Params{"lottery": "not an object"}); err == nil {
+		t.Fatal("lottery settings accepted a string")
+	}
+}
+
 // The upstream writes the default of a list or of a map as a literal of its own
 // source, and the port reads it back as the value that the type of the parameter
 // declares.

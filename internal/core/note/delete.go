@@ -15,6 +15,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/chart"
 	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/search"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
@@ -81,6 +82,9 @@ func (s *Service) deleteInTransaction(ctx context.Context, q *sqlc.Queries, n *s
 	// open again rather than naming a note that is gone.
 	if err := q.NoteClearAcceptedAnswer(ctx, n.ID); err != nil {
 		return fmt.Errorf("note: clear the accepted answer: %w", err)
+	}
+	if err := notelottery.CancelForNoteDeletionInTx(ctx, q, n.ID, time.Now().UTC()); err != nil {
+		return err
 	}
 
 	deleted, err := q.NoteDelete(ctx, sqlc.NoteDeleteParams{

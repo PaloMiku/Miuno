@@ -120,6 +120,16 @@ func currentNotePacker(pool *db.Pool) NotePacker {
 // when it muted the account that caused it, or when the account caused it
 // itself.
 func (s *Service) Create(ctx context.Context, notifieeID string, n sqlc.Notification) error {
+	return s.create(ctx, notifieeID, n, false)
+}
+
+// CreateIdempotent uses the notification ID as a delivery key. It lets durable
+// outbox workers retry after a process crash without creating duplicate items.
+func (s *Service) CreateIdempotent(ctx context.Context, notifieeID string, n sqlc.Notification) error {
+	return s.create(ctx, notifieeID, n, true)
+}
+
+func (s *Service) create(ctx context.Context, notifieeID string, n sqlc.Notification, idempotent bool) error {
 	if notifieeID == "" {
 		return nil
 	}
@@ -145,6 +155,9 @@ func (s *Service) Create(ctx context.Context, notifieeID string, n sqlc.Notifica
 		err = s.store.Append(ctx, notifieeID, n)
 		if !errors.Is(err, notificationstore.ErrDuplicate) {
 			break
+		}
+		if idempotent {
+			return nil
 		}
 		n.ID = mid.AID(n.CreatedAt)
 	}
@@ -190,6 +203,30 @@ func (s *Service) Create(ctx context.Context, notifieeID string, n sqlc.Notifica
 	})
 
 	return nil
+}
+
+// CreateNoteLotteryNotification adds a durable lottery result or cancellation
+// notification to an account's existing notification stream.
+func (s *Service) CreateNoteLotteryNotification(ctx context.Context, recipientID, notificationID, eventType, lotteryID string) error {
+	var header string
+	switch eventType {
+	case "winner":
+		header = "You won a note lottery"
+	case "cancelled":
+		header = "A note lottery was cancelled"
+	default:
+		return fmt.Errorf("notification: unsupported note lottery event %q", eventType)
+	}
+	body := fmt.Sprintf("[View lottery](/lotteries/%s)", lotteryID)
+	icon := "/favicon.ico"
+	return s.CreateIdempotent(ctx, recipientID, sqlc.Notification{
+		ID:           notificationID,
+		CreatedAt:    time.Now().UTC(),
+		Type:         "app",
+		CustomHeader: &header,
+		CustomBody:   body,
+		CustomIcon:   &icon,
+	})
 }
 
 // push sends a message to the browsers of an account.

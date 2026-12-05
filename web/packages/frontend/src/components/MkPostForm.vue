@@ -98,12 +98,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkUploaderItems :items="uploader.items.value" @showMenu="(item, ev) => showPerUploadItemMenu(item, ev)" @showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"/>
 	</div>
 	<MkPollEditor v-if="poll" v-model="poll" @destroyed="poll = null"/>
+	<div v-if="lotteryEnabled" :class="$style.lottery">
+		<div :class="$style.lotteryFields">
+			<label>
+				<span>{{ i18n.ts._noteLottery.endsAt }}</span>
+				<input v-model="lotteryEndsAt" type="datetime-local" :min="lotteryMinimumEndsAt" :class="$style.lotteryInput">
+			</label>
+			<label>
+				<span>{{ i18n.ts._noteLottery.winnerCount }}</span>
+				<input v-model.number="lotteryWinnerCount" type="number" min="1" :max="lotteryMaxWinners" step="1" :class="$style.lotteryInput">
+			</label>
+			<p v-if="!lotteryConfigValid" :class="$style.lotteryError" role="alert"><i class="ti ti-alert-circle"></i> {{ i18n.ts._noteLottery.invalidConfiguration }}</p>
+		</div>
+	</div>
 	<MkNotePreview v-if="showPreview" :class="$style.preview" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i"/>
 	<div v-if="showingOptions" style="padding: 8px 16px;">
 	</div>
 	<footer ref="footerEl" :class="$style.footer">
 		<MkPostFormToolbar
 			:hasPoll="poll != null"
+			:hasLottery="lotteryEnabled"
+			:showLottery="lotteryFeatureEnabled || lotteryEnabled"
+			:canToggleLottery="lotteryEligible"
 			:useCw="useCw"
 			:withHashtags="withHashtags"
 			:showAddMfmFunction="showAddMfmFunction"
@@ -111,6 +127,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@chooseFileFromPc="chooseFileFromPc"
 			@chooseFileFromDrive="chooseFileFromDrive"
 			@togglePoll="togglePoll"
+			@toggleLottery="toggleLottery"
 			@toggleCw="useCw = !useCw"
 			@toggleHashtags="withHashtags = !withHashtags"
 			@insertMention="insertMention"
@@ -151,6 +168,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import { store } from '@/store.js';
 import MkInfo from '@/components/MkInfo.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { ensureSignin, notesCount, incNotesCount } from '@/i.js';
@@ -173,6 +191,7 @@ import { createLocalComposerDraftRepository, getComposerDraftKeys } from '@/comp
 import type { ComposerDraftV1 } from '@/composer/draft.js';
 import { hasBlockingComposerIssues, validateComposer } from '@/composer/validation.js';
 import { buildComposerPostRequest, createPublishLifecycle } from '@/composer/publication.js';
+import type { NoteLotteryOptions } from '@/composer/publication.js';
 import type { PublishPhase } from '@/composer/publication.js';
 import { createNote } from '@/composer/publication-infrastructure.js';
 import { addVisibleUserToList, hasMissingSpecifiedMention, removeVisibleUserFromList, resolveInitialVisibility } from '@/composer/visibility.js';
@@ -181,6 +200,10 @@ import { useComposerSession } from '@/composer/use-session.js';
 import { createTextareaAdapter } from '@/composer/textarea-adapter.js';
 
 const $i = ensureSignin();
+
+function toDateTimeLocal(date: Date): string {
+	return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 
 const props = withDefaults(defineProps<PostFormProps & {
 	fixed?: boolean;
@@ -252,6 +275,9 @@ const posted = ref(false);
 const publishState = ref<PublishPhase>('idle');
 const publishLifecycle = createPublishLifecycle(phase => { publishState.value = phase; });
 const poll = ref<PollEditorModelValue | null>(null);
+const lotteryEnabled = ref(false);
+const lotteryEndsAt = ref(toDateTimeLocal(new Date(Date.now() + 24 * 60 * 60 * 1000)));
+const lotteryWinnerCount = ref(1);
 const showPreview = ref(store.s.showPreview);
 watch(showPreview, () => store.set('showPreview', showPreview.value));
 const showAddMfmFunction = ref(prefer.s.enableQuickAddMfmFunction);
@@ -345,6 +371,7 @@ const validationIssues = computed(() => validateComposer({
 	hasFiles: files.value.length > 0,
 	hasPendingUploads: uploader.items.value.length > 0,
 	hasPoll: poll.value != null,
+	hasLottery: lotteryEnabled.value,
 	pollChoiceCount: poll.value?.choices.length ?? null,
 	hasRenote: renoteTargetNote.value != null,
 	hasQuote: quoteId.value != null,
@@ -355,8 +382,38 @@ const validationIssues = computed(() => validateComposer({
 	hasMissingSpecifiedMention: hasNotSpecifiedMentions.value,
 }));
 
+type NoteLotteryPolicy = {
+	canCreateNoteLottery?: boolean;
+	noteLotteryMaxDuration?: number;
+	noteLotteryMaxWinners?: number;
+};
+
+const lotteryFeatureEnabled = computed(() =>
+	(instance as typeof instance & { enableNoteLottery?: boolean }).enableNoteLottery !== false &&
+	($i.policies as typeof $i.policies & NoteLotteryPolicy).canCreateNoteLottery !== false,
+);
+const lotteryEligible = computed(() => lotteryFeatureEnabled.value && !props.initialNote &&
+	visibility.value === 'public' && targetChannel.value == null && replyTargetNote.value == null &&
+	renoteTargetNote.value == null && quoteId.value == null && scheduledAt.value == null && poll.value == null,
+);
+const lotteryMaxWinners = computed(() => Math.max(1, Math.min(1000,
+	($i.policies as typeof $i.policies & NoteLotteryPolicy).noteLotteryMaxWinners ?? 100,
+)));
+const lotteryMaxDuration = computed(() =>
+	($i.policies as typeof $i.policies & NoteLotteryPolicy).noteLotteryMaxDuration ?? 30 * 24 * 60 * 60,
+);
+const lotteryMinimumEndsAt = computed(() => toDateTimeLocal(new Date(Date.now() + 60_000)));
+const lotteryConfigValid = computed(() => {
+	const endsAt = new Date(lotteryEndsAt.value).getTime();
+	return lotteryEligible.value && Number.isFinite(endsAt) && endsAt > Date.now() &&
+		endsAt - Date.now() <= lotteryMaxDuration.value * 1000 &&
+		Number.isInteger(lotteryWinnerCount.value) && lotteryWinnerCount.value >= 1 &&
+		lotteryWinnerCount.value <= lotteryMaxWinners.value;
+});
+
 const canPost = computed((): boolean => {
 	return !props.mock && publishState.value === 'idle' && !posting.value && !posted.value &&
+		(!lotteryEnabled.value || lotteryConfigValid.value) &&
 		!hasBlockingComposerIssues(validationIssues.value);
 });
 
@@ -498,6 +555,14 @@ function togglePoll() {
 			expiresAt: null,
 			expiredAfter: null,
 		};
+	}
+}
+
+function toggleLottery() {
+	if (lotteryEnabled.value) {
+		lotteryEnabled.value = false;
+	} else if (lotteryEligible.value) {
+		lotteryEnabled.value = true;
 	}
 }
 
@@ -730,6 +795,9 @@ function clear() {
 	deleteDraft();
 	clearComposerText(composerSession);
 	poll.value = null;
+	lotteryEnabled.value = false;
+	lotteryEndsAt.value = toDateTimeLocal(new Date(Date.now() + 24 * 60 * 60 * 1000));
+	lotteryWinnerCount.value = 1;
 	scheduledAt.value = null;
 	media.replaceFiles([]);
 	media.reset();
@@ -1054,6 +1122,10 @@ async function post(ev?: PointerEvent) {
 			renoteId: renoteTargetNote.value?.id ?? quoteId.value,
 			channelId: targetChannel.value?.id ?? null,
 			poll: poll.value,
+			lottery: lotteryEnabled.value && lotteryConfigValid.value ? {
+				endsAt: new Date(lotteryEndsAt.value).getTime(),
+				winnerCount: lotteryWinnerCount.value,
+			} satisfies NoteLotteryOptions : null,
 			useCw: useCw.value,
 			cw: cw.value,
 			localOnly: localOnly.value,
@@ -1801,6 +1873,47 @@ html[data-color-scheme=light] .preview {
 
 .previewButtonActive {
 	color: var(--MI_THEME-accent);
+}
+
+.lottery {
+	margin: 0 16px 12px;
+	padding: 8px 12px;
+}
+
+.lotteryFields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px 12px;
+}
+
+.lotteryError {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--MI_THEME-warn);
+	font-size: .85em;
+}
+
+.lotteryFields label {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+
+.lotteryInput {
+	box-sizing: border-box;
+	min-width: 0;
+	width: 100%;
+	padding: 8px;
+	color: var(--MI_THEME-fg);
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 8px;
+}
+
+@container (max-width: 420px) {
+	.lotteryFields {
+		grid-template-columns: 1fr;
+	}
 }
 
 @container (max-width: 500px) {

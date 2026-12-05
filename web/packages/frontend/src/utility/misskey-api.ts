@@ -7,7 +7,7 @@ import * as Misskey from 'misskey-js';
 import { ref } from 'vue';
 import { url } from '@@/js/config.js';
 import { MIUNO_API_BASE, MiunoApiError, MiunoClient, operations } from '../../../../../sdk/typescript/src/miuno.js';
-import type { OperationName } from '../../../../../sdk/typescript/src/miuno.js';
+import type { OperationInputs, OperationName, OperationOutputs } from '../../../../../sdk/typescript/src/miuno.js';
 import { $i } from '@/i.js';
 
 export const pendingApiRequestsCount = ref(0);
@@ -122,4 +122,14 @@ export function misskeyApiGet<
 		}));
 	}
 	return Promise.reject(unknownApiEndpoint());
+}
+
+// Use the generated Miuno v1 contract for native operations that have no Misskey endpoint type.
+export function miunoApi<E extends OperationName>(
+	endpoint: E,
+	data: OperationInputs[E],
+	token?: string | null,
+	signal?: AbortSignal,
+): Promise<OperationOutputs[E]> {
+	return requestMiuno(endpoint, data, token, signal) as Promise<OperationOutputs[E]>;
 }

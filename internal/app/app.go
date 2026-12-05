@@ -56,6 +56,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/muting"
 	"github.com/PaloMiku/miuno/internal/core/note"
+	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
@@ -102,6 +103,8 @@ type App struct {
 
 	// Notes packs and carries the notes of the instance.
 	Notes *note.Service
+	// NoteLotteries owns native lottery lifecycle and background draws.
+	NoteLotteries *notelottery.Service
 	// Users packs the accounts of the instance.
 	Users *user.Service
 	// Following reads and writes the relations of following.
@@ -218,6 +221,7 @@ func Build(
 		note.WithWebhooks(webhookService),
 	)
 	accounts := users.NewService(pool, queries, cfg)
+	noteLotteries := notelottery.NewService(pool, queries).WithNotifications(notificationService)
 	followingService := following.NewService(pool, queries, cfg,
 		following.WithDeliverer(followingDeliverer),
 		following.WithQueue(queueBackend),
@@ -233,11 +237,12 @@ func Build(
 		Pool:   pool,
 		Logger: logger,
 
-		Notes:     notes,
-		Users:     userService,
-		Following: followingService,
-		Accounts:  accounts,
-		Emojis:    emojis,
+		Notes:         notes,
+		NoteLotteries: noteLotteries,
+		Users:         userService,
+		Following:     followingService,
+		Accounts:      accounts,
+		Emojis:        emojis,
 
 		Timelines: timelines,
 		Roles:     roles,
@@ -286,6 +291,7 @@ func Build(
 		Meta:               meta.NewService(pool, queries, cfg),
 		Mutings:            muting.NewService(pool, queries, cfg),
 		Notes:              notes,
+		NoteLotteries:      noteLotteries,
 		Notifications:      notificationService,
 		OAuth:              oauth.NewService(pool, queries, cfg),
 		Pages:              pages,

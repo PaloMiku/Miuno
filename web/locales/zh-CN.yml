@@ -1120,7 +1120,11 @@ letsLookAtTimeline: "看看时间线"
 disableFederationConfirm: "确定要禁用联邦交互？"
 disableFederationConfirmWarn: "即使禁用联邦交互，也不会将帖子设为私有。在大多数情况下，没有必要禁用联邦交互。"
 disableFederationOk: "禁用联邦"
-invitationRequiredToRegister: "此服务器目前只允许拥有邀请码的人注册。"
+invitationRequiredToRegister: "此服务器仅限持邀请码的用户注册。"
+visitorDashboardFederationDisabled: "已关闭，无法与其他服务器互通"
+visitorDashboardFederationSpecified: "仅可与管理员指定的服务器互通"
+visitorDashboardInviteCodeRequired: "需要邀请码才能注册"
+visitorDashboardRegistrationLabel: "注册"
 emailNotSupported: "此服务器不支持发送邮件"
 postToTheChannel: "发布到频道"
 cannotBeChangedLater: "之后不能再更改。"
@@ -1363,7 +1367,7 @@ pleaseSelectAccount: "请选择帐户"
 availableRoles: "可用角色"
 acknowledgeNotesAndEnable: "理解注意事项后再开启。"
 federationSpecified: "此服务器已开启联邦白名单模式。只能与管理员指定的服务器通信。"
-federationDisabled: "此服务器已禁用联邦功能。无法与其它服务器上的用户通信。"
+federationDisabled: "此服务器已关闭联邦，无法与其他服务器互通。"
 draft: "草稿"
 draftsAndScheduledNotes: "草稿和定时发送"
 confirmOnReact: "发送回应前需要确认"
@@ -3551,3 +3555,60 @@ _studio:
   publishing: "正在发布…"
   withdrawing: "正在撤回…"
   unavailable: "此公开作品无法访问，可能已撤回。"
+
+_noteLottery:
+  enable: 附加抽奖
+  editorHint: 抽奖仅适用于立即发布的公开帖文，不能同时使用投票。
+  endsAt: 报名截止时间
+  winnerCount: 中奖人数
+  participantCount: 参与人数
+  invalidConfiguration: 请检查截止时间和中奖人数，并保持帖文为立即发布的公开帖文且不附带投票。
+  title: 帖文抽奖
+  winnerNotification: 你在帖文抽奖中中奖了
+  cancelledNotification: 帖文抽奖已取消
+  states:
+    open: 报名中
+    frozen: 报名已截止
+    drawn: 已开奖
+    cancelled: 已取消
+  stageDescriptions:
+    open: 报名仍在进行，符合条件的账号可以在截止前参与。
+    frozen: 报名已结束，参与名单已锁定，等待开奖。
+    drawn: 开奖已完成，可查看中奖名单并在本页验证证明。
+    cancelled: 抽奖已取消，没有产生有效中奖结果。
+  joined: 你已报名
+  openDetails: 抽奖详情
+  openPost: 查看帖文
+  join: 报名参与
+  leave: 退出报名
+  signInToJoin: 登录后即可参与抽奖。
+  cancel: 取消抽奖
+  cancelConfirm: 要取消此抽奖吗？系统会通知已报名的参与者。
+  credential: 个人报名凭证
+  credentialDescription: 该凭证可用于核对报名状态，请妥善保管，不要公开分享。
+  loadMoreParticipants: 加载更多参与者
+  participantSnapshot: 冻结后的参与名单
+  result: 中奖者
+  beaconRound: Drand 随机轮次
+  verifying: 正在验证证明…
+  verify: 在此浏览器中验证证明
+  downloadProof: 下载证明
+  proofValid: 证明有效。浏览器已验证 Quicknet 签名并重新计算开奖结果。
+  proofInvalid: 无法验证该开奖证明
+  audit: 活动记录
+  manage: 管理抽奖
+  adminTitle: 原生帖文抽奖管理
+  filterAll: 全部状态
+  loadMore: 加载更多
+  createdAt: 创建时间
+  owner: 创建者
+  moderationCancelReason: 管理取消原因
+  moderationCancel: 管理员取消抽奖
+  instanceEnabled: 允许原生帖文抽奖
+  instanceEnabledDescription: 关闭后将拒绝新建抽奖和报名；已开始的抽奖仍会正常完成。
+  policies:
+    canCreateNoteLottery: 允许创建帖文抽奖
+    noteLotteryLimit: 最多同时进行的抽奖数
+    noteLotteryMaxDuration: 最长活动时长（秒）
+    noteLotteryMaxWinners: 单次抽奖最多中奖人数
+    noteLotteryMinAccountAge: 参与者最低账号年龄（秒）

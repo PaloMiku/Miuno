@@ -96,6 +96,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker v-slot="slotProps" :keywords="['lottery', 'raffle', '抽奖']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-confetti"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._noteLottery.manage }}</SearchLabel></template>
+						<template v-if="noteLotteryForm.modified.value" #footer><MkFormFooter :form="noteLotteryForm"/></template>
+						<MkSwitch v-model="noteLotteryForm.state.enableNoteLottery">
+							<template #label>{{ i18n.ts._noteLottery.instanceEnabled }}</template>
+							<template #caption>{{ i18n.ts._noteLottery.instanceEnabledDescription }}</template>
+						</MkSwitch>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker v-slot="slotProps" :keywords="['pinned', 'users']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #icon><SearchIcon><i class="ti ti-user-star"></i></SearchIcon></template>
@@ -392,7 +404,7 @@ import MkTextarea from '@/components/MkTextarea.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import FormSplit from '@/components/form/split.vue';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { miunoApi, misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance, instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
@@ -402,7 +414,7 @@ import { useForm } from '@/composables/use-form.js';
 import MkFormFooter from '@/components/MkFormFooter.vue';
 import MkRadios from '@/components/MkRadios.vue';
 
-const meta = await misskeyApi('admin/meta');
+const meta = await miunoApi('admin/meta', {});
 
 const proxyAccount = await misskeyApi('users/show', { userId: meta.proxyAccountId });
 
@@ -439,6 +451,13 @@ const pinnedUsersForm = useForm({
 	await os.apiWithDialog('admin/update-meta', {
 		pinnedUsers: state.pinnedUsers.split('\n'),
 	});
+	fetchInstance(true);
+});
+
+const noteLotteryForm = useForm({
+	enableNoteLottery: meta.enableNoteLottery ?? true,
+}, async (state) => {
+	await miunoApi('admin/update-meta', { enableNoteLottery: state.enableNoteLottery });
 	fetchInstance(true);
 });
 

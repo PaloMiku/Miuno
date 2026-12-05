@@ -61,6 +61,9 @@ export const ROUTE_DEF = [{
 	path: '/notes/:noteId/:initialTab?',
 	component: page(() => import('@/pages/note.vue')),
 }, {
+	path: '/lotteries/:lotteryId',
+	component: page(() => import('@/pages/note-lottery.vue')),
+}, {
 	name: 'list',
 	path: '/list/:listId',
 	component: page(() => import('@/pages/list.vue')),
@@ -465,6 +468,10 @@ export const ROUTE_DEF = [{
 		path: '/database',
 		name: 'database',
 		component: page(() => import('@/pages/admin/database.vue')),
+	}, {
+		path: '/note-lotteries',
+		name: 'noteLotteries',
+		component: page(() => import('@/pages/admin/note-lotteries.vue')),
 	}, {
 		path: '/abuses',
 		name: 'abuses',

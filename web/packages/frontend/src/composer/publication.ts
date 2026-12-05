@@ -4,6 +4,9 @@
  */
 
 import type * as Misskey from 'misskey-js';
+import type { OperationInputs } from '../../../../../sdk/typescript/src/miuno.js';
+
+export type NoteLotteryOptions = NonNullable<OperationInputs['notes/create']['lottery']>;
 
 export type PublishPhase = 'idle' | 'validating' | 'publishing' | 'success' | 'failure';
 
@@ -44,6 +47,7 @@ export type BuildComposerPostInput = {
 	renoteId: string | null;
 	channelId: string | null;
 	poll: Misskey.entities.NotesCreateRequest['poll'] | null;
+	lottery: NoteLotteryOptions | null;
 	useCw: boolean;
 	cw: string | null;
 	localOnly: boolean;
@@ -54,7 +58,7 @@ export type BuildComposerPostInput = {
 	hashtags: string;
 };
 
-export function buildComposerPostRequest(input: BuildComposerPostInput): Misskey.entities.NotesCreateRequest {
+export function buildComposerPostRequest(input: BuildComposerPostInput): Misskey.entities.NotesCreateRequest & { lottery?: NoteLotteryOptions } {
 	let text = input.text === '' ? null : input.text;
 
 	if (input.withHashtags && input.hashtags.trim() !== '') {
@@ -76,6 +80,7 @@ export function buildComposerPostRequest(input: BuildComposerPostInput): Misskey
 		renoteId: input.renoteId ?? undefined,
 		channelId: input.channelId ?? undefined,
 		poll: input.poll,
+		lottery: input.lottery ?? undefined,
 		cw: input.useCw ? input.cw ?? '' : null,
 		localOnly: input.visibility === 'specified' ? false : input.localOnly,
 		visibility: input.visibility,

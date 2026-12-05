@@ -112,6 +112,7 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 	out["policies"] = policies
+	out["enableNoteLottery"] = instance.NoteLotteryEnabled()
 
 	return out, nil
 }
@@ -432,7 +433,6 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 	if err := retainPreviousDriveStorage(ctx, req, sets); err != nil {
 		return nil, err
 	}
-
 	// The storage settings are checked before they are written: a rejected
 	// configuration would otherwise make the next upload fail.
 	if err := validateDriveStorageParams(sets); err != nil {
@@ -573,6 +573,7 @@ type adminMetaParam struct {
 //
 // The rules are the ones of the upstream admin/update-meta endpoint.
 var adminMetaParams = []adminMetaParam{
+	{name: "enableNoteLottery", kind: adminMetaBool},
 	{name: "disableRegistration", kind: adminMetaBool},
 	{name: "approvalRequiredForRegistration", kind: adminMetaBool},
 	{name: "pinnedUsers", kind: adminMetaStringArray, filter: true},
