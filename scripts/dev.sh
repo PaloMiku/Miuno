@@ -72,7 +72,6 @@ bash "$MIUNO_SCRIPTS_DIR/check-generated.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-sqlc.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-sql-audit.sh"
 bash "$MIUNO_SCRIPTS_DIR/check-columns.sh"
-node --test "$MIUNO_SCRIPTS_DIR/check-backend-acceptance.test.mjs"
 node "$MIUNO_CLIENT_SPDX"
 
 # The shipping gate of the client lints the packages of the client, so it needs

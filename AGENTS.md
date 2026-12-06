@@ -61,7 +61,7 @@ internal/core -> db/sqlc, db, config and leaf I/O packages
 - L1: Run `go test` on the affected packages from the repository root and `gofmt` on changed Go files.
 - L2: the domain command in the nearest guide; for Go-wide changes, `go test ./cmd/... ./internal/... ./tools/... && go vet ./cmd/... ./internal/... ./tools/...` and `make lint` when the pinned linter is installed.
 - L3: `bash scripts/dev.sh` is the full local gate. `--fast` skips client lint. `MIUNO_TEST_DATABASE=... bash scripts/dev.sh --db` adds tagged database tests and final-schema verification. Use an explicitly disposable PostgreSQL server because the schema check forcibly drops its named database.
-- The CI jobs are defined in [`.github/workflows/verify.yml`](.github/workflows/verify.yml). They cover structural and contract checks, vulnerability checks, pinned backend lint, race and database tests, final-schema verification, and client lint, typecheck and bundling.
+- The CI jobs are defined in [`.github/workflows/verify.yml`](.github/workflows/verify.yml). They cover structural and contract checks, vulnerability checks, pinned backend lint, race and database tests, final-schema verification, and client tests, lint, typecheck and bundling.
 
 Focused guides:
 - Miuno v1, Misskey compatibility, streaming, retired routes and ActivityPub: [`internal/server/AGENTS.md`](internal/server/AGENTS.md).
@@ -70,7 +70,5 @@ Focused guides:
 - Client source, translations and shipping checks: [`web/AGENTS.md`](web/AGENTS.md).
 
 ## Delivery
-
-For pull requests covered by the [backend acceptance workflow](.github/workflows/backend-acceptance.yml), include one `## 后端验收` section with concrete evidence on four separate bullets using these labels: `- **行为与兼容性**`, `- **风险与拒绝路径**`, `- **验证记录**`, and `- **剩余风险与回滚**`. The [checker](scripts/check-backend-acceptance.mjs) rejects missing, repeated, or placeholder entries. Apply the same criteria to human and AI-authored changes.
 
 Keep one logical task per change. Follow existing commit prefixes (`feat:`, `fix:`, `docs:`, `build:`, `refactor:`) when a commit is requested. Release and deployment entry points live in [`scripts/`](scripts/), and execution requires explicit authorization.
