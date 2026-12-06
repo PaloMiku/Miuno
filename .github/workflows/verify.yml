@@ -70,9 +70,6 @@ jobs:
       - name: Check the registry of the columns
         run: bash scripts/check-columns.sh
 
-      - name: Test backend acceptance evidence checks
-        run: node --test scripts/check-backend-acceptance.test.mjs
-
       - name: Test distribution manifest helper
         run: node --test scripts/distribution-manifest.test.mjs
 
@@ -247,6 +244,9 @@ jobs:
 
       - name: Test the scripts of the client
         run: node --test scripts/*.test.mjs
+
+      - name: Test the frontend package
+        run: pnpm --filter frontend test
 
   bundle:
     name: bundle
