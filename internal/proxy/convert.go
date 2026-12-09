@@ -123,7 +123,17 @@ func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
 // and it is made to fit inside a height, and a picture that the library of the
 // images of the upstream backend cannot turn into a picture that does not move
 // is answered as it is.
+//
+// The upstream backend turns an animated picture into an animated picture of
+// the WebP, which the standard library of Go cannot write. The port answers the
+// picture of an animation as it is instead, because the picture it can write is
+// the first frame of the animation and a frame of an animation is a picture
+// that does not move.
 func convertEmojiOrAvatar(ctx context.Context, file *File, query Query) (*Result, error) {
+	if !query.Static && isAnimated(file) {
+		return &Result{Data: file.Data, Mime: file.Mime, Ext: file.Ext, Raw: true}, nil
+	}
+
 	if !isAnimationConvertibleImage(file.Mime) && !query.Static {
 		return &Result{Data: file.Data, Mime: file.Mime, Ext: file.Ext, Raw: true}, nil
 	}
