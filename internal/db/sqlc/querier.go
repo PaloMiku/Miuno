@@ -10544,10 +10544,6 @@ type Querier interface {
 	//
 	//  SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE token = $1
 	UserOfNativeToken(ctx context.Context, token *string) (User, error)
-	//UserOfUsername
-	//
-	//  SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE "usernameLower" = lower($1::text)
-	UserOfUsername(ctx context.Context, username string) (User, error)
 	// SPDX-FileCopyrightText: Miuno
 	// SPDX-License-Identifier: AGPL-3.0-only
 	//

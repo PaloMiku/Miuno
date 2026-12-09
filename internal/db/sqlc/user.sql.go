@@ -1322,63 +1322,6 @@ func (q *Queries) UserOfEmail(ctx context.Context, email *string) (User, error) 
 	return i, err
 }
 
-const userOfUsername = `-- name: UserOfUsername :one
-SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE "usernameLower" = lower($1::text)
-`
-
-// UserOfUsername
-//
-//	SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user" WHERE "usernameLower" = lower($1::text)
-func (q *Queries) UserOfUsername(ctx context.Context, username string) (User, error) {
-	row := q.db.QueryRow(ctx, userOfUsername, username)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.UpdatedAt,
-		&i.Username,
-		&i.UsernameLower,
-		&i.Name,
-		&i.FollowersCount,
-		&i.FollowingCount,
-		&i.NotesCount,
-		&i.AvatarID,
-		&i.BannerID,
-		&i.Tags,
-		&i.IsSuspended,
-		&i.IsLocked,
-		&i.IsBot,
-		&i.IsCat,
-		&i.Emojis,
-		&i.Token,
-		&i.IsExplorable,
-		&i.LastActiveDate,
-		&i.HideOnlineStatus,
-		&i.IsDeleted,
-		&i.AvatarURL,
-		&i.BannerURL,
-		&i.AvatarBlurhash,
-		&i.BannerBlurhash,
-		&i.MovedToURI,
-		&i.AlsoKnownAs,
-		&i.MovedAt,
-		&i.IsHibernated,
-		&i.AvatarDecorations,
-		&i.Score,
-		&i.RequireSigninToViewContents,
-		&i.MakeNotesFollowersOnlyBefore,
-		&i.MakeNotesHiddenBefore,
-		&i.LastFetchedAt,
-		&i.Host,
-		&i.Inbox,
-		&i.SharedInbox,
-		&i.Featured,
-		&i.URI,
-		&i.FollowersURI,
-		&i.ChatScope,
-	)
-	return i, err
-}
-
 const userOfUsernameLowerHost = `-- name: UserOfUsernameLowerHost :one
 SELECT id, "updatedAt", username, "usernameLower", name, "followersCount", "followingCount", "notesCount", "avatarId", "bannerId", tags, "isSuspended", "isLocked", "isBot", "isCat", emojis, token, "isExplorable", "lastActiveDate", "hideOnlineStatus", "isDeleted", "avatarUrl", "bannerUrl", "avatarBlurhash", "bannerBlurhash", "movedToUri", "alsoKnownAs", "movedAt", "isHibernated", "avatarDecorations", score, "requireSigninToViewContents", "makeNotesFollowersOnlyBefore", "makeNotesHiddenBefore", "lastFetchedAt", host, inbox, "sharedInbox", featured, uri, "followersUri", "chatScope" FROM "user"
 WHERE "usernameLower" = lower($1::text) AND host = $2

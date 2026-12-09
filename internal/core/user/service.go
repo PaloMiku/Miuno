@@ -244,8 +244,12 @@ func (s *Service) MovedTo(ctx context.Context, userID string) (*string, error) {
 //
 // The lookup ignores the case of the username, the way the upstream
 // implementation does.
+//
+// Another instance may hold an account of the same name, so the lookup is the
+// one of the accounts of this instance: the name alone does not name an
+// account of the federation.
 func (s *Service) FindByUsername(ctx context.Context, username string) (*sqlc.User, error) {
-	user, err := s.queries.UserOfUsername(ctx, username)
+	user, err := s.queries.UserOfUsernameLowerLocal(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
