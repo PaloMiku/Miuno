@@ -5,8 +5,6 @@
 
 package api
 
-import "github.com/PaloMiku/miuno/internal/core/studio"
-
 // EndpointParams holds the parameters of every endpoint of the public API.
 //
 // The table is Miuno's own source for the parameters of the compatibility
@@ -1862,44 +1860,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "description", Type: "String", Nullable: true},
 		{Name: "iconUrl", Type: "String", Nullable: true},
 		{Name: "permission", Type: "Array", Required: true},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/studio/documents/create": {
-		{Name: "requestId", Type: "String", Required: true, MinLength: 1, MaxLength: studio.MaxRequestID},
-		{Name: "title", Type: "String", MaxLength: studio.MaxTitleLength},
-		{Name: "summary", Type: "String", MaxLength: studio.MaxSummaryLength},
-		{Name: "body", Type: "String", Required: true, MaxLength: studio.MaxBodyBytes},
-		{Name: "bodyFormat", Type: "String", Enum: []string{"plain_text"}},
-	},
-	"miuno/studio/documents/list": {
-		{Name: "cursor", Type: "String", MaxLength: studio.MaxCursorLength},
-		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: studio.MaxPageSize, HasMaximum: true},
-	},
-	"miuno/studio/documents/show": {
-		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
-	},
-	"miuno/studio/documents/save": {
-		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
-		{Name: "requestId", Type: "String", Required: true, MinLength: 1, MaxLength: studio.MaxRequestID},
-		{Name: "expectedVersion", Type: "String", Required: true, MinLength: 1, MaxLength: 19},
-		{Name: "title", Type: "String", MaxLength: studio.MaxTitleLength},
-		{Name: "summary", Type: "String", MaxLength: studio.MaxSummaryLength},
-		{Name: "body", Type: "String", Required: true, MaxLength: studio.MaxBodyBytes},
-		{Name: "bodyFormat", Type: "String", Enum: []string{"plain_text"}},
-	},
-	"miuno/studio/documents/publish": {
-		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
-		{Name: "requestId", Type: "String", Required: true, MinLength: 1, MaxLength: studio.MaxRequestID},
-		{Name: "expectedVersion", Type: "String", Required: true, MinLength: 1, MaxLength: 19},
-		{Name: "draftRevisionId", Type: "String", Required: true, MinLength: 10, MaxLength: 10},
-	},
-	"miuno/studio/documents/withdraw": {
-		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
-		{Name: "requestId", Type: "String", Required: true, MinLength: 1, MaxLength: studio.MaxRequestID},
-		{Name: "expectedVersion", Type: "String", Required: true, MinLength: 1, MaxLength: 19},
-	},
-	"miuno/studio/publications/show": {
-		{Name: "contentId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 	},
 	"miuno/blog/author": {
 		{Name: "userId", Type: "String"},

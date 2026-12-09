@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 522 operations, 91 components.
+// 515 operations, 86 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -403,13 +403,6 @@ export type OperationName =
   | "miuno/oauth/bindings"
   | "miuno/oauth/unbind"
   | "miuno/oauth/url"
-  | "miuno/studio/documents/create"
-  | "miuno/studio/documents/list"
-  | "miuno/studio/documents/publish"
-  | "miuno/studio/documents/save"
-  | "miuno/studio/documents/show"
-  | "miuno/studio/documents/withdraw"
-  | "miuno/studio/publications/show"
   | "miuno/ticket/attach"
   | "miuno/ticket/close"
   | "miuno/ticket/create"
@@ -927,13 +920,6 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miuno/oauth/bindings": { method: "GET", path: "/me/oauth/bindings", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/unbind": { method: "DELETE", path: "/me/oauth/bindings/{provider}", pathParams: ["provider"], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/url": { method: "POST", path: "/oauth/authorizations", pathParams: [], queryParams: [], bodyParams: ["binding", "provider"], multipart: false },
-  "miuno/studio/documents/create": { method: "POST", path: "/studio/documents", pathParams: [], queryParams: [], bodyParams: ["body", "bodyFormat", "requestId", "summary", "title"], multipart: false },
-  "miuno/studio/documents/list": { method: "GET", path: "/studio/documents", pathParams: [], queryParams: ["cursor", "limit"], bodyParams: [], multipart: false },
-  "miuno/studio/documents/publish": { method: "POST", path: "/studio/documents/{id}/publish", pathParams: ["id"], queryParams: [], bodyParams: ["draftRevisionId", "expectedVersion", "requestId"], multipart: false },
-  "miuno/studio/documents/save": { method: "PATCH", path: "/studio/documents/{id}", pathParams: ["id"], queryParams: [], bodyParams: ["body", "bodyFormat", "expectedVersion", "requestId", "summary", "title"], multipart: false },
-  "miuno/studio/documents/show": { method: "GET", path: "/studio/documents/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/studio/documents/withdraw": { method: "POST", path: "/studio/documents/{id}/withdraw", pathParams: ["id"], queryParams: [], bodyParams: ["expectedVersion", "requestId"], multipart: false },
-  "miuno/studio/publications/show": { method: "GET", path: "/studio/publications/{contentId}", pathParams: ["contentId"], queryParams: [], bodyParams: [], multipart: false },
   "miuno/ticket/attach": { method: "POST", path: "/tickets/{ticketId}/attachments", pathParams: ["ticketId"], queryParams: [], bodyParams: ["fileIds"], multipart: false },
   "miuno/ticket/close": { method: "PATCH", path: "/tickets/{ticketId}/state", pathParams: ["ticketId"], queryParams: [], bodyParams: ["state"], multipart: false },
   "miuno/ticket/create": { method: "POST", path: "/tickets", pathParams: [], queryParams: [], bodyParams: ["body", "category", "fileIds", "priority", "title"], multipart: false },
@@ -1452,13 +1438,6 @@ export interface OperationInputs {
   "miuno/oauth/bindings": Record<string, never>;
   "miuno/oauth/unbind": { "provider": string; };
   "miuno/oauth/url": { "binding"?: boolean; "provider"?: string; };
-  "miuno/studio/documents/create": { "body": string; "bodyFormat"?: "plain_text"; "requestId": string; "summary"?: string; "title"?: string; };
-  "miuno/studio/documents/list": { "cursor"?: string; "limit"?: number; };
-  "miuno/studio/documents/publish": { "id": string; "draftRevisionId": string; "expectedVersion": string; "requestId": string; };
-  "miuno/studio/documents/save": { "id": string; "body": string; "bodyFormat"?: "plain_text"; "expectedVersion": string; "requestId": string; "summary"?: string; "title"?: string; };
-  "miuno/studio/documents/show": { "id": string; };
-  "miuno/studio/documents/withdraw": { "id": string; "expectedVersion": string; "requestId": string; };
-  "miuno/studio/publications/show": { "contentId": string; };
   "miuno/ticket/attach": { "ticketId": string; "fileIds"?: Array<unknown>; };
   "miuno/ticket/close": { "ticketId": string; "state"?: string; };
   "miuno/ticket/create": { "body"?: string; "category"?: string; "fileIds"?: Array<unknown>; "priority"?: string; "title"?: string; };
@@ -1977,13 +1956,6 @@ export interface OperationOutputs {
   "miuno/oauth/bindings": Array<{ "createdAt": string; "id": string; "provider": string; "username": string; }>;
   "miuno/oauth/unbind": Record<string, unknown>;
   "miuno/oauth/url": { "url": string; };
-  "miuno/studio/documents/create": StudioWriteResult;
-  "miuno/studio/documents/list": StudioWorkspacePage;
-  "miuno/studio/documents/publish": StudioWriteResult;
-  "miuno/studio/documents/save": StudioWriteResult;
-  "miuno/studio/documents/show": StudioWorkspace;
-  "miuno/studio/documents/withdraw": StudioWriteResult;
-  "miuno/studio/publications/show": StudioPublication;
   "miuno/ticket/attach": { "attachments": Array<TicketAttachment>; };
   "miuno/ticket/close": { "ticket": Ticket; };
   "miuno/ticket/create": { "ticket": Ticket; };
@@ -2266,16 +2238,6 @@ export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number;
 export type Signin = { "createdAt": string; "headers": Record<string, unknown>; "id": string; "ip": string; "success": boolean; };
 
 export type SignupApproval = { "createdAt": string; "email": string; "id": string; "reason": string; "username": string; };
-
-export type StudioPublication = { "audience": "public"; "author": { "id": string; "username": string; }; "body": string; "bodyFormat": "plain_text"; "contentId": string; "kind": "document"; "publicationId": string; "publishedAt": string; "summary": string; "title": string; };
-
-export type StudioWorkspace = { "activePublicationId": string | null; "body": string; "bodyFormat": "plain_text"; "contentId": string; "draftRevisionId": string; "kind": "document"; "publishedRevisionId": string | null; "summary": string; "title": string; "updatedAt": string; "version": string; };
-
-export type StudioWorkspacePage = { "items": Array<StudioWorkspaceSummary>; "nextCursor": string | null; };
-
-export type StudioWorkspaceSummary = { "activePublicationId": string | null; "contentId": string; "draftRevisionId": string; "kind": "document"; "summary": string; "title": string; "updatedAt": string; "version": string; };
-
-export type StudioWriteResult = { "activePublicationId": string | null; "contentId": string; "draftRevisionId": string; "version": string; };
 
 export type SystemWebhook = { "id": string; "isActive": boolean; "latestSentAt": string | null; "latestStatus": number | null; "name": string; "on": Array<"abuseReport" | "abuseReportResolved" | "inactiveModeratorsInvitationOnlyChanged" | "inactiveModeratorsWarning" | "userCreated">; "secret": string; "updatedAt": string; "url": string; };
 
@@ -3160,20 +3122,6 @@ export interface MiunoOperations {
   oauthUnbind(input: OperationInputs["miuno/oauth/unbind"]): Promise<Record<string, unknown>>;
   /** Write the address of the service an account signs in with or binds itself to. */
   oauthUrl(input?: OperationInputs["miuno/oauth/url"]): Promise<{ "url": string; }>;
-  /** Create a private Studio draft. */
-  studioDocumentsCreate(input: OperationInputs["miuno/studio/documents/create"]): Promise<StudioWriteResult>;
-  /** List the caller's Studio workspaces. */
-  studioDocumentsList(input?: OperationInputs["miuno/studio/documents/list"]): Promise<StudioWorkspacePage>;
-  /** Publish the named current draft. */
-  studioDocumentsPublish(input: OperationInputs["miuno/studio/documents/publish"]): Promise<StudioWriteResult>;
-  /** Save a new private revision. */
-  studioDocumentsSave(input: OperationInputs["miuno/studio/documents/save"]): Promise<StudioWriteResult>;
-  /** Read the caller's private workspace. */
-  studioDocumentsShow(input: OperationInputs["miuno/studio/documents/show"]): Promise<StudioWorkspace>;
-  /** Withdraw the current public snapshot. */
-  studioDocumentsWithdraw(input: OperationInputs["miuno/studio/documents/withdraw"]): Promise<StudioWriteResult>;
-  /** Read the current snapshot by its content ID. */
-  studioPublicationsShow(input: OperationInputs["miuno/studio/publications/show"]): Promise<StudioPublication>;
   /** Hang files of the caller on a ticket. */
   ticketAttach(input: OperationInputs["miuno/ticket/attach"]): Promise<{ "attachments": Array<TicketAttachment>; }>;
   /** Mark a ticket closed or open. */
@@ -4063,13 +4011,6 @@ export class MiunoClient {
     oauthBindings: () => this.request("miuno/oauth/bindings"),
     oauthUnbind: (input) => this.request("miuno/oauth/unbind", input),
     oauthUrl: (input) => this.request("miuno/oauth/url", input),
-    studioDocumentsCreate: (input) => this.request("miuno/studio/documents/create", input),
-    studioDocumentsList: (input) => this.request("miuno/studio/documents/list", input),
-    studioDocumentsPublish: (input) => this.request("miuno/studio/documents/publish", input),
-    studioDocumentsSave: (input) => this.request("miuno/studio/documents/save", input),
-    studioDocumentsShow: (input) => this.request("miuno/studio/documents/show", input),
-    studioDocumentsWithdraw: (input) => this.request("miuno/studio/documents/withdraw", input),
-    studioPublicationsShow: (input) => this.request("miuno/studio/publications/show", input),
     ticketAttach: (input) => this.request("miuno/ticket/attach", input),
     ticketClose: (input) => this.request("miuno/ticket/close", input),
     ticketCreate: (input) => this.request("miuno/ticket/create", input),

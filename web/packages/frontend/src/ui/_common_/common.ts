@@ -29,15 +29,6 @@ function toolsMenuItems(): MenuItem[] {
 		icon: 'ti ti-cookie',
 	}];
 
-	if ($i) {
-		items.unshift({
-			type: 'link',
-			to: '/studio',
-			text: i18n.ts._studio.title,
-			icon: 'ti ti-pencil',
-		});
-	}
-
 	if ($i && ($i.isAdmin || $i.policies.canManageCustomEmojis)) {
 		items.push({
 			type: 'link',

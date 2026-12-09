@@ -68,7 +68,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/reversi"
 	"github.com/PaloMiku/miuno/internal/core/role"
 	"github.com/PaloMiku/miuno/internal/core/search"
-	"github.com/PaloMiku/miuno/internal/core/studio"
 	"github.com/PaloMiku/miuno/internal/core/sw"
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
@@ -301,7 +300,6 @@ func Build(
 		Reversi:            reversi.NewService(queries, userService),
 		Roles:              roles,
 		Searches:           search.NewService(pool, queries, cfg),
-		Studio:             studio.NewService(pool, queries),
 		ServiceWorkers:     swService,
 		SystemAccounts:     systemaccount.NewService(pool, queries, cfg),
 		SystemWebhooks:     systemwebhook.NewService(pool, queries, cfg, systemwebhook.WithQueue(queueBackend)),

@@ -65,7 +65,6 @@ func Register(r *api.Registry) {
 	registerMarket(r)
 	registerMiunoEmoji(r)
 	registerBlog(r)
-	registerStudio(r)
 	registerOAuth(r)
 	registerTicket(r)
 	registerUserStatus(r)

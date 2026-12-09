@@ -183,7 +183,6 @@ sql:
           "channel_ids": ChannelIDs
           "clear_image_url": ClearImageURL
           "clip_ids": ClipIDs
-          "content_ids": ContentIDs
           "cover_url": CoverURL
           "favicon_url": FaviconURL
           "file_ids": FileIDs
@@ -224,5 +223,4 @@ sql:
           "uris": URIs
           "user_ids": UserIDs
           "visible_user_ids": VisibleUserIDs
-          "volume_ids": VolumeIDs
           "webpublic_url": WebpublicURL

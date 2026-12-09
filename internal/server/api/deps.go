@@ -54,7 +54,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/reversi"
 	"github.com/PaloMiku/miuno/internal/core/role"
 	"github.com/PaloMiku/miuno/internal/core/search"
-	"github.com/PaloMiku/miuno/internal/core/studio"
 	"github.com/PaloMiku/miuno/internal/core/sw"
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
@@ -161,8 +160,6 @@ type Deps struct {
 	// Clips is the service of the clip package, built once by the
 	// composition root.
 	Clips *clip.Service
-	// Studio owns private drafts and public snapshots.
-	Studio *studio.Service
 
 	// DeleteAccounts is the service of the deleteaccount package, built once by the
 	// composition root.

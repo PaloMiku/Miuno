@@ -26,21 +26,6 @@ export const ROUTE_DEF = [{
 	path: '/',
 	component: $i ? PageTimeline : page(() => import('@/pages/welcome.vue')),
 }, {
-	path: '/studio',
-	component: page(() => import('@/pages/studio/workbench.vue')),
-	loginRequired: true,
-}, {
-	path: '/studio/new',
-	component: page(() => import('@/pages/studio/new.vue')),
-	loginRequired: true,
-}, {
-	path: '/studio/edit/:contentId',
-	component: page(() => import('@/pages/studio/edit.vue')),
-	loginRequired: true,
-}, {
-	path: '/studio/read/:contentId',
-	component: page(() => import('@/pages/studio/read.vue')),
-}, {
 	path: '/timeline',
 	component: PageTimeline,
 }, {

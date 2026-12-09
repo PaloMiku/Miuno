@@ -698,38 +698,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/studio/chapter.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/organization.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx types and SQLSTATE handling for Studio organization transactions."
-  },
-  {
-   "file": "internal/core/studio/studio.go",
-   "key": "774981e35f5d6c62",
-   "line": 7,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
-  },
-  {
-   "file": "internal/core/studio/write.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "Typed PostgreSQL transaction, timestamp or error used by Studio."
-  },
-  {
    "file": "internal/core/sw/sw.go",
    "key": "774981e35f5d6c62",
    "line": 12,
