@@ -134,6 +134,8 @@ export function collectModifications(sourceCode: string, fileName: string, fileL
 			if (node.type === 'Identifier') {
 				if (parent == null) throw new Error();
 				if (parent.type === 'Property' && !parent.computed && property === 'key') return; // we don't care 'id' part of { id: expr }
+				if (parent.type === 'MethodDefinition' && !parent.computed && property === 'key') return; // we don't care 'id' part of get id() { }
+				if (parent.type === 'PropertyDefinition' && !parent.computed && property === 'key') return; // we don't care 'id' part of id = expr
 				if (parent.type === 'MemberExpression' && !parent.computed && property === 'property') return; // we don't care 'id' part of { id: expr }
 				if (parent.type === 'ExportSpecifier' && property === 'exported') return; // we don't care 'id' part of { id: expr }
 				if (node.name === localI18nIdentifier) {
