@@ -53,7 +53,7 @@ func (s *Service) serveInbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.verifySignature(r, body); err != nil {
-		s.logger.Warn("refuse the post to the inbox", "error", err)
+		s.logger.Warn("refuse the post to the inbox", "reason", "the signature was refused")
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -63,7 +63,7 @@ func (s *Service) serveInbox(w http.ResponseWriter, r *http.Request) {
 	// without an actor can never be told apart from another one.
 	activity, err := activitypub.DecodeActivity(body)
 	if err != nil {
-		s.logger.Warn("refuse the post to the inbox", "error", err)
+		s.logger.Warn("refuse the post to the inbox", "reason", "the activity was not readable")
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}

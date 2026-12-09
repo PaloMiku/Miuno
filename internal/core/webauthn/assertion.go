@@ -218,7 +218,7 @@ func Verify(assertion Assertion, opts Options) (*Result, error) {
 		return nil, err
 	}
 	clientHash := sha256.Sum256(clientDataJSON)
-	message := make([]byte, 0, len(authenticatorData)+len(clientHash))
+	message := make([]byte, 0, sha256.Size)
 	message = append(message, authenticatorData...)
 	message = append(message, clientHash[:]...)
 

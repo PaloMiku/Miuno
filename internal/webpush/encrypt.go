@@ -106,7 +106,7 @@ func Encrypt(subscription Subscription, payload []byte) ([]byte, error) {
 
 	// The head of the message holds the salt, the size of a record and the
 	// point of the curve of the instance.
-	out := make([]byte, 0, saltLength+4+1+len(sender)+len(payload)+paddingLength+tagLength)
+	out := make([]byte, 0, saltLength+4+1+len(sender)+recordSize+paddingLength+tagLength)
 	out = append(out, salt...)
 	out = binary.BigEndian.AppendUint32(out, recordSize)
 	out = append(out, byte(len(sender)))
@@ -124,7 +124,7 @@ func Encrypt(subscription Subscription, payload []byte) ([]byte, error) {
 			padding[0] = 0x02
 		}
 
-		plain := make([]byte, 0, len(record)+len(padding))
+		plain := make([]byte, 0, recordSize+paddingLength)
 		plain = append(plain, record...)
 		plain = append(plain, padding...)
 

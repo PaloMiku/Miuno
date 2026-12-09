@@ -3575,7 +3575,9 @@ export class MiunoClient {
   private readonly transport: typeof globalThis.fetch;
 
   constructor(options: MiunoClientOptions) {
-    this.origin = options.origin.replace(/\/+$/, "");
+    let end = options.origin.length;
+    while (end > 0 && options.origin[end - 1] === "/") end -= 1;
+    this.origin = options.origin.slice(0, end);
     this.token = options.token;
     const transport = options.fetch ?? globalThis.fetch;
     if (transport === undefined) {

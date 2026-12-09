@@ -110,8 +110,16 @@ func parseInt(s string) (int, bool) {
 	if negative {
 		value = -value
 	}
+	if value > parseIntMax || value < parseIntMin {
+		return 0, false
+	}
 	return int(value), true
 }
+
+const (
+	parseIntMax = int64(^uint(0) >> 1)
+	parseIntMin = -parseIntMax - 1
+)
 
 // digitOf reads the value of a digit of the text.
 func digitOf(c byte) int {

@@ -88,7 +88,7 @@ func verifyAttestationPacked(a attestation) (bool, error) {
 		return false, fmt.Errorf("webauthn: the proof holds no algorithm: %w", err)
 	}
 
-	base := make([]byte, 0, len(a.AuthData)+len(a.ClientDataHash))
+	base := make([]byte, 0)
 	base = append(base, a.AuthData...)
 	base = append(base, a.ClientDataHash...)
 
@@ -149,7 +149,7 @@ func verifyAttestationFIDOU2F(a attestation) (bool, error) {
 		return false, err
 	}
 
-	base := make([]byte, 0, 1+len(a.RPIDHash)+len(a.ClientDataHash)+len(a.CredentialID)+len(publicKey))
+	base := make([]byte, 0)
 	base = append(base, 0x00)
 	base = append(base, a.RPIDHash...)
 	base = append(base, a.ClientDataHash...)

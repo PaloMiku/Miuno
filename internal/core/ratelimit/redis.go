@@ -168,7 +168,14 @@ func (l *redisLimiter) Check(key string, duration time.Duration, max int) Decisi
 
 	now := time.Now()
 	allowed := intValue(raw[0])
-	count := int(intValue(raw[1]))
+	countValue := intValue(raw[1])
+	if countValue < 0 {
+		countValue = 0
+	}
+	if countValue > int64(max) {
+		countValue = int64(max)
+	}
+	count := int(countValue)
 	ttl := intValue(raw[2])
 	reset := now.Add(time.Duration(ttl) * time.Millisecond)
 	if ttl < 0 {

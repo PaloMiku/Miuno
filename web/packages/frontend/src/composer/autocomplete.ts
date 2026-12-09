@@ -91,7 +91,7 @@ export function getAutocompleteTrigger(text: string, onlyType: readonly Suggesti
 
 	if (isMfmTag && onlyType.includes('mfmTag')) {
 		const mfmTag = text.substring(mfmTagIndex + 1);
-		if (!mfmTag.includes(' ')) return { type: 'mfmTag', query: mfmTag.replace('[', '') };
+		if (!mfmTag.includes(' ')) return { type: 'mfmTag', query: mfmTag.startsWith('[') ? mfmTag.slice(1) : mfmTag };
 	}
 
 	if (isMfmParam && onlyType.includes('mfmParam')) {

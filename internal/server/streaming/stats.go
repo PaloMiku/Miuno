@@ -125,7 +125,7 @@ func (s *Server) statsLog(name string, length *int) []map[string]any {
 		count = *length
 	}
 
-	out := make([]map[string]any, 0, count)
+	out := make([]map[string]any, 0, len(log))
 	out = append(out, log[:count]...)
 	return out
 }

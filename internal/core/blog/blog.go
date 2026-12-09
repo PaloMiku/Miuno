@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 	"unicode"
@@ -310,6 +311,9 @@ func (s *Service) Update(ctx context.Context, userID, postID string, opts Update
 		version := opts.Version
 		if version <= 0 {
 			version = current.ContentVersion
+		}
+		if version > math.MaxInt32 {
+			return invalidInput("the version of the article is too large")
 		}
 		row, err := q.BlogPostUpdate(ctx, sqlc.BlogPostUpdateParams{
 			Title: title, Summary: summary, Content: content, CoverURL: coverURL,
@@ -602,8 +606,8 @@ func (s *Service) ListPublished(ctx context.Context, opts ListOptions) ([]Post, 
 		AuthorID: nullableString(opts.AuthorID),
 		Tag:      nullableString(page.tag),
 		Query:    nullableString(page.query),
-		Offset:   int32(page.offset),
-		Limit:    int32(page.limit),
+		Offset:   boundedInt32(page.offset),
+		Limit:    boundedInt32(page.limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("blog: list the public articles: %w", err)
@@ -625,8 +629,8 @@ func (s *Service) ListFollowing(ctx context.Context, meID string, opts ListOptio
 		MeID:   meID,
 		Tag:    nullableString(page.tag),
 		Query:  nullableString(page.query),
-		Offset: int32(page.offset),
-		Limit:  int32(page.limit),
+		Offset: boundedInt32(page.offset),
+		Limit:  boundedInt32(page.limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("blog: list the articles of the followed accounts: %w", err)
@@ -650,8 +654,8 @@ func (s *Service) ListMine(ctx context.Context, userID, state, query string, lim
 		UserID: userID,
 		State:  nullableString(state),
 		Query:  nullableString(query),
-		Offset: int32(offset),
-		Limit:  int32(limit),
+		Offset: boundedInt32(offset),
+		Limit:  boundedInt32(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("blog: list the articles of the author: %w", err)
@@ -853,6 +857,18 @@ func cleanPage(opts ListOptions) (page, error) {
 		limit:  limit,
 		offset: offset,
 	}, nil
+}
+
+// boundedInt32 keeps a page value inside the range of the type the query
+// takes.
+func boundedInt32(value int) int32 {
+	if value > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if value < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(value)
 }
 
 func clampPage(limit, offset int) (int, int) {
