@@ -12,9 +12,6 @@
 -- name: UserMovedTo :one
 SELECT "movedToUri" FROM "user" WHERE id = sqlc.arg('id');
 
--- name: UserOfUsername :one
-SELECT * FROM "user" WHERE "usernameLower" = lower(sqlc.arg('username')::text);
-
 -- name: UserOfUsernameLowerLocal :one
 SELECT * FROM "user"
 WHERE "usernameLower" = lower(sqlc.arg('username')::text) AND host IS NULL;
