@@ -52,7 +52,6 @@ minimumReleaseAgeExclude:
   - slacc-linux-x64-musl
   - slacc-win32-arm64-msvc
   - slacc-win32-x64-msvc
-  - cross-spawn@7.1.0
   - tar@8.0.0 || 8.0.2
 overrides:
   '@aiscript-dev/aiscript-languageserver': '-'
@@ -66,7 +65,7 @@ overrides:
   fastify@<5.12.6: 5.12.6
   glob@>=13.0.5 <=14.0.5: 14.0.6
   happy-dom@<=21.0.3: 21.0.4
-  minimatch@>=7.4.0 <=11.0.7: 11.0.8
+  minimatch@>=7.4.0 <=11.0.9: 11.0.10
   sanitize-html@>=2.18.0 <2.18.1: 2.18.1
   storybook@>=10.0.0 <10.6.2: 10.6.2
   tar@<8.0.2: 8.0.2
