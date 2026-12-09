@@ -91,35 +91,29 @@ func parseInt(s string) (int, bool) {
 		text = text[2:]
 	}
 
+	value := 0
 	end := 0
 	for end < len(text) {
 		digit := digitOf(text[end])
 		if digit >= radix {
 			break
 		}
+		if value > (parseIntLimit-digit)/radix {
+			return 0, false
+		}
+		value = value*radix + digit
 		end++
 	}
 	if end == 0 {
 		return 0, false
 	}
-
-	value, err := strconv.ParseInt(text[:end], radix, 64)
-	if err != nil {
-		return 0, false
-	}
 	if negative {
 		value = -value
 	}
-	if value > parseIntMax || value < parseIntMin {
-		return 0, false
-	}
-	return int(value), true
+	return value, true
 }
 
-const (
-	parseIntMax = int64(^uint(0) >> 1)
-	parseIntMin = -parseIntMax - 1
-)
+const parseIntLimit = int(^uint(0) >> 1)
 
 // digitOf reads the value of a digit of the text.
 func digitOf(c byte) int {

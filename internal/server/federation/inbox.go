@@ -82,7 +82,7 @@ func (s *Service) serveInbox(w http.ResponseWriter, r *http.Request) {
 	// the activity out. The port carries the activity out in the request
 	// itself when it holds no queue, because the activity must not be lost.
 	if err := s.enqueueInboxActivity(r.Context(), r, activity); err != nil {
-		s.logger.Error("the activity of the post to the inbox could not be put into the queue", "error", err)
+		s.logger.Error("the activity of the post to the inbox could not be put into the queue", "reason", "the queue did not take the activity")
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

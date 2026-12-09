@@ -8,6 +8,7 @@ package ratelimit
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -168,14 +169,7 @@ func (l *redisLimiter) Check(key string, duration time.Duration, max int) Decisi
 
 	now := time.Now()
 	allowed := intValue(raw[0])
-	countValue := intValue(raw[1])
-	if countValue < 0 {
-		countValue = 0
-	}
-	if countValue > int64(max) {
-		countValue = int64(max)
-	}
-	count := int(countValue)
+	count := intValue(raw[1])
 	ttl := intValue(raw[2])
 	reset := now.Add(time.Duration(ttl) * time.Millisecond)
 	if ttl < 0 {
@@ -204,16 +198,28 @@ func (l *redisLimiter) Limit(key string, duration time.Duration, max int) bool {
 //
 // The driver reads the numbers of a Lua table as int64, and the string form is
 // read as well so that an answer of another driver is not lost.
-func intValue(value any) int64 {
+func intValue(value any) int {
 	switch number := value.(type) {
 	case int64:
-		return number
+		if number > math.MaxInt {
+			return math.MaxInt
+		}
+		if number < math.MinInt {
+			return math.MinInt
+		}
+		return int(number)
 	case int:
-		return int64(number)
+		return number
 	case uint64:
-		return int64(number)
+		if number > uint64(math.MaxInt) {
+			return math.MaxInt
+		}
+		return int(number)
 	case string:
-		parsed, _ := strconv.ParseInt(number, 10, 64)
+		parsed, err := strconv.Atoi(number)
+		if err != nil {
+			return 0
+		}
 		return parsed
 	default:
 		return 0
