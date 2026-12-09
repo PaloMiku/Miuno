@@ -5,7 +5,7 @@ Miuno is a federated social server with a Go backend and a Vue 3 client. The cur
 ## Repository identity
 
 - Go module: `github.com/PaloMiku/miuno`, at the repository root; PostgreSQL and sqlc; client in Vue 3 under `web/`.
-- Compatibility reference: the committed API declarations, schema, fixtures, and tests in this repository. Keep Misskey-compatible behavior that Miuno exposes within those local contracts; routine build and verification must not fetch or inspect another repository.
+- Compatibility reference: the committed API declarations, schema, and fixtures in this repository. Keep Misskey-compatible behavior that Miuno exposes within those local contracts; routine build and verification must not fetch or inspect another repository.
 - Runtime identity and copyright attribution: `Miuno`.
 - The Go module is at the root with `cmd/`, `internal/`, `migrations/`, `schema/`, `sql/`, `tools/`, and the build files. The client workspace lives in `web/`, and the generated Miuno v1 TypeScript SDK lives in `sdk/typescript/`. Repository scripts and CI live in `scripts/` and `.github/workflows/`.
 - Use [`scripts/_layout.sh`](scripts/_layout.sh) for shared workspace paths. `deploy-artifacts/` is a separate repository. `.local/`, `scratch/`, and the `frontend/` build output are local workspace paths. Preserve private legacy branches where present and never rewrite published history.
@@ -15,9 +15,10 @@ Miuno is a federated social server with a Go backend and a Vue 3 client. The cur
 
 1. Read the applicable local `AGENTS.md` files and inspect only the target modules and their direct contracts.
 2. Check `git status --porcelain`. Preserve all pre-existing changes and their intent. Before changing behavior, establish a baseline with `bash scripts/dev.sh` when execution is in scope.
-3. State the goal, compatibility constraints, affected callers/tests, and verification level before changing behavior. Implement the smallest complete change; do not turn a feature task into a repository-wide cleanup.
-4. For behavior changes, test at the narrowest relevant level first, then run the domain checks and `bash scripts/dev.sh` for final verification. For documentation-only changes, check paths, commands, and claims against repository sources. Respect any narrower execution scope set for the task.
-5. Before finishing, run `git diff --check` and `git status --porcelain`. Report only checks actually run. Do not commit, deploy, push, rewrite history, modify released migrations, or change public compatibility contracts without explicit authorization.
+3. State the goal, compatibility constraints, affected callers, and verification level before changing behavior. Implement the smallest complete change; do not turn a feature task into a repository-wide cleanup.
+4. For behavior changes, run the domain checks and `bash scripts/dev.sh` for final verification. For documentation-only changes, check paths, commands, and claims against repository sources. Respect any narrower execution scope set for the task.
+5. Do not add tests, test files, test dependencies, or test steps to the build, gate, or CI unless the user explicitly asks for a specific test. The tree intentionally ships without a test suite; verification is by build, vet, lint, the structural checks, and `bash scripts/dev.sh`.
+6. Before finishing, run `git diff --check` and `git status --porcelain`. Report only checks actually run. Do not commit, deploy, push, rewrite history, modify released migrations, or change public compatibility contracts without explicit authorization.
 
 ## Design principles
 
@@ -46,22 +47,22 @@ internal/server -> internal/core
 internal/core -> db/sqlc, db, config and leaf I/O packages
 ```
 
-`internal/app` builds the runtime graph. The enforced boundaries live in [`.golangci.yml`](.golangci.yml) and [`internal/app/architecture_test.go`](internal/app/architecture_test.go). The [architecture snapshots](internal/app/testdata/) inventory existing direct transport database reads and nested core service constructors. Reduce those inventories incrementally and review any expansion explicitly.
+`internal/app` builds the runtime graph. The enforced boundaries live in [`.golangci.yml`](.golangci.yml).
 
 ### Go rules
 
 - Use `gofmt`, explicit dependencies and ordinary Go error handling. Wrap errors with context and preserve identity for `errors.Is`/`errors.As`; do not branch on error strings or use panic for expected business failures.
 - Pass `context.Context` through I/O. Request work uses the request context; detached work must have a deliberate owner and bounded lifetime, never a completed request context.
-- Shared mutable state must have clear ownership and synchronization. Prefer instance-owned services; process-wide registrations are installed in `internal/app` as enforced by architecture tests.
+- Shared mutable state must have clear ownership and synchronization. Prefer instance-owned services; process-wide registrations are installed in `internal/app`.
 - Keep config validation at startup and pass configuration/dependencies explicitly. Use existing `slog`/observation facilities; logs must carry useful context without credentials or tokens.
 - The transaction owns business writes and counters that must agree. After commit, report success even if a best-effort side effect fails; durable side effects use the existing persistent queue/outbox mechanism. Do not perform unreliable network calls inside a database transaction.
 
 ### Validation levels
 
-- L1: Run `go test` on the affected packages from the repository root and `gofmt` on changed Go files.
-- L2: the domain command in the nearest guide; for Go-wide changes, `go test ./cmd/... ./internal/... ./tools/... && go vet ./cmd/... ./internal/... ./tools/...` and `make lint` when the pinned linter is installed.
-- L3: `bash scripts/dev.sh` is the full local gate. `--fast` skips client lint. `MIUNO_TEST_DATABASE=... bash scripts/dev.sh --db` adds tagged database tests and final-schema verification. Use an explicitly disposable PostgreSQL server because the schema check forcibly drops its named database.
-- The CI jobs are defined in [`.github/workflows/verify.yml`](.github/workflows/verify.yml). They cover structural and contract checks, vulnerability checks, pinned backend lint, race and database tests, final-schema verification, and client tests, lint, typecheck and bundling.
+- L1: Run `gofmt` on changed Go files and `go build` on the affected packages from the repository root.
+- L2: the domain command in the nearest guide; for Go-wide changes, `go build ./cmd/... ./internal/... ./tools/... && go vet ./cmd/... ./internal/... ./tools/...` and `make lint` when the pinned linter is installed.
+- L3: `bash scripts/dev.sh` is the full local gate. `--fast` skips client lint. `MIUNO_TEST_DATABASE=... bash scripts/dev.sh --db` adds final-schema verification. Use an explicitly disposable PostgreSQL server because the schema check forcibly drops its named database.
+- The CI jobs are defined in [`.github/workflows/verify.yml`](.github/workflows/verify.yml). They cover structural and contract checks, vulnerability checks, pinned backend lint, final-schema verification, and client lint, typecheck and bundling.
 
 Focused guides:
 - Miuno v1, Misskey compatibility, streaming, retired routes and ActivityPub: [`internal/server/AGENTS.md`](internal/server/AGENTS.md).

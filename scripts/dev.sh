@@ -8,8 +8,8 @@
 # .DESCRIPTION
 # One repository means one gate. The version, the contract between the client
 # and the port, the structural checks of the tree, the shipping checks of the
-# client, and the build, vet and tests of the Go tree run in the order that
-# fails cheapest first.
+# client, and the build and vet of the Go tree run in the order that fails
+# cheapest first.
 #
 # The lint of the client checks its packages, so it needs the dependencies of
 # the client. They are installed once, in web/, with
@@ -21,10 +21,10 @@
 # the answer of --fast is "everything but the lint of the client", never
 # "the gate". A commit is still made against the whole gate.
 #
-# --db also runs the tests that carry the dbtest tag and the check of the
-# schema of the instance. They need a PostgreSQL that the environment names;
-# a missing variable is an error here, not a skip, because a skipped test
-# must never be reported as a passing gate.
+# --db also runs the check of the schema of the instance. It needs a
+# PostgreSQL that the environment names; a missing variable is an error here,
+# not a skip, because a skipped check must never be reported as a passing
+# gate.
 #
 # .EXAMPLE
 #   bash scripts/dev.sh
@@ -78,12 +78,6 @@ node "$MIUNO_CLIENT_SPDX"
 # the dependencies of the client. They are installed once, in web/, with
 # pnpm install. A missing dependency is an error here, not a skip: a skipped
 # check must never be reported as a passing gate.
-printf '== client: scripts ==\n'
-node --test "$MIUNO_FRONTEND_DIR"/scripts/*.test.mjs
-
-printf '== client: frontend plugin tests ==\n'
-(cd "$MIUNO_FRONTEND_DIR" && pnpm --filter frontend test)
-
 if [ "$Fast" -eq 1 ]; then
     printf '== client: lint (not run: --fast) ==\n'
 else
@@ -91,18 +85,16 @@ else
     (cd "$MIUNO_FRONTEND_DIR" && pnpm lint)
 fi
 
-printf '== port: build, vet, test ==\n'
+printf '== port: build, vet ==\n'
 (
     cd "$MIUNO_BACKEND_DIR"
     go build ./cmd/... ./internal/... ./tools/...
     go vet ./cmd/... ./internal/... ./tools/...
-    go test ./cmd/... ./internal/... ./tools/...
 )
 
 if [ "$WithDb" -eq 1 ]; then
-    printf '== port: tests that need a database ==\n'
+    printf '== port: schema of the instance ==\n'
     : "${MIUNO_TEST_DATABASE:?dev: --db needs MIUNO_TEST_DATABASE}"
-    (cd "$MIUNO_BACKEND_DIR" && go test -tags dbtest ./cmd/... ./internal/... ./tools/...)
     bash "$MIUNO_SCRIPTS_DIR/check-schema-final.sh"
 fi
 

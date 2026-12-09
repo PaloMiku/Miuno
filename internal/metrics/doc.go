@@ -10,8 +10,8 @@
 // library of Prometheus, because the port keeps its dependencies at nine and
 // a registry of counters, gauges and histograms is a few hundred lines. The
 // price of the hand written format is that the format itself has to be
-// written correctly, so the rules of the exposition format of Prometheus are
-// pinned by `prometheus_test.go` rather than by review.
+// written correctly, so the rules of the exposition format of Prometheus have
+// to be reviewed against the specification.
 //
 // The label values are limited to a closed set that the package names itself:
 // the ten queues of the upstream backend, the five states of a job, the eight

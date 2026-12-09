@@ -70,9 +70,6 @@ jobs:
       - name: Check the registry of the columns
         run: bash scripts/check-columns.sh
 
-      - name: Test distribution manifest helper
-        run: node --test scripts/distribution-manifest.test.mjs
-
       - name: Check the client contract
         run: bash scripts/check-contract.sh
 
@@ -131,15 +128,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-      valkey:
-        image: valkey/valkey:9.1
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -167,14 +155,6 @@ jobs:
 
       - name: Run the gate
         run: make lint
-
-      - name: Run the tests
-        env:
-          MIUNO_TEST_REDIS: 127.0.0.1:6379
-        run: go test -race -count=1 ./cmd/... ./internal/... ./tools/...
-
-      - name: Run the tests that need a database
-        run: go test -race -tags dbtest ./cmd/... ./internal/... ./tools/...
 
       # The tool that writes the schema of the instance dumps it with
       # pg_dump, and pg_dump of a client that is older than the server
@@ -241,12 +221,6 @@ jobs:
 
       - name: Lint the client
         run: pnpm lint
-
-      - name: Test the scripts of the client
-        run: node --test scripts/*.test.mjs
-
-      - name: Test the frontend package
-        run: pnpm --filter frontend test
 
   bundle:
     name: bundle

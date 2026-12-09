@@ -100,7 +100,7 @@ for root, prefix in roots:
     if not root.is_dir():
         continue
     for path in sorted(root.rglob("*")):
-        if path.suffix not in extensions or ".stories." in path.name or ".test." in path.name:
+        if path.suffix not in extensions or ".stories." in path.name:
             continue
         text = re.sub(r"/\*.*?\*/", "", path.read_text(errors="ignore"), flags=re.S)
         text = "\n".join(line.split("//", 1)[0] for line in text.splitlines())

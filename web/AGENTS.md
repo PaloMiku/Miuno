@@ -17,6 +17,6 @@ Read the [repository guide](../AGENTS.md). `web/` is the Vue 3 and pnpm client w
 
 ## Verification
 
-When execution is in scope, start with the affected package tests or typecheck. Use `web/.node-version` and the pnpm version in [`package.json`](package.json). In `web/`, install with `pnpm install --frozen-lockfile`. [`verify.yml`](../.github/workflows/verify.yml) builds the shared i18n, Misskey client, and game packages before `pnpm lint`, which also checks declarations. It uses `pnpm build-pre && pnpm -r build` and `pnpm --filter frontend typecheck` for bundle verification.
+When execution is in scope, start with `pnpm --filter frontend typecheck`. Use `web/.node-version` and the pnpm version in [`package.json`](package.json). In `web/`, install with `pnpm install --frozen-lockfile`. [`verify.yml`](../.github/workflows/verify.yml) builds the shared i18n, Misskey client, and game packages before `pnpm lint`, which also checks declarations. It uses `pnpm build-pre && pnpm -r build` and `pnpm --filter frontend typecheck` for bundle verification.
 
 From the repository root, apply `node web/scripts/check-spdx.mjs` and the relevant brand or API checks. API call changes should include `bash scripts/check-contract.sh`. Use the [root validation levels](../AGENTS.md#validation-levels) for the full gate.

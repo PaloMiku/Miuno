@@ -1220,20 +1220,6 @@ type fileInfo struct {
 	releaseImageSlot func()
 }
 
-// readInfo reads what the port knows about the contents of a file.
-//
-// The rules are the ones of the upstream FileInfoService: the hash and the
-// size of the contents are read, and the kind of the contents is looked at.
-// The name of the file is the name the caller gives it, and the upstream
-// FileInfoService looks at it when the kind of the contents is not known.
-//
-// The account is the account the file belongs to, and the instance holds the
-// settings of the instance. The upstream FileInfoService asks the service of
-// the instance about the pictures of the files of the accounts.
-func (s *Service) readInfo(ctx context.Context, path string, name string, user *sqlc.User, instance *meta.Meta) (*fileInfo, error) {
-	return s.readInfoWithDigests(ctx, path, name, user, instance, nil)
-}
-
 func (s *Service) readInfoWithDigests(ctx context.Context, path string, name string, user *sqlc.User, instance *meta.Meta, known *ContentDigests) (*fileInfo, error) {
 	file, err := os.Open(path)
 	if err != nil {

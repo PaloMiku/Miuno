@@ -8,10 +8,6 @@ export default [
 		ignores: [
 			'**/node_modules',
 			'built',
-			'coverage',
-			'vitest.config.ts',
-			'test',
-			'test-d',
 			'generator',
 		],
 	},

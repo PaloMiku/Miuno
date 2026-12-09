@@ -4,12 +4,10 @@
 set -euo pipefail
 
 Temp=$(mktemp -d)
-ValkeyData=/tmp/miuno-valkey
 
 cleanup() {
-    /usr/local/bin/valkey-cli -h 127.0.0.1 -p 6379 shutdown nosave >/dev/null 2>&1 || true
     pg_ctlcluster 18 main stop >/dev/null 2>&1 || true
-    rm -rf -- "$Temp" "$ValkeyData"
+    rm -rf -- "$Temp"
 }
 trap cleanup EXIT
 
@@ -52,22 +50,13 @@ export PATH="$(go env GOPATH)/bin:$PATH"
 pg_ctlcluster 18 main start
 runuser -u postgres -- psql --no-psqlrc --set ON_ERROR_STOP=1 --dbname postgres \
     --command "ALTER ROLE postgres WITH PASSWORD 'postgres'"
-install -d -o valkey -g valkey "$ValkeyData"
-runuser -u valkey -- /usr/local/bin/valkey-server \
-    --bind 127.0.0.1 --port 6379 --daemonize yes --save '' \
-    --appendonly no --dir "$ValkeyData" --pidfile "$ValkeyData/valkey.pid" \
-    --logfile "$ValkeyData/valkey.log"
-
 for attempt in {1..60}; do
-    if pg_isready --host 127.0.0.1 --port 5432 --username postgres >/dev/null 2>&1 \
-        && /usr/local/bin/valkey-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -qx PONG; then
+    if pg_isready --host 127.0.0.1 --port 5432 --username postgres >/dev/null 2>&1; then
         break
     fi
     sleep 1
 done
 pg_isready --host 127.0.0.1 --port 5432 --username postgres
-/usr/local/bin/valkey-cli -h 127.0.0.1 -p 6379 ping
 
 export MIUNO_TEST_DATABASE='postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable'
-export MIUNO_TEST_REDIS='127.0.0.1:6379'
 bash scripts/dev.sh --db

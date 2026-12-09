@@ -17,8 +17,8 @@
 # top of it. The target of every program is a database that this binary
 # migrated to the version of this tree, which is what the copy expects.
 #
-# The rehearsal needs a PostgreSQL and a Redis. It names them the way the tests
-# of the port name the database: MIUNO_TEST_DATABASE names the server. The
+# The rehearsal needs a PostgreSQL and a Redis. It names them the way the
+# schema check names the database: MIUNO_TEST_DATABASE names the server. The
 # databases it makes are named miuno_rehearse_* and are taken away when it
 # ends, unless --keep is given.
 #

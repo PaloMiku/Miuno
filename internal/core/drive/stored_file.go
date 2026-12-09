@@ -231,10 +231,6 @@ func keysAndURLs(file *sqlc.DriveFile) ([]string, []string) {
 	return keys, urls
 }
 
-func (s *Service) currentStorage(instance *meta.Meta) (StorageBackend, storage.Store, error) {
-	return s.storageForPurpose(instance, "")
-}
-
 func (s *Service) storageForPurpose(instance *meta.Meta, purpose string) (StorageBackend, storage.Store, error) {
 	if instance == nil {
 		return nil, nil, storage.ErrConfig

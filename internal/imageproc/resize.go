@@ -132,18 +132,6 @@ func fit(width, height, boxWidth, boxHeight int, enlarge bool) (int, int) {
 	return scaledWidth, scaledHeight
 }
 
-// A weight weighs a place of the source.
-//
-// The rules are the ones of the library of the images of the upstream backend:
-// every place of the result holds a few places of the source, and the weights
-// of them are made to add up to one.
-type weight struct {
-	// at is the place of the source.
-	at int
-	// value is how much of it belongs to the place of the result.
-	value float64
-}
-
 type axisFilter struct {
 	first   int
 	last    int
@@ -190,63 +178,6 @@ func axisFilters(size, sourceSize int) []axisFilter {
 
 func axisWeight(source int, filter axisFilter) float64 {
 	return lanczos3((float64(source)-filter.centre)/filter.stretch) / filter.total
-}
-
-// rowWeights weighs the places of the source that every place of the result
-// holds.
-//
-// The rules are the ones of the library of the images of the upstream backend:
-// the kernel of the three lobes is stretched when the picture is made smaller,
-// and the weights are made to add up to one.
-func rowWeights(width, sourceWidth int) [][]weight {
-	weights := make([][]weight, width)
-
-	// The number of the places of the result that every place of the source
-	// holds.
-	scale := float64(width) / float64(sourceWidth)
-
-	// The kernel of the three lobes is stretched when the picture is made
-	// smaller, for the places of the source to be weighed the way the eye
-	// weighs them.
-	stretch := 1.0
-	if scale < 1 {
-		stretch = 1 / scale
-	}
-	support := float64(lobes) * stretch
-
-	for x := 0; x < width; x++ {
-		// The place of the source that the place of the result lies on.
-		centre := (float64(x)+0.5)/scale - 0.5
-
-		first := int(math.Ceil(centre - support))
-		last := int(math.Floor(centre + support))
-		if first < 0 {
-			first = 0
-		}
-		if last > sourceWidth-1 {
-			last = sourceWidth - 1
-		}
-		if first > last {
-			first = last
-		}
-
-		places := make([]weight, 0, last-first+1)
-		total := 0.0
-		for i := first; i <= last; i++ {
-			value := lanczos3((float64(i) - centre) / stretch)
-			places = append(places, weight{at: i, value: value})
-			total += value
-		}
-		if total == 0 || len(places) == 0 {
-			places = []weight{{at: 0, value: 1}}
-			total = 1
-		}
-		for i := range places {
-			places[i].value /= total
-		}
-		weights[x] = places
-	}
-	return weights
 }
 
 // lanczos3 weighs a place of a picture.

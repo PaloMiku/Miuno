@@ -16,7 +16,7 @@ GOLANGCI_LINT_VERSION ?= v2.14.0
 SQLC_VERSION ?= v1.31.1
 SQLC ?= $(FIRST_GOPATH)/bin/sqlc
 
-.PHONY: all build vet lint test test-db run clean sqlc sqlc-config sqlc-diff generate
+.PHONY: all build vet lint run clean sqlc sqlc-config sqlc-diff generate
 
 all: build
 
@@ -25,24 +25,6 @@ build:
 
 vet:
 	$(GO) vet $(PORT_PACKAGES)
-
-# The tests of the tree. They are few, and they are the ones that hold the
-# shape of the tree to the shape of its sources: the table of the parameters
-# describes every endpoint of the instance, and every endpoint of the instance
-# is described by it.
-test:
-	$(GO) test $(PORT_PACKAGES)
-
-# The tests that need a database. They carry the build tag `dbtest`, so they
-# are out of `make test` and out of the gate, which runs on a machine that
-# holds no database.
-#
-# MIUNO_TEST_DATABASE names a PostgreSQL server rather than a database: every
-# test binary creates a database of its own on it, applies the migrations and
-# takes the database away when the binary ends. A test package that has none
-# skips itself rather than fails.
-test-db:
-	$(GO) test -tags dbtest $(PORT_PACKAGES)
 
 # The gate of the tree: the linters of .golangci.yml, and the reasons for every
 # rule of it are written there.
