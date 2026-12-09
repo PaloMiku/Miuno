@@ -9,11 +9,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
@@ -83,8 +85,10 @@ func (s *Service) AdminList(ctx context.Context, opts AdminListOptions) ([]*sqlc
 	}
 
 	// The upstream backend keeps the accounts of the instance of the host that
-	// the caller names.
-	if opts.Hostname != nil {
+	// the caller names. A host that the caller left empty names no instance,
+	// and the form of the list sends the empty text rather than leaving the
+	// field out, so an empty name filters nothing.
+	if opts.Hostname != nil && *opts.Hostname != "" {
 		host := strings.ToLower(*opts.Hostname)
 		params.Host = &host
 	}
@@ -108,18 +112,33 @@ func (s *Service) AdminList(ctx context.Context, opts AdminListOptions) ([]*sqlc
 	return out, nil
 }
 
-// privilegedIDs returns the identifiers of the accounts that hold a role of a
-// moderator or of an administrator.
+// privilegedIDs returns the identifiers of the accounts that hold the
+// administrator or the moderator privilege.
 //
-// The rules are the ones of the upstream RoleService: the accounts of a role
-// of an administrator are the administrators, and the accounts of a role of a
-// moderator are the moderators, which hold the administrators as well when
-// the caller asks for them.
+// The rules are the ones of the lookups of the privilege of an account
+// (IsAdministrator, IsModerator): every account holds the privilege through a
+// role of it, and the root user of the instance holds both without a role of
+// its own. The list of the accounts of a privilege answers the way the lookup
+// of the privilege answers, so the root user is one of them.
+//
+// The root user is read from the settings of the instance and not from a role,
+// because that is where the sign up of the first account writes it: the
+// instance of a source that the port was migrated from may hold no role at
+// all, and its administrator still holds the privilege.
 func (s *Service) privilegedIDs(ctx context.Context, state string) ([]string, error) {
 	out, err := s.queries.UserPrivilegedIDs(ctx, state)
 	if err != nil {
 		return nil, fmt.Errorf("user: read the accounts of the roles: %w", err)
 	}
+
+	instance, err := meta.Load(ctx, s.pool)
+	if err != nil {
+		return nil, fmt.Errorf("user: read the root user of the instance: %w", err)
+	}
+	if instance.RootUserID != nil && !slices.Contains(out, *instance.RootUserID) {
+		out = append(out, *instance.RootUserID)
+	}
+
 	return out, nil
 }
 
