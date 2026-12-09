@@ -8,9 +8,11 @@ package server
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/identicon"
 )
@@ -74,20 +76,21 @@ func (s *Server) serveIdenticon(w http.ResponseWriter, r *http.Request) {
 // of the account when it has none. The account that is not known is answered
 // with the picture of the unknown account.
 func (s *Server) serveAvatar(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-
 	acct := r.PathValue("acct")
 
 	username, host := splitAcct(acct)
 	if username == "" {
-		http.Redirect(w, r, unknownUser, http.StatusFound)
+		serveUnknownAvatar(w, r)
 		return
 	}
 
 	// The port has no other instance, so an address that names another one
-	// belongs to no account of this instance.
-	if host != "" && host != s.cfg.Host {
-		http.Redirect(w, r, unknownUser, http.StatusFound)
+	// belongs to no account of this instance. The name of this instance is
+	// the host of its address, with the port when the address carries one:
+	// the client writes the address of a mention with the port, so the host
+	// of the settings alone would refuse the accounts of the instance.
+	if host != "" && !strings.EqualFold(host, hostOfInstance(s.cfg)) {
+		serveUnknownAvatar(w, r)
 		return
 	}
 
@@ -106,7 +109,7 @@ func (s *Server) serveAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if account == nil || account.IsSuspended {
-		http.Redirect(w, r, unknownUser, http.StatusFound)
+		serveUnknownAvatar(w, r)
 		return
 	}
 
@@ -117,7 +120,20 @@ func (s *Server) serveAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("Cache-Control", "public, max-age=86400")
 	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// serveUnknownAvatar sends the client to the picture of the account that is
+// not known.
+//
+// The answer is not kept, because the account it names may be there the next
+// time: a browser that keeps the picture of the unknown account for a day
+// answers with it long after the account was made, or after the rule that
+// reads the name of an account of the instance was corrected.
+func serveUnknownAvatar(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, unknownUser, http.StatusFound)
 }
 
 // identiconsEnabled reports whether the instance draws the icons of the
@@ -136,6 +152,22 @@ func (s *Server) identiconsEnabled(ctx context.Context) (bool, error) {
 	}
 
 	return instance.EnableIdenticonGeneration, nil
+}
+
+// hostOfInstance returns the host of the address of the instance.
+//
+// The address names the host, and the settings name it as well for the
+// deployment that serves the instance behind another address. The name holds
+// the port of the address, because the client addresses a mention of an
+// account of the instance with the port the address carries.
+func hostOfInstance(cfg *config.Config) string {
+	if cfg == nil {
+		return ""
+	}
+	if parsed, err := url.Parse(cfg.URL); err == nil && parsed.Host != "" {
+		return parsed.Host
+	}
+	return cfg.Host
 }
 
 // splitAcct reads the name of an account and the instance of it out of the
