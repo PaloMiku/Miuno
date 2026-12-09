@@ -18,20 +18,6 @@ var (
 	sender   Sender = &SMTPSender{}
 )
 
-// SetSender sets the sender that the services of the instance use.
-//
-// A sender that is nil puts the sender of SMTP back.
-func SetSender(s Sender) {
-	senderMu.Lock()
-	defer senderMu.Unlock()
-
-	if s == nil {
-		sender = &SMTPSender{}
-		return
-	}
-	sender = s
-}
-
 // currentSender returns the sender that the services of the instance use.
 func currentSender() Sender {
 	senderMu.RLock()

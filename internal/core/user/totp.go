@@ -8,6 +8,7 @@ package user
 import (
 	"crypto/hmac"
 	"crypto/rand"
+
 	// The one time password of RFC 6238 is HMAC-SHA1, and the applications
 	// that the accounts of the instance scan are written to that document.
 	"crypto/sha1" //nolint:gosec // the algorithm of RFC 6238
@@ -78,18 +79,6 @@ func TOTPURL(secret, label, issuer string) string {
 		"&period=" + strconv.Itoa(totpPeriod)
 }
 
-// TOTPCode returns the token of a secret at the given moment.
-//
-// The rules are the ones of the `otpauth` package of the upstream backend.
-func TOTPCode(secret string, now time.Time) (string, error) {
-	key, err := decodeBase32(secret)
-	if err != nil {
-		return "", err
-	}
-
-	return totpCode(key, uint64(now.Unix())/totpPeriod), nil
-}
-
 // encodeBase32 writes bytes in base32, without the padding.
 //
 // The rules are the ones of the standard base32 of RFC 4648.
@@ -141,33 +130,6 @@ func encodeURIComponent(text string) string {
 	}
 
 	return out.String()
-}
-
-// VerifyTOTP reports whether the token is a valid time based one time
-// password for the given base32 secret.
-//
-// The upstream implementation uses the `otpauth` package with six digits, a
-// period of thirty seconds and a window of one step, so a token stays valid
-// for a minute and a half around its step.
-func VerifyTOTP(secret, token string, now time.Time) bool {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return false
-	}
-
-	key, err := decodeBase32(secret)
-	if err != nil {
-		return false
-	}
-
-	counter := uint64(now.Unix()) / totpPeriod
-	for delta := -totpWindow; delta <= totpWindow; delta++ {
-		candidate := totpCode(key, counter+uint64(delta))
-		if subtle.ConstantTimeCompare([]byte(candidate), []byte(token)) == 1 {
-			return true
-		}
-	}
-	return false
 }
 
 // usedTokens remembers the tokens of the second factors that were already

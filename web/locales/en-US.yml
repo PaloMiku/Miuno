@@ -3621,3 +3621,35 @@ _noteLottery:
     noteLotteryMaxDuration: Maximum duration in seconds
     noteLotteryMaxWinners: Maximum winners per lottery
     noteLotteryMinAccountAge: Minimum account age in seconds
+  remainingDays: "Closes in {d}d {h}h"
+  remainingHours: "Closes in {h}h {m}m"
+  remainingMinutes: "Closes in {m}m {s}s"
+  remainingSeconds: "Closes in {s}s"
+  withdrawn: You withdrew from this lottery
+  noParticipants: No participants
+  noWinners: No winners
+  auditActions:
+    created: Lottery created
+    joined: Entered the lottery
+    left: Withdrew from the lottery
+    participants_frozen: Participant list frozen
+    draw_recorded: Draw result recorded
+    cancelled: Lottery cancelled
+    moderator_cancelled: Lottery cancelled by a moderator
+    note_deleted: Lottery cancelled because the post was deleted
+  auditSystem: System
+  auditReason: Reason
+  proofDetails: Proof details
+  proofProtocolVersion: Protocol version
+  proofChainHash: Chain hash
+  proofParticipantsHash: Participant list hash
+  proofSeedCommit: Seed commitment
+  proofSignature: Beacon signature
+  proofRandomness: Randomness
+  durationLimitDays: "Up to {d} days"
+  durationLimitHours: "Up to {h} hours"
+  winnerLimit: "Up to {n} winners"
+  invalidEndsAt: Set a deadline in the future
+  endsAtTooLong: The deadline exceeds the allowed duration
+  invalidWinnerCount: The winner count must be a whole number of at least 1
+  winnerCountTooMany: The winner count exceeds the limit

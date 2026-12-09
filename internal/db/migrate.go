@@ -112,11 +112,6 @@ type Migration struct {
 	SQL string
 }
 
-// Migrations returns the migrations the migrator will apply.
-func (m *Migrator) Migrations() []Migration {
-	return append([]Migration(nil), m.migrations...)
-}
-
 // Up applies every migration that has not been applied yet.
 func (m *Migrator) Up(ctx context.Context) error {
 	if err := m.ensureMigrationsTable(ctx); err != nil {

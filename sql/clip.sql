@@ -83,9 +83,6 @@ DELETE FROM clip_note WHERE "clipId" = sqlc.arg('clip_id') AND "noteId" = sqlc.a
 -- name: ClipIDsOfNote :many
 SELECT "clipId" FROM clip_note WHERE "noteId" = sqlc.arg('note_id');
 
--- name: ClipNoteOfClipAndNote :one
-SELECT * FROM clip_note WHERE "clipId" = sqlc.arg('clip_id') AND "noteId" = sqlc.arg('note_id');
-
 -- name: ClipFavoriteOf :one
 SELECT * FROM clip_favorite WHERE "clipId" = sqlc.arg('clip_id') AND "userId" = sqlc.arg('user_id');
 

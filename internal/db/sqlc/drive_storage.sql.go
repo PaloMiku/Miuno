@@ -470,34 +470,6 @@ func (q *Queries) DriveStorageHasReferences(ctx context.Context, arg DriveStorag
 	return referenced, err
 }
 
-const driveStorageKeyInUse = `-- name: DriveStorageKeyInUse :one
-SELECT (
-    EXISTS (SELECT 1 FROM drive_file
-            WHERE "accessKey" = $1::text
-               OR "thumbnailAccessKey" = $1::text
-               OR "webpublicAccessKey" = $1::text)
-    OR EXISTS (SELECT 1 FROM drive_storage
-               WHERE $1::text = ANY(object_keys))
-)::boolean
-`
-
-// DriveStorageKeyInUse
-//
-//	SELECT (
-//	    EXISTS (SELECT 1 FROM drive_file
-//	            WHERE "accessKey" = $1::text
-//	               OR "thumbnailAccessKey" = $1::text
-//	               OR "webpublicAccessKey" = $1::text)
-//	    OR EXISTS (SELECT 1 FROM drive_storage
-//	               WHERE $1::text = ANY(object_keys))
-//	)::boolean
-func (q *Queries) DriveStorageKeyInUse(ctx context.Context, objectKey string) (bool, error) {
-	row := q.db.QueryRow(ctx, driveStorageKeyInUse, objectKey)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const driveStorageLegacyPage = `-- name: DriveStorageLegacyPage :many
 WITH page AS MATERIALIZED (
     SELECT candidate.id FROM drive_file AS candidate WHERE candidate.id > $1
@@ -696,35 +668,6 @@ func (q *Queries) DriveStorageOfFileForUpdate(ctx context.Context, fileID string
 		&i.UnpublishedCompensation,
 	)
 	return i, err
-}
-
-const driveStorageQuarantine = `-- name: DriveStorageQuarantine :execrows
-UPDATE drive_storage
-SET state = 'quarantined',
-    next_attempt = now() + make_interval(secs => $1::integer),
-    last_error = $2
-WHERE file_id = $3 AND state = 'ready'
-`
-
-type DriveStorageQuarantineParams struct {
-	DelaySeconds int32
-	Reason       *string
-	FileID       string
-}
-
-// DriveStorageQuarantine
-//
-//	UPDATE drive_storage
-//	SET state = 'quarantined',
-//	    next_attempt = now() + make_interval(secs => $1::integer),
-//	    last_error = $2
-//	WHERE file_id = $3 AND state = 'ready'
-func (q *Queries) DriveStorageQuarantine(ctx context.Context, arg DriveStorageQuarantineParams) (int64, error) {
-	result, err := q.db.Exec(ctx, driveStorageQuarantine, arg.DelaySeconds, arg.Reason, arg.FileID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const driveStorageReadyPage = `-- name: DriveStorageReadyPage :many

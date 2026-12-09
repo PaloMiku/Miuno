@@ -22,9 +22,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/mid"
 )
 
-// ErrNoSuchDecoration is returned when there is no such decoration.
-var ErrNoSuchDecoration = errors.New("avatardecoration: no such decoration")
-
 // Service reads and writes the decorations of the avatars of the instance.
 type Service struct {
 	queries *sqlc.Queries

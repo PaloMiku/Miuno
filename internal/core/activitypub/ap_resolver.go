@@ -8,7 +8,6 @@ package activitypub
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -276,47 +275,4 @@ func hasActivityStreamsContext(document IObject) bool {
 	default:
 		return false
 	}
-}
-
-// ResolveHistory keeps the addresses that a resolution of a document went
-// through.
-//
-// The upstream backend holds the addresses in the field `history` of the class
-// `Resolver` of it, and it uses them to refuse an address that it resolved
-// already.
-//
-// Source: packages/backend/src/core/activitypub/ApResolverService.ts
-type ResolveHistory map[string]bool
-
-// NewResolveHistory returns a history of the addresses of a resolution.
-func NewResolveHistory() ResolveHistory {
-	return ResolveHistory{}
-}
-
-// Add puts an address into the history.
-func (h ResolveHistory) Add(address string) {
-	h[address] = true
-}
-
-// Has reports whether the history holds an address.
-func (h ResolveHistory) Has(address string) bool {
-	return h[address]
-}
-
-// Len returns the number of the addresses of the history.
-func (h ResolveHistory) Len() int {
-	return len(h)
-}
-
-// String returns the addresses of the history, joined the way a log prints
-// them.
-//
-// The upstream backend returns the addresses of the history as a list of
-// them, and the port joins them the way a log prints them.
-func (h ResolveHistory) String() string {
-	addresses := make([]string, 0, len(h))
-	for address := range h {
-		addresses = append(addresses, address)
-	}
-	return fmt.Sprintf("%v", addresses)
 }

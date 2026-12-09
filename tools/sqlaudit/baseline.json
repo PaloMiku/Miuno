@@ -66,14 +66,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/activitypub/ap_followers.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
    "file": "internal/core/activitypub/ap_person.go",
    "key": "774981e35f5d6c62",
    "line": 6,

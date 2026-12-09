@@ -26,9 +26,6 @@ UPDATE user_list
 SET name = sqlc.arg('name'), "isPublic" = sqlc.arg('is_public')
 WHERE id = sqlc.arg('id');
 
--- name: UserListByID :one
-SELECT id, "userId", name, "isPublic" FROM user_list WHERE id = sqlc.arg('id');
-
 -- name: UserListOfOwner :one
 SELECT id, "userId", name, "isPublic" FROM user_list
 WHERE id = sqlc.arg('id') AND "userId" = sqlc.arg('user_id');
@@ -65,13 +62,6 @@ VALUES (sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('user_list_id'), sqlc.arg(
 -- name: UserListMembershipDelete :exec
 DELETE FROM user_list_membership
 WHERE "userListId" = sqlc.arg('user_list_id') AND "userId" = sqlc.arg('user_id');
-
--- name: UserListMembershipDeleteByID :exec
-DELETE FROM user_list_membership WHERE id = sqlc.arg('id');
-
--- name: UserListMembershipByID :one
-SELECT id, "userId", "userListId", "withReplies", "userListUserId"
-FROM user_list_membership WHERE id = sqlc.arg('id');
 
 -- name: UserListMembershipOf :one
 SELECT id, "userId", "userListId", "withReplies", "userListUserId"

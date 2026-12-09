@@ -78,9 +78,6 @@ func checkLoopback(addr string) error {
 	return nil
 }
 
-// Addr returns the address the measures are served on.
-func (s *Server) Addr() string { return s.addr }
-
 // Start serves the measures until the context is done.
 //
 // It answers with nil when the instance names no address, because an instance

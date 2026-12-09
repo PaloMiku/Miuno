@@ -7,7 +7,6 @@ package mid
 
 import (
 	"errors"
-	"math/big"
 	"regexp"
 	"time"
 )
@@ -20,19 +19,13 @@ const aidTime2000 int64 = 946684800000
 const (
 	aidTimeLength  = 8
 	aidNoiseLength = 2
-	aidLength      = aidTimeLength + aidNoiseLength
 )
 
 // AIDRe matches a well formed AID.
 var AIDRe = regexp.MustCompile(`^[0-9a-z]{10}$`)
 
-// AIDXRe matches a well formed AIDX.
-var AIDXRe = regexp.MustCompile(`^[0-9a-z]{16}$`)
-
 var (
-	errInvalidBase36    = errors.New("mid: invalid base36 string")
-	errInvalidHex       = errors.New("mid: invalid hexadecimal string")
-	errInvalidCrockford = errors.New("mid: invalid Crockford base32 string")
+	errInvalidBase36 = errors.New("mid: invalid base36 string")
 )
 
 // AID mints an AID for the given creation time.
@@ -114,45 +107,6 @@ func ParseAID(id string) (time.Time, error) {
 	}
 	return timeFromMillis(int64(v) + aidTime2000), nil
 }
-
-// ParseAIDFull returns the creation time and the noise suffix of an AID.
-func ParseAIDFull(id string) (int64, *big.Int, error) {
-	if len(id) < aidLength {
-		return 0, nil, errors.New("mid: AID is too short")
-	}
-	v, err := ParseBase36(id[:aidTimeLength])
-	if err != nil {
-		return 0, nil, err
-	}
-	additional, err := ParseBase36Big(id[aidTimeLength:aidLength])
-	if err != nil {
-		return 0, nil, err
-	}
-	return int64(v) + aidTime2000, additional, nil
-}
-
-// AIDX mints an AIDX for the given creation time.
-//
-// An AIDX is eight base36 characters of time, four characters identifying the
-// minting node and four characters of counter noise. The node component makes
-// IDs unique across a cluster without any coordination.
-func (g *Generator) AIDX(t time.Time) string {
-	g.mu.Lock()
-	g.aidxCounter++
-	counter := g.aidxCounter
-	node := g.aidxNode
-	g.mu.Unlock()
-
-	ms := t.UnixMilli() - aidTime2000
-	if ms < 0 {
-		ms = 0
-	}
-	timePart := encodeBase36(uint64(ms), aidTimeLength)
-	return timePart + node + encodeBase36(counter, 4)
-}
-
-// AIDX mints an AIDX using the default generator.
-func AIDX(t time.Time) string { return Default.AIDX(t) }
 
 // ParseAIDX returns the creation time encoded in an AIDX.
 func ParseAIDX(id string) (time.Time, error) {

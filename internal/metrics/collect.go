@@ -300,14 +300,6 @@ func NoteLotteryNotificationDelivered() { noteLotteryNotificationSuccess.value.I
 // NoteLotteryNotificationFailed records a notification writer failure.
 func NoteLotteryNotificationFailed() { noteLotteryNotificationFailure.value.Inc() }
 
-// StreamOverflowCount answers with the number of the overflows that the
-// instance had.
-//
-// It is read by the tests of the back pressure of the stream, which are the
-// only readers of the number of this measure: a monitor of the instance reads
-// the measure itself and not its number.
-func StreamOverflowCount() float64 { return streamOverflow.value.Value() }
-
 // streamClosed holds the counter of every code of a close the instance saw.
 //
 // The counters are declared as the codes are seen for the reason the pairs of

@@ -48,16 +48,6 @@ var (
 	senderOfTheTests *webpush.Sender
 )
 
-// SetSender sets the sender of the messages of the browser.
-//
-// A sender that is nil puts the sender the services hold back.
-func SetSender(s *webpush.Sender) {
-	senderMu.Lock()
-	defer senderMu.Unlock()
-
-	senderOfTheTests = s
-}
-
 // currentSender returns the sender of the messages of the browser.
 func currentSender(own *webpush.Sender) *webpush.Sender {
 	senderMu.RLock()

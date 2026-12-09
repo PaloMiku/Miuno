@@ -84,18 +84,6 @@ func NewRedisLimiterOfConfig(cfg *config.Config) *Limiter {
 	return NewRedisLimiter(client, cfg.JobQueueRedisPrefix())
 }
 
-// Ping reports whether the Redis of the limiters answers.
-//
-// It is the question of the health probe of the instance: a limiter that cannot
-// reach its Redis is a limiter that counts nothing.
-func Ping(ctx context.Context, l *Limiter) error {
-	p, ok := l.backend.(*redisLimiter)
-	if !ok {
-		return nil
-	}
-	return p.Ping(ctx)
-}
-
 // The script that counts a hit and answers the state of the window.
 //
 // The key holds the number of the hits of the window. The first hit writes the
@@ -257,20 +245,4 @@ func (l *redisLimiter) Ping(ctx context.Context) error {
 		return fmt.Errorf("ratelimit: ping the redis of the limiters: %w", err)
 	}
 	return nil
-}
-
-// counterOf reads the count of a key.
-//
-// It is not part of the limiter itself: it is the question the tests of the
-// limiter ask, and it is the question an operator asks when the count of the
-// limiter is in doubt.
-func (l *redisLimiter) counterOf(ctx context.Context, key string) (int, error) { //nolint:unused // the test that called it went with the suite, and comes back with it
-	value, err := l.client.Get(ctx, l.prefix+key).Result()
-	if err == redis.Nil {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fmt.Errorf("ratelimit: read the count of %q: %w", key, err)
-	}
-	return strconv.Atoi(value)
 }

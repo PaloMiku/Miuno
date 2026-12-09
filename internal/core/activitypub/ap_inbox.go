@@ -75,10 +75,6 @@ const (
 const (
 	// AnswerOK is the answer of an activity that the instance carried out.
 	AnswerOK = "ok"
-
-	// AnswerSkipped is the answer of an activity that the instance left
-	// alone.
-	AnswerSkipped = "skip"
 )
 
 // InboxActions are the things that the inbox of the instance does with the
@@ -359,20 +355,6 @@ func ActivityActor(activity IObject) (string, error) {
 	}
 
 	return address, nil
-}
-
-// ActivityObject returns the object of the activity.
-//
-// The upstream backend reads the object of the activity out of it, and the
-// object is either the identifier of it or the document of it.
-//
-// Source: packages/backend/src/core/activitypub/type.ts
-func ActivityObject(activity IObject) (APObject, error) {
-	object, found := activity["object"]
-	if !found || object == nil {
-		return nil, ErrCannotDetermineID
-	}
-	return object, nil
 }
 
 // Dispatch returns the way that the activity of the federation takes.

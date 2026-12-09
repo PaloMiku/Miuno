@@ -84,9 +84,6 @@ const replayLength = 10000
 // publication of the events.
 const redisTimeout = 2 * time.Second
 
-// ErrNoRedis is returned when the instance names no Redis for the stream.
-var ErrNoRedis = errors.New("stream: the instance names no redis for the stream")
-
 // bridge is the part of a hub that reaches the other nodes of the instance.
 //
 // It is an interface rather than a structure so that the hub of the process
@@ -112,9 +109,6 @@ type bridge interface {
 	// instance cannot give it: the client has to ask the instance for the
 	// state rather than for the events.
 	replay(ctx context.Context, since int64) ([]Event, bool, error)
-
-	// close ends the bridge.
-	close() error
 }
 
 // NewRedisClient returns a client of the Redis of the instance.
@@ -367,9 +361,6 @@ func (b *redisBridge) replay(ctx context.Context, since int64) ([]Event, bool, e
 
 	return events, false, nil
 }
-
-// close ends the bridge.
-func (b *redisBridge) close() error { return nil }
 
 // publishScript gives an event its number and writes it to the stream of the
 // replay.

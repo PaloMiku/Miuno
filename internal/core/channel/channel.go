@@ -37,23 +37,11 @@ import (
 // The upstream backend raises them as identifiable errors, and every endpoint
 // translates them into an error of its own.
 var (
-	// ErrNoSuchChannel reports that the channel is not there.
-	ErrNoSuchChannel = errors.New("channel: no such channel")
 	// ErrAlreadyFollowing reports that the account follows the channel
 	// already.
 	ErrAlreadyFollowing = errors.New("channel: already following")
-	// ErrNoSuchFile reports that the banner of the channel is not there.
-	ErrNoSuchFile = errors.New("channel: no such file")
 	// ErrAlreadyMuting reports that the account mutes the channel already.
 	ErrAlreadyMuting = errors.New("channel: already muting")
-	// ErrNotMuting reports that the account does not mute the channel.
-	ErrNotMuting = errors.New("channel: not muting")
-	// ErrExpiresAtIsPast reports that the mute of the channel ends in the
-	// past.
-	ErrExpiresAtIsPast = errors.New("channel: the mute ends in the past")
-	// ErrPostingNotAllowed reports that the account may not write to the
-	// channel.
-	ErrPostingNotAllowed = errors.New("channel: posting is not allowed")
 	// ErrInvalidPinnedNotes reports that the pinned notes are not a short
 	// list of notes of the channel.
 	ErrInvalidPinnedNotes = errors.New("channel: the pinned notes are not notes of the channel")

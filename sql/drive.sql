@@ -27,11 +27,6 @@ WHERE "accessKey" = sqlc.arg('access_key')::text
   OR "webpublicAccessKey" = sqlc.arg('access_key')::text
 LIMIT 1;
 
--- name: DriveFileOfHash :one
-SELECT * FROM drive_file
-WHERE md5 = sqlc.arg('md5')::text AND "userId" = sqlc.arg('user_id')::text
-LIMIT 1;
-
 -- name: DriveFileOfDigest :one
 SELECT * FROM drive_file
 WHERE "userId" = sqlc.arg('user_id')::text AND "isLink" = FALSE
@@ -152,13 +147,6 @@ LIMIT sqlc.arg('limit');
 -- name: DriveFilesOfUserPage :many
 SELECT * FROM drive_file
 WHERE "userId" = sqlc.arg('user_id')::text
-  AND (sqlc.narg('after_id')::text IS NULL OR id > sqlc.narg('after_id')::text)
-ORDER BY id
-LIMIT sqlc.arg('limit');
-
--- name: DriveFilesOfHostPage :many
-SELECT * FROM drive_file
-WHERE "userHost" = sqlc.arg('host')::text
   AND (sqlc.narg('after_id')::text IS NULL OR id > sqlc.narg('after_id')::text)
 ORDER BY id
 LIMIT sqlc.arg('limit');

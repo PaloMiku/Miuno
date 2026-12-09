@@ -9,25 +9,6 @@ import (
 	"context"
 )
 
-const userListByID = `-- name: UserListByID :one
-SELECT id, "userId", name, "isPublic" FROM user_list WHERE id = $1
-`
-
-// UserListByID
-//
-//	SELECT id, "userId", name, "isPublic" FROM user_list WHERE id = $1
-func (q *Queries) UserListByID(ctx context.Context, id string) (UserList, error) {
-	row := q.db.QueryRow(ctx, userListByID, id)
-	var i UserList
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Name,
-		&i.IsPublic,
-	)
-	return i, err
-}
-
 const userListCountOfOwner = `-- name: UserListCountOfOwner :one
 
 SELECT count(*) FROM user_list WHERE "userId" = $1
@@ -292,28 +273,6 @@ func (q *Queries) UserListMembershipAll(ctx context.Context, userListID string) 
 	return items, nil
 }
 
-const userListMembershipByID = `-- name: UserListMembershipByID :one
-SELECT id, "userId", "userListId", "withReplies", "userListUserId"
-FROM user_list_membership WHERE id = $1
-`
-
-// UserListMembershipByID
-//
-//	SELECT id, "userId", "userListId", "withReplies", "userListUserId"
-//	FROM user_list_membership WHERE id = $1
-func (q *Queries) UserListMembershipByID(ctx context.Context, id string) (UserListMembership, error) {
-	row := q.db.QueryRow(ctx, userListMembershipByID, id)
-	var i UserListMembership
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.UserListID,
-		&i.WithReplies,
-		&i.UserListUserID,
-	)
-	return i, err
-}
-
 const userListMembershipCount = `-- name: UserListMembershipCount :one
 SELECT count(*) FROM user_list_membership WHERE "userListId" = $1
 `
@@ -372,18 +331,6 @@ type UserListMembershipDeleteParams struct {
 //	WHERE "userListId" = $1 AND "userId" = $2
 func (q *Queries) UserListMembershipDelete(ctx context.Context, arg UserListMembershipDeleteParams) error {
 	_, err := q.db.Exec(ctx, userListMembershipDelete, arg.UserListID, arg.UserID)
-	return err
-}
-
-const userListMembershipDeleteByID = `-- name: UserListMembershipDeleteByID :exec
-DELETE FROM user_list_membership WHERE id = $1
-`
-
-// UserListMembershipDeleteByID
-//
-//	DELETE FROM user_list_membership WHERE id = $1
-func (q *Queries) UserListMembershipDeleteByID(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, userListMembershipDeleteByID, id)
 	return err
 }
 

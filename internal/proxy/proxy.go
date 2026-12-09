@@ -51,8 +51,6 @@ var (
 	// ErrTooLarge is the failure of a picture that holds more bytes than the
 	// instance allows.
 	ErrTooLarge = errors.New("proxy: the picture is too large")
-	// ErrUnreadable is the failure of a picture that may not be read.
-	ErrUnreadable = errors.New("proxy: the picture may not be read")
 )
 
 // StatusError is the failure of a picture that the server of the web refused.

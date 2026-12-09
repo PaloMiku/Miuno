@@ -28,7 +28,6 @@ import (
 // The identifiers are the ones of the upstream backend, so that a client of
 // the upstream backend reacts the same way to this backend.
 const (
-	errIDNoSuchNote                = "24fcbfc6-2e37-42b6-8388-c29b3861a08d"
 	errIDContentRestrictedByUser   = "fbcc002d-37d9-4944-a6b0-d9e29f2d33ab"
 	errIDContentRestrictedByServer = "145f88d2-b03d-4087-8143-a78928883c4b"
 )

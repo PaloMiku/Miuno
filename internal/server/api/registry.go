@@ -191,9 +191,6 @@ func (r *Registry) Len() int { return len(r.specs) }
 // Default is the process wide registry that the server serves.
 var Default = NewRegistry()
 
-// Register adds an endpoint to the default registry.
-func Register(spec Spec) { Default.Register(spec) }
-
 // BasePath is the prefix every public API endpoint lives under.
 const BasePath = "/api"
 

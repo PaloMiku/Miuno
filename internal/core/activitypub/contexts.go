@@ -28,18 +28,6 @@ var (
 	SecurityContext = "https://w3id.org/security/v1"
 )
 
-// ContextIRIs are the names of the contexts of the documents of the
-// federation.
-//
-// The upstream backend writes them into every document that it builds, in
-// this order.
-//
-// Source: packages/backend/src/core/activitypub/misc/contexts.ts
-var ContextIRIs = []string{
-	ActivityStreamsContext,
-	SecurityContext,
-}
-
 // ExtensionContext is the context of the extensions of the documents of the
 // federation.
 //

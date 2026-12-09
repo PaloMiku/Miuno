@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { defineAsyncComponent, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import type { WatermarkPreset } from '@/utility/watermark/WatermarkRenderer.js';
 import { WatermarkRenderer } from '@/utility/watermark/WatermarkRenderer.js';
 import MkButton from '@/components/MkButton.vue';

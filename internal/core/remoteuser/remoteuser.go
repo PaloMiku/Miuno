@@ -374,20 +374,3 @@ func (s *Service) isLocalHost(host string) bool {
 	}
 	return federatedinstance.ToPuny(host) == federatedinstance.ToPuny(s.Host)
 }
-
-// HostOf returns the name of the host of the instance of the port.
-//
-// The upstream backend reads it out of the settings of the instance, and the
-// name holds the port of the address, because the accounts of the instance
-// are known by the name the setting gives them, which is the name of the host
-// of the address of the instance.
-func HostOf(instanceURL, host string) string {
-	if host != "" {
-		return host
-	}
-	parsed, err := url.Parse(instanceURL)
-	if err != nil {
-		return ""
-	}
-	return parsed.Host
-}

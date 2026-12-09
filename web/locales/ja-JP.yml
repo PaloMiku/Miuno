@@ -3756,3 +3756,35 @@ _noteLottery:
     noteLotteryMaxDuration: 最長開催時間（秒）
     noteLotteryMaxWinners: 1 回の抽選の最大当選人数
     noteLotteryMinAccountAge: 参加に必要な最低アカウント年齢（秒）
+  remainingDays: "{d}日{h}時間後に締切"
+  remainingHours: "{h}時間{m}分後に締切"
+  remainingMinutes: "{m}分{s}秒後に締切"
+  remainingSeconds: "{s}秒後に締切"
+  withdrawn: 参加を取り消しました
+  noParticipants: 参加者はいません
+  noWinners: 当選者はいません
+  auditActions:
+    created: 抽選を作成
+    joined: 抽選に参加
+    left: 参加を取り消し
+    participants_frozen: 参加者一覧を確定
+    draw_recorded: 抽選結果を記録
+    cancelled: 抽選を中止
+    moderator_cancelled: モデレーターが抽選を中止
+    note_deleted: 投稿の削除により抽選を中止
+  auditSystem: システム
+  auditReason: 理由
+  proofDetails: 証明の詳細
+  proofProtocolVersion: プロトコルバージョン
+  proofChainHash: チェーンハッシュ
+  proofParticipantsHash: 参加者一覧のハッシュ
+  proofSeedCommit: シードのコミットメント
+  proofSignature: ビーコン署名
+  proofRandomness: ランダムネス
+  durationLimitDays: "最長 {d} 日"
+  durationLimitHours: "最長 {h} 時間"
+  winnerLimit: "最大 {n} 人"
+  invalidEndsAt: 締切には未来の時刻を指定してください
+  endsAtTooLong: 締切が許容される開催時間を超えています
+  invalidWinnerCount: 当選人数は 1 以上の整数で指定してください
+  winnerCountTooMany: 当選人数が上限を超えています

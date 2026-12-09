@@ -24,22 +24,18 @@ import (
 // The upstream backend declares them in the meta of every endpoint, so that a
 // client of the upstream backend reacts the same way to this backend.
 const (
-	errIDNoSuchFileImportFollowing       = "b98644cf-a5ac-4277-a502-0b8054a709a3"
-	errIDUnexpectedFileTypeImportFollow  = "660f3599-bce0-4f95-9dde-311fd841c183"
-	errIDTooBigFileImportFollowing       = "dee9d4ed-ad07-43ed-8b34-b2856398bc60"
-	errIDEmptyFileImportFollowing        = "31a1b42c-06f7-42ae-8a38-a661c5c9f691"
-	errIDNoSuchFileImportBlocking        = "ebb53e5f-6574-9c0c-0b92-7ca6def56d7e"
-	errIDUnexpectedFileTypeImportBlockin = "b6fab7d6-d945-d67c-dfdb-32da1cd12cfe"
-	errIDTooBigFileImportBlocking        = "b7fbf0b1-aeef-3b21-29ef-fadd4cb72ccf"
-	errIDEmptyFileImportBlocking         = "6f3a4dcc-f060-a707-4950-806fbdbe60d6"
-	errIDNoSuchFileImportMuting          = "e674141e-bd2a-ba85-e616-aefb187c9c2a"
-	errIDUnexpectedFileTypeImportMuting  = "568c6e42-c86c-ba09-c004-517f83f9f1a8"
-	errIDTooBigFileImportMuting          = "9b4ada6d-d7f7-0472-0713-4f558bd1ec9c"
-	errIDEmptyFileImportMuting           = "d2f12af1-e7b4-feac-86a3-519548f2728e"
-	errIDNoSuchFileImportUserList        = "ea9cc34f-c415-4bc6-a6fe-28ac40357049"
-	errIDUnexpectedFileTypeImportList    = "a3c9edda-dd9b-4596-be6a-150ef813745c"
-	errIDTooBigFileImportUserList        = "ae6e7a22-971b-4b52-b2be-fc0b9b121fe9"
-	errIDEmptyFileImportUserList         = "99efe367-ce6e-4d44-93f8-5fae7b040356"
+	errIDNoSuchFileImportFollowing = "b98644cf-a5ac-4277-a502-0b8054a709a3"
+	errIDTooBigFileImportFollowing = "dee9d4ed-ad07-43ed-8b34-b2856398bc60"
+	errIDEmptyFileImportFollowing  = "31a1b42c-06f7-42ae-8a38-a661c5c9f691"
+	errIDNoSuchFileImportBlocking  = "ebb53e5f-6574-9c0c-0b92-7ca6def56d7e"
+	errIDTooBigFileImportBlocking  = "b7fbf0b1-aeef-3b21-29ef-fadd4cb72ccf"
+	errIDEmptyFileImportBlocking   = "6f3a4dcc-f060-a707-4950-806fbdbe60d6"
+	errIDNoSuchFileImportMuting    = "e674141e-bd2a-ba85-e616-aefb187c9c2a"
+	errIDTooBigFileImportMuting    = "9b4ada6d-d7f7-0472-0713-4f558bd1ec9c"
+	errIDEmptyFileImportMuting     = "d2f12af1-e7b4-feac-86a3-519548f2728e"
+	errIDNoSuchFileImportUserList  = "ea9cc34f-c415-4bc6-a6fe-28ac40357049"
+	errIDTooBigFileImportUserList  = "ae6e7a22-971b-4b52-b2be-fc0b9b121fe9"
+	errIDEmptyFileImportUserList   = "99efe367-ce6e-4d44-93f8-5fae7b040356"
 )
 
 // The limits of the size of the file of an import.

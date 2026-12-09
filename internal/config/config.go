@@ -519,19 +519,6 @@ func Load(path string) (*Config, error) {
 	return cfg, nil
 }
 
-// LoadFrom parses a YAML document held in memory.
-func LoadFrom(raw []byte) (*Config, error) {
-	cfg := &Config{}
-	if err := yaml.Unmarshal(raw, cfg); err != nil {
-		return nil, fmt.Errorf("config: parse: %w", err)
-	}
-	cfg.applyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-	return cfg, nil
-}
-
 // applyDefaults fills in the values the upstream implementation defaults.
 func (c *Config) applyDefaults() {
 	if c.Port == 0 {

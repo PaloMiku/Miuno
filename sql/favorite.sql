@@ -46,8 +46,3 @@ WHERE "userId" = sqlc.arg('user_id')
   AND (sqlc.narg('until_id')::text IS NULL OR id < sqlc.narg('until_id')::text)
 ORDER BY id ASC
 LIMIT sqlc.arg('limit');
-
--- name: NoteFavoriteCreateIfAbsent :exec
-INSERT INTO note_favorite (id, "userId", "noteId")
-VALUES (sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('note_id'))
-ON CONFLICT DO NOTHING;

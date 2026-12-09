@@ -194,9 +194,6 @@ type Relay struct {
 // The upstream backend names the states of a relay
 // (packages/backend/src/models/Relay.ts), and the port uses the same names.
 const (
-	// RelayRequesting is the state of a relay that asked for the activities
-	// of the instance and has not answered yet.
-	RelayRequesting = "requesting"
 	// RelayAccepted is the state of a relay that accepted the activities of
 	// the instance.
 	RelayAccepted = "accepted"
@@ -204,20 +201,6 @@ const (
 	// the instance.
 	RelayRejected = "rejected"
 )
-
-// RelayColumns lists the columns of the relay table in the order that
-// ScanRelay expects them.
-const RelayColumns = `id, inbox, status`
-
-// ScanRelay reads a relay row.
-func ScanRelay(row pgx.Row) (*Relay, error) {
-	var r Relay
-	err := row.Scan(&r.ID, &r.Inbox, &r.Status)
-	if err != nil {
-		return nil, err
-	}
-	return &r, nil
-}
 
 // Service reads and writes the state of the instances of the federation.
 //

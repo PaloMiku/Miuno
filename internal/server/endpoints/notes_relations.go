@@ -23,7 +23,6 @@ const (
 	errIDAccessDeniedDelete      = "fe8d7103-0ea8-4ec3-814d-f8b401dc69e9"
 	errIDNoSuchNoteUnrenote      = "efd4a259-2442-496b-8dd7-b255aa1a160f"
 	errIDNoSuchNoteRenotes       = "12908022-2e21-46cd-ba6a-3edaf6093f46"
-	errIDNoSuchUserNotes         = "27e494ba-2ac2-48e8-893b-10d4d8c2387b"
 	errIDBothWithRepliesAndFiles = "91c8cb9f-36ed-46e7-9ca2-7df96ed6e222"
 )
 

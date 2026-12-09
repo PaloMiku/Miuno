@@ -72,14 +72,6 @@ import (
 // (../docs/plan/04-architecture-hardening.md).
 const Cost = 12
 
-// LegacyCost is the cost factor of the upstream backend.
-//
-// It is named here rather than kept out of the package because the hashes of
-// the accounts that were made with it are still in the tables of the instances
-// that were made before the cost was raised, and the code that raises them
-// needs to know what they are made of.
-const LegacyCost = 8
-
 // ErrInvalidHash is returned when a stored hash is not a hash that this package
 // reads.
 var ErrInvalidHash = errors.New("passwd: invalid password hash")

@@ -40,28 +40,6 @@ func (q *Queries) NoteFavoriteCreate(ctx context.Context, arg NoteFavoriteCreate
 	return err
 }
 
-const noteFavoriteCreateIfAbsent = `-- name: NoteFavoriteCreateIfAbsent :exec
-INSERT INTO note_favorite (id, "userId", "noteId")
-VALUES ($1, $2, $3)
-ON CONFLICT DO NOTHING
-`
-
-type NoteFavoriteCreateIfAbsentParams struct {
-	ID     string
-	UserID string
-	NoteID string
-}
-
-// NoteFavoriteCreateIfAbsent
-//
-//	INSERT INTO note_favorite (id, "userId", "noteId")
-//	VALUES ($1, $2, $3)
-//	ON CONFLICT DO NOTHING
-func (q *Queries) NoteFavoriteCreateIfAbsent(ctx context.Context, arg NoteFavoriteCreateIfAbsentParams) error {
-	_, err := q.db.Exec(ctx, noteFavoriteCreateIfAbsent, arg.ID, arg.UserID, arg.NoteID)
-	return err
-}
-
 const noteFavoriteDelete = `-- name: NoteFavoriteDelete :exec
 DELETE FROM note_favorite
 WHERE "userId" = $1 AND "noteId" = $2

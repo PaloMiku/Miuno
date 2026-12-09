@@ -12,12 +12,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/policy"
 )
 
-// DefaultPolicies holds the policies a user has without any role.
-//
-// The values live in the policy package, so that the meta domain may read the
-// policies of the instance without knowing the role domain.
-var DefaultPolicies = policy.Default
-
 // policyNames lists every policy, in the order of the upstream type.
 var policyNames = policy.Names
 

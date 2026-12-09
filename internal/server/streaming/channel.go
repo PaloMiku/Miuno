@@ -6,25 +6,12 @@
 package streaming
 
 import (
-	"sort"
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mfm"
 )
-
-// ChannelNames returns the names of every channel of the stream, sorted.
-//
-// The names are the ones of the upstream backend.
-func ChannelNames() []string {
-	names := make([]string, 0, len(channelSpecs))
-	for name := range channelSpecs {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
 
 // channelSpec describes a channel of the stream.
 //

@@ -54,8 +54,6 @@ const PairCacheMax = 16
 //
 // The names are the codes the upstream backend answers with.
 var (
-	// ErrNoSuchNote is returned when the note does not exist.
-	ErrNoSuchNote = errors.New("NO_SUCH_NOTE")
 	// ErrAlreadyReacted is returned when the caller gave the same reaction
 	// twice.
 	ErrAlreadyReacted = errors.New("ALREADY_REACTED")

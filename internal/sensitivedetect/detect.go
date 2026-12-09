@@ -128,9 +128,6 @@ func NewClient(settings Settings) *Client {
 	}
 }
 
-// Settings returns the settings of the client.
-func (c *Client) Settings() Settings { return c.settings }
-
 // Detect asks the service about the pictures.
 //
 // It returns the guesses of the service about every picture, in the order of

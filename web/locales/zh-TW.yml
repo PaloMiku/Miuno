@@ -3553,3 +3553,35 @@ _noteLottery:
     noteLotteryMaxDuration: 最長活動時間（秒）
     noteLotteryMaxWinners: 單次抽獎最多中獎人數
     noteLotteryMinAccountAge: 參與者最低帳號年齡（秒）
+  remainingDays: "{d}天{h}小時後截止"
+  remainingHours: "{h}小時{m}分後截止"
+  remainingMinutes: "{m}分{s}秒後截止"
+  remainingSeconds: "{s}秒後截止"
+  withdrawn: 已退出報名
+  noParticipants: 暫無參與者
+  noWinners: 沒有中獎者
+  auditActions:
+    created: 建立抽獎
+    joined: 報名參加
+    left: 退出報名
+    participants_frozen: 參與名單已凍結
+    draw_recorded: 開獎結果已記錄
+    cancelled: 抽獎已取消
+    moderator_cancelled: 管理員取消了抽獎
+    note_deleted: 貼文被刪除，抽獎已取消
+  auditSystem: 系統
+  auditReason: 原因
+  proofDetails: 證明明細
+  proofProtocolVersion: 協定版本
+  proofChainHash: 鏈雜湊
+  proofParticipantsHash: 參與名單雜湊
+  proofSeedCommit: 種子承諾
+  proofSignature: 信標簽章
+  proofRandomness: 隨機值
+  durationLimitDays: "最長 {d} 天"
+  durationLimitHours: "最長 {h} 小時"
+  winnerLimit: "最多 {n} 人"
+  invalidEndsAt: 請設定未來的截止時間
+  endsAtTooLong: 截止時間超出允許的活動時長
+  invalidWinnerCount: 中獎人數必須是不小於 1 的整數
+  winnerCountTooMany: 中獎人數超出上限

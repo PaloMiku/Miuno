@@ -244,60 +244,6 @@ func (s *ImageService) CreateImage(ctx context.Context, actor *RemoteAccount, va
 	return updated, nil
 }
 
-// createImageOfDocument reads the parts of a file of another instance out of
-// the document of it.
-//
-// The upstream backend resolves the document of the file before it reads it,
-// and the port takes the document that the resolver gave it, so that the
-// rules of the file can be checked on their own.
-//
-// Source: packages/backend/src/core/activitypub/models/ApImageService.ts
-func (s *ImageService) createImageOfDocument(actor *RemoteAccount, image IObject) (*RemoteFile, error) { //nolint:unused // the test that called it went with the suite, and comes back with it
-	if actor == nil {
-		return nil, newAPError("createImage: the account is missing")
-	}
-
-	// 投稿者が凍結されていたらスキップ
-	if actor.IsSuspended {
-		return nil, ErrActorSuspended
-	}
-
-	if image == nil {
-		return nil, nil
-	}
-
-	if !IsDocument(image) {
-		return nil, nil
-	}
-
-	url, ok := image["url"].(string)
-	if !ok {
-		return nil, nil
-	}
-	if url == "" {
-		return nil, nil
-	}
-
-	if !checkHTTPS(url) {
-		return nil, nil
-	}
-
-	sensitive, _ := image["sensitive"].(bool)
-
-	var comment *string
-	if name, ok := image["name"].(string); ok {
-		comment = pointerOf(truncateRunes(name, dbMaxImageCommentLength))
-	}
-
-	return &RemoteFile{
-		URL:         url,
-		URI:         url,
-		IsSensitive: sensitive,
-		IsLink:      true,
-		Name:        comment,
-	}, nil
-}
-
 // ResolveImage writes the file of another instance into the database of the
 // instance.
 //

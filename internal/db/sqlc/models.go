@@ -142,73 +142,6 @@ func AllInstanceSuspensionstateEnumValues() []InstanceSuspensionstateEnum {
 	}
 }
 
-type LogLevelEnum string
-
-const (
-	LogLevelEnumError   LogLevelEnum = "error"
-	LogLevelEnumWarning LogLevelEnum = "warning"
-	LogLevelEnumInfo    LogLevelEnum = "info"
-	LogLevelEnumSuccess LogLevelEnum = "success"
-	LogLevelEnumDebug   LogLevelEnum = "debug"
-)
-
-func (e *LogLevelEnum) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = LogLevelEnum(s)
-	case string:
-		*e = LogLevelEnum(s)
-	default:
-		return fmt.Errorf("unsupported scan type for LogLevelEnum: %T", src)
-	}
-	return nil
-}
-
-type NullLogLevelEnum struct {
-	LogLevelEnum LogLevelEnum
-	Valid        bool // Valid is true if LogLevelEnum is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullLogLevelEnum) Scan(value interface{}) error {
-	if value == nil {
-		ns.LogLevelEnum, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.LogLevelEnum.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullLogLevelEnum) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.LogLevelEnum), nil
-}
-
-func (e LogLevelEnum) Valid() bool {
-	switch e {
-	case LogLevelEnumError,
-		LogLevelEnumWarning,
-		LogLevelEnumInfo,
-		LogLevelEnumSuccess,
-		LogLevelEnumDebug:
-		return true
-	}
-	return false
-}
-
-func AllLogLevelEnumValues() []LogLevelEnum {
-	return []LogLevelEnum{
-		LogLevelEnumError,
-		LogLevelEnumWarning,
-		LogLevelEnumInfo,
-		LogLevelEnumSuccess,
-		LogLevelEnumDebug,
-	}
-}
-
 type MetaSensitivemediadetectionEnum string
 
 const (
@@ -340,70 +273,6 @@ func AllMetaSensitivemediadetectionsensitivityEnumValues() []MetaSensitivemediad
 	}
 }
 
-type MutedNoteReasonEnum string
-
-const (
-	MutedNoteReasonEnumWord   MutedNoteReasonEnum = "word"
-	MutedNoteReasonEnumManual MutedNoteReasonEnum = "manual"
-	MutedNoteReasonEnumSpam   MutedNoteReasonEnum = "spam"
-	MutedNoteReasonEnumOther  MutedNoteReasonEnum = "other"
-)
-
-func (e *MutedNoteReasonEnum) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = MutedNoteReasonEnum(s)
-	case string:
-		*e = MutedNoteReasonEnum(s)
-	default:
-		return fmt.Errorf("unsupported scan type for MutedNoteReasonEnum: %T", src)
-	}
-	return nil
-}
-
-type NullMutedNoteReasonEnum struct {
-	MutedNoteReasonEnum MutedNoteReasonEnum
-	Valid               bool // Valid is true if MutedNoteReasonEnum is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullMutedNoteReasonEnum) Scan(value interface{}) error {
-	if value == nil {
-		ns.MutedNoteReasonEnum, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.MutedNoteReasonEnum.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullMutedNoteReasonEnum) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.MutedNoteReasonEnum), nil
-}
-
-func (e MutedNoteReasonEnum) Valid() bool {
-	switch e {
-	case MutedNoteReasonEnumWord,
-		MutedNoteReasonEnumManual,
-		MutedNoteReasonEnumSpam,
-		MutedNoteReasonEnumOther:
-		return true
-	}
-	return false
-}
-
-func AllMutedNoteReasonEnumValues() []MutedNoteReasonEnum {
-	return []MutedNoteReasonEnum{
-		MutedNoteReasonEnumWord,
-		MutedNoteReasonEnumManual,
-		MutedNoteReasonEnumSpam,
-		MutedNoteReasonEnumOther,
-	}
-}
-
 type NoteDraftVisibilityEnum string
 
 const (
@@ -529,97 +398,6 @@ func AllNoteVisibilityEnumValues() []NoteVisibilityEnum {
 		NoteVisibilityEnumHome,
 		NoteVisibilityEnumFollowers,
 		NoteVisibilityEnumSpecified,
-	}
-}
-
-type NotificationTypeEnum string
-
-const (
-	NotificationTypeEnumFollow                NotificationTypeEnum = "follow"
-	NotificationTypeEnumMention               NotificationTypeEnum = "mention"
-	NotificationTypeEnumReply                 NotificationTypeEnum = "reply"
-	NotificationTypeEnumRenote                NotificationTypeEnum = "renote"
-	NotificationTypeEnumQuote                 NotificationTypeEnum = "quote"
-	NotificationTypeEnumReaction              NotificationTypeEnum = "reaction"
-	NotificationTypeEnumPollVote              NotificationTypeEnum = "pollVote"
-	NotificationTypeEnumPollEnded             NotificationTypeEnum = "pollEnded"
-	NotificationTypeEnumReceiveFollowRequest  NotificationTypeEnum = "receiveFollowRequest"
-	NotificationTypeEnumFollowRequestAccepted NotificationTypeEnum = "followRequestAccepted"
-	NotificationTypeEnumGroupInvited          NotificationTypeEnum = "groupInvited"
-	NotificationTypeEnumAchievementEarned     NotificationTypeEnum = "achievementEarned"
-	NotificationTypeEnumApp                   NotificationTypeEnum = "app"
-)
-
-func (e *NotificationTypeEnum) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = NotificationTypeEnum(s)
-	case string:
-		*e = NotificationTypeEnum(s)
-	default:
-		return fmt.Errorf("unsupported scan type for NotificationTypeEnum: %T", src)
-	}
-	return nil
-}
-
-type NullNotificationTypeEnum struct {
-	NotificationTypeEnum NotificationTypeEnum
-	Valid                bool // Valid is true if NotificationTypeEnum is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullNotificationTypeEnum) Scan(value interface{}) error {
-	if value == nil {
-		ns.NotificationTypeEnum, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.NotificationTypeEnum.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullNotificationTypeEnum) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.NotificationTypeEnum), nil
-}
-
-func (e NotificationTypeEnum) Valid() bool {
-	switch e {
-	case NotificationTypeEnumFollow,
-		NotificationTypeEnumMention,
-		NotificationTypeEnumReply,
-		NotificationTypeEnumRenote,
-		NotificationTypeEnumQuote,
-		NotificationTypeEnumReaction,
-		NotificationTypeEnumPollVote,
-		NotificationTypeEnumPollEnded,
-		NotificationTypeEnumReceiveFollowRequest,
-		NotificationTypeEnumFollowRequestAccepted,
-		NotificationTypeEnumGroupInvited,
-		NotificationTypeEnumAchievementEarned,
-		NotificationTypeEnumApp:
-		return true
-	}
-	return false
-}
-
-func AllNotificationTypeEnumValues() []NotificationTypeEnum {
-	return []NotificationTypeEnum{
-		NotificationTypeEnumFollow,
-		NotificationTypeEnumMention,
-		NotificationTypeEnumReply,
-		NotificationTypeEnumRenote,
-		NotificationTypeEnumQuote,
-		NotificationTypeEnumReaction,
-		NotificationTypeEnumPollVote,
-		NotificationTypeEnumPollEnded,
-		NotificationTypeEnumReceiveFollowRequest,
-		NotificationTypeEnumFollowRequestAccepted,
-		NotificationTypeEnumGroupInvited,
-		NotificationTypeEnumAchievementEarned,
-		NotificationTypeEnumApp,
 	}
 }
 
@@ -989,103 +767,6 @@ func AllUserProfileFollowingvisibilityEnumValues() []UserProfileFollowingvisibil
 	}
 }
 
-type UserProfileMutingnotificationtypesEnum string
-
-const (
-	UserProfileMutingnotificationtypesEnumNote                  UserProfileMutingnotificationtypesEnum = "note"
-	UserProfileMutingnotificationtypesEnumFollow                UserProfileMutingnotificationtypesEnum = "follow"
-	UserProfileMutingnotificationtypesEnumMention               UserProfileMutingnotificationtypesEnum = "mention"
-	UserProfileMutingnotificationtypesEnumReply                 UserProfileMutingnotificationtypesEnum = "reply"
-	UserProfileMutingnotificationtypesEnumRenote                UserProfileMutingnotificationtypesEnum = "renote"
-	UserProfileMutingnotificationtypesEnumQuote                 UserProfileMutingnotificationtypesEnum = "quote"
-	UserProfileMutingnotificationtypesEnumReaction              UserProfileMutingnotificationtypesEnum = "reaction"
-	UserProfileMutingnotificationtypesEnumPollEnded             UserProfileMutingnotificationtypesEnum = "pollEnded"
-	UserProfileMutingnotificationtypesEnumReceiveFollowRequest  UserProfileMutingnotificationtypesEnum = "receiveFollowRequest"
-	UserProfileMutingnotificationtypesEnumFollowRequestAccepted UserProfileMutingnotificationtypesEnum = "followRequestAccepted"
-	UserProfileMutingnotificationtypesEnumAchievementEarned     UserProfileMutingnotificationtypesEnum = "achievementEarned"
-	UserProfileMutingnotificationtypesEnumApp                   UserProfileMutingnotificationtypesEnum = "app"
-	UserProfileMutingnotificationtypesEnumTest                  UserProfileMutingnotificationtypesEnum = "test"
-	UserProfileMutingnotificationtypesEnumPollVote              UserProfileMutingnotificationtypesEnum = "pollVote"
-	UserProfileMutingnotificationtypesEnumGroupInvited          UserProfileMutingnotificationtypesEnum = "groupInvited"
-)
-
-func (e *UserProfileMutingnotificationtypesEnum) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = UserProfileMutingnotificationtypesEnum(s)
-	case string:
-		*e = UserProfileMutingnotificationtypesEnum(s)
-	default:
-		return fmt.Errorf("unsupported scan type for UserProfileMutingnotificationtypesEnum: %T", src)
-	}
-	return nil
-}
-
-type NullUserProfileMutingnotificationtypesEnum struct {
-	UserProfileMutingnotificationtypesEnum UserProfileMutingnotificationtypesEnum
-	Valid                                  bool // Valid is true if UserProfileMutingnotificationtypesEnum is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullUserProfileMutingnotificationtypesEnum) Scan(value interface{}) error {
-	if value == nil {
-		ns.UserProfileMutingnotificationtypesEnum, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.UserProfileMutingnotificationtypesEnum.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullUserProfileMutingnotificationtypesEnum) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.UserProfileMutingnotificationtypesEnum), nil
-}
-
-func (e UserProfileMutingnotificationtypesEnum) Valid() bool {
-	switch e {
-	case UserProfileMutingnotificationtypesEnumNote,
-		UserProfileMutingnotificationtypesEnumFollow,
-		UserProfileMutingnotificationtypesEnumMention,
-		UserProfileMutingnotificationtypesEnumReply,
-		UserProfileMutingnotificationtypesEnumRenote,
-		UserProfileMutingnotificationtypesEnumQuote,
-		UserProfileMutingnotificationtypesEnumReaction,
-		UserProfileMutingnotificationtypesEnumPollEnded,
-		UserProfileMutingnotificationtypesEnumReceiveFollowRequest,
-		UserProfileMutingnotificationtypesEnumFollowRequestAccepted,
-		UserProfileMutingnotificationtypesEnumAchievementEarned,
-		UserProfileMutingnotificationtypesEnumApp,
-		UserProfileMutingnotificationtypesEnumTest,
-		UserProfileMutingnotificationtypesEnumPollVote,
-		UserProfileMutingnotificationtypesEnumGroupInvited:
-		return true
-	}
-	return false
-}
-
-func AllUserProfileMutingnotificationtypesEnumValues() []UserProfileMutingnotificationtypesEnum {
-	return []UserProfileMutingnotificationtypesEnum{
-		UserProfileMutingnotificationtypesEnumNote,
-		UserProfileMutingnotificationtypesEnumFollow,
-		UserProfileMutingnotificationtypesEnumMention,
-		UserProfileMutingnotificationtypesEnumReply,
-		UserProfileMutingnotificationtypesEnumRenote,
-		UserProfileMutingnotificationtypesEnumQuote,
-		UserProfileMutingnotificationtypesEnumReaction,
-		UserProfileMutingnotificationtypesEnumPollEnded,
-		UserProfileMutingnotificationtypesEnumReceiveFollowRequest,
-		UserProfileMutingnotificationtypesEnumFollowRequestAccepted,
-		UserProfileMutingnotificationtypesEnumAchievementEarned,
-		UserProfileMutingnotificationtypesEnumApp,
-		UserProfileMutingnotificationtypesEnumTest,
-		UserProfileMutingnotificationtypesEnumPollVote,
-		UserProfileMutingnotificationtypesEnumGroupInvited,
-	}
-}
-
 type AbuseReportNotificationRecipient struct {
 	ID              string
 	IsActive        bool
@@ -1159,12 +840,6 @@ type Announcement struct {
 	Silence                bool
 	// The date after which the Announcement is automatically archived.
 	AutoArchiveAt pgtype.Timestamptz
-}
-
-type AnnouncementRead struct {
-	ID             string
-	UserID         string
-	AnnouncementID string
 }
 
 type Antenna struct {
@@ -1280,11 +955,6 @@ type BlogPost struct {
 	TimelineNoteID *string
 }
 
-type BlogRemoteTombstone struct {
-	URI    string
-	UserID string
-}
-
 type BubbleGameRecord struct {
 	ID          string
 	UserID      string
@@ -1323,464 +993,12 @@ type Channel struct {
 	Rules []string
 }
 
-type ChannelFavorite struct {
-	ID        string
-	ChannelID string
-	UserID    string
-}
-
-type ChannelFollowing struct {
-	ID string
-	// The followee channel ID.
-	FolloweeID string
-	// The follower user ID.
-	FollowerID string
-	// The role of the member in the channel: member or moderator. The owner is channel."userId".
-	Role string
-}
-
-type ChannelMuting struct {
-	ID        string
-	UserID    string
-	ChannelID string
-	ExpiresAt pgtype.Timestamptz
-}
-
 // The moments an account last read a channel.
 type ChannelRead struct {
 	ID         string
 	UserID     string
 	ChannelID  string
 	LastReadAt pgtype.Timestamptz
-}
-
-type ChartActiveUsers struct {
-	ID                               int32
-	Date                             int32
-	UniqueTempRegisteredWithinWeek   []string
-	RegisteredWithinWeek             int32
-	UniqueTempRegisteredWithinMonth  []string
-	RegisteredWithinMonth            int32
-	UniqueTempRegisteredWithinYear   []string
-	RegisteredWithinYear             int32
-	UniqueTempRegisteredOutsideWeek  []string
-	RegisteredOutsideWeek            int32
-	UniqueTempRegisteredOutsideMonth []string
-	RegisteredOutsideMonth           int32
-	UniqueTempRegisteredOutsideYear  []string
-	RegisteredOutsideYear            int32
-	ReadWrite                        int32
-	UniqueTempRead                   []string
-	Read                             int32
-	UniqueTempWrite                  []string
-	Write                            int32
-}
-
-type ChartApRequest struct {
-	ID               int32
-	Date             int32
-	DeliverFailed    int32
-	DeliverSucceeded int32
-	InboxReceived    int32
-}
-
-type ChartDayActiveUsers struct {
-	ID                               int32
-	Date                             int32
-	UniqueTempRegisteredWithinWeek   []string
-	RegisteredWithinWeek             int32
-	UniqueTempRegisteredWithinMonth  []string
-	RegisteredWithinMonth            int32
-	UniqueTempRegisteredWithinYear   []string
-	RegisteredWithinYear             int32
-	UniqueTempRegisteredOutsideWeek  []string
-	RegisteredOutsideWeek            int32
-	UniqueTempRegisteredOutsideMonth []string
-	RegisteredOutsideMonth           int32
-	UniqueTempRegisteredOutsideYear  []string
-	RegisteredOutsideYear            int32
-	ReadWrite                        int32
-	UniqueTempRead                   []string
-	Read                             int32
-	UniqueTempWrite                  []string
-	Write                            int32
-}
-
-type ChartDayApRequest struct {
-	ID               int32
-	Date             int32
-	DeliverFailed    int32
-	DeliverSucceeded int32
-	InboxReceived    int32
-}
-
-type ChartDayDrive struct {
-	ID             int32
-	Date           int32
-	LocalIncCount  int32
-	LocalIncSize   int32
-	LocalDecCount  int32
-	LocalDecSize   int32
-	RemoteIncCount int32
-	RemoteIncSize  int32
-	RemoteDecCount int32
-	RemoteDecSize  int32
-}
-
-type ChartDayFederation struct {
-	ID                           int32
-	Date                         int32
-	UniqueTempDeliveredInstances []string
-	DeliveredInstances           int16
-	UniqueTempInboxInstances     []string
-	InboxInstances               int16
-	UniqueTempStalled            []string
-	Stalled                      int16
-	Sub                          int16
-	Pub                          int16
-	Pubsub                       int16
-	SubActive                    int16
-	PubActive                    int16
-}
-
-type ChartDayHashtag struct {
-	ID                    int32
-	Date                  int32
-	Group                 string
-	LocalUsers            int32
-	RemoteUsers           int32
-	UniqueTempLocalUsers  []string
-	UniqueTempRemoteUsers []string
-}
-
-type ChartDayInstance struct {
-	ID                 int32
-	Date               int32
-	Group              string
-	RequestsFailed     int16
-	RequestsSucceeded  int16
-	RequestsReceived   int16
-	NotesTotal         int32
-	NotesInc           int32
-	NotesDec           int32
-	NotesDiffsNormal   int32
-	NotesDiffsReply    int32
-	NotesDiffsRenote   int32
-	UsersTotal         int32
-	UsersInc           int16
-	UsersDec           int16
-	FollowingTotal     int32
-	FollowingInc       int16
-	FollowingDec       int16
-	FollowersTotal     int32
-	FollowersInc       int16
-	FollowersDec       int16
-	DriveTotalFiles    int32
-	DriveIncFiles      int32
-	DriveIncUsage      int32
-	DriveDecFiles      int32
-	DriveDecUsage      int32
-	NotesDiffsWithFile int32
-}
-
-type ChartDayNetwork struct {
-	ID               int32
-	Date             int32
-	IncomingRequests int32
-	OutgoingRequests int32
-	TotalTime        int32
-	IncomingBytes    int32
-	OutgoingBytes    int32
-}
-
-type ChartDayNotes struct {
-	ID                  int32
-	Date                int32
-	LocalTotal          int32
-	LocalInc            int32
-	LocalDec            int32
-	LocalDiffsNormal    int32
-	LocalDiffsReply     int32
-	LocalDiffsRenote    int32
-	RemoteTotal         int32
-	RemoteInc           int32
-	RemoteDec           int32
-	RemoteDiffsNormal   int32
-	RemoteDiffsReply    int32
-	RemoteDiffsRenote   int32
-	LocalDiffsWithFile  int32
-	RemoteDiffsWithFile int32
-}
-
-type ChartDayPerUserDrive struct {
-	ID         int32
-	Date       int32
-	Group      string
-	TotalCount int32
-	TotalSize  int32
-	IncCount   int16
-	IncSize    int32
-	DecCount   int16
-	DecSize    int32
-}
-
-type ChartDayPerUserFollowing struct {
-	ID                    int32
-	Date                  int32
-	Group                 string
-	LocalFollowingsTotal  int32
-	LocalFollowingsInc    int16
-	LocalFollowingsDec    int16
-	LocalFollowersTotal   int32
-	LocalFollowersInc     int16
-	LocalFollowersDec     int16
-	RemoteFollowingsTotal int32
-	RemoteFollowingsInc   int16
-	RemoteFollowingsDec   int16
-	RemoteFollowersTotal  int32
-	RemoteFollowersInc    int16
-	RemoteFollowersDec    int16
-}
-
-type ChartDayPerUserNotes struct {
-	ID            int32
-	Date          int32
-	Group         string
-	Total         int32
-	Inc           int16
-	Dec           int16
-	DiffsNormal   int16
-	DiffsReply    int16
-	DiffsRenote   int16
-	DiffsWithFile int16
-}
-
-type ChartDayPerUserPv struct {
-	ID                   int32
-	Date                 int32
-	Group                string
-	UniqueTempUpvUser    []string
-	UpvUser              int16
-	PvUser               int16
-	UniqueTempUpvVisitor []string
-	UpvVisitor           int16
-	PvVisitor            int16
-}
-
-type ChartDayPerUserReaction struct {
-	ID          int32
-	Date        int32
-	Group       string
-	LocalCount  int16
-	RemoteCount int16
-}
-
-type ChartDayUsers struct {
-	ID          int32
-	Date        int32
-	LocalTotal  int32
-	LocalInc    int16
-	LocalDec    int16
-	RemoteTotal int32
-	RemoteInc   int16
-	RemoteDec   int16
-}
-
-type ChartDrive struct {
-	ID             int32
-	Date           int32
-	LocalIncCount  int32
-	LocalIncSize   int32
-	LocalDecCount  int32
-	LocalDecSize   int32
-	RemoteIncCount int32
-	RemoteIncSize  int32
-	RemoteDecCount int32
-	RemoteDecSize  int32
-}
-
-type ChartFederation struct {
-	ID                           int32
-	Date                         int32
-	UniqueTempDeliveredInstances []string
-	DeliveredInstances           int16
-	UniqueTempInboxInstances     []string
-	InboxInstances               int16
-	UniqueTempStalled            []string
-	Stalled                      int16
-	Sub                          int16
-	Pub                          int16
-	Pubsub                       int16
-	SubActive                    int16
-	PubActive                    int16
-}
-
-type ChartHashtag struct {
-	ID                    int32
-	Date                  int32
-	Group                 string
-	LocalUsers            int32
-	RemoteUsers           int32
-	UniqueTempLocalUsers  []string
-	UniqueTempRemoteUsers []string
-}
-
-type ChartInstance struct {
-	ID                 int32
-	Date               int32
-	Group              string
-	RequestsFailed     int16
-	RequestsSucceeded  int16
-	RequestsReceived   int16
-	NotesTotal         int32
-	NotesInc           int32
-	NotesDec           int32
-	NotesDiffsNormal   int32
-	NotesDiffsReply    int32
-	NotesDiffsRenote   int32
-	UsersTotal         int32
-	UsersInc           int16
-	UsersDec           int16
-	FollowingTotal     int32
-	FollowingInc       int16
-	FollowingDec       int16
-	FollowersTotal     int32
-	FollowersInc       int16
-	FollowersDec       int16
-	DriveTotalFiles    int32
-	DriveIncFiles      int32
-	DriveIncUsage      int32
-	DriveDecFiles      int32
-	DriveDecUsage      int32
-	NotesDiffsWithFile int32
-}
-
-type ChartNetwork struct {
-	ID               int32
-	Date             int32
-	IncomingRequests int32
-	OutgoingRequests int32
-	TotalTime        int32
-	IncomingBytes    int32
-	OutgoingBytes    int32
-}
-
-type ChartNotes struct {
-	ID                  int32
-	Date                int32
-	LocalTotal          int32
-	LocalInc            int32
-	LocalDec            int32
-	LocalDiffsNormal    int32
-	LocalDiffsReply     int32
-	LocalDiffsRenote    int32
-	RemoteTotal         int32
-	RemoteInc           int32
-	RemoteDec           int32
-	RemoteDiffsNormal   int32
-	RemoteDiffsReply    int32
-	RemoteDiffsRenote   int32
-	LocalDiffsWithFile  int32
-	RemoteDiffsWithFile int32
-}
-
-type ChartPerUserDrive struct {
-	ID         int32
-	Date       int32
-	Group      string
-	TotalCount int32
-	TotalSize  int32
-	IncCount   int16
-	IncSize    int32
-	DecCount   int16
-	DecSize    int32
-}
-
-type ChartPerUserFollowing struct {
-	ID                    int32
-	Date                  int32
-	Group                 string
-	LocalFollowingsTotal  int32
-	LocalFollowingsInc    int16
-	LocalFollowingsDec    int16
-	LocalFollowersTotal   int32
-	LocalFollowersInc     int16
-	LocalFollowersDec     int16
-	RemoteFollowingsTotal int32
-	RemoteFollowingsInc   int16
-	RemoteFollowingsDec   int16
-	RemoteFollowersTotal  int32
-	RemoteFollowersInc    int16
-	RemoteFollowersDec    int16
-}
-
-type ChartPerUserNotes struct {
-	ID            int32
-	Date          int32
-	Group         string
-	Total         int32
-	Inc           int16
-	Dec           int16
-	DiffsNormal   int16
-	DiffsReply    int16
-	DiffsRenote   int16
-	DiffsWithFile int16
-}
-
-type ChartPerUserPv struct {
-	ID                   int32
-	Date                 int32
-	Group                string
-	UniqueTempUpvUser    []string
-	UpvUser              int16
-	PvUser               int16
-	UniqueTempUpvVisitor []string
-	UpvVisitor           int16
-	PvVisitor            int16
-}
-
-type ChartPerUserReaction struct {
-	ID          int32
-	Date        int32
-	Group       string
-	LocalCount  int16
-	RemoteCount int16
-}
-
-type ChartTest struct {
-	ID       int32
-	Date     int32
-	Group    *string
-	FooTotal int64
-	FooInc   int64
-	FooDec   int64
-}
-
-type ChartTestGrouped struct {
-	ID       int32
-	Date     int32
-	Group    *string
-	FooTotal int64
-	FooInc   int64
-	FooDec   int64
-}
-
-type ChartTestUnique struct {
-	ID    int32
-	Date  int32
-	Group *string
-	Foo   []string
-}
-
-type ChartUsers struct {
-	ID          int32
-	Date        int32
-	LocalTotal  int32
-	LocalInc    int16
-	LocalDec    int16
-	RemoteTotal int32
-	RemoteInc   int16
-	RemoteDec   int16
 }
 
 type ChatApproval struct {
@@ -1841,14 +1059,6 @@ type ClipFavorite struct {
 	ClipID string
 }
 
-type ClipNote struct {
-	ID string
-	// The note ID.
-	NoteID string
-	// The clip ID.
-	ClipID string
-}
-
 type DriveFile struct {
 	ID string
 	// The owner ID.
@@ -1896,13 +1106,6 @@ type DriveFile struct {
 	Src *string
 	// The SHA-256 digest of the DriveFile contents, encoded as lowercase hexadecimal.
 	SHA256 string
-}
-
-type DriveFileReference struct {
-	FileID    string
-	OwnerKind string
-	OwnerID   string
-	CreatedAt pgtype.Timestamptz
 }
 
 type DriveFolder struct {
@@ -2020,11 +1223,6 @@ type FollowRequest struct {
 	FolloweeSharedInbox *string
 }
 
-type FollowedTag struct {
-	UserID string
-	Name   string
-}
-
 type Following struct {
 	ID string
 	// The followee user ID.
@@ -2115,231 +1313,6 @@ type Instance struct {
 	FaviconURL         *string
 	ModerationNote     string
 	NotRespondingSince pgtype.Timestamptz
-}
-
-type MarketFavorite struct {
-	ID        string
-	ItemID    string
-	UserID    string
-	CreatedAt pgtype.Timestamptz
-}
-
-type MarketItem struct {
-	ID            string
-	UserID        string
-	Kind          string
-	Slug          string
-	Name          string
-	Description   *string
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
-	State         string
-	Downloads     int32
-	SHA256        string
-	Size          int32
-	Body          string
-	InstallCount  int32
-	CSS           *string
-	LikeCount     int32
-	FavoriteCount int32
-	SourceURL     *string
-	CoverURL      *string
-	Images        []byte
-	Preview       []byte
-}
-
-type MarketLike struct {
-	ID        string
-	ItemID    string
-	UserID    string
-	CreatedAt pgtype.Timestamptz
-}
-
-// The filters of the accounts of the instance.
-type MastodonFilter struct {
-	ID        string
-	UserID    string
-	Phrase    string
-	Context   string
-	ExpiresAt pgtype.Timestamptz
-	WholeWord bool
-	// The group of the filter of the network that the row belongs to.
-	GroupID string
-	// The name of the filter of the network that the row belongs to.
-	Title string
-	// The rule the filter of the network applies: warn, hide or blur.
-	FilterAction string
-}
-
-// The category and the subjects of a report of the network, kept beside the report of the port.
-type MastodonReport struct {
-	ID        string
-	ReportID  string
-	Category  string
-	StatusIDs []string
-	RuleIDs   []int32
-	CreatedAt pgtype.Timestamptz
-}
-
-type Meta struct {
-	ID                                                string
-	Name                                              *string
-	Description                                       *string
-	MaintainerName                                    *string
-	MaintainerEmail                                   *string
-	DisableRegistration                               bool
-	Langs                                             []string
-	HiddenTags                                        []string
-	BannerURL                                         *string
-	IconURL                                           *string
-	CacheRemoteFiles                                  bool
-	EnableRecaptcha                                   bool
-	RecaptchaSiteKey                                  *string
-	RecaptchaSecretKey                                *string
-	URLPreviewSummaryProxyURL                         *string
-	EnableEmail                                       bool
-	Email                                             *string
-	SMTPSecure                                        bool
-	SMTPHost                                          *string
-	SMTPPort                                          *int32
-	SMTPUser                                          *string
-	SMTPPass                                          *string
-	EnableServiceWorker                               bool
-	SwPublicKey                                       *string
-	SwPrivateKey                                      *string
-	PinnedUsers                                       []string
-	TermsOfServiceURL                                 *string
-	RepositoryURL                                     *string
-	FeedbackURL                                       *string
-	UseObjectStorage                                  bool
-	ObjectStorageBucket                               *string
-	ObjectStoragePrefix                               *string
-	ObjectStorageBaseURL                              *string
-	ObjectStorageEndpoint                             *string
-	ObjectStorageRegion                               *string
-	ObjectStorageAccessKey                            *string
-	ObjectStorageSecretKey                            *string
-	ObjectStoragePort                                 *int32
-	ObjectStorageUseSSL                               bool
-	ObjectStorageUseProxy                             bool
-	EnableHcaptcha                                    bool
-	HcaptchaSiteKey                                   *string
-	HcaptchaSecretKey                                 *string
-	ObjectStorageSetPublicRead                        bool
-	BackgroundImageURL                                *string
-	LogoImageURL                                      *string
-	ObjectStorageS3ForcePathStyle                     bool
-	DeeplAuthKey                                      *string
-	DeeplIsPro                                        bool
-	EmailRequiredForSignup                            bool
-	ThemeColor                                        *string
-	DefaultLightTheme                                 *string
-	DefaultDarkTheme                                  *string
-	SensitiveMediaDetection                           MetaSensitivemediadetectionEnum
-	SensitiveMediaDetectionSensitivity                MetaSensitivemediadetectionsensitivityEnum
-	SetSensitiveFlagAutomatically                     bool
-	EnableIPLogging                                   bool
-	EnableSensitiveMediaDetectionForVideos            bool
-	EnableActiveEmailValidation                       bool
-	EnableTurnstile                                   bool
-	TurnstileSiteKey                                  *string
-	TurnstileSecretKey                                *string
-	Policies                                          []byte
-	SensitiveWords                                    []string
-	EnableChartsForRemoteUser                         bool
-	ServerRules                                       []string
-	PreservedUsernames                                []string
-	ServerErrorImageURL                               *string
-	NotFoundImageURL                                  *string
-	InfoImageURL                                      *string
-	EnableServerMachineStats                          bool
-	EnableIdenticonGeneration                         bool
-	CacheRemoteSensitiveFiles                         bool
-	App192IconURL                                     *string
-	App512IconURL                                     *string
-	ManifestJSONOverride                              string
-	ShortName                                         *string
-	ImpressumURL                                      *string
-	PrivacyPolicyURL                                  *string
-	PerLocalUserUserTimelineCacheMax                  int32
-	PerRemoteUserUserTimelineCacheMax                 int32
-	PerUserHomeTimelineCacheMax                       int32
-	PerUserListTimelineCacheMax                       int32
-	NotesPerOneAd                                     int32
-	EnableFanoutTimeline                              bool
-	EnableFanoutTimelineDbFallback                    bool
-	VerifymailAuthKey                                 *string
-	EnableVerifymailAPI                               bool
-	BannedEmailDomains                                []string
-	TruemailInstance                                  *string
-	TruemailAuthKey                                   *string
-	EnableTruemailAPI                                 bool
-	EnableMcaptcha                                    bool
-	McaptchaSitekey                                   *string
-	McaptchaSecretKey                                 *string
-	McaptchaInstanceURL                               *string
-	ProhibitedWords                                   []string
-	URLPreviewEnabled                                 bool
-	URLPreviewTimeout                                 int32
-	URLPreviewMaximumContentLength                    int64
-	URLPreviewRequireContentLength                    bool
-	URLPreviewUserAgent                               *string
-	InquiryURL                                        *string
-	EnableReactionsBuffering                          bool
-	ProhibitedWordsForNameOfUser                      []string
-	GoogleAnalyticsMeasurementID                      *string
-	RootUserID                                        *string
-	DeliverSuspendedSoftware                          []byte
-	UgcVisibilityForVisitor                           string
-	SingleUserMode                                    bool
-	ProxyRemoteFiles                                  bool
-	SignToActivityPubGet                              bool
-	AllowExternalApRedirect                           bool
-	URLPreviewAllowRedirect                           bool
-	EnableRemoteNotesCleaning                         bool
-	RemoteNotesCleaningMaxProcessingDurationInMinutes int32
-	RemoteNotesCleaningExpiryDaysForEachNotes         int32
-	ClientOptions                                     []byte
-	ShowRoleBadgesOfRemoteUsers                       bool
-	SensitiveMediaDetectionAPIURL                     *string
-	SensitiveMediaDetectionAPIKey                     *string
-	SensitiveMediaDetectionTimeout                    int32
-	SensitiveMediaDetectionMaxImagesPerRequest        int32
-	URLPreviewSensitiveList                           []string
-	BlockedHosts                                      []string
-	EnableChartsForFederatedInstances                 bool
-	SilencedHosts                                     []string
-	MediaSilencedHosts                                []string
-	EnableStatsForFederatedInstances                  bool
-	Federation                                        string
-	FederationHosts                                   []string
-	MicrosoftClarityProjectID                         *string
-	CloudflareAnalyticsToken                          *string
-	GithubClientID                                    *string
-	GithubClientSecret                                *string
-	GoogleClientID                                    *string
-	GoogleClientSecret                                *string
-	TwoFactorPolicy                                   string
-	ApprovalRequiredForRegistration                   bool
-	EnableCap                                         bool
-	CapSitekey                                        *string
-	CapSecretKey                                      *string
-	CapInstanceURL                                    *string
-	DefaultFollowApprovalLocalSeconds                 int32
-	DriveFolder                                       string
-	DriveBaseURL                                      *string
-	DriveAllowNonDurableWrites                        bool
-	DrivePreviousFolders                              []string
-	DrivePreviousS3                                   []byte
-	DriveStorageBackend                               string
-	DriveStorageConfig                                []byte
-	DrivePreviousStorage                              []byte
-}
-
-type MisskeyGoMigrations struct {
-	Version   string
-	Name      string
-	AppliedAt pgtype.Timestamptz
 }
 
 type ModerationLog struct {
@@ -2454,14 +1427,6 @@ type NoteFavorite struct {
 	NoteID string
 }
 
-type NoteFederationEvent struct {
-	ID         int64
-	NoteID     string
-	Payload    []byte
-	LeaseToken *string
-	LeaseUntil pgtype.Timestamptz
-}
-
 type NoteLottery struct {
 	ID               string
 	NoteID           *string
@@ -2488,20 +1453,6 @@ type NoteLotteryAudit struct {
 	Action    string
 	Payload   []byte
 	CreatedAt pgtype.Timestamptz
-}
-
-type NoteLotteryNotificationOutbox struct {
-	ID             string
-	LotteryID      string
-	RecipientID    string
-	EventType      string
-	NotificationID string
-	Attempts       int32
-	AvailableAt    pgtype.Timestamptz
-	ClaimedUntil   pgtype.Timestamptz
-	DeliveredAt    pgtype.Timestamptz
-	LastError      *string
-	CreatedAt      pgtype.Timestamptz
 }
 
 type NoteLotteryParticipant struct {
@@ -2532,31 +1483,11 @@ type NoteReaction struct {
 	Reaction string
 }
 
-type NoteThreadMuting struct {
-	ID       string
-	UserID   string
-	ThreadID string
-}
-
-// The notification every account read last.
-type NotificationReadState struct {
-	UserID         string
-	NotificationID string
-}
-
 // The notifications of the accounts of the instance.
 type NotificationTimeline struct {
 	ID     string
 	UserID string
 	Data   []byte
-}
-
-type OauthState struct {
-	ID        string
-	Provider  string
-	UserID    *string
-	Binding   bool
-	CreatedAt pgtype.Timestamptz
 }
 
 type Page struct {
@@ -2586,12 +1517,6 @@ type PageLike struct {
 	PageID string
 }
 
-type PasswordResetRequest struct {
-	ID     string
-	Token  string
-	UserID string
-}
-
 type Poll struct {
 	NoteID    string
 	ExpiresAt pgtype.Timestamptz
@@ -2606,26 +1531,6 @@ type Poll struct {
 	ChannelID *string
 	// [Denormalized]
 	UserHost *string
-}
-
-type PollVote struct {
-	ID     string
-	UserID string
-	NoteID string
-	Choice int32
-}
-
-type PromoNote struct {
-	NoteID    string
-	ExpiresAt pgtype.Timestamptz
-	// [Denormalized]
-	UserID string
-}
-
-type PromoRead struct {
-	ID     string
-	UserID string
-	NoteID string
 }
 
 type RegistrationTicket struct {
@@ -2666,17 +1571,6 @@ type RenoteMuting struct {
 	MuterID string
 }
 
-type RetentionAggregation struct {
-	ID string
-	// The created date of the Note.
-	CreatedAt  pgtype.Timestamptz
-	UserIDs    []string
-	Data       []byte
-	UpdatedAt  pgtype.Timestamptz
-	UsersCount int32
-	DateKey    string
-}
-
 type ReversiGame struct {
 	ID string
 	// The started date of the ReversiGame.
@@ -2704,12 +1598,6 @@ type ReversiGame struct {
 	EndedAt              pgtype.Timestamptz
 	TimeLimitForEachTurn int16
 	NoIrregularRules     bool
-}
-
-type ReversiMatching struct {
-	ID       string
-	ParentID string
-	ChildID  string
 }
 
 type Role struct {
@@ -2744,14 +1632,6 @@ type RoleAssignment struct {
 	ExpiresAt pgtype.Timestamptz
 }
 
-type Signin struct {
-	ID      string
-	UserID  string
-	IP      string
-	Headers []byte
-	Success bool
-}
-
 type SwSubscription struct {
 	ID              string
 	UserID          string
@@ -2759,12 +1639,6 @@ type SwSubscription struct {
 	Auth            string
 	PublicKey       string
 	SendReadMessage bool
-}
-
-type SystemAccount struct {
-	ID     string
-	UserID string
-	Type   string
 }
 
 type SystemWebhook struct {
@@ -2804,11 +1678,6 @@ type TicketMessage struct {
 	UserID    string
 	IsStaff   bool
 	Body      string
-	CreatedAt pgtype.Timestamptz
-}
-
-type UsedUsername struct {
-	Username  string
 	CreatedAt pgtype.Timestamptz
 }
 
@@ -2882,19 +1751,6 @@ type User struct {
 	ChatScope    string
 }
 
-type UserIp struct {
-	ID        int32
-	CreatedAt pgtype.Timestamptz
-	UserID    string
-	IP        string
-}
-
-type UserKeypair struct {
-	UserID     string
-	PublicKey  string
-	PrivateKey string
-}
-
 type UserList struct {
 	ID string
 	// The owner ID.
@@ -2902,12 +1758,6 @@ type UserList struct {
 	// The name of the UserList.
 	Name     string
 	IsPublic bool
-}
-
-type UserListFavorite struct {
-	ID         string
-	UserID     string
-	UserListID string
 }
 
 type UserListMembership struct {
@@ -2918,31 +1768,6 @@ type UserListMembership struct {
 	UserListID     string
 	WithReplies    bool
 	UserListUserID string
-}
-
-type UserMemo struct {
-	ID string
-	// The ID of author.
-	UserID string
-	// The ID of target user.
-	TargetUserID string
-	// Memo.
-	Memo string
-}
-
-type UserNotePining struct {
-	ID     string
-	UserID string
-	NoteID string
-}
-
-type UserOauth struct {
-	ID               string
-	UserID           string
-	Provider         string
-	ProviderUserID   string
-	ProviderUsername *string
-	CreatedAt        pgtype.Timestamptz
 }
 
 type UserPending struct {
@@ -3024,26 +1849,6 @@ type UserPublickey struct {
 	UserID string
 	KeyID  string
 	KeyPem string
-}
-
-type UserSecurityKey struct {
-	// Variable-length id given to navigator.credentials.get()
-	ID     string
-	UserID string
-	// The public key of the UserSecurityKey, hex-encoded.
-	PublicKey string
-	// Timestamp of the last time the UserSecurityKey was used.
-	LastUsed pgtype.Timestamptz
-	// User-defined name for this key
-	Name string
-	// The number of times the UserSecurityKey was validated.
-	Counter int64
-	// The type of Backup Eligibility in authenticator data
-	CredentialDeviceType *string
-	// Whether or not the credential has been backed up
-	CredentialBackedUp *bool
-	// The type of the credential returned by the browser
-	Transports []string
 }
 
 type UserStatus struct {

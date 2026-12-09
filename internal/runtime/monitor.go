@@ -45,13 +45,6 @@ func NewMonitor(name string, ping func(ctx context.Context) error, every, timeou
 	}
 }
 
-// Up answers whether the dependency answered the last time it was asked.
-func (m *Monitor) Up() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.up
-}
-
 // Flips answers how often the answer of the dependency changed, for the
 // measures of the instance: a dependency that flips is a dependency that
 // comes and goes.

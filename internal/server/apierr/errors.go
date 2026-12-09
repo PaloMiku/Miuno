@@ -88,9 +88,6 @@ const (
 	ErrIDAuthentication = "b0a7f5f8-dc2f-4171-b91f-de88ad238e14"
 	// ErrIDInvalidParam is the identifier of the invalid parameter error.
 	ErrIDInvalidParam = "3d81ceae-475f-4600-b2a8-2bc116157532"
-	// ErrIDInvalidParamCast is the identifier of the error that reports a
-	// parameter that cannot be cast to the type the endpoint expects.
-	ErrIDInvalidParamCast = "0b5f1631-7c1a-41a6-b399-cce335f34d85"
 	// ErrIDRateLimit is the identifier of the rate limit error.
 	ErrIDRateLimit = "d5826d14-3982-4d2e-8011-b9e9f02499ef"
 	// ErrIDCredentialRequired is the identifier of the error that reports a

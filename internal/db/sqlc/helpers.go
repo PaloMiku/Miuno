@@ -60,14 +60,6 @@ func HasMoment(column pgtype.Timestamptz) bool {
 	return column.Valid
 }
 
-// Nullable converts a nullable string into a plain one.
-func Nullable(s *string) pgtype.Text {
-	if s == nil {
-		return pgtype.Text{Valid: false}
-	}
-	return pgtype.Text{String: *s, Valid: true}
-}
-
 // SplitSimpleArray reads the values of a column that holds a list of values
 // separated by commas.
 //
@@ -105,23 +97,6 @@ func JSONObject(column []byte) (map[string]any, error) {
 		return nil, nil
 	}
 	out := map[string]any{}
-	if err := json.Unmarshal(column, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// StringGroups reads the groups of a jsonb column that holds a list of lists
-// of words.
-//
-// The compiler of the queries writes a jsonb column as the bytes of the
-// column, and the tree reads the groups out of them. A column that holds
-// nothing is a list of no groups.
-func StringGroups(column []byte) ([][]string, error) {
-	if len(column) == 0 {
-		return nil, nil
-	}
-	out := [][]string{}
 	if err := json.Unmarshal(column, &out); err != nil {
 		return nil, err
 	}

@@ -16,8 +16,6 @@ import (
 var (
 	// localUsernamePattern matches `^\w{1,20}$`.
 	localUsernamePattern = regexp.MustCompile(`^\w{1,20}$`)
-	// birthdayPattern matches `^\d{4}-\d{2}-\d{2}$`.
-	birthdayPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
 // ValidateLocalUsername reports whether the username is a valid local
@@ -34,18 +32,6 @@ func ValidateLocalUsername(username string) bool {
 // The upstream schema only demands a password of at least one character.
 func ValidatePassword(password string) bool {
 	return utf8.RuneCountInString(password) >= 1
-}
-
-// ValidateName reports whether the display name is acceptable.
-//
-// The upstream schema allows one to fifty characters.
-//
-// The name that is judged is the name without the control characters and the
-// bidirectional characters, because the port strips them out of the name
-// before it writes it down.
-func ValidateName(name string) bool {
-	n := utf8.RuneCountInString(StripControlCharacters(name))
-	return n >= 1 && n <= 50
 }
 
 // StripControlCharacters removes the control characters and the bidirectional
@@ -91,36 +77,4 @@ func isStrippedCharacter(char rune) bool {
 	}
 
 	return false
-}
-
-// ValidateDescription reports whether the profile description is acceptable.
-//
-// The upstream schema allows one to fifteen hundred characters.
-func ValidateDescription(description string) bool {
-	n := utf8.RuneCountInString(description)
-	return n >= 1 && n <= 1500
-}
-
-// ValidateFollowedMessage reports whether the followed message is acceptable.
-//
-// The upstream schema allows one to two hundred and fifty six characters.
-func ValidateFollowedMessage(message string) bool {
-	n := utf8.RuneCountInString(message)
-	return n >= 1 && n <= 256
-}
-
-// ValidateLocation reports whether the location is acceptable.
-//
-// The upstream schema allows one to fifty characters.
-func ValidateLocation(location string) bool {
-	n := utf8.RuneCountInString(location)
-	return n >= 1 && n <= 50
-}
-
-// ValidateBirthday reports whether the birthday is acceptable.
-//
-// The upstream schema demands the `YYYY-MM-DD` shape, but does not check
-// whether the date exists.
-func ValidateBirthday(birthday string) bool {
-	return birthdayPattern.MatchString(birthday)
 }

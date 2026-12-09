@@ -326,15 +326,6 @@ func (s *Service) Stats() map[string]any {
 	}
 }
 
-// Jobs returns the jobs of the queue with the given name.
-//
-// The rules are the ones of the upstream QueueService.queueGetJobs: a queue
-// that has no job holds none of them, and the answer holds at most a hundred
-// jobs.
-func (s *Service) Jobs(name string) []any {
-	return s.jobsOf(name, nil)
-}
-
 // JobsInStates returns the jobs of the queue with the given name that are in
 // the given states.
 //

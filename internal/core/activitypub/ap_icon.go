@@ -29,19 +29,6 @@ type Icon struct {
 	URL *string
 }
 
-// ReadIcon reads the picture of an account out of a document of the
-// federation.
-//
-// It returns nothing when the document holds no picture.
-//
-// The picture of an account is either one picture or a list of them, and the
-// upstream backend reads the first one of the list.
-//
-// Source: packages/backend/src/core/activitypub/models/icon.ts
-func ReadIcon(object IObject) (Icon, bool) {
-	return readIconValue(object["icon"])
-}
-
 // readIconValue reads a picture out of the value of a field of a document of
 // the federation.
 //

@@ -385,11 +385,3 @@ func LimiterOf(cfg *config.Config) *ratelimit.Limiter {
 	}
 	return ratelimit.NewLimiter()
 }
-
-// FeaturedStoreOf answers the store of the rankings and makes it the store
-// of the package, the way the start up did.
-func FeaturedStoreOf(cfg *config.Config) *featured.Store {
-	store := featured.NewRedisStoreOfConfig(cfg)
-	featured.SetDefaultStore(store)
-	return store
-}

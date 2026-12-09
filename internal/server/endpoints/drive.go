@@ -37,7 +37,6 @@ import (
 // client of the upstream backend reacts the same way to this backend.
 const (
 	errIDInvalidFileNameCreate  = "f449b209-0c60-4e51-84d5-29486263bfd4"
-	errIDInappropriate          = "bec5bd69-fba3-43c9-b4fb-2894b66ad5d2"
 	errIDNoFreeSpace            = "d08dbc37-a6a9-463a-8c47-96c32ab5f064"
 	errIDMaxFileSizeExceeded    = "b9d8c348-33f0-4673-b9a9-5d4da058977a"
 	errIDUnallowedFileType      = "4becd248-7f2c-48c4-a9f0-75edc4f9a1ea"

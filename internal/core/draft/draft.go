@@ -110,11 +110,6 @@ func Some[T any](value T) Optional[T] {
 	return Optional[T]{Given: true, Value: value}
 }
 
-// None returns an Optional that holds nothing.
-func None[T any]() Optional[T] {
-	return Optional[T]{Given: false}
-}
-
 // Present reports whether the caller named a value that is not nothing.
 func (o Optional[T]) Present() bool {
 	return o.Given && !o.IsNil()

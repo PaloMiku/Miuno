@@ -31,9 +31,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/mid"
 )
 
-// ErrNoSuchRole The reason a role may not be read.
-var ErrNoSuchRole = errors.New("role: no such role")
-
 // Service holds the roles of the instance.
 type Service struct {
 	queries *sqlc.Queries

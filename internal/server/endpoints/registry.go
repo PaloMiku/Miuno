@@ -23,7 +23,6 @@ import (
 const (
 	errIDNoSuchKeyGet       = "ac3ed68a-62f0-422b-a7bc-d5e09e8f6a6a"
 	errIDNoSuchKeyGetDetail = "97a1e8e7-c0f7-47d2-957a-92e61256e01a"
-	errIDNoSuchKeyRemove    = "1fac4e8a-a6cd-4e39-a4a5-3a7e11f1b019"
 )
 
 // scopePattern matches a part of a scope.

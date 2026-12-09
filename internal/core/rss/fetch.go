@@ -233,9 +233,3 @@ func IsInvalidURL(err error) bool {
 func IsUnavailable(err error) bool {
 	return errors.Is(err, ErrUnavailable)
 }
-
-// IsFailed reports whether the failure is the one of a feed that may not be
-// read.
-func IsFailed(err error) bool {
-	return errors.Is(err, ErrFailed)
-}

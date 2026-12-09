@@ -30,16 +30,7 @@ import (
 )
 
 // The errors of the domain of the invitations.
-var (
-	// ErrNoSuchCode is returned when there is no such invitation code.
-	ErrNoSuchCode = errors.New("invite: no such code")
-	// ErrAccessDenied is returned when the caller may not delete the code.
-	ErrAccessDenied = errors.New("invite: access denied")
-	// ErrCantDelete is returned when the code was already used.
-	ErrCantDelete = errors.New("invite: the code can not be deleted")
-	// ErrExceededLimit is returned when the caller made too many codes.
-	ErrExceededLimit = errors.New("invite: the limit of the codes is exceeded")
-)
+var ()
 
 // codeChars is the alphabet of the invitation codes.
 //

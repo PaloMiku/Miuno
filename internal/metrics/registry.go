@@ -194,9 +194,6 @@ const (
 // series is one declaration of the registry: a name, the values of its labels,
 // and the measure those values point at.
 type series interface {
-	// name is the name of the series, which is the name of the entry of the
-	// registry it is written under.
-	name() string
 	writeTo(buf *buffer)
 }
 
@@ -247,7 +244,6 @@ type typed[C any] struct {
 	write  func(*buffer, []Label, C)
 }
 
-func (s *typed[C]) name() string        { return s.metric }
 func (s *typed[C]) writeTo(buf *buffer) { s.write(buf, s.labels, s.value) }
 
 // The handle that a declaration answers with is the series itself, and the
@@ -341,18 +337,6 @@ func Add(name, help string, labels ...Label) *typed[*Counter] {
 	c := &Counter{}
 	return declare(typeCounter, name, help, labels, c, func(buf *buffer, labels []Label, c *Counter) {
 		buf.sample(name, labels, c.Value())
-	})
-}
-
-// DeclareGauge declares a gauge series that holds its value.
-//
-// The declaration is named apart from the type Gauge, because Go holds one name
-// in one package: the type is the measure and the function is the declaration of
-// a series of it.
-func DeclareGauge(name, help string, labels ...Label) *typed[*Gauge] {
-	g := NewGauge()
-	return declare(typeGauge, name, help, labels, g, func(buf *buffer, labels []Label, g *Gauge) {
-		buf.sample(name, labels, g.Value())
 	})
 }
 

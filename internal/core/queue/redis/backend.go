@@ -131,17 +131,6 @@ func New(opts Options) *Backend {
 	}
 }
 
-// NewWithClient returns a backend that keeps the jobs of the queues in the
-// given Redis.
-//
-// It is the way the tests reach a Redis of their own.
-func NewWithClient(client redis.UniversalClient, prefix string) *Backend {
-	return &Backend{
-		client: client,
-		prefix: prefix,
-	}
-}
-
 // Ping reports whether the Redis server answers.
 func (b *Backend) Ping(ctx context.Context) error {
 	return b.client.Ping(ctx).Err()

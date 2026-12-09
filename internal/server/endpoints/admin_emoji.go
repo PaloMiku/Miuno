@@ -25,7 +25,6 @@ import (
 // The upstream backend declares them in the meta of every endpoint, so that a
 // client of the upstream backend reacts the same way to this backend.
 const (
-	errIDAdminNoSuchEmojiAdd      = "684dec9d-a8c2-4364-9aa8-456c49cb1dc8"
 	errIDAdminNoSuchEmojiUpdate   = "684dec9d-a8c2-4364-9aa8-456c49cb1dc8"
 	errIDAdminNoSuchEmojiCopy     = "e2785b66-dca3-4087-9cac-b93c541cc425"
 	errIDAdminNoSuchFileAdd       = "fc46b5a4-6b92-4c33-ac66-b806659bb5cf"

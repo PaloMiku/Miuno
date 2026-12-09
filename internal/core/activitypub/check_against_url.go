@@ -57,12 +57,6 @@ const (
 	// origin that does not match either, because the two of them mean the
 	// same thing to a reader of the activity.
 	SoftFailCrossOrigin SoftFailMask = 1<<2 | SoftFailMisalignedOrigin
-
-	// SoftFailAny tolerates every fault.
-	//
-	// The upstream backend writes that no path of the released code uses
-	// this mask.
-	SoftFailAny SoftFailMask = -1
 )
 
 // ActivityMatchError reports that an activity of the federation does not

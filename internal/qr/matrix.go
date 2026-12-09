@@ -535,25 +535,3 @@ func absInt(value int) int {
 	}
 	return value
 }
-
-// String returns the modules of the code as a picture of text.
-//
-// The rules are the ones of the specification of the QR codes: a dark module
-// is a full stop and a light one is a space.
-func (m *Matrix) String() string {
-	out := ""
-
-	for row := 0; row < m.Size; row++ {
-		for col := 0; col < m.Size; col++ {
-			if m.Modules[row][col] {
-				out += "##"
-			} else {
-				out += "  "
-			}
-		}
-
-		out += "\n"
-	}
-
-	return out
-}

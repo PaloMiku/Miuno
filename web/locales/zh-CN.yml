@@ -3574,3 +3574,35 @@ _noteLottery:
     noteLotteryMaxDuration: 最长活动时长（秒）
     noteLotteryMaxWinners: 单次抽奖最多中奖人数
     noteLotteryMinAccountAge: 参与者最低账号年龄（秒）
+  remainingDays: "{d}天{h}小时后截止"
+  remainingHours: "{h}小时{m}分后截止"
+  remainingMinutes: "{m}分{s}秒后截止"
+  remainingSeconds: "{s}秒后截止"
+  withdrawn: 已退出报名
+  noParticipants: 暂无参与者
+  noWinners: 没有中奖者
+  auditActions:
+    created: 创建抽奖
+    joined: 报名参与
+    left: 退出报名
+    participants_frozen: 参与名单已冻结
+    draw_recorded: 开奖结果已记录
+    cancelled: 抽奖已取消
+    moderator_cancelled: 管理员取消了抽奖
+    note_deleted: 帖文被删除，抽奖已取消
+  auditSystem: 系统
+  auditReason: 原因
+  proofDetails: 证明明细
+  proofProtocolVersion: 协议版本
+  proofChainHash: 链哈希
+  proofParticipantsHash: 参与名单哈希
+  proofSeedCommit: 种子承诺
+  proofSignature: 信标签名
+  proofRandomness: 随机值
+  durationLimitDays: "最长 {d} 天"
+  durationLimitHours: "最长 {h} 小时"
+  winnerLimit: "最多 {n} 人"
+  invalidEndsAt: 请设置未来的截止时间
+  endsAtTooLong: 截止时间超出允许的活动时长
+  invalidWinnerCount: 中奖人数必须是不小于 1 的整数
+  winnerCountTooMany: 中奖人数超出上限

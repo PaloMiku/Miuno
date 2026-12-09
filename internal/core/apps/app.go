@@ -579,23 +579,6 @@ func newUUID() (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:16]), nil
 }
 
-// AppColumns lists the columns of the app table in the order that ScanApp
-// expects them.
-const AppColumns = `id, "userId", secret, name, description, permission, "callbackUrl"`
-
-// ScanApp reads a row of the app table.
-func ScanApp(row pgx.Row) (*sqlc.App, error) {
-	var application sqlc.App
-	err := row.Scan(
-		&application.ID, &application.UserID, &application.Secret, &application.Name,
-		&application.Description, &application.Permission, &application.CallbackURL,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return &application, nil
-}
-
 // nullableString returns the value of a nullable string, or nil.
 func nullableString(value *string) any {
 	if value == nil {

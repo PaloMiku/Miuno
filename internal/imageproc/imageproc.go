@@ -87,20 +87,6 @@ func NeedsWebpublic(picture image.Image) bool {
 	return bounds.Dx() > webpublicWidth || bounds.Dy() > webpublicHeight
 }
 
-// Convert scales a picture and writes it down.
-//
-// The width and the height are the size the picture is made to fit inside. A
-// width or a height of zero means that the picture is made to fit inside the
-// other one alone, the way the library of the images of the upstream backend
-// makes it when only one of them is named.
-//
-// The picture is not made bigger when it is smaller than the size.
-//
-// It returns the contents of the picture and the kind of them.
-func Convert(picture image.Image, mime string, width, height int) ([]byte, string, error) {
-	return Encode(Resize(picture, width, height, false), mime)
-}
-
 // Encode writes a picture down.
 //
 // The kind of the picture follows the kind of the source: a picture of the PNG

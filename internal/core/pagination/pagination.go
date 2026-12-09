@@ -11,8 +11,6 @@
 package pagination
 
 import (
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/mid"
@@ -36,15 +34,6 @@ type Params struct {
 	// identifier of the other table would make the column of the pagination
 	// ambiguous.
 	Column string
-}
-
-// Build builds the condition and the order of a paginated query.
-//
-// The conditions and the arguments are the ones of the caller, the condition
-// of the pagination is added to them.
-func Build(conditions []string, args []any, params Params) (string, string, []any) {
-	conditions, direction, args := BuildConditions(conditions, args, params)
-	return Where(conditions), direction, args
 }
 
 // Bounds holds the two ends of a paginated list.
@@ -107,58 +96,4 @@ func Resolve(params Params) Bounds {
 	}
 
 	return bounds
-}
-
-
-// BuildConditions builds the conditions and the order of a paginated query.
-//
-// The conditions of the pagination are added to the conditions of the caller,
-// which come first. A caller that needs a condition of its own after the ones
-// of the pagination uses this function, so that the order of the conditions
-// stays the one of the upstream backend.
-func BuildConditions(conditions []string, args []any, params Params) ([]string, string, []any) {
-	column := params.Column
-	if column == "" {
-		column = "id"
-	}
-	switch {
-	case params.SinceID != nil && params.UntilID != nil:
-		args = append(args, *params.SinceID, *params.UntilID)
-		conditions = append(conditions,
-			fmt.Sprintf(`%s > $%d`, column, len(args)-1),
-			fmt.Sprintf(`%s < $%d`, column, len(args)))
-		return conditions, "DESC", args
-	case params.SinceID != nil:
-		args = append(args, *params.SinceID)
-		conditions = append(conditions, fmt.Sprintf(`%s > $%d`, column, len(args)))
-		return conditions, "ASC", args
-	case params.UntilID != nil:
-		args = append(args, *params.UntilID)
-		conditions = append(conditions, fmt.Sprintf(`%s < $%d`, column, len(args)))
-		return conditions, "DESC", args
-	case params.SinceDate != nil && params.UntilDate != nil:
-		args = append(args, mid.AID(*params.SinceDate), mid.AID(*params.UntilDate))
-		conditions = append(conditions,
-			fmt.Sprintf(`%s > $%d`, column, len(args)-1),
-			fmt.Sprintf(`%s < $%d`, column, len(args)))
-		return conditions, "DESC", args
-	case params.SinceDate != nil:
-		args = append(args, mid.AID(*params.SinceDate))
-		conditions = append(conditions, fmt.Sprintf(`%s > $%d`, column, len(args)))
-		return conditions, "ASC", args
-	case params.UntilDate != nil:
-		args = append(args, mid.AID(*params.UntilDate))
-		conditions = append(conditions, fmt.Sprintf(`%s < $%d`, column, len(args)))
-		return conditions, "DESC", args
-	default:
-		return conditions, "DESC", args
-	}
-}
-
-// Where renders the condition of a query.
-func Where(conditions []string) string {
-	if len(conditions) == 0 {
-		return ""
-	}
-	return "WHERE " + strings.Join(conditions, " AND ")
 }

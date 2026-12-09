@@ -77,14 +77,6 @@ type IActivity = Object
 // Source: packages/backend/src/core/activitypub/type.ts
 type ICollection = Object
 
-// IOrderedCollection is an ordered collection of the federation.
-//
-// The upstream backend declares the fields of it as an interface. The port
-// reads the fields of it through the accessors of this file.
-//
-// Source: packages/backend/src/core/activitypub/type.ts
-type IOrderedCollection = Object
-
 // APObject is the value of a field of a document of the federation that
 // holds an object of ActivityStreams.
 //

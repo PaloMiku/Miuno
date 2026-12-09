@@ -29,8 +29,6 @@ import (
 var (
 	// ErrNoSuchGame is returned when the game is not there.
 	ErrNoSuchGame = errors.New("reversi: the game is not there")
-	// ErrNoSuchUser is returned when the opponent is not there.
-	ErrNoSuchUser = errors.New("reversi: the opponent is not there")
 	// ErrYourself is returned when the caller wants to play itself.
 	ErrYourself = errors.New("reversi: the opponent is the caller")
 	// ErrGameEnded is returned when the game is over.

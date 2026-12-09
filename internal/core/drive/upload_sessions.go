@@ -39,7 +39,6 @@ const (
 	UploadPartSizeBytes      int64 = 8 << 20
 	uploadPartSizeBytes            = UploadPartSizeBytes
 	uploadSessionTTL               = 24 * time.Hour
-	uploadPartStaleAfter           = 5 * time.Minute
 	uploadCompleteLease            = 2 * time.Minute
 	maxUploadSessionsPerUser       = 4
 	maxUploadBytesPerUser    int64 = 2 << 30

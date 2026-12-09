@@ -7,10 +7,7 @@ package activitypub
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
@@ -65,79 +62,4 @@ func (s *SQLFollowerStore) FindFollowerInboxes(ctx context.Context, followeeID s
 	}
 
 	return out, nil
-}
-
-// SQLRemoteAccountStore reads the accounts of the other instances out of the
-// database of the instance.
-//
-// The upstream backend reads them with the service `ApDbResolverService`, and
-// the port reads them with the query of this file.
-//
-// Source: packages/backend/src/core/activitypub/ApDbResolverService.ts
-type SQLRemoteAccountStore struct {
-	// Pool is the database connection pool of the instance.
-	Pool *db.Pool
-
-	// Queries are the queries of the compiler of the queries.
-	Queries *sqlc.Queries
-}
-
-// FindByURI returns the account of another instance with the given address.
-//
-// It returns nil when the instance holds no such account.
-//
-// Source: packages/backend/src/core/activitypub/ApDbResolverService.ts
-func (s *SQLRemoteAccountStore) FindByURI(ctx context.Context, uri string) (*RemoteAccount, error) {
-	account, err := queriesOf(s.Pool, s.Queries).FederationRemoteUserOfURIActive(ctx, &uri)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("activitypub: read the account of the other instance: %w", err)
-	}
-
-	return remoteAccountOf(&account), nil
-}
-
-// remoteAccountOf builds the account of another instance out of the row of
-// it.
-//
-// The upstream backend holds the accounts of the other instances as the model
-// `MiRemoteUser`, and the port holds the fields of it that the models of the
-// federation need.
-//
-// Source: packages/backend/src/models/User.ts
-func remoteAccountOf(account *sqlc.User) *RemoteAccount {
-	if account == nil {
-		return nil
-	}
-
-	out := &RemoteAccount{
-		ID:            account.ID,
-		Username:      account.Username,
-		UsernameLower: account.UsernameLower,
-		IsSuspended:   account.IsSuspended,
-		IsLocked:      account.IsLocked,
-		IsBot:         account.IsBot,
-		IsCat:         account.IsCat,
-		Name:          account.Name,
-		SharedInbox:   account.SharedInbox,
-		FollowersURI:  account.FollowersURI,
-		Featured:      account.Featured,
-		MovedToURI:    account.MovedToURI,
-		Tags:          account.Tags,
-		Emojis:        account.Emojis,
-	}
-
-	if account.Host != nil {
-		out.Host = *account.Host
-	}
-	if account.URI != nil {
-		out.URI = *account.URI
-	}
-	if account.Inbox != nil {
-		out.Inbox = *account.Inbox
-	}
-
-	return out
 }

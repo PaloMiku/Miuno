@@ -344,25 +344,6 @@ func (q *Queries) ClipNoteDelete(ctx context.Context, arg ClipNoteDeleteParams) 
 	return result.RowsAffected(), nil
 }
 
-const clipNoteOfClipAndNote = `-- name: ClipNoteOfClipAndNote :one
-SELECT id, "noteId", "clipId" FROM clip_note WHERE "clipId" = $1 AND "noteId" = $2
-`
-
-type ClipNoteOfClipAndNoteParams struct {
-	ClipID string
-	NoteID string
-}
-
-// ClipNoteOfClipAndNote
-//
-//	SELECT id, "noteId", "clipId" FROM clip_note WHERE "clipId" = $1 AND "noteId" = $2
-func (q *Queries) ClipNoteOfClipAndNote(ctx context.Context, arg ClipNoteOfClipAndNoteParams) (ClipNote, error) {
-	row := q.db.QueryRow(ctx, clipNoteOfClipAndNote, arg.ClipID, arg.NoteID)
-	var i ClipNote
-	err := row.Scan(&i.ID, &i.NoteID, &i.ClipID)
-	return i, err
-}
-
 const clipNotes = `-- name: ClipNotes :many
 SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
 FROM note

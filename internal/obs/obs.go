@@ -38,8 +38,6 @@ import (
 // instance knows the other. The variables of the process are served on the port
 // next to it; `Profile` writes down why the two are apart.
 const (
-	DefaultProfileAddr     = "127.0.0.1:9464"
-	DefaultProfileVarsAddr = "127.0.0.1:9465"
 
 	// profileGrace bounds the shutdown of an observation of the instance.
 	//

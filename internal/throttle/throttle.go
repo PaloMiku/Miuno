@@ -86,13 +86,6 @@ func (w *Window) Allow(key string) bool {
 	return true
 }
 
-// Len returns the number of the keys the window holds.
-func (w *Window) Len() int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return len(w.seen)
-}
-
 // makeRoom takes the keys whose window is over out of the map, and, when the
 // map is still full, the ones that are the closest to the end of theirs.
 //

@@ -407,25 +407,6 @@ func (q *Queries) FollowingDeleteOfFollowerHost(ctx context.Context, host *strin
 	return err
 }
 
-const followingDeletePair = `-- name: FollowingDeletePair :exec
-DELETE FROM following
-WHERE "followerId" = $1 AND "followeeId" = $2
-`
-
-type FollowingDeletePairParams struct {
-	FollowerID string
-	FolloweeID string
-}
-
-// FollowingDeletePair
-//
-//	DELETE FROM following
-//	WHERE "followerId" = $1 AND "followeeId" = $2
-func (q *Queries) FollowingDeletePair(ctx context.Context, arg FollowingDeletePairParams) error {
-	_, err := q.db.Exec(ctx, followingDeletePair, arg.FollowerID, arg.FolloweeID)
-	return err
-}
-
 const followingList = `-- name: FollowingList :many
 SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
 WHERE ($1::text IS NULL OR "followerId" = $1::text)

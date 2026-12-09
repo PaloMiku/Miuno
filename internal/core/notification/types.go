@@ -55,12 +55,6 @@ func FilterReceiveConfig(config map[string]any) map[string]any {
 	return out
 }
 
-// GroupedTypes are the kinds of the notifications the grouped list holds.
-//
-// The grouped list holds the kinds of the ordinary list and the two kinds that
-// hold more than one account.
-var GroupedTypes = append(append([]string{}, Types...), "reaction:grouped", "renote:grouped")
-
 // ObsoleteTypes are the kinds the upstream backend no longer makes.
 //
 // The endpoints still accept them, so that the clients of the older versions

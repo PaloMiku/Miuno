@@ -194,49 +194,6 @@ func (k *coseKey) publicKey() (crypto.PublicKey, error) {
 	return nil, fmt.Errorf("webauthn: the kind of key %d is not supported", k.KeyType)
 }
 
-// EncodeCOSEKey renders the public key of a credential in the form of COSE.
-//
-// The upstream backend writes the key of a credential in this form, so that
-// the browser and the backend agree on the kind of the key.
-func EncodeCOSEKey(key crypto.PublicKey) ([]byte, error) {
-	switch public := key.(type) {
-	case *ecdsa.PublicKey:
-		if public.Curve != elliptic.P256() {
-			return nil, fmt.Errorf("webauthn: the curve of the key is not supported")
-		}
-		// The point of the key is written with the method of the standard
-		// library, which writes it in the form of the point without its
-		// head and which refuses a point that lies off the curve.
-		point, err := public.Bytes()
-		if err != nil {
-			return nil, fmt.Errorf("webauthn: the key of the credential is not a point of the curve: %w", err)
-		}
-		size := (public.Curve.Params().BitSize + 7) / 8
-		return coseEncode(map[int64]cborValue{
-			1:  {kind: cborUnsigned, number: coseKeyTypeEC2},
-			3:  {kind: cborNegative, number: coseAlgES256},
-			-1: {kind: cborUnsigned, number: coseCurveP256},
-			-2: {kind: cborBytes, bytes: leftPad(point[1:1+size], size)},
-			-3: {kind: cborBytes, bytes: leftPad(point[1+size:], size)},
-		})
-	case *rsa.PublicKey:
-		return coseEncode(map[int64]cborValue{
-			1:  {kind: cborUnsigned, number: coseKeyTypeRSA},
-			3:  {kind: cborNegative, number: coseAlgRS256},
-			-1: {kind: cborBytes, bytes: public.N.Bytes()},
-			-2: {kind: cborBytes, bytes: big.NewInt(int64(public.E)).Bytes()},
-		})
-	case ed25519.PublicKey:
-		return coseEncode(map[int64]cborValue{
-			1:  {kind: cborUnsigned, number: coseKeyTypeOKP},
-			3:  {kind: cborNegative, number: coseAlgEdDSA},
-			-1: {kind: cborUnsigned, number: coseCurveEd25519},
-			-2: {kind: cborBytes, bytes: public},
-		})
-	}
-	return nil, fmt.Errorf("webauthn: the kind of key %T is not supported", key)
-}
-
 // leftPad fills a number with zeroes on the left, up to the given size.
 func leftPad(value []byte, size int) []byte {
 	if len(value) >= size {

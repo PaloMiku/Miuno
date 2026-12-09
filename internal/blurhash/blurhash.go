@@ -278,12 +278,3 @@ func encode83(number, length int) string {
 	}
 	return text.String()
 }
-
-// decode83 reads a number written down in the base eighty three.
-func decode83(text string) int {
-	number := 0
-	for i := 0; i < len(text); i++ {
-		number = number*83 + strings.IndexByte(digits, text[i])
-	}
-	return number
-}

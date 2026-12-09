@@ -97,16 +97,6 @@ type NameError struct {
 // Error implements the error interface.
 func (e *NameError) Error() string { return e.Message }
 
-// NameOf returns the name of a custom emoji in the form the instance keeps it
-// in, and refuses a name that the instance does not accept.
-func NameOf(name string) (string, error) {
-	normalized := NormalizeName(name)
-	if !ValidName(normalized) {
-		return "", InvalidNameError()
-	}
-	return normalized, nil
-}
-
 // AliasesOf returns the aliases of a custom emoji in the form the instance
 // keeps them in, and refuses an alias that is not a name.
 //

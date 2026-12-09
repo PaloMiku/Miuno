@@ -68,19 +68,6 @@ const (
 	StateFailed State = "failed"
 )
 
-// IsState reports whether the name is the name of a state of a job.
-//
-// The rules are the ones of the upstream admin/queue/jobs endpoint, which
-// takes the names of the states as its parameter, and the ones of the
-// upstream BullMQ, which counts the jobs under other names.
-func IsState(name string) bool {
-	switch State(name) {
-	case StateWaiting, StateWait, StateActive, StateDelayed, StateCompleted, StateFailed:
-		return true
-	}
-	return false
-}
-
 // StateByName returns the state of a job that goes by the given name.
 //
 // The rules are the ones of the upstream admin/queue/jobs endpoint: the name

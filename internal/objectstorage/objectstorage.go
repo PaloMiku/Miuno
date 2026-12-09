@@ -285,13 +285,6 @@ var multipartWait struct {
 	blocked atomic.Int64
 }
 
-// UploadBudgetStats reports the use of the memory budget of the multipart
-// uploads: how many part buffers the uploads took, how long they waited for
-// one and how many waits were not immediate.
-func UploadBudgetStats() (parts int64, waited time.Duration, blocked int64) {
-	return multipartWait.parts.Load(), time.Duration(multipartWait.waited.Load()), multipartWait.blocked.Load()
-}
-
 // multipartPart is one part of a multipart upload.
 type multipartPart struct {
 	number int

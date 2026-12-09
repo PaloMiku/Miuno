@@ -14052,5 +14052,131 @@ export interface Locale extends ILocale {
              */
             "noteLotteryMinAccountAge": string;
         };
+        /**
+         * {d}日{h}時間後に締切
+         */
+        "remainingDays": ParameterizedString<"d" | "h">;
+        /**
+         * {h}時間{m}分後に締切
+         */
+        "remainingHours": ParameterizedString<"h" | "m">;
+        /**
+         * {m}分{s}秒後に締切
+         */
+        "remainingMinutes": ParameterizedString<"m" | "s">;
+        /**
+         * {s}秒後に締切
+         */
+        "remainingSeconds": ParameterizedString<"s">;
+        /**
+         * 参加を取り消しました
+         */
+        "withdrawn": string;
+        /**
+         * 参加者はいません
+         */
+        "noParticipants": string;
+        /**
+         * 当選者はいません
+         */
+        "noWinners": string;
+        "auditActions": {
+            /**
+             * 抽選を作成
+             */
+            "created": string;
+            /**
+             * 抽選に参加
+             */
+            "joined": string;
+            /**
+             * 参加を取り消し
+             */
+            "left": string;
+            /**
+             * 参加者一覧を確定
+             */
+            "participants_frozen": string;
+            /**
+             * 抽選結果を記録
+             */
+            "draw_recorded": string;
+            /**
+             * 抽選を中止
+             */
+            "cancelled": string;
+            /**
+             * モデレーターが抽選を中止
+             */
+            "moderator_cancelled": string;
+            /**
+             * 投稿の削除により抽選を中止
+             */
+            "note_deleted": string;
+        };
+        /**
+         * システム
+         */
+        "auditSystem": string;
+        /**
+         * 理由
+         */
+        "auditReason": string;
+        /**
+         * 証明の詳細
+         */
+        "proofDetails": string;
+        /**
+         * プロトコルバージョン
+         */
+        "proofProtocolVersion": string;
+        /**
+         * チェーンハッシュ
+         */
+        "proofChainHash": string;
+        /**
+         * 参加者一覧のハッシュ
+         */
+        "proofParticipantsHash": string;
+        /**
+         * シードのコミットメント
+         */
+        "proofSeedCommit": string;
+        /**
+         * ビーコン署名
+         */
+        "proofSignature": string;
+        /**
+         * ランダムネス
+         */
+        "proofRandomness": string;
+        /**
+         * 最長 {d} 日
+         */
+        "durationLimitDays": ParameterizedString<"d">;
+        /**
+         * 最長 {h} 時間
+         */
+        "durationLimitHours": ParameterizedString<"h">;
+        /**
+         * 最大 {n} 人
+         */
+        "winnerLimit": ParameterizedString<"n">;
+        /**
+         * 締切には未来の時刻を指定してください
+         */
+        "invalidEndsAt": string;
+        /**
+         * 締切が許容される開催時間を超えています
+         */
+        "endsAtTooLong": string;
+        /**
+         * 当選人数は 1 以上の整数で指定してください
+         */
+        "invalidWinnerCount": string;
+        /**
+         * 当選人数が上限を超えています
+         */
+        "winnerCountTooMany": string;
     };
 }

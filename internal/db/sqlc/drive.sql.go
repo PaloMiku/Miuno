@@ -290,58 +290,6 @@ func (q *Queries) DriveFileOfDigest(ctx context.Context, arg DriveFileOfDigestPa
 	return i, err
 }
 
-const driveFileOfHash = `-- name: DriveFileOfHash :one
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
-WHERE md5 = $1::text AND "userId" = $2::text
-LIMIT 1
-`
-
-type DriveFileOfHashParams struct {
-	MD5    string
-	UserID string
-}
-
-// DriveFileOfHash
-//
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
-//	WHERE md5 = $1::text AND "userId" = $2::text
-//	LIMIT 1
-func (q *Queries) DriveFileOfHash(ctx context.Context, arg DriveFileOfHashParams) (DriveFile, error) {
-	row := q.db.QueryRow(ctx, driveFileOfHash, arg.MD5, arg.UserID)
-	var i DriveFile
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.MD5,
-		&i.Name,
-		&i.Type,
-		&i.Size,
-		&i.Comment,
-		&i.Properties,
-		&i.StoredInternal,
-		&i.URL,
-		&i.ThumbnailURL,
-		&i.WebpublicURL,
-		&i.AccessKey,
-		&i.ThumbnailAccessKey,
-		&i.WebpublicAccessKey,
-		&i.FolderID,
-		&i.IsSensitive,
-		&i.IsLink,
-		&i.Blurhash,
-		&i.WebpublicType,
-		&i.RequestHeaders,
-		&i.RequestIP,
-		&i.MaybeSensitive,
-		&i.MaybePorn,
-		&i.UserHost,
-		&i.URI,
-		&i.Src,
-		&i.SHA256,
-	)
-	return i, err
-}
-
 const driveFileOfID = `-- name: DriveFileOfID :one
 
 SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file WHERE id = $1
@@ -653,76 +601,6 @@ type DriveFilesOfHashParams struct {
 //	WHERE md5 = $1::text AND "userId" = $2::text
 func (q *Queries) DriveFilesOfHash(ctx context.Context, arg DriveFilesOfHashParams) ([]DriveFile, error) {
 	rows, err := q.db.Query(ctx, driveFilesOfHash, arg.MD5, arg.UserID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DriveFile{}
-	for rows.Next() {
-		var i DriveFile
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.MD5,
-			&i.Name,
-			&i.Type,
-			&i.Size,
-			&i.Comment,
-			&i.Properties,
-			&i.StoredInternal,
-			&i.URL,
-			&i.ThumbnailURL,
-			&i.WebpublicURL,
-			&i.AccessKey,
-			&i.ThumbnailAccessKey,
-			&i.WebpublicAccessKey,
-			&i.FolderID,
-			&i.IsSensitive,
-			&i.IsLink,
-			&i.Blurhash,
-			&i.WebpublicType,
-			&i.RequestHeaders,
-			&i.RequestIP,
-			&i.MaybeSensitive,
-			&i.MaybePorn,
-			&i.UserHost,
-			&i.URI,
-			&i.Src,
-			&i.SHA256,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const driveFilesOfHostPage = `-- name: DriveFilesOfHostPage :many
-SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
-WHERE "userHost" = $1::text
-  AND ($2::text IS NULL OR id > $2::text)
-ORDER BY id
-LIMIT $3
-`
-
-type DriveFilesOfHostPageParams struct {
-	Host    string
-	AfterID *string
-	Limit   int32
-}
-
-// DriveFilesOfHostPage
-//
-//	SELECT id, "userId", md5, name, type, size, comment, properties, "storedInternal", url, "thumbnailUrl", "webpublicUrl", "accessKey", "thumbnailAccessKey", "webpublicAccessKey", "folderId", "isSensitive", "isLink", blurhash, "webpublicType", "requestHeaders", "requestIp", "maybeSensitive", "maybePorn", "userHost", uri, src, sha256 FROM drive_file
-//	WHERE "userHost" = $1::text
-//	  AND ($2::text IS NULL OR id > $2::text)
-//	ORDER BY id
-//	LIMIT $3
-func (q *Queries) DriveFilesOfHostPage(ctx context.Context, arg DriveFilesOfHostPageParams) ([]DriveFile, error) {
-	rows, err := q.db.Query(ctx, driveFilesOfHostPage, arg.Host, arg.AfterID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

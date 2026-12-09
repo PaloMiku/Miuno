@@ -28,10 +28,7 @@ import (
 )
 
 // The errors of the domain of the announcements.
-var (
-	// ErrNoSuchAnnouncement is returned when there is no such announcement.
-	ErrNoSuchAnnouncement = errors.New("announcement: no such announcement")
-)
+var ()
 
 // Service reads and writes the announcements of the instance.
 type Service struct {

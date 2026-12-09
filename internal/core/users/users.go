@@ -31,8 +31,6 @@ import (
 
 // The errors of the domain of the users.
 var (
-	// ErrNoSuchUser is returned when there is no such user.
-	ErrNoSuchUser = errors.New("users: no such user")
 	// ErrCannotReportYourself is returned when the caller reports the
 	// account of the caller.
 	ErrCannotReportYourself = errors.New("users: cannot report yourself")

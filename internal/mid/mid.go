@@ -32,8 +32,6 @@ import (
 const (
 	// base36Digits is the alphabet used by the AID and AIDX formats.
 	base36Digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-	// hexDigits is the alphabet used by the MEID, MEIDG and OBJID formats.
-	hexDigits = "0123456789abcdef"
 )
 
 // Generator mints Misskey IDs.
@@ -90,34 +88,6 @@ func encodeBase36Padded(v uint64, width int) string {
 	return padLeft(s, width, '0')
 }
 
-// encodeBase36 renders v in lowercase base36 padded on the left with '0' up
-// to width characters. Values that need more than width characters are
-// truncated from the left, mirroring the padStart(...).slice(-n) idiom used
-// upstream.
-func encodeBase36(v uint64, width int) string {
-	s := encodeBase36Full(v)
-	if len(s) >= width {
-		return s[len(s)-width:]
-	}
-	return padLeft(s, width, '0')
-}
-
-// encodeHexPadded renders v in lowercase hex padded on the left with '0' up to
-// width characters. It never truncates.
-func encodeHexPadded(v uint64, width int) string {
-	if v == 0 {
-		return strings.Repeat("0", width)
-	}
-	var buf [16]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = hexDigits[v%16]
-		v /= 16
-	}
-	return padLeft(string(buf[i:]), width, '0')
-}
-
 // padLeft pads s on the left with pad up to width characters. Unlike
 // encodeBase36 it never truncates, matching String.prototype.padStart.
 func padLeft(s string, width int, pad byte) string {
@@ -143,53 +113,6 @@ func ParseBase36(s string) (uint64, error) {
 			return 0, errInvalidBase36
 		}
 		v = v*36 + uint64(d)
-	}
-	return v, nil
-}
-
-// ParseBase36Big parses s as a base36 number of arbitrary width. It is used
-// for the noise suffix of AID and AIDX identifiers.
-func ParseBase36Big(s string) (*big.Int, error) {
-	v := new(big.Int)
-	base := big.NewInt(36)
-	for i := 0; i < len(s); i++ {
-		d := strings.IndexByte(base36Digits, s[i])
-		if d < 0 {
-			return nil, errInvalidBase36
-		}
-		v.Mul(v, base)
-		v.Add(v, big.NewInt(int64(d)))
-	}
-	return v, nil
-}
-
-// ParseHexBig parses s as a hexadecimal number of arbitrary width. It is used
-// for the random suffix of the MEID family and for OBJID.
-func ParseHexBig(s string) (*big.Int, error) {
-	v := new(big.Int)
-	base := big.NewInt(16)
-	for i := 0; i < len(s); i++ {
-		d := strings.IndexByte(hexDigits, s[i])
-		if d < 0 {
-			return nil, errInvalidHex
-		}
-		v.Mul(v, base)
-		v.Add(v, big.NewInt(int64(d)))
-	}
-	return v, nil
-}
-
-// ParseCrockford parses s as a Crockford base32 number of arbitrary width.
-func ParseCrockford(s string) (*big.Int, error) {
-	v := new(big.Int)
-	base := big.NewInt(32)
-	for i := 0; i < len(s); i++ {
-		d := strings.IndexByte(crockfordDigits, s[i])
-		if d < 0 {
-			return nil, errInvalidCrockford
-		}
-		v.Mul(v, base)
-		v.Add(v, big.NewInt(int64(d)))
 	}
 	return v, nil
 }

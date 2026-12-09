@@ -109,7 +109,6 @@ var (
 	// ErrInvalidLotteryNote is returned when the note cannot safely carry a
 	// local lottery.
 	ErrInvalidLotteryNote = errors.New("INVALID_LOTTERY_NOTE")
-	ErrLotteryPolicy      = errors.New("NOTE_LOTTERY_POLICY_REJECTED")
 )
 
 // The rules who may write to a channel. They mirror the rules of the channel
@@ -117,7 +116,6 @@ var (
 const (
 	channelPostingPermissionEveryone = "everyone"
 	channelPostingPermissionMembers  = "members"
-	channelPostingPermissionManagers = "managers"
 )
 
 // Service provides the operations of the note domain.

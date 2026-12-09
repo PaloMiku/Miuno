@@ -129,13 +129,6 @@ SELECT drive_reference_lock(sqlc.arg('file_id')::text);
 -- name: DriveReferenceCount :one
 SELECT count(*) FROM drive_file_reference WHERE file_id = sqlc.arg('file_id');
 
--- name: DriveStorageQuarantine :execrows
-UPDATE drive_storage
-SET state = 'quarantined',
-    next_attempt = now() + make_interval(secs => sqlc.arg('delay_seconds')::integer),
-    last_error = sqlc.arg('reason')
-WHERE file_id = sqlc.arg('file_id') AND state = 'ready';
-
 -- name: DriveStorageRetainStaleWriting :execrows
 UPDATE drive_storage
 SET state = 'retained', last_error = 'stale_writing'
@@ -186,16 +179,6 @@ LEFT JOIN drive_file AS file ON file.id = location.file_id
 WHERE location.file_id > sqlc.arg('after_id')
 ORDER BY location.file_id
 LIMIT sqlc.arg('page_size');
-
--- name: DriveStorageKeyInUse :one
-SELECT (
-    EXISTS (SELECT 1 FROM drive_file
-            WHERE "accessKey" = sqlc.arg('object_key')::text
-               OR "thumbnailAccessKey" = sqlc.arg('object_key')::text
-               OR "webpublicAccessKey" = sqlc.arg('object_key')::text)
-    OR EXISTS (SELECT 1 FROM drive_storage
-               WHERE sqlc.arg('object_key')::text = ANY(object_keys))
-)::boolean;
 
 -- name: DriveStorageDuplicateKeys :many
 SELECT backend_id, object_key, count(*) AS uses

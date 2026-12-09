@@ -30,9 +30,6 @@ import (
 var (
 	// ErrNoSuchWebhook is returned when there is no such webhook.
 	ErrNoSuchWebhook = errors.New("webhook: no such webhook")
-	// ErrTooManyWebhooks is returned when the account holds as many webhooks
-	// as its role allows.
-	ErrTooManyWebhooks = errors.New("webhook: the account holds too many webhooks")
 )
 
 // EventTypes lists the events a webhook may ask for.

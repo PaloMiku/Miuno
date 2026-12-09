@@ -41,8 +41,6 @@ const (
 	RangeSmall = "small"
 	// RangeMedium is the range of an integer.
 	RangeMedium = "medium"
-	// RangeBig is the range of a bigint.
-	RangeBig = "big"
 )
 
 // The limits of the ranges.
@@ -135,9 +133,6 @@ type Counter struct {
 func NewCounter(pool *db.Pool, def *Definition) *Counter {
 	return &Counter{pool: pool, def: def}
 }
-
-// Definition returns the definition of the chart.
-func (c *Counter) Definition() *Definition { return c.def }
 
 // Commit writes the changes of the counters down.
 //

@@ -35,7 +35,6 @@ const ModulusLength = 2048
 const (
 	blockPublicKey  = "PUBLIC KEY"
 	blockPrivateKey = "PRIVATE KEY"
-	blockRSAPublic  = "RSA PUBLIC KEY"
 	blockRSAPrivate = "RSA PRIVATE KEY"
 )
 
@@ -137,57 +136,6 @@ func ParsePrivateKey(pemText string) (*rsa.PrivateKey, error) {
 		return nil, errors.New("keypair: the private key is not a key of RSA")
 	}
 	return key, nil
-}
-
-// ParsePublicKey reads a public key.
-//
-// The public key of a remote account is written as SPKI by the upstream
-// backend, and the old installations wrote it as PKCS#1, so both forms are
-// read.
-func ParsePublicKey(pemText string) (*rsa.PublicKey, error) {
-	block, _ := pem.Decode([]byte(pemText))
-	if block == nil {
-		return nil, errors.New("keypair: the public key is not a PEM block")
-	}
-
-	var parsed any
-	var err error
-	switch block.Type {
-	case blockPublicKey:
-		parsed, err = x509.ParsePKIXPublicKey(block.Bytes)
-	case blockRSAPublic:
-		parsed, err = x509.ParsePKCS1PublicKey(block.Bytes)
-	default:
-		return nil, fmt.Errorf("keypair: the public key is of the unknown type %q", block.Type)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("keypair: read the public key: %w", err)
-	}
-
-	key, ok := parsed.(*rsa.PublicKey)
-	if !ok {
-		return nil, errors.New("keypair: the public key is not a key of RSA")
-	}
-	return key, nil
-}
-
-// PrivateKey returns the key of the pair in the form the signatures need.
-//
-// The upstream backend signs the requests of the federation with the key of
-// the account, and the signature of the port is computed over that key.
-func (p *KeyPair) PrivateKey() (*rsa.PrivateKey, error) {
-	if p == nil || p.PrivateKeyPEM == "" {
-		return nil, errors.New("keypair: the private key is missing")
-	}
-	return ParsePrivateKey(p.PrivateKeyPEM)
-}
-
-// PublicKey returns the key of the pair.
-func (p *KeyPair) PublicKey() (*rsa.PublicKey, error) {
-	if p == nil || p.PublicKeyPEM == "" {
-		return nil, errors.New("keypair: the public key is missing")
-	}
-	return ParsePublicKey(p.PublicKeyPEM)
 }
 
 // KeyID returns the name the upstream backend gives the key of an account.

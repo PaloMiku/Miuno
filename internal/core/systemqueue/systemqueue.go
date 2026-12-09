@@ -202,13 +202,3 @@ func (h *Handler) Handle(ctx context.Context, job *queue.Job) (string, error) {
 	}
 	return "ok", nil
 }
-
-// EnqueueForTest puts one job of the system into the queue at the given
-// moment.
-//
-// The test of the identifier of the job uses it, because the scheduler waits
-// for the moments of the day and a test may not wait for one. The command of
-// the instance never calls it.
-func EnqueueForTest(s *Scheduler, ctx context.Context, name string, moment time.Time) {
-	s.enqueue(ctx, name, moment)
-}

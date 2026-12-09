@@ -141,20 +141,6 @@ func (s *Service) List(ctx context.Context, opts ListOptions) ([]sqlc.Moderation
 	return logs, nil
 }
 
-// Pack renders an action of a moderator in the packed form that the API
-// returns.
-//
-// The rules are the ones of the upstream ModerationLogEntityService: the
-// moderator is packed in the detailed schema of the upstream backend, and the
-// moment of the action is the one of its identifier.
-func (s *Service) Pack(ctx context.Context, log *sqlc.ModerationLog) (map[string]any, error) {
-	packed, err := s.PackMany(ctx, []sqlc.ModerationLog{*log})
-	if err != nil {
-		return nil, err
-	}
-	return packed[0], nil
-}
-
 // PackMany renders a list of actions in one batch.
 //
 // The moderators of the actions are read and packed for the whole list rather

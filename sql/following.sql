@@ -109,7 +109,3 @@ UPDATE "user" SET "followersCount" = "followersCount" + sqlc.arg('delta')::int W
 
 -- name: FollowingDeleteOfFollowerHost :exec
 DELETE FROM following WHERE "followerHost" = sqlc.arg('host');
-
--- name: FollowingDeletePair :exec
-DELETE FROM following
-WHERE "followerId" = sqlc.arg('follower_id') AND "followeeId" = sqlc.arg('followee_id');

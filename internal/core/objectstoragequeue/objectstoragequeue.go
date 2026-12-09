@@ -15,8 +15,7 @@ import (
 )
 
 const (
-	QueueObjectStorage = "objectStorage"
-	JobDeleteFile      = "deleteFile"
+	JobDeleteFile = "deleteFile"
 )
 
 // Handle keeps the job and its failure in the queue's failed state for review.

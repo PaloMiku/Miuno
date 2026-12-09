@@ -152,19 +152,6 @@ redis:
 #     limitPerHour: 10
 `
 
-// Template returns the configuration file of a fresh instance.
-//
-// The upstream backend ships a file of the example that names every setting
-// of it. The port writes the template instead, so that the operator gets a
-// file that holds only the settings the port reads.
-//
-// The settings of the template are the ones of the upstream configuration
-// file (packages/backend/src/config.ts), and they are the defaults of the
-// upstream backend wherever the upstream backend has one.
-func Template() string {
-	return template
-}
-
 // WriteTemplate writes the configuration file of a fresh instance at path.
 //
 // It refuses to overwrite a file that is already there, because the

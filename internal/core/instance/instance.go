@@ -206,19 +206,6 @@ var (
 	emailCheck   Checker
 )
 
-// SetEmailChecker puts the checker of the addresses of mail in the place of the
-// one of the instance.
-//
-// The upstream backend asks the services of the mail about the addresses, and
-// the port asks them in the same way. The port takes the checker from the
-// outside, so that the tests of the port may put another one in its place.
-func SetEmailChecker(checker Checker) {
-	emailCheckMu.Lock()
-	defer emailCheckMu.Unlock()
-
-	emailCheck = checker
-}
-
 // checkEmail asks the services of the mail about an address of mail.
 //
 // The rules are the ones of the active validation of the EmailService of the

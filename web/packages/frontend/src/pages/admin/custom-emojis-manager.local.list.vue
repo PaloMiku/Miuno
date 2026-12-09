@@ -157,7 +157,6 @@ import {
 	gridItemChanged,
 	expectedUpdatedAtOf,
 	gridItemToUpdatePayload,
-	gridSortOrderKeys,
 	isDraftBasedOnOlderServerRow,
 	runWithConcurrency,
 	sortOrdersToSortKeys,
