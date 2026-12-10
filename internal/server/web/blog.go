@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	blogAuthorPath   = "/labs/blog/author/"
-	blogPostPath     = "/labs/blog/post/"
+	blogAuthorPath   = "/blog/author/"
+	blogPostPath     = "/blog/"
 	blogFeedSuffix   = "/feed.atom"
 	blogAtomType     = "application/atom+xml"
 	blogFeedPageSize = 20

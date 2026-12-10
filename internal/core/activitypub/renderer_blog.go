@@ -31,7 +31,7 @@ func (r *Renderer) RenderBlogArticle(post *blog.Post) IObject {
 		return nil
 	}
 	actor := r.userURI(post.UserID)
-	page := r.InstanceURL + "/labs/blog/post/" + url.PathEscape(post.Slug)
+	page := r.InstanceURL + "/blog/" + url.PathEscape(post.Slug)
 	to, cc := []any{PublicCollection}, []any{actor + "/followers"}
 	if post.Visibility == blog.VisibilityUnlisted {
 		to, cc = cc, to

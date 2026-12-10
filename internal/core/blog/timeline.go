@@ -77,7 +77,7 @@ func setTimelineNote(ctx context.Context, q *sqlc.Queries, postID string, noteID
 func (s *Service) announcementText(post *Post) string {
 	// Split any literal closing tag across two plain-text spans.
 	title := strings.ReplaceAll(post.Title, "</plain>", "</pl</plain><plain>ain>")
-	return "<plain>" + title + "</plain>\n" + s.instanceURL + "/labs/blog/post/" + url.PathEscape(post.Slug)
+	return "<plain>" + title + "</plain>\n" + s.instanceURL + "/blog/" + url.PathEscape(post.Slug)
 }
 
 func announceTimelineChange(ctx context.Context, effect func(context.Context)) {
