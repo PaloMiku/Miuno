@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
@@ -46,7 +47,8 @@ func (s *Service) syncTimeline(ctx context.Context, q *sqlc.Queries, before, aft
 		}
 		after.timelineNoteID = &noteID
 		return effect, nil
-	case isPublic && wasPublic && before.timelineNoteID != nil && before.Title != after.Title:
+	case isPublic && wasPublic && before.timelineNoteID != nil &&
+		(before.Title != after.Title || before.Content != after.Content):
 		return s.notes.UpdateArticleAnnouncement(ctx, q, after.UserID, *before.timelineNoteID, s.announcementText(after))
 	case !isPublic && before.timelineNoteID != nil:
 		effect, err := s.notes.DeleteArticleAnnouncement(ctx, q, before.UserID, *before.timelineNoteID)
@@ -74,10 +76,39 @@ func setTimelineNote(ctx context.Context, q *sqlc.Queries, postID string, noteID
 	return nil
 }
 
+// announcementTextLimit keeps the generated note inside the client limit
+// for a note body, whatever the title and address lengths are.
+const announcementTextLimit = 2900
+
+// announcementText answers the text of the timeline note of an article: the
+// title, a plain-text excerpt of the body, and the address of the article.
+// Both spans are plain text so the words of the article cannot act as note
+// markup in the timeline.
 func (s *Service) announcementText(post *Post) string {
 	// Split any literal closing tag across two plain-text spans.
-	title := strings.ReplaceAll(post.Title, "</plain>", "</pl</plain><plain>ain>")
-	return "<plain>" + title + "</plain>\n" + s.instanceURL + "/blog/" + url.PathEscape(post.Slug)
+	plain := func(text string) string {
+		return "<plain>" + strings.ReplaceAll(text, "</plain>", "</pl</plain><plain>ain>") + "</plain>"
+	}
+	head := plain(post.Title)
+	link := s.instanceURL + "/blog/" + url.PathEscape(post.Slug)
+	text := head
+	if budget := announcementTextLimit -
+		utf8.RuneCountInString(head) - utf8.RuneCountInString(link) - len("\n<plain></plain>\n"); budget > 0 {
+		if excerpt := truncateRunes(textOfHTML(post.Content), budget); excerpt != "" {
+			text += "\n" + plain(excerpt)
+		}
+	}
+	return text + "\n" + link
+}
+
+// truncateRunes answers at most limit runes of text, marked with an ellipsis
+// when the text continues past the limit.
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit-1]) + "…"
 }
 
 func announceTimelineChange(ctx context.Context, effect func(context.Context)) {
