@@ -3700,6 +3700,28 @@ _qr:
   raw: "テキスト"
   mfm: "MFM"
 
+_blog:
+  title: ブログ
+  noPosts: まだ投稿がありません。
+  minutesRead: 分で読める
+  pinned: 固定済み
+  draft: 下書き
+  archived: アーカイブ済み
+  unlisted: 非公開リスト
+  remote: リモート
+  remoteOriginal: 原文を見る
+  write: 新しい記事
+  edit: 編集
+  postTitle: タイトル
+  public: 公開
+  publish: 公開
+  unpublish: 下書きに戻す
+  archive: アーカイブ
+  pin: 固定
+  unpin: 固定を解除
+  deletePost: 記事を削除
+  deleteConfirm: この記事を削除しますか？この操作は取り消せません。
+
 _noteLottery:
   enable: 抽選を追加
   editorHint: 抽選は公開の即時投稿でのみ利用でき、投票とは併用できません。

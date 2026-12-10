@@ -21,21 +21,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div :class="$style.headerRight">
 			<template v-if="!(targetChannel != null && fixed)">
-				<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
+				<button v-if="targetChannel == null && !blogMode" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
 					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
 					<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
 					<span v-if="visibility === 'specified'"><i class="ti ti-mail"></i></span>
 					<span :class="$style.headerRightButtonText">{{ i18n.ts._visibility[visibility] }}</span>
 				</button>
-				<button v-else class="_button" :class="[$style.headerRightItem, $style.visibility]" disabled>
+				<button v-else-if="targetChannel != null" class="_button" :class="[$style.headerRightItem, $style.visibility]" disabled>
 					<span><i class="ti ti-device-tv"></i></span>
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
-			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
+			<button v-if="visibility !== 'specified' && !blogMode" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
+			</button>
+			<button v-if="replyTargetNote == null && renoteTargetNote == null && targetChannel == null && scheduledAt == null" v-tooltip="i18n.ts._blog.write" class="_button" :class="[$style.headerRightItem, { [$style.danger]: blogMode }]" @click="blogMode = !blogMode">
+				<span><i class="ti ti-article"></i></span>
+			</button>
+			<button v-if="blogMode" v-tooltip="i18n.ts.visibility" class="_button" :class="$style.headerRightItem" @click="blogVisibility = blogVisibility === 'public' ? 'unlisted' : 'public'">
+				<span v-if="blogVisibility === 'public'"><i class="ti ti-world"></i></span>
+				<span v-else><i class="ti ti-eye-off"></i></span>
+				<span :class="$style.headerRightButtonText">{{ blogVisibility === 'public' ? i18n.ts._blog.public : i18n.ts._blog.unlisted }}</span>
 			</button>
 			<button ref="otherSettingsButton" v-tooltip="i18n.ts.other" class="_button" :class="$style.headerRightItem" @click="showOtherSettings"><i class="ti ti-dots"></i></button>
 			<button ref="submitButtonEl" v-click-anime class="_button" :class="$style.submit" :disabled="!canPost" data-testid="post-form-submit" @click="post">
@@ -72,7 +80,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</I18n> - <button class="_textButton" @click="cancelSchedule()">{{ i18n.ts.cancel }}</button>
 	</MkInfo>
 	<MkInfo v-if="hasNotSpecifiedMentions" warn :class="$style.hasNotSpecifiedMentions">{{ i18n.ts.notSpecifiedMentionWarning }} - <button class="_textButton" @click="addMissingMention()">{{ i18n.ts.add }}</button></MkInfo>
-	<div v-show="useCw" :class="$style.cwOuter">
+	<div v-if="blogMode" :class="$style.cwOuter">
+		<input v-model="blogTitle" :class="$style.cw" :placeholder="i18n.ts._blog.postTitle" @keydown="onKeydown" @keyup="onKeyup">
+	</div>
+	<div v-show="useCw && !blogMode" :class="$style.cwOuter">
 		<input ref="cwInputEl" v-model="cw" :class="$style.cw" :placeholder="i18n.ts.annotation" @keydown="onKeydown" @keyup="onKeyup" @compositionend="onCompositionEnd">
 		<div v-if="maxCwTextLength - cwTextLength < 20" :class="['_acrylic', $style.cwTextCount, { [$style.cwTextOver]: cwTextLength > maxCwTextLength }]">{{ maxCwTextLength - cwTextLength }}</div>
 	</div>
@@ -164,7 +175,8 @@ import { extractMentions } from '@/utility/extract-mentions.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
+import { blogHtmlToMfmText, extractBlogTags, mfmToBlogHtml } from '@/utility/mfm-to-blog-html.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import { store } from '@/store.js';
 import MkInfo from '@/components/MkInfo.vue';
@@ -269,6 +281,19 @@ const replyTargetNote = toRef(sessionContext, 'reply');
 const quoteId = toRef(sessionContext, 'quoteId');
 const targetChannel = toRef(sessionContext, 'channel');
 
+// Blog mode: reuse this form for long-form blog posts.
+const blogMode = ref(props.blogPost != null || props.initialBlogMode === true);
+const blogTitle = ref('');
+const blogVisibility = ref<'public' | 'unlisted'>('public');
+const blogEditingId = ref<string | null>(props.blogPost?.id ?? null);
+const blogVersion = ref<number | null>(props.blogPost?.version ?? null);
+
+if (props.blogPost) {
+	blogTitle.value = props.blogPost.title;
+	blogVisibility.value = props.blogPost.visibility === 'unlisted' ? 'unlisted' : 'public';
+	text.value = blogHtmlToMfmText(props.blogPost.content ?? '');
+}
+
 const posting = ref(false);
 const posted = ref(false);
 const publishState = ref<PublishPhase>('idle');
@@ -337,7 +362,9 @@ const placeholder = computed((): string => {
 });
 
 const submitText = computed((): string => {
-	return scheduledAt.value != null
+	return blogMode.value
+		? (blogEditingId.value ? i18n.ts.save : i18n.ts._blog.publish)
+		: scheduledAt.value != null
 		? i18n.ts.schedule
 		: renoteTargetNote.value
 			? i18n.ts.quote
@@ -355,7 +382,8 @@ const textLength = computed((): number => {
 });
 
 const maxTextLength = computed((): number => {
-	return instance ? instance.maxNoteTextLength : 1000;
+	// Blog bodies are capped by the blog API (500 KiB of content).
+	return blogMode.value ? 500 * 1024 : (instance ? instance.maxNoteTextLength : 1000);
 });
 
 const cwTextLength = computed((): number => {
@@ -369,13 +397,13 @@ const validationIssues = computed(() => validateComposer({
 	maxTextLength: maxTextLength.value,
 	hasFiles: files.value.length > 0,
 	hasPendingUploads: uploader.items.value.length > 0,
-	hasPoll: poll.value != null,
-	hasLottery: lotteryEnabled.value,
-	pollChoiceCount: poll.value?.choices.length ?? null,
-	hasRenote: renoteTargetNote.value != null,
-	hasQuote: quoteId.value != null,
-	useCw: useCw.value,
-	cw: cw.value,
+	hasPoll: !blogMode.value && poll.value != null,
+	hasLottery: !blogMode.value && lotteryEnabled.value,
+	pollChoiceCount: blogMode.value ? null : poll.value?.choices.length ?? null,
+	hasRenote: !blogMode.value && renoteTargetNote.value != null,
+	hasQuote: !blogMode.value && quoteId.value != null,
+	useCw: !blogMode.value && useCw.value,
+	cw: blogMode.value ? null : cw.value,
 	maxCwTextLength,
 	mediaReady: media.canPost.value,
 	hasMissingSpecifiedMention: hasNotSpecifiedMentions.value,
@@ -412,7 +440,8 @@ const lotteryConfigValid = computed(() => {
 
 const canPost = computed((): boolean => {
 	return !props.mock && publishState.value === 'idle' && !posting.value && !posted.value &&
-		(!lotteryEnabled.value || lotteryConfigValid.value) &&
+		(!blogMode.value || blogTitle.value.trim() !== '') &&
+		(blogMode.value || !lotteryEnabled.value || lotteryConfigValid.value) &&
 		!hasBlockingComposerIssues(validationIssues.value);
 });
 
@@ -790,6 +819,7 @@ function removeVisibleUser(id: string) {
 }
 
 function clear() {
+	blogTitle.value = '';
 	suppressDraftSave = true;
 	deleteDraft();
 	clearComposerText(composerSession);
@@ -1041,6 +1071,57 @@ async function uploadFiles() {
 	await media.upload();
 }
 
+async function submitBlogPost(): Promise<void> {
+	posting.value = true;
+	publishLifecycle.transition('publishing');
+	try {
+		const imagesHtml = files.value
+			.filter(f => f.type.startsWith('image/'))
+			.map(f => `<p><img src="${f.url.replace(/"/g, '%22')}" alt=""></p>`)
+			.join('\n');
+		const html = mfmToBlogHtml(text.value) + (imagesHtml !== '' ? `\n${imagesHtml}` : '');
+		const base = {
+			title: blogTitle.value.trim(),
+			content: html,
+			tags: extractBlogTags(text.value),
+			visibility: blogVisibility.value,
+		};
+		let post;
+		if (blogEditingId.value) {
+			post = await miunoApi('miuno/blog/post/update', {
+				postId: blogEditingId.value,
+				...base,
+				summary: props.blogPost?.summary ?? undefined,
+				coverUrl: props.blogPost?.coverUrl ?? undefined,
+				version: blogVersion.value ?? undefined,
+			});
+			blogVersion.value = post.version;
+			blogEditingId.value = post.id;
+		} else {
+			post = await miunoApi('miuno/blog/post/create', base);
+		}
+		if (post.state !== 'published') {
+			post = await miunoApi('miuno/blog/post/publish', { postId: post.id });
+		}
+		if (props.freezeAfterPosted) {
+			posted.value = true;
+		} else {
+			clear();
+		}
+		publishLifecycle.transition('success');
+		emit('posted');
+	} catch (err) {
+		publishLifecycle.transition('failure');
+		const error = err as { message: string; id?: string };
+		os.alert({
+			type: 'error',
+			text: error.message + '\n' + error.id,
+		});
+	} finally {
+		posting.value = false;
+	}
+}
+
 async function post(ev?: PointerEvent) {
 	if (!canPost.value || !publishLifecycle.begin()) return;
 
@@ -1058,7 +1139,7 @@ async function post(ev?: PointerEvent) {
 	}
 
 	try {
-		if (scheduledAt.value != null) {
+		if (scheduledAt.value != null && !blogMode.value) {
 			if (uploader.items.value.some(x => x.uploaded == null)) {
 				await uploadFiles();
 
@@ -1076,7 +1157,7 @@ async function post(ev?: PointerEvent) {
 
 		if (props.mock) return;
 
-		if (visibility.value === 'public' && (
+		if (!blogMode.value && visibility.value === 'public' && (
 			(useCw.value && cw.value != null && cw.value.trim() !== '' && isAnnoying(cw.value)) || // CWが迷惑になる場合
 			((!useCw.value || cw.value == null || cw.value.trim() === '') && text.value != null && text.value.trim() !== '' && isAnnoying(text.value)) // CWが無い かつ 本文が迷惑になる場合
 		)) {
@@ -1113,6 +1194,11 @@ async function post(ev?: PointerEvent) {
 		}
 
 		if (hasBlockingComposerIssues(validationIssues.value)) return;
+
+		if (blogMode.value) {
+			await submitBlogPost();
+			return;
+		}
 
 		let postData = buildComposerPostRequest({
 			text: text.value,

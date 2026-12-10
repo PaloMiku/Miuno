@@ -3565,6 +3565,28 @@ _qr:
   raw: "Text"
   mfm: "MFM"
 
+_blog:
+  title: Blog
+  noPosts: No posts yet.
+  minutesRead: min read
+  pinned: Pinned
+  draft: Draft
+  archived: Archived
+  unlisted: Unlisted
+  remote: Remote
+  remoteOriginal: View original
+  write: New post
+  edit: Edit
+  postTitle: Title
+  public: Public
+  publish: Publish
+  unpublish: Unpublish
+  archive: Archive
+  pin: Pin
+  unpin: Unpin
+  deletePost: Delete post
+  deleteConfirm: Delete this post? This cannot be undone.
+
 _noteLottery:
   enable: Attach a lottery
   editorHint: The lottery is limited to public, immediate posts without a poll.

@@ -3518,6 +3518,28 @@ _qr:
   raw: "文本"
   mfm: "MFM"
 
+_blog:
+  title: Blog
+  noPosts: 暂无文章。
+  minutesRead: 分钟阅读
+  pinned: 已置顶
+  draft: 草稿
+  archived: 已归档
+  unlisted: 不公开列出
+  remote: 远程
+  remoteOriginal: 查看原文
+  write: 写文章
+  edit: 编辑
+  postTitle: 标题
+  public: 公开
+  publish: 发布
+  unpublish: 取消发布
+  archive: 归档
+  pin: 置顶
+  unpin: 取消置顶
+  deletePost: 删除文章
+  deleteConfirm: 删除这篇文章？此操作不可撤销。
+
 _noteLottery:
   enable: 附加抽奖
   editorHint: 抽奖仅适用于立即发布的公开帖文，不能同时使用投票。

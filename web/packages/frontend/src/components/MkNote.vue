@@ -104,7 +104,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkUrlPreview v-for="url in urls" :key="url" :url="url" :compact="true" :detail="false" :class="$style.urlPreview"/>
 					</div>
 					<div v-if="appearNote.renoteId" :class="$style.quote"><MkNoteSimple :note="appearNote?.renote ?? null" :class="$style.quoteNote"/></div>
-					<button v-if="isLong && collapsed" :class="$style.collapsed" class="_button" @click="collapsed = false">
+					<MkA v-if="isLong && collapsed && blogPostPath != null" :to="blogPostPath" :class="$style.collapsed" class="_button">
+						<span :class="$style.collapsedLabel">{{ i18n.ts.showMore }}</span>
+					</MkA>
+					<button v-else-if="isLong && collapsed" :class="$style.collapsed" class="_button" @click="collapsed = false">
 						<span :class="$style.collapsedLabel">{{ i18n.ts.showMore }}</span>
 					</button>
 					<button v-else-if="isLong && !collapsed" :class="$style.showLess" class="_button" @click="collapsed = true">
@@ -204,6 +207,7 @@ import { useNote } from '@/composables/use-note.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { userPage } from '@@/js/user.js';
+import { host } from '@@/js/config.js';
 import { getNoteSummary } from '@/utility/get-note-summary.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { focusPrev, focusNext } from '@/utility/focus.js';
@@ -298,6 +302,17 @@ const {
 	inChannel,
 	currentClip,
 	currentAntenna,
+});
+
+// Blog article announcements end with the address of the article on this
+// instance (older notes keep the retired path). Their collapsed "show more"
+// leads to the article page instead of expanding the excerpt in place.
+const blogPostPath = computed(() => {
+	const text = appearNote.text;
+	if (text == null) return null;
+	const matched = text.match(/\nhttps?:\/\/([^\s/]+)\/(?:labs\/blog\/post|blog)\/([A-Za-z0-9\-]+)\s*$/);
+	if (matched == null || matched[1] !== host) return null;
+	return `/blog/${matched[2]}`;
 });
 
 // provide

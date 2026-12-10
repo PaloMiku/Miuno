@@ -13837,6 +13837,88 @@ export interface Locale extends ILocale {
          */
         "mfm": string;
     };
+    "_blog": {
+        /**
+         * ブログ
+         */
+        "title": string;
+        /**
+         * まだ投稿がありません。
+         */
+        "noPosts": string;
+        /**
+         * 分で読める
+         */
+        "minutesRead": string;
+        /**
+         * 固定済み
+         */
+        "pinned": string;
+        /**
+         * 下書き
+         */
+        "draft": string;
+        /**
+         * アーカイブ済み
+         */
+        "archived": string;
+        /**
+         * 非公開リスト
+         */
+        "unlisted": string;
+        /**
+         * リモート
+         */
+        "remote": string;
+        /**
+         * 原文を見る
+         */
+        "remoteOriginal": string;
+        /**
+         * 新しい記事
+         */
+        "write": string;
+        /**
+         * 編集
+         */
+        "edit": string;
+        /**
+         * タイトル
+         */
+        "postTitle": string;
+        /**
+         * 公開
+         */
+        "public": string;
+        /**
+         * 公開
+         */
+        "publish": string;
+        /**
+         * 下書きに戻す
+         */
+        "unpublish": string;
+        /**
+         * アーカイブ
+         */
+        "archive": string;
+        /**
+         * 固定
+         */
+        "pin": string;
+        /**
+         * 固定を解除
+         */
+        "unpin": string;
+        /**
+         * 記事を削除
+         */
+        "deletePost": string;
+        /**
+         * この記事を削除しますか？この操作は取り消せません。
+         */
+        "deleteConfirm": string;
+    };
     "_noteLottery": {
         /**
          * 抽選を追加

@@ -343,6 +343,9 @@ export const ROUTE_DEF = [{
 	path: '/gallery',
 	component: page(() => import('@/pages/gallery/index.vue')),
 }, {
+	path: '/blog/:slug',
+	component: page(() => import('@/pages/blog/post.vue')),
+}, {
 	path: '/channels/:channelId/edit',
 	component: page(() => import('@/pages/channel-editor.vue')),
 	loginRequired: true,
