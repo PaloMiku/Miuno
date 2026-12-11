@@ -167,7 +167,6 @@ selectWidget: "Select a widget"
 editWidgets: "Edit widgets"
 editWidgetsExit: "Done"
 customEmojis: "Custom Emoji"
-customEmojisLegacy: "Custom Emoji (legacy)"
 emoji: "Emoji"
 emojis: "Emoji"
 emojiName: "Emoji name"
@@ -3191,8 +3190,6 @@ _gridComponent:
 _roleSelectDialog:
   notSelected: "Not selected"
 _customEmojisManager:
-  legacyNotice: "This is the legacy manager. It stays available for batch alias and license edits while the new manager takes over the rest."
-  legacyNoticeLink: "Open the new manager"
   _gridCommon:
     copySelectionRows: "Copy selected rows"
     copySelectionRanges: "Copy selection"

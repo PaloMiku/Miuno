@@ -174,7 +174,7 @@ import type {
 	EmojiUpdatePayload,
 	GridItem,
 } from '@/pages/admin/custom-emojis-manager.impl.js';
-import { useUnsavedDraftGuard } from '@/pages/admin/custom-emojis-manager2.guard.js';
+import { useUnsavedDraftGuard } from '@/pages/admin/custom-emojis-manager.guard.js';
 import { emojiDraftStore } from '@/pages/admin/custom-emojis-manager.drafts.js';
 import { emojiOperations } from '@/pages/admin/custom-emojis-manager.operations.js';
 import { countSelected, selectedIdsOf, toggleId } from '@/pages/admin/custom-emojis-manager.selection.js';

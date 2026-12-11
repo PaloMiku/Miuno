@@ -168,7 +168,6 @@ selectWidget: "ウィジェットを選択"
 editWidgets: "ウィジェットを編集"
 editWidgetsExit: "編集を終了"
 customEmojis: "カスタム絵文字"
-customEmojisLegacy: "カスタム絵文字（旧）"
 emoji: "絵文字"
 emojis: "絵文字"
 emojiName: "絵文字名"
@@ -3308,8 +3307,6 @@ _roleSelectDialog:
   notSelected: "選択されていません"
 
 _customEmojisManager:
-  legacyNotice: "これは旧マネージャーです。エイリアスとライセンスの一括編集のため残しています。それ以外は新しいマネージャーで行えます。"
-  legacyNoticeLink: "新しいマネージャーを開く"
   _gridCommon:
     copySelectionRows: "選択行をコピー"
     copySelectionRanges: "選択範囲をコピー"

@@ -18,7 +18,7 @@ import { definePage } from '@/page.js';
 import XGridLocalComponent from '@/pages/admin/custom-emojis-manager.local.list.vue';
 import XGridRemoteComponent from '@/pages/admin/custom-emojis-manager.remote.vue';
 import XRegisterComponent from '@/pages/admin/custom-emojis-manager.register.vue';
-import { hasUnsavedDrafts } from '@/pages/admin/custom-emojis-manager2.guard.js';
+import { hasUnsavedDrafts } from '@/pages/admin/custom-emojis-manager.guard.js';
 
 type PageMode = 'local' | 'remote' | 'register';
 

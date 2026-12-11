@@ -685,10 +685,6 @@ export interface Locale extends ILocale {
      */
     "customEmojis": string;
     /**
-     * カスタム絵文字（旧）
-     */
-    "customEmojisLegacy": string;
-    /**
      * 絵文字
      */
     "emoji": string;
@@ -12415,14 +12411,6 @@ export interface Locale extends ILocale {
         "notSelected": string;
     };
     "_customEmojisManager": {
-        /**
-         * これは旧マネージャーです。エイリアスとライセンスの一括編集のため残しています。それ以外は新しいマネージャーで行えます。
-         */
-        "legacyNotice": string;
-        /**
-         * 新しいマネージャーを開く
-         */
-        "legacyNoticeLink": string;
         "_gridCommon": {
             /**
              * 選択行をコピー

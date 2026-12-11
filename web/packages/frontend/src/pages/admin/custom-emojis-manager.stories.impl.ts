@@ -9,7 +9,7 @@ import { entities } from 'misskey-js';
 import { commonHandlers } from '../../../.storybook/mocks.js';
 import { emoji } from '../../../.storybook/fakes.js';
 import { fakeId } from '../../../.storybook/fake-utils.js';
-import custom_emojis_manager2 from './custom-emojis-manager2.vue';
+import custom_emojis_manager from './custom-emojis-manager.vue';
 
 function createRender(params: {
 	emojis: entities.EmojiDetailedAdmin[];
@@ -21,7 +21,7 @@ function createRender(params: {
 		render(args) {
 			return {
 				components: {
-					custom_emojis_manager2,
+					custom_emojis_manager,
 				},
 				setup() {
 					return {
@@ -35,7 +35,7 @@ function createRender(params: {
 						};
 					},
 				},
-				template: '<custom_emojis_manager2 v-bind="props" />',
+				template: '<custom_emojis_manager v-bind="props" />',
 			};
 		},
 		args: {
@@ -140,7 +140,7 @@ function createRender(params: {
 				],
 			},
 		},
-	} satisfies StoryObj<typeof custom_emojis_manager2>;
+	} satisfies StoryObj<typeof custom_emojis_manager>;
 }
 
 export const Default = createRender({

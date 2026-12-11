@@ -62,8 +62,8 @@ const defaultEmojiApi: EmojiApiCaller = (endpoint, params, signal) => {
 };
 
 /**
- * The admin Emoji operations shared by the table, the future card view and
- * the legacy manager. Keeping the endpoints and payload shapes here prevents
+ * The admin Emoji operations shared by the table, the card view and the
+ * registration view. Keeping the endpoints and payload shapes here prevents
  * each view from growing its own copy of the API contract.
  *
  * Every call has a bounded lifetime. A timeout rejects with a `TimeoutError`,
