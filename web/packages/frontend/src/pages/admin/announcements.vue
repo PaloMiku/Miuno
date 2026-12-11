@@ -182,7 +182,7 @@ function add() {
 	announcements.value.unshift({
 		_id: genId(),
 		id: null,
-		title: 'New announcement',
+		title: i18n.ts._adminPanel._announcements.newAnnouncement,
 		text: '',
 		imageUrl: null,
 		icon: 'info',

@@ -12,15 +12,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div style="display: flex; align-items: center; font-weight: bold;"><i class="ti ti-http-que" style="margin-right: 0.5em;"></i>{{ q.name }}<i v-if="!q.isPaused" style="color: var(--MI_THEME-success); margin-left: auto;" class="ti ti-player-play"></i></div>
 					<div :class="$style.queueCounts">
 						<MkKeyValue>
-							<template #key>Active</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.active }}</template>
 							<template #value>{{ kmg(q.counts.active, 2) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Delayed</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.delayed }}</template>
 							<template #value>{{ kmg(q.counts.delayed, 2) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Waiting</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.waiting }}</template>
 							<template #value>{{ kmg(q.counts.waiting, 2) }}</template>
 						</MkKeyValue>
 					</div>
@@ -30,17 +30,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div v-else-if="queueInfo" class="_gaps">
 			<MkFolder :defaultOpen="true">
-				<template #label>Overview: {{ tab }}</template>
+				<template #label>{{ i18n.tsx._adminPanel._queue.overview({ name: tab }) }}</template>
 				<template #icon><i class="ti ti-http-que"></i></template>
 				<template #suffix>#{{ queueInfo.db.processId }}:{{ queueInfo.db.port }} / {{ queueInfo.db.runId }}</template>
 				<template #caption>{{ queueInfo.qualifiedName }}</template>
 				<template #footer>
 					<div class="_buttons">
-						<MkButton rounded @click="promoteAllJobs"><i class="ti ti-player-track-next"></i> Promote all jobs</MkButton>
-						<!-- <MkButton rounded @click="createJob"><i class="ti ti-plus"></i> Add job</MkButton> -->
-						<MkButton v-if="queueInfo.isPaused" rounded @click="resumeQueue"><i class="ti ti-player-play"></i> Resume queue</MkButton>
-						<MkButton v-else rounded danger @click="pauseQueue"><i class="ti ti-player-pause"></i> Pause queue</MkButton>
-						<MkButton rounded danger @click="clearQueue"><i class="ti ti-trash"></i> Empty queue</MkButton>
+						<MkButton rounded @click="promoteAllJobs"><i class="ti ti-player-track-next"></i> {{ i18n.ts._adminPanel._queue.promoteAllJobs }}</MkButton>
+						<!-- <MkButton rounded @click="createJob"><i class="ti ti-plus"></i> {{ i18n.ts._adminPanel._queue.addJob }}</MkButton> -->
+						<MkButton v-if="queueInfo.isPaused" rounded @click="resumeQueue"><i class="ti ti-player-play"></i> {{ i18n.ts._adminPanel._queue.resumeQueue }}</MkButton>
+						<MkButton v-else rounded danger @click="pauseQueue"><i class="ti ti-player-pause"></i> {{ i18n.ts._adminPanel._queue.pauseQueue }}</MkButton>
+						<MkButton rounded danger @click="clearQueue"><i class="ti ti-trash"></i> {{ i18n.ts._adminPanel._queue.emptyQueue }}</MkButton>
 					</div>
 				</template>
 
@@ -48,42 +48,42 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<XChart :dataSet="{ completed: queueInfo.metrics.completed.data, failed: queueInfo.metrics.failed.data }" :aspectRatio="5"/>
 					<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
 						<MkKeyValue>
-							<template #key>Active</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.active }}</template>
 							<template #value>{{ kmg(queueInfo.counts.active, 2) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Delayed</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.delayed }}</template>
 							<template #value>{{ kmg(queueInfo.counts.delayed, 2) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Waiting</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.waiting }}</template>
 							<template #value>{{ kmg(queueInfo.counts.waiting, 2) }}</template>
 						</MkKeyValue>
 					</div>
 					<hr>
 					<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
 						<MkKeyValue>
-							<template #key>Clients: Connected</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.clientsConnected }}</template>
 							<template #value>{{ queueInfo.db.clients.connected }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Clients: Blocked</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.clientsBlocked }}</template>
 							<template #value>{{ queueInfo.db.clients.blocked }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Memory: Peak</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.memoryPeak }}</template>
 							<template #value>{{ bytes(queueInfo.db.memory.peak, 1) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Memory: Total</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.memoryTotal }}</template>
 							<template #value>{{ bytes(queueInfo.db.memory.total, 1) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Memory: Used</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.memoryUsed }}</template>
 							<template #value>{{ bytes(queueInfo.db.memory.used, 1) }}</template>
 						</MkKeyValue>
 						<MkKeyValue>
-							<template #key>Uptime</template>
+							<template #key>{{ i18n.ts._adminPanel._queue.uptime }}</template>
 							<template #value>{{ queueInfo.db.uptime }}</template>
 						</MkKeyValue>
 					</div>
@@ -91,7 +91,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkFolder>
 
 			<MkFolder :defaultOpen="true" :withSpacer="false">
-				<template #label>Jobs: {{ tab }}</template>
+				<template #label>{{ i18n.tsx._adminPanel._queue.jobs({ name: tab }) }}</template>
 				<template #icon><i class="ti ti-list-check"></i></template>
 				<template #suffix>&lt;A:{{ kmg(queueInfo.counts.active, 2) }}&gt; &lt;D:{{ kmg(queueInfo.counts.delayed, 2) }}&gt; &lt;W:{{ kmg(queueInfo.counts.waiting, 2) }}&gt;</template>
 				<template #header>
@@ -99,39 +99,39 @@ SPDX-License-Identifier: AGPL-3.0-only
 						v-model:tab="jobState"
 						:tabs="[{
 							key: 'all',
-							title: 'All',
+							title: i18n.ts.all,
 							icon: 'ti ti-code-asterisk',
 						}, {
 							key: 'latest',
-							title: 'Latest',
+							title: i18n.ts._adminPanel._queue.latest,
 							icon: 'ti ti-logs',
 						}, {
 							key: 'completed',
-							title: 'Completed',
+							title: i18n.ts._adminPanel._queue.completed,
 							icon: 'ti ti-check',
 						}, {
 							key: 'failed',
-							title: 'Failed',
+							title: i18n.ts._adminPanel._queue.failed,
 							icon: 'ti ti-circle-x',
 						}, {
 							key: 'active',
-							title: 'Active',
+							title: i18n.ts._adminPanel._queue.active,
 							icon: 'ti ti-player-play',
 						}, {
 							key: 'delayed',
-							title: 'Delayed',
+							title: i18n.ts._adminPanel._queue.delayed,
 							icon: 'ti ti-clock',
 						}, {
 							key: 'wait',
-							title: 'Waiting',
+							title: i18n.ts._adminPanel._queue.waiting,
 							icon: 'ti ti-hourglass-high',
 						}]"
 					/>
 				</template>
 				<template #footer>
 					<div class="_buttons">
-						<MkButton rounded @click="fetchJobs()"><i class="ti ti-reload"></i> Refresh view</MkButton>
-						<MkButton rounded danger style="margin-left: auto;" @click="removeJobs"><i class="ti ti-trash"></i> Remove jobs</MkButton>
+						<MkButton rounded @click="fetchJobs()"><i class="ti ti-reload"></i> {{ i18n.ts._adminPanel._queue.refreshView }}</MkButton>
+						<MkButton rounded danger style="margin-left: auto;" @click="removeJobs"><i class="ti ti-trash"></i> {{ i18n.ts._adminPanel._queue.removeJobs }}</MkButton>
 					</div>
 				</template>
 

@@ -56,7 +56,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div :class="$style.readonly">
 				<div><span :class="$style.readonlyKey">ID</span> <span :class="$style.mono">{{ item.id }}</span></div>
-				<div v-if="item.host"><span :class="$style.readonlyKey">host</span> <span :class="$style.mono">@{{ item.host }}</span></div>
+				<div v-if="item.host"><span :class="$style.readonlyKey">{{ i18n.ts.host }}</span> <span :class="$style.mono">@{{ item.host }}</span></div>
 				<div v-if="item.updatedAt"><span :class="$style.readonlyKey">{{ i18n.ts.modified }}</span> <span :class="$style.mono">{{ item.updatedAt }}</span></div>
 			</div>
 		</div>

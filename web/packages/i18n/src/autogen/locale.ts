@@ -12410,6 +12410,456 @@ export interface Locale extends ILocale {
          */
         "notSelected": string;
     };
+    "_adminPanel": {
+        "_overview": {
+            /**
+             * 統計
+             */
+            "stats": string;
+            /**
+             * アクティブユーザー
+             */
+            "activeUsers": string;
+            /**
+             * ヒートマップ
+             */
+            "heatmap": string;
+            /**
+             * 継続率
+             */
+            "retentionRate": string;
+            /**
+             * モデレーター
+             */
+            "moderators": string;
+            /**
+             * APリクエスト
+             */
+            "apRequests": string;
+            /**
+             * 新規ユーザー
+             */
+            "newUsers": string;
+            /**
+             * 配送キュー
+             */
+            "deliverQueue": string;
+            /**
+             * 受信キュー
+             */
+            "inboxQueue": string;
+            /**
+             * トップ10
+             */
+            "top10": string;
+            /**
+             * 購読
+             */
+            "sub": string;
+            /**
+             * 配信
+             */
+            "pub": string;
+            /**
+             * 読み取り
+             */
+            "read": string;
+            /**
+             * 書き込み
+             */
+            "write": string;
+            /**
+             * 送信: 成功
+             */
+            "outSucceeded": string;
+            /**
+             * 送信: 失敗
+             */
+            "outFailed": string;
+            /**
+             * 受信
+             */
+            "inbox": string;
+            /**
+             * APリクエスト: 受信
+             */
+            "apInboxReceived": string;
+            /**
+             * APリクエスト: 配送成功
+             */
+            "apDeliverSucceeded": string;
+            /**
+             * APリクエスト: 配送失敗
+             */
+            "apDeliverFailed": string;
+        };
+        "_queue": {
+            /**
+             * 処理中
+             */
+            "process": string;
+            /**
+             * アクティブ
+             */
+            "active": string;
+            /**
+             * 待機中
+             */
+            "waiting": string;
+            /**
+             * 遅延
+             */
+            "delayed": string;
+            /**
+             * 完了
+             */
+            "completed": string;
+            /**
+             * 失敗
+             */
+            "failed": string;
+            /**
+             * 最新
+             */
+            "latest": string;
+            /**
+             * 概要: {name}
+             */
+            "overview": ParameterizedString<"name">;
+            /**
+             * ジョブ: {name}
+             */
+            "jobs": ParameterizedString<"name">;
+            /**
+             * クライアント: 接続中
+             */
+            "clientsConnected": string;
+            /**
+             * クライアント: ブロック中
+             */
+            "clientsBlocked": string;
+            /**
+             * メモリ: ピーク
+             */
+            "memoryPeak": string;
+            /**
+             * メモリ: 合計
+             */
+            "memoryTotal": string;
+            /**
+             * メモリ: 使用中
+             */
+            "memoryUsed": string;
+            /**
+             * 稼働時間
+             */
+            "uptime": string;
+            /**
+             * すべてのジョブを昇格
+             */
+            "promoteAllJobs": string;
+            /**
+             * ジョブを追加
+             */
+            "addJob": string;
+            /**
+             * キューを再開
+             */
+            "resumeQueue": string;
+            /**
+             * キューを一時停止
+             */
+            "pauseQueue": string;
+            /**
+             * キューを空にする
+             */
+            "emptyQueue": string;
+            /**
+             * 表示を更新
+             */
+            "refreshView": string;
+            /**
+             * ジョブを削除
+             */
+            "removeJobs": string;
+            /**
+             * 配送
+             */
+            "deliver": string;
+            /**
+             * 受信
+             */
+            "inbox": string;
+            /**
+             * （{count}件のジョブ）
+             */
+            "jobsCount": ParameterizedString<"count">;
+            /**
+             * エラーのあるインスタンス
+             */
+            "erroredInstances": string;
+            "_job": {
+                /**
+                 * 情報
+                 */
+                "info": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * データ
+                 */
+                "data": string;
+                /**
+                 * データ（編集）
+                 */
+                "dataEdit": string;
+                /**
+                 * 結果
+                 */
+                "result": string;
+                /**
+                 * エラー
+                 */
+                "error": string;
+                /**
+                 * ログ
+                 */
+                "logs": string;
+                /**
+                 * 生データをコピー
+                 */
+                "copyRaw": string;
+                /**
+                 * 表示を更新
+                 */
+                "refreshView": string;
+                /**
+                 * 昇格
+                 */
+                "promote": string;
+                /**
+                 * 移動先
+                 */
+                "moveTo": string;
+                /**
+                 * 処理日時
+                 */
+                "processedAt": string;
+                /**
+                 * 完了日時
+                 */
+                "finishedAt": string;
+                /**
+                 * 所要時間
+                 */
+                "spent": string;
+                /**
+                 * 失敗理由
+                 */
+                "failedReason": string;
+                /**
+                 * 試行回数
+                 */
+                "attempts": string;
+                /**
+                 * 進捗
+                 */
+                "progress": string;
+                /**
+                 * 完了
+                 */
+                "finished": string;
+                /**
+                 * 処理済み
+                 */
+                "processed": string;
+                /**
+                 * 試行 #{n}
+                 */
+                "attempt": ParameterizedString<"n">;
+                /**
+                 * 作成済み
+                 */
+                "created": string;
+                /**
+                 * 日時不明
+                 */
+                "atUnknown": string;
+                /**
+                 * 日時
+                 */
+                "at": string;
+                /**
+                 * ログを読み込む
+                 */
+                "loadLogs": string;
+            };
+        };
+        "_files": {
+            /**
+             * ユーザーID
+             */
+            "userId": string;
+            /**
+             * MIMEタイプ
+             */
+            "mimeType": string;
+        };
+        "_user": {
+            /**
+             * サイレンス
+             */
+            "silenced": string;
+            /**
+             * IP（最近）
+             */
+            "ipRecent": string;
+            /**
+             * ActivityPub
+             */
+            "activityPub": string;
+            /**
+             * （ローカルユーザー）
+             */
+            "localUser": string;
+            /**
+             * 種類
+             */
+            "type": string;
+            /**
+             * 生データ
+             */
+            "raw": string;
+            /**
+             * この日時はIPアドレスが最初に確認された日時です。
+             */
+            "ipNotice": string;
+            /**
+             * 割り当て:
+             */
+            "assigned": string;
+            /**
+             * 入力内容が一致しません。
+             */
+            "inputNotMatch": string;
+        };
+        "_externalServices": {
+            /**
+             * Google Analytics
+             */
+            "googleAnalytics": string;
+            /**
+             * 測定ID
+             */
+            "measurementId": string;
+            /**
+             * DeepL翻訳
+             */
+            "deepLTranslation": string;
+            /**
+             * 認証キー
+             */
+            "authKey": string;
+            /**
+             * Proアカウント
+             */
+            "proAccount": string;
+        };
+        "_security": {
+            /**
+             * アクティブなメール検証
+             */
+            "activeEmailValidation": string;
+            /**
+             * 有効にする
+             */
+            "enable": string;
+            /**
+             * Verifymail.io APIを使用
+             */
+            "verifymailApi": string;
+            /**
+             * Verifymail.io API認証キー
+             */
+            "verifymailAuthKey": string;
+            /**
+             * TrueMail APIを使用
+             */
+            "truemailApi": string;
+            /**
+             * TrueMail APIインスタンス
+             */
+            "truemailInstance": string;
+            /**
+             * TrueMail API認証キー
+             */
+            "truemailAuthKey": string;
+            /**
+             * 禁止メールドメイン
+             */
+            "bannedEmailDomains": string;
+            /**
+             * 禁止メールドメインリスト
+             */
+            "bannedEmailDomainsList": string;
+            /**
+             * IPアドレスを記録
+             */
+            "logIpAddress": string;
+        };
+        "_settings": {
+            /**
+             * ServiceWorker
+             */
+            "serviceWorker": string;
+            /**
+             * 公開鍵
+             */
+            "publicKey": string;
+            /**
+             * 秘密鍵
+             */
+            "privateKey": string;
+        };
+        "_ads": {
+            /**
+             * URL
+             */
+            "url": string;
+            /**
+             * フォーム
+             */
+            "form": string;
+        };
+        "_roles": {
+            /**
+             * 文字
+             */
+            "chars": string;
+            /**
+             * 秒
+             */
+            "sec": string;
+        };
+        "_emoji": {
+            /**
+             * 種類
+             */
+            "type": string;
+            /**
+             * 結果
+             */
+            "result": string;
+        };
+        "_announcements": {
+            /**
+             * 新しいお知らせ
+             */
+            "newAnnouncement": string;
+        };
+    };
     "_customEmojisManager": {
         "_gridCommon": {
             /**

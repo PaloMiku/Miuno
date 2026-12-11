@@ -10,40 +10,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_gaps_m">
 				<SearchMarker v-slot="slotProps">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #label><SearchLabel>Google Analytics</SearchLabel><span class="_beta">{{ i18n.ts.beta }}</span></template>
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.googleAnalytics }}</SearchLabel><span class="_beta">{{ i18n.ts.beta }}</span></template>
 
 						<div class="_gaps_m">
 							<SearchMarker>
 								<MkInput v-model="googleAnalyticsMeasurementId">
 									<template #prefix><i class="ti ti-key"></i></template>
-									<template #label><SearchLabel>Measurement ID</SearchLabel></template>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.measurementId }}</SearchLabel></template>
 								</MkInput>
 							</SearchMarker>
 
-							<MkButton primary @click="save_googleAnalytics">Save</MkButton>
+							<MkButton primary @click="save_googleAnalytics">{{ i18n.ts.save }}</MkButton>
 						</div>
 					</MkFolder>
 				</SearchMarker>
 
 				<SearchMarker v-slot="slotProps">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #label><SearchLabel>DeepL Translation</SearchLabel></template>
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.deepLTranslation }}</SearchLabel></template>
 
 						<div class="_gaps_m">
 							<SearchMarker>
 								<MkInput v-model="deeplAuthKey">
 									<template #prefix><i class="ti ti-key"></i></template>
-									<template #label><SearchLabel>Auth Key</SearchLabel></template>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.authKey }}</SearchLabel></template>
 								</MkInput>
 							</SearchMarker>
 
 							<SearchMarker>
 								<MkSwitch v-model="deeplIsPro">
-									<template #label><SearchLabel>Pro account</SearchLabel></template>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.proAccount }}</SearchLabel></template>
 								</MkSwitch>
 							</SearchMarker>
 
-							<MkButton primary @click="save_deepl">Save</MkButton>
+							<MkButton primary @click="save_deepl">{{ i18n.ts.save }}</MkButton>
 						</div>
 					</MkFolder>
 				</SearchMarker>

@@ -13,9 +13,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span class="name"><MkUserName class="name" :user="user"/></span>
 					<span class="sub"><span class="acct _monospace">@{{ acct(user) }}</span></span>
 					<span class="state">
-						<span v-if="suspended" class="suspended">Suspended</span>
-						<span v-if="silenced" class="silenced">Silenced</span>
-						<span v-if="moderator" class="moderator">Moderator</span>
+						<span v-if="suspended" class="suspended">{{ i18n.ts.suspended }}</span>
+						<span v-if="silenced" class="silenced">{{ i18n.ts._adminPanel._user.silenced }}</span>
+						<span v-if="moderator" class="moderator">{{ i18n.ts.moderator }}</span>
 					</span>
 				</div>
 			</div>
@@ -115,7 +115,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #icon><i class="ti ti-password"></i></template>
 						<template #label>IP</template>
 						<MkInfo v-if="!iAmAdmin" warn>{{ i18n.ts.requireAdminForView }}</MkInfo>
-						<MkInfo v-else>The date is the IP address was first acknowledged.</MkInfo>
+						<MkInfo v-else>{{ i18n.ts._adminPanel._user.ipNotice }}</MkInfo>
 						<template v-if="iAmAdmin && ips">
 							<div v-for="record in ips" :key="record.ip" class="_monospace" :class="$style.ip" style="margin: 1em 0;">
 								<span class="date">{{ record.createdAt }}</span>
@@ -144,7 +144,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button v-else class="_button" :class="$style.roleUnassign" disabled><i class="ti ti-ban"></i></button>
 				</div>
 				<div v-if="expandedRoleIds.includes(role.id)" :class="$style.roleItemSub">
-					<div>Assigned: <MkTime :time="info.roleAssigns.find(a => a.roleId === role.id)!.createdAt" mode="detail"/></div>
+					<div>{{ i18n.ts._adminPanel._user.assigned }} <MkTime :time="info.roleAssigns.find(a => a.roleId === role.id)!.createdAt" mode="detail"/></div>
 					<div v-if="info.roleAssigns.find(a => a.roleId === role.id)!.expiresAt">Period: {{ new Date(info.roleAssigns.find(a => a.roleId === role.id)!.expiresAt!).toLocaleString() }}</div>
 					<div v-else>Period: {{ i18n.ts.indefinitely }}</div>
 				</div>
@@ -447,7 +447,7 @@ async function deleteAccount() {
 	} else {
 		os.alert({
 			type: 'error',
-			text: 'input not match',
+			text: i18n.ts._adminPanel._user.inputNotMatch,
 		});
 	}
 }
@@ -542,7 +542,7 @@ const headerTabs = computed(() => isSystem.value ? [{
 	icon: 'ti ti-info-circle',
 }, {
 	key: 'raw',
-	title: 'Raw',
+	title: i18n.ts._adminPanel._user.raw,
 	icon: 'ti ti-code',
 }] : [{
 	key: 'overview',
@@ -566,7 +566,7 @@ const headerTabs = computed(() => isSystem.value ? [{
 	icon: 'ti ti-chart-line',
 }, {
 	key: 'raw',
-	title: 'Raw',
+	title: i18n.ts._adminPanel._user.raw,
 	icon: 'ti ti-code',
 }]);
 

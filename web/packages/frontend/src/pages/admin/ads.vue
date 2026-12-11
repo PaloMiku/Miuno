@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkAd v-if="ad.url" :key="ad.id" :specify="ad"/>
 
 				<MkInput v-model="ad.url" type="url">
-					<template #label>URL</template>
+					<template #label>{{ i18n.ts._adminPanel._ads.url }}</template>
 				</MkInput>
 
 				<MkInput v-model="ad.imageUrl" type="url">
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						{ value: 'horizontal-big' },
 					]"
 				>
-					<template #label>Form</template>
+					<template #label>{{ i18n.ts._adminPanel._ads.form }}</template>
 				</MkRadios>
 
 				<FormSplit>

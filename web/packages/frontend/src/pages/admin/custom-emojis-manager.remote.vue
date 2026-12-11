@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							autocapitalize="off"
 							@enter="onSearchRequest"
 						>
-							<template #label>name</template>
+							<template #label>{{ i18n.ts.name }}</template>
 						</MkInput>
 						<MkInput
 							v-model="queryHost"
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							autocapitalize="off"
 							@enter="onSearchRequest"
 						>
-							<template #label>host</template>
+							<template #label>{{ i18n.ts.host }}</template>
 						</MkInput>
 						<MkInput
 							v-model="queryLicense"
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							autocapitalize="off"
 							@enter="onSearchRequest"
 						>
-							<template #label>license</template>
+							<template #label>{{ i18n.ts.license }}</template>
 						</MkInput>
 						<MkInput
 							v-model="queryUri"
@@ -46,7 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							autocapitalize="off"
 							@enter="onSearchRequest"
 						>
-							<template #label>uri</template>
+							<template #label>{{ i18n.ts._customEmojisManager._filter.uri }}</template>
 						</MkInput>
 						<MkInput
 							v-model="queryPublicUrl"
@@ -54,7 +54,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							autocapitalize="off"
 							@enter="onSearchRequest"
 						>
-							<template #label>publicUrl</template>
+							<template #label>{{ i18n.ts._customEmojisManager._filter.publicUrl }}</template>
 						</MkInput>
 					</div>
 
@@ -290,11 +290,11 @@ function setupGrid(): GridSetting {
 		cols: [
 			{ bindTo: 'checked', icon: 'ti-download', type: 'boolean', editable: true, width: 34 },
 			{ bindTo: 'url', icon: 'ti-icons', type: 'image', editable: false, width: 'auto' },
-			{ bindTo: 'name', title: 'name', type: 'text', editable: false, width: 'auto' },
-			{ bindTo: 'host', title: 'host', type: 'text', editable: false, width: 'auto' },
-			{ bindTo: 'license', title: 'license', type: 'text', editable: false, width: 200 },
-			{ bindTo: 'uri', title: 'uri', type: 'text', editable: false, width: 'auto' },
-			{ bindTo: 'publicUrl', title: 'publicUrl', type: 'text', editable: false, width: 'auto' },
+			{ bindTo: 'name', title: i18n.ts.name, type: 'text', editable: false, width: 'auto' },
+			{ bindTo: 'host', title: i18n.ts.host, type: 'text', editable: false, width: 'auto' },
+			{ bindTo: 'license', title: i18n.ts.license, type: 'text', editable: false, width: 200 },
+			{ bindTo: 'uri', title: i18n.ts._customEmojisManager._filter.uri, type: 'text', editable: false, width: 'auto' },
+			{ bindTo: 'publicUrl', title: i18n.ts._customEmojisManager._filter.publicUrl, type: 'text', editable: false, width: 'auto' },
 		],
 		cells: {
 			contextMenuFactory: (col, row, value, context) => {

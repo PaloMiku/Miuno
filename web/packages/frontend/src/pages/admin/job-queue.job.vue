@@ -25,44 +25,44 @@ SPDX-License-Identifier: AGPL-3.0-only
 			v-model:tab="tab"
 			:tabs="[{
 					key: 'info',
-					title: 'Info',
+					title: i18n.ts._adminPanel._queue._job.info,
 					icon: 'ti ti-info-circle',
 				}, {
 					key: 'timeline',
-					title: 'Timeline',
+					title: i18n.ts._adminPanel._queue._job.timeline,
 					icon: 'ti ti-timeline-event',
 				}, {
 					key: 'data',
-					title: 'Data',
+					title: i18n.ts._adminPanel._queue._job.data,
 					icon: 'ti ti-package',
 				}, ...(canEdit ? [{
 					key: 'dataEdit',
-					title: 'Data (edit)',
+					title: i18n.ts._adminPanel._queue._job.dataEdit,
 					icon: 'ti ti-package',
 				}] : []),
 				...(job.returnValue != null ? [{
 					key: 'result',
-					title: 'Result',
+					title: i18n.ts._adminPanel._queue._job.result,
 					icon: 'ti ti-check',
 				}] : []),
 				...(job.stacktrace.length > 0 ? [{
 					key: 'error',
-					title: 'Error',
+					title: i18n.ts._adminPanel._queue._job.error,
 					icon: 'ti ti-alert-triangle',
 				}] : []), {
 					key: 'logs',
-					title: 'Logs',
+					title: i18n.ts._adminPanel._queue._job.logs,
 					icon: 'ti ti-logs',
 				}]"
 		/>
 	</template>
 	<template #footer>
 		<div class="_buttons">
-			<MkButton rounded @click="copyRaw()"><i class="ti ti-copy"></i> Copy raw</MkButton>
-			<MkButton rounded @click="refresh()"><i class="ti ti-reload"></i> Refresh view</MkButton>
-			<MkButton rounded @click="promoteJob()"><i class="ti ti-player-track-next"></i> Promote</MkButton>
-			<!-- <MkButton rounded @click="moveJob"><i class="ti ti-arrow-right"></i> Move to</MkButton> -->
-			<MkButton danger rounded style="margin-left: auto;" @click="removeJob()"><i class="ti ti-trash"></i> Remove</MkButton>
+			<MkButton rounded @click="copyRaw()"><i class="ti ti-copy"></i> {{ i18n.ts._adminPanel._queue._job.copyRaw }}</MkButton>
+			<MkButton rounded @click="refresh()"><i class="ti ti-reload"></i> {{ i18n.ts._adminPanel._queue._job.refreshView }}</MkButton>
+			<MkButton rounded @click="promoteJob()"><i class="ti ti-player-track-next"></i> {{ i18n.ts._adminPanel._queue._job.promote }}</MkButton>
+			<!-- <MkButton rounded @click="moveJob"><i class="ti ti-arrow-right"></i> {{ i18n.ts._adminPanel._queue._job.moveTo }}</MkButton> -->
+			<MkButton danger rounded style="margin-left: auto;" @click="removeJob()"><i class="ti ti-trash"></i> {{ i18n.ts.remove }}</MkButton>
 		</div>
 	</template>
 
@@ -73,36 +73,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #value>{{ job.id }}</template>
 			</MkKeyValue>
 			<MkKeyValue>
-				<template #key>Created at</template>
+				<template #key>{{ i18n.ts.createdAt }}</template>
 				<template #value><MkTime :time="job.timestamp" mode="detail"/></template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.processedOn != null">
-				<template #key>Processed at</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.processedAt }}</template>
 				<template #value><MkTime :time="job.processedOn" mode="detail"/></template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.finishedOn != null">
-				<template #key>Finished at</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.finishedAt }}</template>
 				<template #value><MkTime :time="job.finishedOn" mode="detail"/></template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.processedOn != null && job.finishedOn != null">
-				<template #key>Spent</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.spent }}</template>
 				<template #value>{{ job.finishedOn - job.processedOn }}ms</template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.failedReason != null">
-				<template #key>Failed reason</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.failedReason }}</template>
 				<template #value><i style="color: var(--MI_THEME-error)" class="ti ti-alert-triangle"></i> {{ job.failedReason }}</template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.opts.attempts != null && job.opts.attempts > 0">
-				<template #key>Attempts</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.attempts }}</template>
 				<template #value>{{ job.attempts }} of {{ job.opts.attempts }}</template>
 			</MkKeyValue>
 			<MkKeyValue v-if="job.progress != null && typeof job.progress === 'number' && job.progress > 0">
-				<template #key>Progress</template>
+				<template #key>{{ i18n.ts._adminPanel._queue._job.progress }}</template>
 				<template #value>{{ Math.floor(job.progress) }}%</template>
 			</MkKeyValue>
 		</div>
 		<MkFolder :withSpacer="false">
-			<template #label>Options</template>
+			<template #label>{{ i18n.ts.options }}</template>
 			<MkCode :code="JSON5.stringify(job.opts, null, '\t')" lang="js"/>
 		</MkFolder>
 	</div>
@@ -112,30 +112,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div>
 					<template v-if="event.type === 'finished'">
 						<template v-if="job.isFailed">
-							<b>Finished</b> <i class="ti ti-circle-x" style="color: var(--MI_THEME-error);"></i>
+							<b>{{ i18n.ts._adminPanel._queue._job.finished }}</b> <i class="ti ti-circle-x" style="color: var(--MI_THEME-error);"></i>
 						</template>
 						<template v-else>
-							<b>Finished</b> <i class="ti ti-check" style="color: var(--MI_THEME-success);"></i>
+							<b>{{ i18n.ts._adminPanel._queue._job.finished }}</b> <i class="ti ti-check" style="color: var(--MI_THEME-success);"></i>
 						</template>
 					</template>
 					<template v-else-if="event.type === 'processed'">
-						<b>Processed</b> <i class="ti ti-player-play"></i>
+						<b>{{ i18n.ts._adminPanel._queue._job.processed }}</b> <i class="ti ti-player-play"></i>
 					</template>
 					<template v-else-if="event.type === 'attempt'">
-						<b>Attempt #{{ event.attempt }}</b> <i class="ti ti-alert-triangle" style="color: var(--MI_THEME-warn);"></i>
+						<b>{{ i18n.tsx._adminPanel._queue._job.attempt({ n: event.attempt }) }}</b> <i class="ti ti-alert-triangle" style="color: var(--MI_THEME-warn);"></i>
 					</template>
 					<template v-else-if="event.type === 'created'">
-						<b>Created</b> <i class="ti ti-plus"></i>
+						<b>{{ i18n.ts._adminPanel._queue._job.created }}</b> <i class="ti ti-plus"></i>
 					</template>
 				</div>
 			</template>
 			<template #right="{ event, timestamp, delta }">
 				<div style="margin: 8px 0;">
 					<template v-if="event.type === 'attempt'">
-						<div>at ?</div>
+						<div>{{ i18n.ts._adminPanel._queue._job.atUnknown }}</div>
 					</template>
 					<template v-else>
-						<div>at <MkTime :time="timestamp" mode="detail"/></div>
+						<div>{{ i18n.ts._adminPanel._queue._job.at }} <MkTime :time="timestamp" mode="detail"/></div>
 						<div style="font-size: 90%; opacity: 0.7;">{{ timestamp }} (+{{ msSMH(delta) }})</div>
 					</template>
 				</div>
@@ -147,7 +147,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div v-else-if="tab === 'dataEdit'" class="_gaps_s">
 		<MkCodeEditor v-model="editData" lang="json5"></MkCodeEditor>
-		<MkButton><i class="ti ti-device-floppy"></i> Update</MkButton>
+		<MkButton><i class="ti ti-device-floppy"></i> {{ i18n.ts.update }}</MkButton>
 	</div>
 	<div v-else-if="tab === 'result'">
 		<MkCode :code="JSON5.stringify(job.returnValue, null, '\t')" lang="json5"/>
@@ -156,7 +156,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkCode v-for="log in job.stacktrace" :code="log" lang="stacktrace"/>
 	</div>
 	<div v-else-if="tab === 'logs'">
-		<MkButton primary rounded @click="loadLogs()"><i class="ti ti-refresh"></i> Load logs</MkButton>
+		<MkButton primary rounded @click="loadLogs()"><i class="ti ti-refresh"></i> {{ i18n.ts._adminPanel._queue._job.loadLogs }}</MkButton>
 		<div v-for="log in logs">{{ log }}</div>
 	</div>
 </MkFolder>

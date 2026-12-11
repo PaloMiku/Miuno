@@ -7,57 +7,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="_spacer" style="--MI_SPACER-w: 1000px;">
 	<div ref="rootEl" :class="$style.root">
 		<MkFoldableSection class="item">
-			<template #header>Stats</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.stats }}</template>
 			<XStats/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Active users</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.activeUsers }}</template>
 			<XActiveUsers/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Heatmap</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.heatmap }}</template>
 			<XHeatmap/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Retention rate</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.retentionRate }}</template>
 			<XRetention/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Moderators</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.moderators }}</template>
 			<XModerators/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Federation</template>
+			<template #header>{{ i18n.ts.federation }}</template>
 			<XFederation/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Instances</template>
+			<template #header>{{ i18n.ts.instances }}</template>
 			<XInstances/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Ap requests</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.apRequests }}</template>
 			<XApRequests/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>New users</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.newUsers }}</template>
 			<XUsers/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Deliver queue</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.deliverQueue }}</template>
 			<XQueue domain="deliver"/>
 		</MkFoldableSection>
 
 		<MkFoldableSection class="item">
-			<template #header>Inbox queue</template>
+			<template #header>{{ i18n.ts._adminPanel._overview.inboxQueue }}</template>
 			<XQueue domain="inbox"/>
 		</MkFoldableSection>
 	</div>

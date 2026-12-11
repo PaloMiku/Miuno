@@ -223,7 +223,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</template>
 
 		<details>
-			<summary>raw</summary>
+			<summary>{{ i18n.ts._adminPanel._user.raw }}</summary>
 			<pre>{{ JSON5.stringify(log, null, '\t') }}</pre>
 		</details>
 	</div>

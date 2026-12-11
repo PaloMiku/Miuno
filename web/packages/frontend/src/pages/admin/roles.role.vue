@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<button class="_button" :class="$style.unassign" @click="unassign(item.user.id, $event)"><i class="ti ti-x"></i></button>
 									</div>
 									<div v-if="expandedItemIds.includes(item.id)" :class="$style.userItemSub">
-										<div>Assigned: <MkTime :time="item.createdAt" mode="detail"/></div>
+										<div>{{ i18n.ts._adminPanel._user.assigned }} <MkTime :time="item.createdAt" mode="detail"/></div>
 										<div v-if="item.expiresAt">Period: {{ new Date(item.expiresAt).toLocaleString() }}</div>
 										<div v-else>Period: {{ i18n.ts.indefinitely }}</div>
 									</div>

@@ -30,6 +30,7 @@ import { chartVLine } from '@/utility/chart-vline.js';
 import { store } from '@/store.js';
 import { alpha } from '@/utility/color.js';
 import { initChart } from '@/utility/init-chart.js';
+import { i18n } from '@/i18n.js';
 
 initChart();
 
@@ -89,7 +90,7 @@ onMounted(async () => {
 		data: {
 			datasets: [{
 				parsing: false,
-				label: 'Out: Succ',
+				label: i18n.ts._adminPanel._overview.outSucceeded,
 				data: format(raw.deliverSucceeded).slice().reverse(),
 				tension: 0.3,
 				pointRadius: 0,
@@ -102,7 +103,7 @@ onMounted(async () => {
 				clip: 8,
 			}, {
 				parsing: false,
-				label: 'Out: Fail',
+				label: i18n.ts._adminPanel._overview.outFailed,
 				data: formatMinus(raw.deliverFailed).slice().reverse(),
 				tension: 0.3,
 				pointRadius: 0,
@@ -194,7 +195,7 @@ onMounted(async () => {
 		data: {
 			datasets: [{
 				parsing: false,
-				label: 'In',
+				label: i18n.ts._adminPanel._overview.inbox,
 				data: format(raw.inboxReceived).slice().reverse(),
 				tension: 0.3,
 				pointRadius: 0,

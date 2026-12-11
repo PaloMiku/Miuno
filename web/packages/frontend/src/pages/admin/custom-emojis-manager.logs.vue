@@ -55,21 +55,21 @@ function setupGrid(): GridSetting {
 		},
 		cols: [
 			{
-				bindTo: 'failed', title: 'failed', type: 'boolean', editable: false, width: 50,
+				bindTo: 'failed', title: i18n.ts._customEmojisManager._archive.failed, type: 'boolean', editable: false, width: 50,
 				valueTransformer(row) {
 					return logs.value[row.index].failed;
 				},
 			},
 			{
-				bindTo: 'result', title: 'result', type: 'text', editable: false, width: 90,
+				bindTo: 'result', title: i18n.ts._adminPanel._emoji.result, type: 'text', editable: false, width: 90,
 				valueTransformer(row) {
 					const log = logs.value[row.index];
 					return log.result ?? (log.failed ? 'failed' : 'success');
 				},
 			},
 			{ bindTo: 'url', icon: 'ti-icons', type: 'image', editable: false, width: 'auto' },
-			{ bindTo: 'name', title: 'name', type: 'text', editable: false, width: 140 },
-			{ bindTo: 'error', title: 'log', type: 'text', editable: false, width: 'auto' },
+			{ bindTo: 'name', title: i18n.ts.name, type: 'text', editable: false, width: 140 },
+			{ bindTo: 'error', title: i18n.ts.logs, type: 'text', editable: false, width: 'auto' },
 		],
 		cells: {
 			contextMenuFactory: (col, row, value, context) => {
