@@ -855,4 +855,45 @@ const keymap = {
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
 }
+
+:global(html[data-miuno-theme]) {
+	.root {
+		--note-padding: clamp(14px, 3cqi, 20px);
+	}
+
+	.tip,
+	.renote,
+	.collapsedRenoteTarget {
+		padding-inline: var(--note-padding);
+	}
+
+	.article {
+		padding: var(--note-padding);
+	}
+
+	.avatar {
+		width: clamp(38px, 8cqi, 46px);
+		height: auto;
+		aspect-ratio: 1;
+		align-self: flex-start;
+		margin-right: 12px;
+	}
+
+	.root:not(.showActionsOnlyHover) .footer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 clamp(4px, 4cqi, 24px);
+		margin: 10px 0 -10px;
+
+		.footerButton {
+			margin: 0;
+			border-radius: var(--MI-radiusControl);
+
+			&:hover:not(:disabled) {
+				background: var(--MI-softAccentBg);
+				color: var(--MI_THEME-accent);
+			}
+		}
+	}
+}
 </style>

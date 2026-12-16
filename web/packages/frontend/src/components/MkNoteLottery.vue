@@ -82,4 +82,44 @@ defineProps<{
 	margin-top: 10px;
 	color: var(--MI_THEME-accent);
 }
+
+:global(html[data-miuno-theme]) {
+	.root {
+		padding: 14px;
+		border: 1px solid color-mix(in srgb, var(--MI_THEME-accent) 22%, transparent);
+		border-radius: var(--MI-radiusControl);
+		background: linear-gradient(110deg, color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent), color-mix(in srgb, var(--MI_THEME-love) 5%, transparent));
+	}
+
+	.heading strong {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+
+		i {
+			color: var(--MI_THEME-accent);
+			font-size: 1.2em;
+		}
+	}
+
+	.state,
+	.details,
+	.link {
+		font-size: max(12px, .9em);
+	}
+
+	.state {
+		color: var(--MI_THEME-accent);
+		background: var(--MI-softAccentBg);
+	}
+
+	.details {
+		gap: 4px 18px;
+		color: color-mix(in srgb, var(--MI_THEME-fg) 80%, transparent);
+	}
+
+	.link {
+		font-weight: 600;
+	}
+}
 </style>

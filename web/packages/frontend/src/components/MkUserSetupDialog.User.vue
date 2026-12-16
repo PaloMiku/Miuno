@@ -18,31 +18,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-else style="opacity: 0.7;">{{ i18n.ts.noAccountDescription }}</span>
 	</div>
 	<div :class="$style.footer">
-		<MkButton v-if="!isFollowing" primary gradate rounded full @click="follow"><i class="ti ti-plus"></i> {{ i18n.ts.follow }}</MkButton>
-		<div v-else style="opacity: 0.7; text-align: center;">{{ i18n.ts.youFollowing }} <i class="ti ti-check"></i></div>
+		<MkFollowButton :class="$style.follow" :user="user" full/>
 	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
 import * as Misskey from 'misskey-js';
-import { ref } from 'vue';
-import MkButton from '@/components/MkButton.vue';
+import MkFollowButton from '@/components/MkFollowButton.vue';
 import { i18n } from '@/i18n.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
 
-const props = defineProps<{
+defineProps<{
 	user: Misskey.entities.UserDetailed;
 }>();
-
-const isFollowing = ref(false);
-
-async function follow() {
-	isFollowing.value = true;
-	misskeyApi('following/create', {
-		userId: props.user.id,
-	});
-}
 </script>
 
 <style lang="scss" module>
@@ -101,5 +89,10 @@ async function follow() {
 .footer {
 	border-top: solid 0.5px var(--MI_THEME-divider);
 	padding: 16px;
+}
+
+.follow {
+	width: 100%;
+	text-align: center;
 }
 </style>

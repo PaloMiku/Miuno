@@ -4,64 +4,66 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="_spacer" style="--MI_SPACER-w: 1000px;">
-	<div ref="rootEl" :class="$style.root">
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.stats }}</template>
-			<XStats/>
-		</MkFoldableSection>
+<PageWithHeader>
+	<div class="_spacer" style="--MI_SPACER-w: 1000px;">
+		<div ref="rootEl" :class="$style.root">
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.stats }}</template>
+				<XStats/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.activeUsers }}</template>
-			<XActiveUsers/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.activeUsers }}</template>
+				<XActiveUsers/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.heatmap }}</template>
-			<XHeatmap/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.heatmap }}</template>
+				<XHeatmap/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.retentionRate }}</template>
-			<XRetention/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.retentionRate }}</template>
+				<XRetention/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.moderators }}</template>
-			<XModerators/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.moderators }}</template>
+				<XModerators/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts.federation }}</template>
-			<XFederation/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts.federation }}</template>
+				<XFederation/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts.instances }}</template>
-			<XInstances/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts.instances }}</template>
+				<XInstances/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.apRequests }}</template>
-			<XApRequests/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.apRequests }}</template>
+				<XApRequests/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.newUsers }}</template>
-			<XUsers/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.newUsers }}</template>
+				<XUsers/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.deliverQueue }}</template>
-			<XQueue domain="deliver"/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.deliverQueue }}</template>
+				<XQueue domain="deliver"/>
+			</MkFoldableSection>
 
-		<MkFoldableSection class="item">
-			<template #header>{{ i18n.ts._adminPanel._overview.inboxQueue }}</template>
-			<XQueue domain="inbox"/>
-		</MkFoldableSection>
+			<MkFoldableSection class="item">
+				<template #header>{{ i18n.ts._adminPanel._overview.inboxQueue }}</template>
+				<XQueue domain="inbox"/>
+			</MkFoldableSection>
+		</div>
 	</div>
-</div>
+</PageWithHeader>
 </template>
 
 <script lang="ts" setup>
@@ -194,7 +196,7 @@ definePage(() => ({
 <style lang="scss" module>
 .root {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
 	grid-gap: 16px;
 }
 </style>

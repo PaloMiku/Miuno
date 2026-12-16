@@ -7,10 +7,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
 	<div class="_spacer" style="--MI_SPACER-w: 1200px;">
 		<div v-if="tab === 'search'" :class="$style.searchRoot">
-			<div class="_gaps">
-				<MkInput v-model="searchQuery" :large="true" :autofocus="true" type="search" @enter="search">
+			<div class="_panel" :class="$style.searchForm">
+				<MkInput v-model="searchQuery" :autofocus="true" type="search" @enter="search">
 					<template #prefix><i class="ti ti-search"></i></template>
 				</MkInput>
+				<MkButton primary rounded @click="search">{{ i18n.ts.search }}</MkButton>
 				<MkRadios
 					v-model="searchType"
 					:options="[
@@ -20,7 +21,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					@update:modelValue="search()"
 				>
 				</MkRadios>
-				<MkButton large primary gradate rounded @click="search">{{ i18n.ts.search }}</MkButton>
 			</div>
 
 			<MkFoldableSection v-if="channelPaginator">
@@ -28,44 +28,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkChannelList :key="key" :paginator="channelPaginator"/>
 			</MkFoldableSection>
 		</div>
-		<div v-if="tab === 'featured'">
-			<MkPagination v-slot="{items}" :paginator="featuredPaginator">
-				<div :class="$style.root">
-					<MkChannelPreview v-for="channel in items" :key="channel.id" :channel="channel"/>
-				</div>
-			</MkPagination>
-		</div>
-		<div v-else-if="tab === 'favorites'">
-			<MkPagination v-slot="{items}" :paginator="favoritesPaginator">
-				<div :class="$style.root">
-					<MkChannelPreview v-for="channel in items" :key="channel.id" :channel="channel"/>
-				</div>
-			</MkPagination>
-		</div>
-		<div v-else-if="tab === 'following'">
-			<MkPagination v-slot="{items}" :paginator="followingPaginator">
-				<div :class="$style.root">
-					<MkChannelPreview v-for="channel in items" :key="channel.id" :channel="channel"/>
-				</div>
-			</MkPagination>
-		</div>
-		<div v-else-if="tab === 'owned'" class="_gaps">
-			<MkButton v-if="$i?.policies.canCreateChannel" type="routerLink" primary rounded to="/channels/new"><i class="ti ti-plus"></i> {{ i18n.ts.createNew }}</MkButton>
-			<MkPagination v-slot="{items}" :paginator="ownedPaginator">
-				<div :class="$style.root">
-					<MkChannelPreview v-for="channel in items" :key="channel.id" :channel="channel"/>
-				</div>
-			</MkPagination>
-		</div>
+		<MkChannelList v-else-if="tab === 'featured'" :paginator="featuredPaginator"/>
+		<MkChannelList v-else-if="tab === 'favorites'" :paginator="favoritesPaginator"/>
+		<MkChannelList v-else-if="tab === 'following'" :paginator="followingPaginator"/>
+		<MkChannelList v-else-if="tab === 'owned'" :paginator="ownedPaginator"/>
 	</div>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
 import { computed, markRaw, onMounted, ref, shallowRef } from 'vue';
-import MkChannelPreview from '@/components/MkChannelPreview.vue';
 import MkChannelList from '@/components/MkChannelList.vue';
-import MkPagination from '@/components/MkPagination.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkRadios from '@/components/MkRadios.vue';
 import MkButton from '@/components/MkButton.vue';
@@ -134,7 +107,12 @@ async function search() {
 	key.value = query + type;
 }
 
-const headerActions = computed(() => []);
+const headerActions = computed(() => $i?.policies.canCreateChannel ? [{
+	icon: 'ti ti-plus',
+	text: i18n.ts._channel.create,
+	highlighted: true,
+	handler: () => router.push('/channels/new'),
+}] : []);
 
 const headerTabs = computed(() => [{
 	key: 'search',
@@ -166,14 +144,23 @@ definePage(() => ({
 
 <style lang="scss" module>
 .searchRoot {
-	width: 100%;
-	max-width: 700px;
-	margin: 0 auto;
+	display: grid;
+	gap: var(--MI-margin);
 }
 
-.root {
+.searchForm {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-	gap: var(--MI-margin);
+	align-items: center;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 12px;
+	width: min(100%, 700px);
+	box-sizing: border-box;
+	margin: 0 auto;
+	padding: 16px;
+	border: 1px solid var(--MI_THEME-divider);
+
+	> :last-child {
+		grid-column: 1 / -1;
+	}
 }
 </style>

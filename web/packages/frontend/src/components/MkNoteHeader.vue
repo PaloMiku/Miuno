@@ -107,4 +107,12 @@ const mock = inject(DI.mock, false);
 		margin-left: 0.2em;
 	}
 }
+
+:global(html[data-miuno-theme]) {
+	.username,
+	.info {
+		color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
+		font-size: .88em;
+	}
+}
 </style>

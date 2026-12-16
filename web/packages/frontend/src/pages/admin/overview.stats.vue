@@ -100,7 +100,7 @@ onMounted(async () => {
 <style lang="scss" module>
 .root {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
 	grid-gap: 12px;
 
 	&:global {
@@ -172,6 +172,29 @@ onMounted(async () => {
 					font-size: 0.8em;
 					opacity: 0.5;
 				}
+			}
+		}
+	}
+}
+
+@container (max-width: 450px) {
+	.root {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+		gap: 8px;
+
+		> :global(.item) {
+			padding: 10px;
+			align-items: center;
+
+			> :global(.icon) {
+				height: 32px;
+				margin-right: 8px;
+				flex-shrink: 0;
+			}
+
+			> :global(.body) {
+				min-width: 0;
+				overflow-wrap: anywhere;
 			}
 		}
 	}
