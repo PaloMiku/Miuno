@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.tabInner">
 				<i v-if="t.icon" :class="[$style.tabIcon, t.icon]"></i>
 				<div
-					v-if="!t.iconOnly || (!prefer.s.animation && t.key === tab)"
+					v-if="showAllTitles || !t.iconOnly || (!prefer.s.animation && t.key === tab)"
 					:class="$style.tabTitle"
 				>
 					{{ t.title }}
@@ -64,6 +64,7 @@ const tabAnchorName = `--${genId()}-currentTab`;
 const props = withDefaults(defineProps<{
 	tabs?: Tab[];
 	tab?: string;
+	showAllTitles?: boolean;
 	rootEl?: HTMLElement | null;
 }>(), {
 	tabs: () => ([] as Tab[]),
@@ -178,7 +179,7 @@ let ro2: ResizeObserver | null;
 
 onMounted(() => {
 	if (!cssAnchorSupported) {
-		watch([() => props.tab, () => props.tabs], () => {
+		watch([() => props.tab, () => props.tabs, () => props.showAllTitles], () => {
 			nextTick(() => {
 				if (entering) return;
 				renderTab();
@@ -209,8 +210,7 @@ onUnmounted(() => {
 	position: relative;
 	margin: 0;
 	height: var(--height);
-	font-size: 0.8em;
-	text-align: center;
+	text-align: left;
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: none;
@@ -225,7 +225,7 @@ onUnmounted(() => {
 .tab {
 	display: inline-block;
 	position: relative;
-	padding: 0 10px;
+	padding: 0 var(--tab-padding, 10px);
 	height: 100%;
 	font-weight: normal;
 	opacity: 0.7;
@@ -254,6 +254,8 @@ onUnmounted(() => {
 
 .tabTitle {
 	overflow: hidden;
+	max-width: 10em;
+	text-overflow: ellipsis;
 
 	&.animate {
 		transition: width .15s linear, padding-left .15s linear;
@@ -263,9 +265,9 @@ onUnmounted(() => {
 .tabHighlight {
 	position: absolute;
 	bottom: 0;
-	height: 3px;
-	background: var(--MI_THEME-accent);
-	border-radius: 999px;
+	height: 1px;
+	background: currentColor;
+	clip-path: inset(0 var(--tab-padding, 10px));
 	transition: none;
 	pointer-events: none;
 

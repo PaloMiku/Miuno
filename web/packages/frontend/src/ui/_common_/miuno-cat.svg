@@ -1,0 +1,16 @@
+<!-- SPDX-FileCopyrightText: Miuno
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 48">
+	<path fill="#ae8bed" d="M9 18Q10 26 16 27Q10 28 9 36Q8 28 2 27Q8 26 9 18M91 10Q92 17 98 18Q92 19 91 26Q90 19 84 18Q90 17 91 10"/>
+	<path fill="#ff91bb" d="M21 14C13 10 18 4 21 8C25 3 29 10 21 14"/>
+	<g stroke="#604580" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+		<path fill="#fffaff" d="M28 21Q26 0 32 5L43 12Q50 10 57 12L68 5Q74 0 72 21C85 48 15 48 28 21Z"/>
+		<path fill="#ffb8d5" stroke="none" d="M31 19L31 9L39 14ZM61 14L69 9L69 19Z"/>
+		<path fill="#dfceff" stroke="none" d="M40 14Q49 10 60 14L56 19L53 15L49 20L46 15L44 18Z"/>
+		<path fill="#ffb4ca" stroke="#ffb4ca" stroke-width="4" d="M33 29h4m26 0h4"/>
+		<path fill="none" d="M40 23v3m17-2 4-2m-4 2 4 2m-15 1q2 4 4 0q2 4 4 0M29 25l-7-2m7 5-7 2m49-5 7-2m-7 5 7 2"/>
+		<path fill="#ffe17f" stroke-width="1.5" d="M68 10l3 5 6 1-4 4 1 6-6-3-5 3 1-6-4-4 6-1Z"/>
+		<path fill="none" stroke="#ac88dc" d="M16 39h68"/>
+		<path fill="#fffaff" d="M33 39a6 5 0 1 0 12 0a6 5 0 1 0-12 0m22 0a6 5 0 1 0 12 0a6 5 0 1 0-12 0"/>
+	</g>
+</svg>

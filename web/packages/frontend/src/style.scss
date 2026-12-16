@@ -8,10 +8,27 @@
 
 :root {
 	--MI-radius: 12px;
+	--MI-radiusControl: 8px;
+	--MI-radiusOverlay: 20px;
 	--MI-marginFull: 16px;
 	--MI-marginHalf: 10px;
 
 	--MI-margin: var(--MI-marginFull);
+
+	// universal shell
+	--MI-shellNavWidth: 220px;
+	--MI-shellNavIconWidth: 72px;
+	--MI-shellTopBarHeight: 40px;
+	--MI-shellPanelWidth: 460px;
+	--MI-shellPanelMin: 320px;
+	--MI-shellPanelMax: 560px;
+	--MI-shellReadingWidth: 760px;
+	--MI-shellLine: color-mix(in srgb, var(--MI_THEME-fg) 24%, transparent);
+	--MI-shellShadow: 0 8px 32px var(--MI_THEME-shadow);
+	--MI-shellGap: 8px;
+	--MI-shellRadius: 14px;
+	--MI-shellBackdrop: linear-gradient(165deg, color-mix(in srgb, var(--MI_THEME-navBg) 94%, var(--MI_THEME-accent)), color-mix(in srgb, var(--MI_THEME-navBg) 88%, var(--MI_THEME-panel)));
+	--MI-shellCardShadow: 0 0 0 1px var(--MI_THEME-divider), 0 2px 4px var(--MI_THEME-shadow), 0 12px 32px var(--MI_THEME-shadow);
 
 	// A tint of a semantic hue, a hairline of the same hue, and text of the hue
 	// deepened toward the foreground for status labels, notices and selections.
@@ -35,12 +52,29 @@
 	}
 }
 
+@media (pointer: coarse) {
+	:root {
+		--MI-shellTopBarHeight: 44px;
+	}
+}
+
+:root[data-miuno-theme] {
+	--MI-radius: 16px;
+	--MI-radiusControl: 12px;
+	--MI-shellRadius: 20px;
+	--MI-shellLine: var(--MI_THEME-divider);
+	--MI-shellBackdrop:
+		radial-gradient(ellipse at top left, color-mix(in srgb, var(--MI_THEME-love) 10%, transparent), transparent 45%),
+		radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--MI_THEME-link) 14%, transparent), transparent 55%),
+		var(--MI_THEME-navBg);
+}
+
 html {
 	overflow: auto;
 	overflow-wrap: break-word;
-	font-family: 'Hiragino Maru Gothic Pro', "BIZ UDGothic", Roboto, HelveticaNeue, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "Hiragino Sans", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 	font-size: 14px;
-	line-height: 1.35;
+	line-height: 1.5;
 	text-size-adjust: 100%;
 	tab-size: 2;
 	-webkit-text-size-adjust: 100%;

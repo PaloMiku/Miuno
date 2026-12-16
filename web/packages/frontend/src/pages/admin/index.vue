@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div class="_spacer" style="--MI_SPACER-w: 700px; --MI_SPACER-min: 16px;">
 			<div class="lxpfedzu _gaps">
 				<div class="banner">
-					<img :src="instance.iconUrl || '/favicon.ico'" alt="" class="icon"/>
+					<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" class="icon"/>
 				</div>
 
 				<div class="_gaps_s">
@@ -35,6 +35,7 @@ import { onActivated, onMounted, onUnmounted, provide, watch, ref, computed } fr
 import type { SuperMenuDef } from '@/components/MkSuperMenu.vue';
 import type { PageMetadata } from '@/page.js';
 import { i18n } from '@/i18n.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import MkSuperMenu from '@/components/MkSuperMenu.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { instance } from '@/instance.js';
@@ -43,6 +44,7 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { lookupUser, lookupUserByEmail, lookupFile } from '@/utility/admin-lookup.js';
 import { definePage, provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
+import { DI } from '@/di.js';
 import { useRouter } from '@/router.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
 
@@ -80,7 +82,10 @@ misskeyApi('admin/abuse-user-reports', {
 	if (reports.length > 0) thereIsUnresolvedAbuseReport.value = true;
 });
 
-const NARROW_THRESHOLD = 600;
+provide(DI.pageMenu, computed(() => narrow.value ? { to: '/admin', title: i18n.ts.controlPanel } : null));
+
+// Reserve 600px for the page next to the 280px admin menu.
+const NARROW_THRESHOLD = 880;
 const ro = new ResizeObserver((entries, observer) => {
 	if (entries.length === 0) return;
 	narrow.value = entries[0].borderBoxSize[0].inlineSize < NARROW_THRESHOLD;
@@ -263,8 +268,8 @@ onUnmounted(() => {
 	ro.disconnect();
 });
 
-watch(router.currentRef, (to) => {
-	if (to.route.path === '/admin' && to.child?.route.name == null && !narrow.value) {
+watch([router.currentRef, narrow], ([to, isNarrow]) => {
+	if (to.route.path === '/admin' && to.child?.route.name == null && !isNarrow) {
 		router.replace('/admin/overview');
 	}
 });

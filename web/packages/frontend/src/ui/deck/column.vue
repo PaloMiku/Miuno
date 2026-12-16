@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@dragleave="onDragleave"
 	@drop.prevent.stop="onDrop"
 >
-	<header
+	<MkTopBar
 		:class="[$style.header]"
 		draggable="true"
 		@click="goTop"
@@ -35,7 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<path fill="currentColor" d="M10 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm-4 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm5-9a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path>
 		</svg>
 		<button v-tooltip="i18n.ts.settings" :class="$style.menu" class="_button" @click.stop="showSettingsMenu"><i class="ti ti-dots"></i></button>
-	</header>
+	</MkTopBar>
 	<div v-if="active" ref="body" :class="$style.body">
 		<slot></slot>
 	</div>
@@ -44,6 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, provide, watch, useTemplateRef, ref, computed } from 'vue';
+import MkTopBar from '@/components/MkTopBar.vue';
 import type { Column } from '@/deck.js';
 import type { MenuItem } from '@/types/menu.js';
 import { deckGlobalEvents, updateColumn, swapLeftColumn, swapRightColumn, swapUpColumn, swapDownColumn, stackLeftColumn, popRightColumn, removeColumn, swapColumn } from '@/deck.js';
@@ -317,7 +318,7 @@ function onDrop(ev: DragEvent) {
 <style lang="scss" module>
 .root {
 	--root-margin: 10px;
-	--deckColumnHeaderHeight: 38px;
+	--deckColumnHeaderHeight: var(--MI-shellTopBarHeight);
 
 	height: 100%;
 	overflow: clip;
@@ -408,22 +409,10 @@ function onDrop(ev: DragEvent) {
 
 .header {
 	position: relative;
-	display: flex;
 	z-index: 2;
-	line-height: var(--deckColumnHeaderHeight);
-	height: var(--deckColumnHeaderHeight);
-	padding: 0 16px 0 30px;
-	font-size: 0.9em;
-	color: var(--MI_THEME-panelHeaderFg);
-	background: var(--MI_THEME-panelHeaderBg);
+	padding-left: 16px;
 	cursor: pointer;
 	user-select: none;
-}
-
-@container style(--MI_THEME-panelHeaderBg: var(--MI_THEME-panel)) {
-	.header {
-		box-shadow: 0 0.5px 0 0 light-dark(#0002, #fff2);
-	}
 }
 
 .color {
@@ -450,7 +439,7 @@ function onDrop(ev: DragEvent) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	width: 100%;
+	flex: 1;
 }
 
 .toggleActive,
@@ -461,7 +450,7 @@ function onDrop(ev: DragEvent) {
 }
 
 .toggleActive {
-	margin-left: -16px;
+	margin-left: -8px;
 }
 
 .grabber {
@@ -476,7 +465,7 @@ function onDrop(ev: DragEvent) {
 }
 
 .menu {
-	margin-right: -16px;
+	margin-right: -8px;
 }
 
 .body {

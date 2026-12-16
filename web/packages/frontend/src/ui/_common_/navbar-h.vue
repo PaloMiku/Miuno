@@ -4,11 +4,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, acrylic ? $style.acrylic : null]">
+<MkTopBar :class="[$style.root, acrylic ? $style.acrylic : null]">
 	<div :class="$style.body">
 		<div>
 			<button v-click-anime :class="[$style.item, $style.instance]" class="_button" @click="openInstanceMenu">
-				<img :class="$style.instanceIcon" :src="instance.iconUrl ?? '/favicon.ico'" draggable="false"/>
+				<img :class="$style.instanceIcon" :src="instance.iconUrl ?? MIUNO_SYMBOL_URL" draggable="false"/>
 			</button>
 			<MkA v-click-anime v-tooltip="i18n.ts.timeline" :class="$style.item" :activeClass="$style.active" to="/" exact>
 				<i :class="$style.itemIcon" class="ti ti-home ti-fw"></i>
@@ -43,12 +43,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
-</div>
+</MkTopBar>
 </template>
 
 <script lang="ts" setup>
+import MkTopBar from '@/components/MkTopBar.vue';
 import { computed, onMounted, ref } from 'vue';
 import { openInstanceMenu } from './common.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
 import { navbarItemDef } from '@/navbar.js';
 import MkButton from '@/components/MkButton.vue';
@@ -106,24 +108,22 @@ onMounted(() => {
 
 <style lang="scss" module>
 .root {
-	--height: 60px;
-
 	position: sticky;
 	top: 0;
 	z-index: 1000;
 	width: 100%;
 	height: var(--height);
 	contain: strict;
-	background: var(--MI_THEME-navBg);
 
-	&.acrylic {
-		background: color(from var(--MI_THEME-bg) srgb r g b / 0.75);
-		-webkit-backdrop-filter: var(--MI-blur, blur(15px));
-		backdrop-filter: var(--MI-blur, blur(15px));
+	&:not(.acrylic) {
+		background: var(--MI_THEME-navBg);
+		color: var(--MI_THEME-navFg);
 	}
 }
 
 .body {
+	width: 100%;
+	height: var(--height);
 	max-width: 1380px;
 	margin: 0 auto;
 	display: flex;
@@ -145,10 +145,7 @@ onMounted(() => {
 	}
 
 	&.active {
-		color: var(--MI-softAccentText);
-		background: var(--MI-softAccentBg);
-		box-shadow: inset 0 0 0 0.5px var(--MI-softAccentBorder);
-		border-radius: 6px;
+		box-shadow: inset 0 -1px currentColor;
 	}
 }
 
@@ -231,8 +228,8 @@ onMounted(() => {
 }
 
 .postButton {
-	width: 40px;
-	height: 40px;
+	width: 32px;
+	height: 32px;
 	padding: 0;
 	min-width: 0;
 }

@@ -32,6 +32,10 @@ export type Keys = (
 	'latestPreferencesUpdate' |
 	'hidePreferencesRestoreSuggestion' |
 	'isSafeMode' |
+	'shellPanelWidth' |
+	'shellPanelExpanded' |
+	'shellPanelPages' |
+	'shellPanelActivePage' |
 	`miux:${string}` |
 	`ui:folder:${string}` |
 	`themes:${string}` | // DEPRECATED

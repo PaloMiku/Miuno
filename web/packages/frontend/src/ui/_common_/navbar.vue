@@ -4,19 +4,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, { [$style.iconOnly]: iconOnly }]">
+<div :class="[$style.root, { [$style.iconOnly]: iconOnly, [$style.drawer]: props.asDrawer }]">
 	<div :class="$style.body">
 		<div :class="$style.top">
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" @click="openInstanceMenu">
-				<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.instanceIcon" style="view-transition-name: navbar-serverIcon;"/>
+				<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" :class="$style.instanceIcon" style="view-transition-name: navbar-serverIcon;"/>
 			</button>
-			<button v-if="!iconOnly" v-tooltip.noDelay.right="i18n.ts.realtimeMode" class="_button" :class="[$style.realtimeMode, store.r.realtimeMode.value ? $style.on : null]" @click="toggleRealtimeMode">
-				<i v-if="store.r.realtimeMode.value" class="ti ti-bolt ti-fw"></i>
-				<i v-else class="ti ti-bolt-off ti-fw"></i>
-			</button>
-			<button v-if="!iconOnly && showWidgetButton" v-tooltip.noDelay.right="i18n.ts.widgets" class="_button" :class="[$style.widget]" @click="() => emit('widgetButtonClick')">
-				<i class="ti ti-apps ti-fw"></i>
-			</button>
+			<div :class="$style.tools">
+				<button v-tooltip.noDelay.right="i18n.ts.realtimeMode" class="_button" :class="[$style.toolButton, store.r.realtimeMode.value ? $style.on : null]" :aria-label="i18n.ts.realtimeMode" @click="toggleRealtimeMode">
+					<i v-if="store.r.realtimeMode.value" class="ti ti-bolt ti-fw"></i>
+					<i v-else class="ti ti-bolt-off ti-fw"></i>
+				</button>
+				<button v-if="!forceIconOnly && prefer.r.showNavbarSubButtons.value" v-tooltip.noDelay.right="i18n.ts.navbar" class="_button" :class="$style.toolButton" :aria-label="i18n.ts.navbar" @click="menuEdit">
+					<i class="ti ti-settings-2 ti-fw"></i>
+				</button>
+				<button v-if="!props.asDrawer && !forceIconOnly" v-tooltip.noDelay.right="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" class="_button" :class="$style.toolButton" :aria-label="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" :aria-expanded="!iconOnly" @click="toggleIconOnly">
+					<i :class="iconOnly ? 'ti ti-layout-sidebar-left-expand' : 'ti ti-layout-sidebar-left-collapse'"></i>
+				</button>
+			</div>
 		</div>
 		<div :class="$style.middle">
 			<MkA v-tooltip.noDelay.right="i18n.ts.timeline" :class="$style.item" :activeClass="$style.active" to="/" exact>
@@ -54,13 +59,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkA>
 		</div>
 		<div :class="$style.bottom">
-			<button v-if="iconOnly && showWidgetButton" v-tooltip.noDelay.right="i18n.ts.widgets" class="_button" :class="[$style.widget]" @click="() => emit('widgetButtonClick')">
-				<i class="ti ti-apps ti-fw"></i>
-			</button>
-			<button v-if="iconOnly" v-tooltip.noDelay.right="i18n.ts.realtimeMode" class="_button" :class="[$style.realtimeMode, store.r.realtimeMode.value ? $style.on : null]" @click="toggleRealtimeMode">
-				<i v-if="store.r.realtimeMode.value" class="ti ti-bolt ti-fw"></i>
-				<i v-else class="ti ti-bolt-off ti-fw"></i>
-			</button>
 			<button v-tooltip.noDelay.right="i18n.ts.note" class="_button" :class="[$style.post]" data-testid="open-post-form" @click="() => { os.post(); }">
 				<i class="ti ti-pencil ti-fw" :class="$style.postIcon"></i><span :class="$style.postText">{{ i18n.ts.note }}</span>
 			</button>
@@ -69,43 +67,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 	</div>
-
-	<!--
-	<svg viewBox="0 0 16 48" :class="$style.subButtonShape">
-		<g transform="matrix(0.333333,0,0,0.222222,0.000895785,13.3333)">
-			<path d="M23.935,-24C37.223,-24 47.995,-7.842 47.995,12.09C47.995,34.077 47.995,62.07 47.995,84.034C47.995,93.573 45.469,102.721 40.972,109.466C36.475,116.211 30.377,120 24.018,120L23.997,120C10.743,120 -0.003,136.118 -0.003,156C-0.003,156 -0.003,156 -0.003,156L-0.003,-60L-0.003,-59.901C-0.003,-50.379 2.519,-41.248 7.007,-34.515C11.496,-27.782 17.584,-24 23.931,-24C23.932,-24 23.934,-24 23.935,-24Z" style="fill:var(--MI_THEME-navBg);"/>
-		</g>
-	</svg>
-	-->
-
-	<div v-if="!forceIconOnly && prefer.r.showNavbarSubButtons.value" :class="$style.subButtons">
-		<div :class="$style.subButton">
-			<svg viewBox="0 0 16 64" :class="$style.subButtonShape">
-				<g transform="matrix(0.333333,0,0,0.222222,0.000895785,21.3333)">
-					<path d="M47.488,7.995C47.79,10.11 47.943,12.266 47.943,14.429C47.997,26.989 47.997,84 47.997,84C47.997,84 44.018,118.246 23.997,133.5C-0.374,152.07 -0.003,192 -0.003,192L-0.003,-96C-0.003,-96 0.151,-56.216 23.997,-37.5C40.861,-24.265 46.043,-1.243 47.488,7.995Z" style="fill:var(--MI_THEME-navBg);"/>
-				</g>
-			</svg>
-			<button class="_button" :class="$style.subButtonClickable" @click="menuEdit"><i :class="$style.subButtonIcon" class="ti ti-settings-2"></i></button>
-		</div>
-		<template v-if="!props.asDrawer">
-			<div :class="$style.subButtonGapFill"></div>
-			<div :class="$style.subButtonGapFillDivider"></div>
-			<div :class="$style.subButton">
-				<svg viewBox="0 0 16 64" :class="$style.subButtonShape">
-					<g transform="matrix(0.333333,0,0,0.222222,0.000895785,21.3333)">
-						<path d="M47.488,7.995C47.79,10.11 47.943,12.266 47.943,14.429C47.997,26.989 47.997,84 47.997,84C47.997,84 44.018,118.246 23.997,133.5C-0.374,152.07 -0.003,192 -0.003,192L-0.003,-96C-0.003,-96 0.151,-56.216 23.997,-37.5C40.861,-24.265 46.043,-1.243 47.488,7.995Z" style="fill:var(--MI_THEME-navBg);"/>
-					</g>
-				</svg>
-				<button class="_button" :class="$style.subButtonClickable" @click="toggleIconOnly"><i v-if="iconOnly" class="ti ti-chevron-right" :class="$style.subButtonIcon"></i><i v-else class="ti ti-chevron-left" :class="$style.subButtonIcon"></i></button>
-			</div>
-		</template>
-	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import { openInstanceMenu } from './common.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
 import { navbarItemDef } from '@/navbar.js';
 import { store } from '@/store.js';
@@ -120,12 +88,7 @@ import { $i } from '@/i.js';
 const router = useRouter();
 
 const props = defineProps<{
-	showWidgetButton?: boolean;
 	asDrawer?: boolean;
-}>();
-
-const emit = defineEmits<{
-	(ev: 'widgetButtonClick'): void;
 }>();
 
 const forceIconOnly = ref(!props.asDrawer && window.innerWidth <= 1279);
@@ -200,11 +163,9 @@ function menuEdit() {
 
 <style lang="scss" module>
 .root {
-	--nav-width: 250px;
-	--nav-icon-only-width: 80px;
+	--nav-width: 220px;
+	--nav-icon-only-width: 72px;
 	--nav-bg-transparent: color(from var(--MI_THEME-navBg) srgb r g b / 0.5);
-
-	--subButtonWidth: 20px;
 
 	flex: 0 0 var(--nav-width);
 	width: var(--nav-width);
@@ -221,7 +182,7 @@ function menuEdit() {
 	overscroll-behavior: contain;
 	scrollbar-width: none;
 	-ms-overflow-style: none;
-	background: var(--MI_THEME-navBg);
+	background: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
 	contain: strict;
 
 	/* 画面が縦に長い、設置している項目数が少ないなどの環境においても確実にbottomを最下部に表示するため */
@@ -278,6 +239,36 @@ function menuEdit() {
 	}
 }
 
+.tools {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: auto;
+}
+
+.toolButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 26px;
+	border-radius: 6px;
+	color: var(--MI_THEME-navFg);
+
+	&:hover {
+		background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--MI_THEME-focus);
+		outline-offset: -2px;
+	}
+
+	&.on {
+		color: var(--MI_THEME-accent);
+	}
+}
+
 .middle {
 	flex: 1;
 	direction: ltr;
@@ -329,137 +320,65 @@ function menuEdit() {
 	}
 }
 
-.subButtons {
-	position: fixed;
-	left: var(--nav-width);
-	bottom: 80px;
-	z-index: 1001;
-	box-sizing: border-box;
-}
-
-.subButton {
-	display: block;
-	position: relative;
-	z-index: 1002;
-	width: var(--subButtonWidth);
-	height: 50px;
-	box-sizing: border-box;
-	align-content: center;
-}
-
-.subButtonShape {
-	position: absolute;
-	z-index: -1;
-	top: 0;
-	bottom: 0;
-	left: 0;
-	margin: auto;
-	width: var(--subButtonWidth);
-	height: calc(var(--subButtonWidth) * 4);
-}
-
-.subButtonClickable {
-	position: absolute;
-	display: block;
-	max-width: unset;
-	width: 24px;
-	height: 42px;
-	top: 0;
-	bottom: 0;
-	left: -4px;
-	margin: auto;
-	font-size: 10px;
-
-	&:hover {
-		color: var(--MI_THEME-fgHighlighted);
-
-		.subButtonIcon {
-			opacity: 1;
-		}
-	}
-}
-
-.subButtonIcon {
-	margin-left: -4px;
-	opacity: 0.7;
-}
-
-.subButtonGapFill {
-	position: relative;
-	z-index: 1001;
-	width: var(--subButtonWidth);
-	height: 64px;
-	margin-top: -32px;
-	margin-bottom: -32px;
-	pointer-events: none;
-	background: var(--MI_THEME-navBg);
-}
-
-.subButtonGapFillDivider {
-	position: relative;
-	z-index: 1010;
-	margin-left: -2px;
-	width: 14px;
-	height: 1px;
-	background: var(--MI_THEME-divider);
-	pointer-events: none;
-}
-
 .root:not(.iconOnly) {
+	--nav-row-height: 34px;
+
+	&.drawer {
+		--nav-row-height: 44px;
+	}
+
 	.body {
 		width: var(--nav-width);
 	}
 
 	.top {
-		--top-height: 80px;
+		--top-height: 48px;
 
 		position: sticky;
 		top: 0;
 		z-index: 1;
 		display: flex;
+		align-items: center;
 		height: var(--top-height);
-		padding-left: 6px;
+		padding: 0 10px;
 	}
 
 	.instance {
 		position: relative;
-		width: var(--top-height);
+		width: 32px;
+		height: 32px;
+	}
+
+	:global(html[data-miuno-theme]) & .instance::after {
+		content: "";
+		position: absolute;
+		top: -6px;
+		left: 100%;
+		width: 76px;
+		height: 44px;
+		background: url('./miuno-cat.svg') center / contain no-repeat;
+		pointer-events: none;
 	}
 
 	.instanceIcon {
 		display: inline-block;
-		width: 38px;
+		width: 26px;
 		aspect-ratio: 1;
-		border-radius: 8px;
-	}
-
-	.realtimeMode {
-		display: inline-block;
-		width: var(--top-height);
-		margin-left: auto;
-
-		&.on {
-			color: var(--MI_THEME-accent);
-		}
-	}
-
-	.widget {
-		display: inline-block;
-		width: var(--top-height);
-		margin-left: auto;
+		border-radius: 6px;
 	}
 
 	.bottom {
 		position: sticky;
 		bottom: 0;
-		padding-top: 20px;
+		padding: 8px 0;
 	}
 
 	.post {
 		position: relative;
 		display: block;
 		width: 100%;
-		height: 40px;
+		height: var(--nav-row-height);
+		font-size: 13px;
 		color: var(--MI_THEME-fgOnAccent);
 		font-weight: bold;
 		text-align: left;
@@ -467,7 +386,7 @@ function menuEdit() {
 		&::before {
 			content: "";
 			display: block;
-			width: calc(100% - 38px);
+			width: calc(100% - 20px);
 			height: 100%;
 			margin: auto;
 			position: absolute;
@@ -475,7 +394,7 @@ function menuEdit() {
 			left: 0;
 			right: 0;
 			bottom: 0;
-			border-radius: 999px;
+			border-radius: 8px;
 			background: linear-gradient(90deg, var(--MI_THEME-buttonGradateA), var(--MI_THEME-buttonGradateB));
 		}
 
@@ -497,9 +416,10 @@ function menuEdit() {
 
 	.postIcon {
 		position: relative;
-		margin-left: 30px;
+		margin-left: 22px;
 		margin-right: 8px;
-		width: 32px;
+		width: 16px;
+		font-size: 16px;
 	}
 
 	.postText {
@@ -510,7 +430,8 @@ function menuEdit() {
 		position: relative;
 		display: flex;
 		align-items: center;
-		padding: 20px 0 20px 30px;
+		padding: 10px 22px 2px;
+		font-size: 12px;
 		width: 100%;
 		text-align: left;
 		box-sizing: border-box;
@@ -529,7 +450,7 @@ function menuEdit() {
 		display: block;
 		flex-shrink: 0;
 		position: relative;
-		width: 32px;
+		width: 24px;
 		aspect-ratio: 1;
 		margin-right: 8px;
 	}
@@ -541,97 +462,69 @@ function menuEdit() {
 	}
 
 	.divider {
-		margin: 16px 16px;
+		margin: 8px 22px;
 		border-top: solid 0.5px var(--MI_THEME-divider);
 	}
 
 	.item {
 		position: relative;
-		display: block;
-		padding-left: 30px;
-		line-height: 2.85rem;
-		text-overflow: ellipsis;
-		overflow: hidden;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: var(--nav-row-height);
+		margin: 0 10px 1px;
+		padding: 0 12px;
+		border-radius: 8px;
 		white-space: nowrap;
-		width: 100%;
+		width: calc(100% - 20px);
 		text-align: left;
 		box-sizing: border-box;
 		color: var(--MI_THEME-navFg);
 
 		&:hover {
 			text-decoration: none;
-			color: light-dark(hsl(from var(--MI_THEME-navFg) h s calc(l - 17)), hsl(from var(--MI_THEME-navFg) h s calc(l + 17)));
-		}
-
-		&.active {
-			color: var(--MI_THEME-navActive);
+			background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
 		}
 
 		&:focus-visible {
-			outline: none;
-
-			&::before {
-				outline: 2px solid var(--MI_THEME-focus);
-				outline-offset: -2px;
-			}
-		}
-
-		&:hover, &.active, &:focus {
-			color: var(--MI_THEME-accent);
-
-			&::before {
-				content: "";
-				display: block;
-				width: calc(100% - 34px);
-				height: 100%;
-				margin: auto;
-				position: absolute;
-				top: 0;
-				left: 0;
-				right: 0;
-				bottom: 0;
-				border-radius: 999px;
-				background: var(--MI_THEME-accentedBg);
-			}
+			outline: 2px solid var(--MI_THEME-focus);
+			outline-offset: -2px;
 		}
 
 		&.active {
-			color: var(--MI-softAccentText);
-
-			&::before {
-				box-shadow: inset 0 0 0 0.5px var(--MI-softAccentBorder);
-			}
+			color: var(--MI_THEME-fg);
+			background: color-mix(in srgb, var(--MI_THEME-panel) 85%, transparent);
+			box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider), 0 1px 3px var(--MI_THEME-shadow);
 		}
 	}
 
 	.itemIcon {
-		position: relative;
-		width: 32px;
-		margin-right: 8px;
+		flex-shrink: 0;
+		width: 16px;
+		font-size: 16px;
+		color: color-mix(in srgb, currentColor 75%, transparent);
 	}
 
 	.itemIndicator {
 		position: absolute;
 		top: 0;
-		left: 20px;
+		left: 24px;
 		color: var(--MI_THEME-navIndicator);
 		font-size: 8px;
 
 		&:has(.itemIndicateValueIcon) {
 			animation: none;
 			left: auto;
-			right: 40px;
+			right: 10px;
 			font-size: 10px;
 		}
 	}
 
 	.itemText {
-		position: relative;
-		font-size: 0.9em;
-	}
-
-	.subButtons {
-		left: var(--nav-width);
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 13px;
 	}
 }
 
@@ -647,7 +540,7 @@ function menuEdit() {
 		position: sticky;
 		top: 0;
 		z-index: 1;
-		padding: 20px 0;
+		padding: 8px 0;
 	}
 
 	.instance {
@@ -667,42 +560,33 @@ function menuEdit() {
 
 	.instanceIcon {
 		display: inline-block;
-		width: 30px;
+		width: 26px;
 		aspect-ratio: 1;
+		border-radius: 8px;
+	}
+
+	.tools {
+		flex-direction: column;
+		margin: 2px 0 0;
+	}
+
+	.toolButton {
+		width: 36px;
+		height: 34px;
 		border-radius: 8px;
 	}
 
 	.bottom {
 		position: sticky;
 		bottom: 0;
-		padding-top: 20px;
-	}
-
-	.widget {
-		display: block;
-		position: relative;
-		width: 100%;
-		height: 52px;
-		text-align: center;
-	}
-
-	.realtimeMode {
-		display: block;
-		position: relative;
-		width: 100%;
-		height: 52px;
-		text-align: center;
-
-		&.on {
-			color: var(--MI_THEME-accent);
-		}
+		padding: 8px 0;
 	}
 
 	.post {
 		display: block;
 		position: relative;
 		width: 100%;
-		height: 52px;
+		height: 34px;
 		text-align: center;
 
 		&::before {
@@ -714,9 +598,9 @@ function menuEdit() {
 			right: 0;
 			bottom: 0;
 			margin: auto;
-			width: 52px;
+			width: 36px;
 			aspect-ratio: 1/1;
-			border-radius: 100%;
+			border-radius: 8px;
 			background: linear-gradient(90deg, var(--MI_THEME-buttonGradateA), var(--MI_THEME-buttonGradateB));
 		}
 
@@ -748,7 +632,7 @@ function menuEdit() {
 	.account {
 		display: block;
 		text-align: center;
-		padding: 20px 0;
+		padding: 8px 0;
 		width: 100%;
 		overflow: clip;
 
@@ -763,7 +647,7 @@ function menuEdit() {
 
 	.avatar {
 		display: inline-block;
-		width: 38px;
+		width: 26px;
 		aspect-ratio: 1;
 	}
 
@@ -778,59 +662,36 @@ function menuEdit() {
 	}
 
 	.item {
-		display: block;
+		display: flex;
 		position: relative;
-		padding: 16px 0;
-		width: 100%;
-		text-align: center;
+		align-items: center;
+		justify-content: center;
+		height: 34px;
+		width: 36px;
+		margin: 0 auto 1px;
+		border-radius: 8px;
+		color: var(--MI_THEME-navFg);
 
 		&:focus-visible {
-			outline: none;
-
-			&::before {
-				outline: 2px solid var(--MI_THEME-focus);
-				outline-offset: -2px;
-			}
+			outline: 2px solid var(--MI_THEME-focus);
+			outline-offset: -2px;
 		}
 
-		&:hover, &.active, &:focus {
+		&:hover {
 			text-decoration: none;
-			color: var(--MI_THEME-accent);
-
-			&::before {
-				content: "";
-				display: block;
-				height: 100%;
-				aspect-ratio: 1;
-				margin: auto;
-				position: absolute;
-				top: 0;
-				left: 0;
-				right: 0;
-				bottom: 0;
-				border-radius: 999px;
-				background: var(--MI_THEME-accentedBg);
-			}
-
-			> .icon,
-			> .text {
-				opacity: 1;
-			}
+			background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
 		}
 
 		&.active {
-			color: var(--MI-softAccentText);
-
-			&::before {
-				box-shadow: inset 0 0 0 0.5px var(--MI-softAccentBorder);
-			}
+			color: var(--MI_THEME-fg);
+			background: color-mix(in srgb, var(--MI_THEME-panel) 85%, transparent);
+			box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider), 0 1px 3px var(--MI_THEME-shadow);
 		}
 	}
 
 	.itemIcon {
-		display: block;
-		margin: 0 auto;
-		opacity: 0.7;
+		font-size: 16px;
+		opacity: 0.75;
 	}
 
 	.itemText {
@@ -851,10 +712,6 @@ function menuEdit() {
 			right: 4px;
 			font-size: 10px;
 		}
-	}
-
-	.subButtons {
-		left: var(--nav-icon-only-width);
 	}
 }
 </style>

@@ -4,9 +4,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
+<MkTopBar>
 	<div :class="$style.title">
-		<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.instanceIcon"/>
+		<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" :class="$style.instanceIcon"/>
 		<span :class="$style.instanceTitle">{{ instance.name ?? host }}</span>
 	</div>
 	<div :class="$style.controls">
@@ -16,11 +16,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span :class="$style.right">
 		</span>
 	</div>
-</div>
+</MkTopBar>
 </template>
 
 <script lang="ts" setup>
+import MkTopBar from '@/components/MkTopBar.vue';
 import { host } from '@@/js/config.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import { ref } from 'vue';
 import { instance } from '@/instance.js';
 
@@ -32,15 +34,10 @@ function goBack() {
 </script>
 
 <style lang="scss" module>
-.root {
-	--height: 36px;
-
-	background: var(--MI_THEME-navBg);
-	height: var(--height);
-	font-size: 90%;
-}
-
 .title {
+	flex: 1;
+	min-width: 0;
+	padding-inline: var(--height);
 	display: flex;
 	justify-content: center;
 	align-items: center;
@@ -67,7 +64,9 @@ function goBack() {
 }
 
 .instanceTitle {
-	display: inline-block;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 .left {

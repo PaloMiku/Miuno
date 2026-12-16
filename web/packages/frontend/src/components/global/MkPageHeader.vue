@@ -4,12 +4,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div v-if="show" ref="el" :class="[$style.root]">
-	<div :class="[$style.upper, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
+<div v-if="show" ref="el">
+	<MkTopBar>
+		<MkA v-if="pageMenu" v-tooltip.noDelay="pageMenu.title" :to="pageMenu.to" :aria-label="pageMenu.title" :class="$style.button">
+			<i class="ti ti-menu-2"></i>
+		</MkA>
 		<div v-if="!thin_ && (narrow || deviceKind === 'smartphone') && props.displayMyAvatar && $i" class="_button" @click="openAccountMenu">
 			<MkAvatar :class="$style.avatar" :user="$i"/>
 		</div>
-		<div v-else-if="!thin_ && narrow && !hideTitle" :class="$style.buttons"></div>
 
 		<template v-if="pageMetadata">
 			<div v-if="!hideTitle" :class="$style.titleContainer" @click="top">
@@ -26,18 +28,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</div>
-			<XTabs v-if="!narrow || hideTitle" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<XTabs v-if="hasTabs && (!narrow || hideTitle)" :showAllTitles="!narrow" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
-		<div v-if="(!thin_ && narrow && !hideTitle) || (actions && actions.length > 0) || hasWidgetsSideToggle" :class="$style.buttons">
+		<div v-if="hasActions || hasShellPanelToggle" :class="$style.buttons">
 			<template v-for="action in actions">
-				<button v-tooltip.noDelay="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler" @touchstart="preventDrag"><i :class="action.icon"></i></button>
+				<button v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler" @touchstart="preventDrag"><i :class="action.icon"></i></button>
 			</template>
-			<button v-if="hasWidgetsSideToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: widgetsSide?.expanded.value }]" @click.stop="widgetsSide?.toggle()"><i class="ti ti-apps"></i></button>
+			<button v-if="hasShellPanelToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>
 		</div>
-	</div>
-	<div v-if="(narrow && !hideTitle) && hasTabs" :class="[$style.lower, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
-		<XTabs :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
-	</div>
+
+		<template v-if="narrow && !hideTitle && hasTabs" #lower>
+			<XTabs :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+		</template>
+	</MkTopBar>
 </div>
 </template>
 
@@ -61,6 +64,7 @@ export type PageHeaderProps = {
 <script lang="ts" setup>
 import { onMounted, onUnmounted, ref, inject, useTemplateRef, computed } from 'vue';
 import { scrollToTop } from '@@/js/scroll.js';
+import MkTopBar from '@/components/MkTopBar.vue';
 import XTabs from './MkPageHeader.tabs.vue';
 import { getAccountMenu } from '@/accounts.js';
 import { deviceKind } from '@/utility/device-kind.js';
@@ -80,8 +84,10 @@ const emit = defineEmits<{
 //const viewId = inject(DI.viewId);
 const injectedPageMetadata = inject(DI.pageMetadata, ref(null));
 const pageMetadata = computed(() => props.overridePageMetadata ?? injectedPageMetadata.value);
-const widgetsSide = inject(DI.widgetsSide, null);
-const hasWidgetsSideToggle = computed(() => widgetsSide?.isWideScreen.value ?? false);
+const pageMenu = inject(DI.pageMenu, null);
+const shellPanel = inject(DI.shellPanel, null);
+const hasShellPanelToggle = computed(() => shellPanel?.available.value ?? false);
+const shellPanelExpanded = computed(() => shellPanel?.expanded.value ?? false);
 
 const hideTitle = computed(() => inject('shouldOmitHeaderTitle', false) || props.hideTitle || (props.canOmitTitle && props.tabs.length > 0));
 const thin_ = props.thin || inject('shouldHeaderThin', false);
@@ -91,7 +97,7 @@ const narrow = ref(false);
 const hasTabs = computed(() => props.tabs.length > 0);
 const hasActions = computed(() => props.actions && props.actions.length > 0);
 const show = computed(() => {
-	return !hideTitle.value || hasTabs.value || hasActions.value || hasWidgetsSideToggle.value;
+	return pageMenu?.value != null || !hideTitle.value || hasTabs.value || hasActions.value || hasShellPanelToggle.value;
 });
 
 const preventDrag = (ev: TouchEvent) => {
@@ -136,80 +142,17 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" module>
-.root {
-	background: color(from var(--MI_THEME-pageHeaderBg) srgb r g b / 0.75);
-	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
-	backdrop-filter: var(--MI-blur, blur(15px));
-	border-bottom: solid 0.5px transparent;
-	width: 100%;
-	color: var(--MI_THEME-pageHeaderFg);
-}
-
-@container style(--MI_THEME-pageHeaderBg: var(--MI_THEME-bg)) {
-	.root {
-		border-bottom: solid 0.5px var(--MI_THEME-divider);
-	}
-}
-
-.upper,
-.lower {
-	width: 100%;
-	background: transparent;
-}
-
-.upper {
-	--height: 50px;
-	--margin: var(--MI-margin);
-	display: flex;
-	gap: var(--margin);
-	align-items: center;
-	height: var(--height);
-
-	.tabs:first-child,
-	&:not(.slim) > :not(.titleContainer) ~ .tabs {
-		margin-left: auto;
-		padding: 0 12px;
-	}
-
-	.tabs {
-		margin-right: auto;
-	}
-
-	&.thin {
-		--height: 40px;
-		--margin: 8px;
-
-		> .buttons {
-			> .button {
-				font-size: 0.9em;
-			}
-		}
-	}
-
-	&.slim {
-		text-align: center;
-
-		.titleContainer {
-			margin: 0 auto;
-			max-width: 100%;
-		}
-	}
-}
-
-.lower {
-	--height: 40px;
-	height: var(--height);
+.tabs {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
 }
 
 .buttons {
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
-	min-width: var(--height);
-	height: var(--height);
-	&:empty {
-		width: var(--height);
-	}
+	margin-left: auto;
 }
 
 .avatar {
@@ -218,10 +161,11 @@ onUnmounted(() => {
 	width: $size;
 	height: $size;
 	vertical-align: bottom;
-	margin: 0 8px;
+	margin: 0 4px;
 }
 
 .button {
+	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -232,6 +176,7 @@ onUnmounted(() => {
 	border-radius: 5px;
 
 	&:hover {
+		text-decoration: none;
 		background: rgba(0, 0, 0, 0.05);
 	}
 
@@ -250,13 +195,17 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	min-width: 0;
-	max-width: min(30vw, 400px);
+	max-width: 100%;
 	overflow: clip;
 	white-space: nowrap;
 	text-align: left;
 	font-weight: bold;
 	flex-shrink: 1;
-	margin-left: 24px;
+	margin-left: 8px;
+
+	&:has(+ .tabs) {
+		max-width: min(40%, 400px);
+	}
 }
 
 .titleAvatarContainer {
@@ -265,7 +214,7 @@ onUnmounted(() => {
 	overflow: clip;
 	width: $size;
 	height: $size;
-	padding: 8px;
+	margin-right: 8px;
 	flex-shrink: 0;
 }
 

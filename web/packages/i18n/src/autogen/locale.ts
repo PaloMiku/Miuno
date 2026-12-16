@@ -121,6 +121,10 @@ export interface Locale extends ILocale {
      */
     "otherSettings": string;
     /**
+     * 開く
+     */
+    "open": string;
+    /**
      * ウィンドウで開く
      */
     "openInWindow": string;
@@ -4268,6 +4272,18 @@ export interface Locale extends ILocale {
      * ブラウザの通知設定を許可してください
      */
     "pleaseAllowPushNotification": string;
+    /**
+     * ブラウザ
+     */
+    "browser": string;
+    /**
+     * ページを離れずにパネル内でURLを開きます。
+     */
+    "browserHint": string;
+    /**
+     * URLを入力
+     */
+    "browserUrlPlaceholder": string;
     /**
      * 通知の送信権限の取得に失敗しました
      */

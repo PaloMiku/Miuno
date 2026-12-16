@@ -15,11 +15,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div :class="$style.main">
-		<div v-if="narrow && !isRoot" :class="$style.header">
-			<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.headerIcon"/>
+		<MkTopBar v-if="narrow && !isRoot">
+			<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" :class="$style.headerIcon"/>
 			<MkA to="/" :class="$style.headerTitle">{{ instanceName }}</MkA>
-			<MkButton primary rounded :class="$style.headerButton" @click="goHome">{{ i18n.ts.signup }}</MkButton>
-		</div>
+			<MkButton small primary rounded :class="$style.headerButton" @click="goHome">{{ i18n.ts.signup }}</MkButton>
+		</MkTopBar>
 		<div :class="$style.content">
 			<RouterView/>
 		</div>
@@ -31,6 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { onMounted, provide, ref, computed } from 'vue';
 import { instanceName } from '@@/js/config.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import XCommon from './_common_/common.vue';
 import type { PageMetadata } from '@/page.js';
 import { instance } from '@/instance.js';
@@ -39,6 +40,7 @@ import { i18n } from '@/i18n.js';
 import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
+import MkTopBar from '@/components/MkTopBar.vue';
 import MkButton from '@/components/MkButton.vue';
 
 const isRoot = computed(() => mainRouter.currentRoute.value.name === 'index');
@@ -95,25 +97,21 @@ onMounted(() => {
 	min-width: 0;
 }
 
-.header {
-	padding: 16px;
-	display: flex;
-	align-items: center;
-	background: var(--MI_THEME-panel);
-}
-
 .headerIcon {
-	width: 48px;
+	width: 28px;
 	vertical-align: bottom;
 	border-radius: 8px;
 }
 
 .headerTitle {
-	margin: 0 16px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-weight: bold;
 }
 
 .headerButton {
+	flex-shrink: 0;
 	margin-left: auto;
 }
 

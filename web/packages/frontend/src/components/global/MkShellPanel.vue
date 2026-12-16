@@ -1,0 +1,472 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<Teleport to="body" :disabled="docked">
+	<Transition
+		:enterActiveClass="prefer.s.animation ? $style.backdropEnterActive : ''"
+		:leaveActiveClass="prefer.s.animation ? $style.backdropLeaveActive : ''"
+		:enterFromClass="prefer.s.animation ? $style.backdropEnterFrom : ''"
+		:leaveToClass="prefer.s.animation ? $style.backdropLeaveTo : ''"
+	>
+		<div v-if="!docked && available && expanded" :class="$style.backdrop" @click="emit('close')"></div>
+	</Transition>
+
+	<Transition
+		:enterActiveClass="!docked && prefer.s.animation ? $style.drawerEnterActive : ''"
+		:leaveActiveClass="!docked && prefer.s.animation ? $style.drawerLeaveActive : ''"
+		:enterFromClass="!docked && prefer.s.animation ? $style.drawerEnterFrom : ''"
+		:leaveToClass="!docked && prefer.s.animation ? $style.drawerLeaveTo : ''"
+	>
+		<aside
+			v-show="available && expanded"
+			id="miuno-shell-panel"
+			ref="panelEl"
+			:class="[$style.root, docked ? $style.docked : $style.drawer, mobile ? $style.mobile : null]"
+			:style="panelStyle"
+			tabindex="-1"
+			aria-label="Miuno"
+		>
+			<MkTopBar :class="$style.tabs">
+				<div :class="$style.tabScroll" role="tablist">
+					<div
+						v-for="page in pages"
+						:key="page.id"
+						:class="[$style.tabWrap, page.id === activePageId ? $style.tabWrapActive : null]"
+					>
+						<button
+							:id="`miuno-panel-tab-${page.id}`"
+							role="tab"
+							class="_button"
+							:class="$style.tab"
+							:aria-selected="page.id === activePageId"
+							:aria-controls="`miuno-panel-page-${page.id}`"
+							@click="emit('activatePage', page.id)"
+						>
+							<i :class="page.type === 'widgets' ? 'ti ti-apps' : 'ti ti-world'"></i>
+							<span :class="$style.tabLabel">{{ pageLabel(page) }}</span>
+						</button>
+						<button v-tooltip="i18n.ts.close" class="_button" :class="$style.tabClose" :aria-label="i18n.ts.close" @click.stop="emit('closePage', page.id)">
+							<i class="ti ti-x"></i>
+						</button>
+					</div>
+				</div>
+				<button v-tooltip="i18n.ts.add" class="_button" :class="$style.action" :aria-label="i18n.ts.add" @click.stop="openAddMenu">
+					<i class="ti ti-plus"></i>
+				</button>
+				<button v-tooltip="i18n.ts.close" class="_button" :class="$style.action" :aria-label="i18n.ts.close" @click="emit('close')">
+					<i class="ti ti-x"></i>
+				</button>
+			</MkTopBar>
+
+			<div
+				v-if="activeWidgetsPage"
+				:id="`miuno-panel-page-${activeWidgetsPage.id}`"
+				role="tabpanel"
+				:aria-labelledby="`miuno-panel-tab-${activeWidgetsPage.id}`"
+				:class="$style.body"
+			>
+				<XWidgets/>
+			</div>
+
+			<div
+				v-else-if="activeBrowserPage"
+				:id="`miuno-panel-page-${activeBrowserPage.id}`"
+				role="tabpanel"
+				:aria-labelledby="`miuno-panel-tab-${activeBrowserPage.id}`"
+				:class="[$style.body, $style.browserBody]"
+			>
+				<MkShellBrowser
+					v-if="expanded"
+					:key="activeBrowserPage.id"
+					:url="activeBrowserPage.url"
+					@update:url="emit('updatePageUrl', activeBrowserPage.id, $event)"
+				/>
+			</div>
+
+			<div v-else :class="[$style.body, $style.empty]">
+				<div>{{ i18n.ts.add }}</div>
+				<div class="_buttons">
+					<button class="_borderButton" @click="emit('addPage', 'widgets')">{{ i18n.ts.widgets }}</button>
+					<button class="_borderButton" @click="emit('addPage', 'browser')">{{ i18n.ts.browser }}</button>
+				</div>
+			</div>
+
+			<div v-if="docked" :class="$style.resizer" @pointerdown="onResizeStart" @pointermove="onResizeMove"></div>
+		</aside>
+	</Transition>
+</Teleport>
+</template>
+
+<script lang="ts" setup>
+import MkTopBar from '@/components/MkTopBar.vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import XWidgets from '@/ui/_common_/widgets.vue';
+import MkShellBrowser from '@/components/global/MkShellBrowser.vue';
+import * as os from '@/os.js';
+import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import type { ShellPanelPage, ShellPanelPageType } from '@/di.js';
+
+const props = defineProps<{
+	docked: boolean;
+	available: boolean;
+	expanded: boolean;
+	pages: ShellPanelPage[];
+	activePageId: string;
+	width: number;
+	maxWidth: number;
+	mobile: boolean;
+}>();
+
+const emit = defineEmits<{
+	(ev: 'activatePage', id: string): void;
+	(ev: 'closePage', id: string): void;
+	(ev: 'addPage', type: ShellPanelPageType): void;
+	(ev: 'updatePageUrl', id: string, url: string): void;
+	(ev: 'update:width', value: number): void;
+	(ev: 'close'): void;
+}>();
+
+const panelEl = useTemplateRef('panelEl');
+
+const activePage = computed(() => props.pages.find(page => page.id === props.activePageId) ?? null);
+
+const activeWidgetsPage = computed(() => {
+	const page = activePage.value;
+	return page?.type === 'widgets' ? page : null;
+});
+
+const activeBrowserPage = computed(() => {
+	const page = activePage.value;
+	return page?.type === 'browser' ? page : null;
+});
+
+const hasWidgetsPage = computed(() => props.pages.some(page => page.type === 'widgets'));
+
+const clampedWidth = computed(() => Math.min(Math.max(props.width, 320), props.maxWidth));
+
+const panelStyle = computed(() => {
+	if (props.docked) return { width: `${clampedWidth.value}px` };
+	if (props.mobile) return { width: '100vw' };
+	return { width: `min(${clampedWidth.value}px, 90vw)` };
+});
+
+function pageLabel(page: ShellPanelPage): string {
+	if (page.type === 'widgets') return i18n.ts.widgets;
+	if (page.url != null) {
+		try {
+			return new URL(page.url).hostname;
+		} catch {
+			// Use the generic label below.
+		}
+	}
+	return i18n.ts.browser;
+}
+
+function openAddMenu(ev: PointerEvent): void {
+	const anchor = ev.currentTarget;
+	if (!(anchor instanceof HTMLElement)) return;
+
+	os.popupMenu([{
+		text: i18n.ts.widgets,
+		icon: 'ti ti-apps',
+		disabled: hasWidgetsPage.value,
+		action: () => emit('addPage', 'widgets'),
+	}, {
+		text: i18n.ts.browser,
+		icon: 'ti ti-world',
+		action: () => emit('addPage', 'browser'),
+	}], anchor);
+}
+
+let resizeOrigin = 0;
+
+function onResizeStart(ev: PointerEvent): void {
+	if (ev.button !== 0 || !ev.isPrimary || !(ev.currentTarget instanceof HTMLElement)) return;
+	ev.preventDefault();
+	ev.currentTarget.setPointerCapture(ev.pointerId);
+	resizeOrigin = clampedWidth.value + ev.clientX;
+}
+
+function onResizeMove(ev: PointerEvent): void {
+	if (!ev.isPrimary || !(ev.currentTarget instanceof HTMLElement) || !ev.currentTarget.hasPointerCapture(ev.pointerId)) return;
+	emit('update:width', Math.min(Math.max(resizeOrigin - ev.clientX, 320), props.maxWidth));
+}
+
+function onWindowKeydown(ev: KeyboardEvent): void {
+	if (!props.available || !props.expanded) return;
+
+	if (ev.key === 'Escape') {
+		const target = ev.target;
+		if (target instanceof HTMLElement && target.closest('textarea, input, [contenteditable="true"]') != null) return;
+		ev.preventDefault();
+		ev.stopPropagation();
+		emit('close');
+		return;
+	}
+
+	if (props.docked || ev.key !== 'Tab') return;
+
+	const root = panelEl.value;
+	if (!root) return;
+
+	const focusables = Array.from(root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'))
+		.filter(el => el.offsetParent !== null);
+
+	if (focusables.length === 0) {
+		ev.preventDefault();
+		root.focus();
+		return;
+	}
+
+	const first = focusables[0];
+	const last = focusables[focusables.length - 1];
+	const active = window.document.activeElement;
+
+	if (ev.shiftKey && (active === first || active === root)) {
+		ev.preventDefault();
+		last.focus();
+	} else if (!ev.shiftKey && active === last) {
+		ev.preventDefault();
+		first.focus();
+	}
+}
+
+watch(() => props.expanded && props.available && !props.docked, (open) => {
+	if (open) panelEl.value?.focus();
+}, { flush: 'post' });
+
+onMounted(() => {
+	window.addEventListener('keydown', onWindowKeydown);
+});
+
+onBeforeUnmount(() => {
+	window.removeEventListener('keydown', onWindowKeydown);
+});
+</script>
+
+<style lang="scss" module>
+.root {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	overflow: clip;
+	background: var(--MI_THEME-navBg);
+	color: var(--MI_THEME-fg);
+	outline: none;
+}
+
+.docked {
+	position: relative;
+	flex: 0 0 auto;
+	overflow: visible;
+	background: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
+
+	.tabs {
+		background: transparent;
+		box-shadow: none;
+		color: var(--MI_THEME-navFg);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+
+	.body {
+		padding: 8px;
+		scrollbar-width: thin;
+		scrollbar-color: var(--MI_THEME-scrollbarHandle) transparent;
+	}
+}
+
+.drawer {
+	position: fixed;
+	inset: var(--MI-shellGap) var(--MI-shellGap) var(--MI-shellGap) auto;
+	z-index: 1002;
+	height: auto;
+	border-radius: var(--MI-shellRadius);
+	max-width: 90vw;
+	box-shadow: var(--MI-shellShadow);
+}
+
+.mobile {
+	inset: 0;
+	border-radius: 0;
+	max-width: none;
+}
+
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 1001;
+	background: var(--MI_THEME-modalBg);
+}
+
+.backdropEnterActive,
+.backdropLeaveActive {
+	transition: opacity 180ms ease-out;
+}
+
+.backdropEnterFrom,
+.backdropLeaveTo {
+	opacity: 0;
+}
+
+.drawerEnterActive,
+.drawerLeaveActive {
+	transition: transform 220ms ease-out, opacity 220ms ease-out;
+}
+
+.drawerEnterFrom,
+.drawerLeaveTo {
+	transform: translateX(24px);
+	opacity: 0;
+}
+
+.tabs {
+	border-radius: inherit;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.tabScroll {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.tabWrap {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	height: var(--height);
+	padding: 0 var(--tab-padding);
+	color: color-mix(in srgb, currentColor 70%, transparent);
+
+	&:hover, &.tabWrapActive {
+		color: inherit;
+	}
+
+	&.tabWrapActive {
+		background: linear-gradient(currentColor, currentColor) center bottom / calc(100% - 2 * var(--tab-padding)) 1px no-repeat;
+	}
+}
+
+.tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 140px;
+	height: 100%;
+	color: inherit;
+	white-space: nowrap;
+}
+
+.tabLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.tabClose {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	margin-left: 2px;
+	border-radius: 6px;
+	color: inherit;
+	font-size: 0.85em;
+
+	.tabWrap:hover &,
+	.tabWrapActive & {
+		display: flex;
+	}
+
+	&:hover {
+		background: color-mix(in srgb, var(--MI_THEME-fg) 12%, transparent);
+	}
+}
+
+.action {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--MI-radiusControl);
+	color: color-mix(in srgb, var(--MI_THEME-fg) 60%, transparent);
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
+}
+
+.body {
+	flex: 1;
+	min-height: 0;
+	padding: 16px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.browserBody {
+	display: flex;
+	flex-direction: column;
+	padding: 12px;
+	overflow: hidden;
+}
+
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 55%, transparent);
+	text-align: center;
+}
+
+.resizer {
+	position: absolute;
+	top: 0;
+	right: 100%;
+	z-index: 2;
+	width: var(--MI-shellGap);
+	height: 100%;
+	cursor: col-resize;
+	touch-action: none;
+	user-select: none;
+
+	&:hover::after,
+	&:active::after {
+		content: "";
+		position: absolute;
+		inset: 12px 3px;
+		border-radius: 2px;
+		background: var(--MI_THEME-accent);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.backdropEnterActive,
+	.backdropLeaveActive,
+	.drawerEnterActive,
+	.drawerLeaveActive {
+		transition: none;
+	}
+}
+</style>

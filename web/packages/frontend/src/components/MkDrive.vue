@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <MkStickyContainer style="background: var(--MI_THEME-bg);">
 	<template #header>
-		<nav :class="$style.nav">
+		<MkTopBar role="navigation">
 			<div :class="$style.navPath" @contextmenu.prevent.stop="() => {}">
 				<XNavFolder
 					:class="[$style.navPathItem, { [$style.navCurrent]: folder == null }]"
@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="folder != null" :class="[$style.navPathItem, $style.navCurrent]">{{ folder.name }}</span>
 			</div>
 			<button class="_button" :class="$style.navMenu" @click="showMenu"><i class="ti ti-dots"></i></button>
-		</nav>
+		</MkTopBar>
 	</template>
 
 	<div>
@@ -167,6 +167,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import MkTopBar from '@/components/MkTopBar.vue';
 import { onActivated, onBeforeUnmount, onMounted, ref, watch, computed, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkButton from './MkButton.vue';
@@ -797,23 +798,11 @@ onBeforeUnmount(() => {
 	position: absolute;
 }
 
-.nav {
-	display: flex;
-	width: 100%;
-	padding: 0 8px;
-	box-sizing: border-box;
-	overflow: auto;
-	font-size: 0.9em;
-	background: color(from var(--MI_THEME-bg) srgb r g b / 0.75);
-	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
-	backdrop-filter: var(--MI-blur, blur(15px));
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
-}
-
 .navPath {
-	display: inline-block;
-	vertical-align: bottom;
-	line-height: 42px;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	line-height: var(--height);
 	white-space: nowrap;
 }
 
@@ -821,7 +810,7 @@ onBeforeUnmount(() => {
 	display: inline-block;
 	margin: 0;
 	padding: 0 8px;
-	line-height: 42px;
+	line-height: var(--height);
 	cursor: pointer;
 
 	&:hover {
@@ -846,6 +835,8 @@ onBeforeUnmount(() => {
 }
 
 .navMenu {
+	flex-shrink: 0;
+	height: var(--height);
 	margin-left: auto;
 	padding: 0 12px;
 }
