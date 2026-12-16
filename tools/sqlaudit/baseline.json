@@ -154,30 +154,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/blog/blog.go",
-   "key": "774981e35f5d6c62",
-   "line": 19,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
-   "file": "internal/core/blog/federation_events.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx transaction and ErrNoRows types"
-  },
-  {
-   "file": "internal/core/blog/remote.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx transaction type"
-  },
-  {
    "file": "internal/core/bubblegame/bubblegame.go",
    "key": "774981e35f5d6c62",
    "line": 20,

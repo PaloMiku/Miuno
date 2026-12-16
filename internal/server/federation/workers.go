@@ -258,22 +258,6 @@ func (s *Service) inboxAttempts() int {
 	return s.cfg.InboxJobAttempts()
 }
 
-// deliverToRelays delivers the activity of a note to the relay servers that
-// accepted the activities of the instance.
-//
-// The upstream backend delivers a note to the relays only when the note is
-// public: a note for the home of the author or for the followers of it is not
-// a note that the instance hands to the whole network.
-//
-// Source: packages/backend/src/core/NoteCreateService.ts
-func (s *Service) deliverToRelays(ctx context.Context, authorID string, activity activitypub.IObject, visibility string) error {
-	if visibility != "public" {
-		return nil
-	}
-
-	return s.deliverToRelaysUnconditional(ctx, authorID, activity)
-}
-
 // deliverToRelaysUnconditional delivers the activity to the relay servers
 // that accepted the activities of the instance, whatever the visibility of
 // the document in it is.
@@ -378,11 +362,6 @@ func (w *Workers) Run(ctx context.Context) error {
 		background.Go(func() {
 			s.runFederationEvents(runCtx, "note", time.Second, s.processNoteDeliveries)
 		})
-		if s.deps != nil && s.deps.Blog != nil {
-			background.Go(func() {
-				s.runFederationEvents(runCtx, "blog", 5*time.Second, s.processBlogEvent)
-			})
-		}
 	}
 	err := w.host.Run(runCtx)
 	cancel()

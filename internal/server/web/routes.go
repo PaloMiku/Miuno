@@ -34,10 +34,6 @@ import (
 //
 // Source: packages/backend/src/server/web/ClientServerService.ts
 func (s *Service) Register(mux Mux) {
-	mux.HandleFunc("GET "+blogAuthorPath+"{username}", s.serveBlogAuthorPage)
-	mux.HandleFunc("GET "+blogAuthorPath+"{username}"+blogFeedSuffix, s.serveBlogAuthorFeed)
-	mux.HandleFunc("GET "+blogPostPath+"{slug}", s.serveBlogPostPage)
-
 	// The page of a play.
 
 	// The page of a channel.

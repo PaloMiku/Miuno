@@ -136,58 +136,6 @@ func registerPortComponents(r *api.Registry) {
 		"files":     api.ArrayOf(api.Ref("DriveFile")),
 		"updatedAt": api.String(),
 	}, "id", "text", "cw", "fileIds", "files", "updatedAt"))
-
-	r.RegisterComponent("BlogAuthor", api.Object(map[string]api.Schema{
-		"id":          api.String(),
-		"username":    api.String(),
-		"name":        api.String().WithNullable(),
-		"host":        api.String().WithNullable(),
-		"avatarUrl":   api.String().WithNullable(),
-		"description": api.String().WithNullable(),
-	}, "id", "username", "name", "host", "avatarUrl", "description"))
-
-	r.RegisterComponent("BlogPost", api.Object(map[string]api.Schema{
-		"id":             api.String(),
-		"userId":         api.String(),
-		"slug":           api.String(),
-		"title":          api.String(),
-		"summary":        api.String(),
-		"content":        api.String().WithNullable(),
-		"coverUrl":       api.String().WithNullable(),
-		"remoteUrl":      api.String().WithNullable(),
-		"visibility":     api.String(),
-		"state":          api.String(),
-		"tags":           api.ArrayOf(api.String()),
-		"pinned":         api.Boolean(),
-		"readingMinutes": api.Integer(),
-		"version":        api.Integer(),
-		"publishedAt":    api.String().WithNullable(),
-		"createdAt":      api.String(),
-		"updatedAt":      api.String(),
-		"author":         api.Ref("BlogAuthor"),
-	}, "id", "userId", "slug", "title", "summary", "coverUrl", "remoteUrl",
-		"visibility", "state", "tags", "pinned", "readingMinutes",
-		"version", "publishedAt", "createdAt", "updatedAt", "author"))
-
-	r.RegisterComponent("BlogTag", api.Object(map[string]api.Schema{
-		"tag":   api.String(),
-		"count": api.Integer(),
-	}, "tag", "count"))
-
-	r.RegisterComponent("BlogPage", api.Object(map[string]api.Schema{
-		"posts":   api.ArrayOf(api.Ref("BlogPost")),
-		"hasMore": api.Boolean(),
-	}, "posts", "hasMore"))
-
-	r.RegisterComponent("BlogPostPage", api.Object(map[string]api.Schema{
-		"posts": api.ArrayOf(api.Ref("BlogPost")),
-	}, "posts"))
-
-	r.RegisterComponent("BlogAuthorSpace", api.Object(map[string]api.Schema{
-		"user":       api.Ref("BlogAuthor"),
-		"postCount":  api.Integer(),
-		"pinnedPost": api.Ref("BlogPost").WithNullable(),
-	}, "user", "postCount", "pinnedPost"))
 }
 
 // portResponses holds the answers of the endpoints that only this port has.
@@ -354,18 +302,5 @@ func portResponses() map[string]*api.Response {
 			"id":       api.String(),
 			"i":        api.String(),
 		}, "finished", "id", "i")),
-
-		"miuno/blog/post/create":    api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/update":    api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/delete":    noBody,
-		"miuno/blog/post/show":      api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/list":      api.JSON(api.Ref("BlogPage")),
-		"miuno/blog/post/mine":      api.JSON(api.Ref("BlogPostPage")),
-		"miuno/blog/post/publish":   api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/unpublish": api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/archive":   api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/post/pin":       api.JSON(api.Ref("BlogPost")),
-		"miuno/blog/author":         api.JSON(api.Ref("BlogAuthorSpace")),
-		"miuno/blog/tags":           api.JSON(api.ArrayOf(api.Ref("BlogTag"))),
 	}
 }

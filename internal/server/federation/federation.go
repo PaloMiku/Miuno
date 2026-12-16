@@ -338,7 +338,6 @@ func (s *Service) Register(mux Mux) {
 
 	// The documents of the notes of the instance.
 	mux.HandleFunc("GET /notes/{note}/activity", s.serveNoteActivity)
-	mux.HandleFunc("GET /ap/blog/{post}/{publication}", s.serveBlogArticle)
 
 	// The documents of the accounts of the instance.
 	mux.HandleFunc("GET /users/{user}/outbox", s.serveOutbox)

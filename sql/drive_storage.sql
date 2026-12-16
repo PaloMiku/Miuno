@@ -98,7 +98,6 @@ SELECT (
              OR "publicUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM avatar_decoration WHERE url = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM ad WHERE "imageUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
- OR EXISTS (SELECT 1 FROM blog_post WHERE "coverUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM announcement WHERE "imageUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM role WHERE "iconUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM access_token WHERE "iconUrl" = ANY(sqlc.arg('public_urls')::varchar[]))

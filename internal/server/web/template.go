@@ -122,8 +122,6 @@ var templates = template.Must(template.New("web").Parse(`
 {{end}}
 {{.MetaBlock}}
 {{.OGBlock}}
-{{if .StructuredData}}<script type="application/ld+json">{{.StructuredData}}</script>
-{{end}}
 {{if .Data.FrontendBootloaderCSS}}<style>{{.Data.FrontendBootloaderCSS}}</style>
 {{else}}<link rel="stylesheet" href="/vite/loader/style.css" />{{end}}
 <script>
@@ -138,8 +136,6 @@ const LANGS = {{.Langs}};
 {{else}}<script src="/vite/loader/boot.js"></script>{{end}}
 </head>
 <body>
-{{if .NoScriptSummary}}<noscript><p>{{.NoScriptSummary}}</p></noscript>
-{{end}}
 <noscript>
 <p>
 JavaScriptを有効にしてください<br />
@@ -232,10 +228,6 @@ type Page struct {
 	MetaBlock template.HTML
 	// OGBlock holds the tags of the open graph of the page.
 	OGBlock template.HTML
-	// StructuredData describes the page for consumers of JSON-LD.
-	StructuredData template.JS
-	// NoScriptSummary describes the content when JavaScript is disabled.
-	NoScriptSummary string
 	// ClientCtxJSON holds the object of the page.
 	ClientCtxJSON template.JS
 	// EmbedCtxJSON holds the object of the embedded page.

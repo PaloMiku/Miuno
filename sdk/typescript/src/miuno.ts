@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 515 operations, 86 components.
+// 503 operations, 80 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -377,18 +377,6 @@ export type OperationName =
   | "invite/list"
   | "meta"
   | "miauth/gen-token"
-  | "miuno/blog/author"
-  | "miuno/blog/post/archive"
-  | "miuno/blog/post/create"
-  | "miuno/blog/post/delete"
-  | "miuno/blog/post/list"
-  | "miuno/blog/post/mine"
-  | "miuno/blog/post/pin"
-  | "miuno/blog/post/publish"
-  | "miuno/blog/post/show"
-  | "miuno/blog/post/unpublish"
-  | "miuno/blog/post/update"
-  | "miuno/blog/tags"
   | "miuno/discovery/notes"
   | "miuno/emoji/export"
   | "miuno/emoji/import-zip"
@@ -894,18 +882,6 @@ export const operations: Record<OperationName, OperationSpec> = {
   "invite/list": { method: "GET", path: "/me/invitations", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "meta": { method: "GET", path: "/instance", pathParams: [], queryParams: ["detail"], bodyParams: [], multipart: false },
   "miauth/gen-token": { method: "POST", path: "/miauth/tokens", pathParams: [], queryParams: [], bodyParams: ["description", "iconUrl", "name", "permission", "session"], multipart: false },
-  "miuno/blog/author": { method: "GET", path: "/blog/authors/lookup", pathParams: [], queryParams: ["userId", "username"], bodyParams: [], multipart: false },
-  "miuno/blog/post/archive": { method: "POST", path: "/blog/posts/{postId}/archive", pathParams: ["postId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/blog/post/create": { method: "POST", path: "/blog/posts", pathParams: [], queryParams: [], bodyParams: ["content", "coverUrl", "summary", "tags", "title", "visibility"], multipart: false },
-  "miuno/blog/post/delete": { method: "DELETE", path: "/blog/posts/{postId}", pathParams: ["postId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/blog/post/list": { method: "GET", path: "/blog/posts", pathParams: [], queryParams: ["tab", "tag", "query", "authorId", "state", "limit", "offset"], bodyParams: [], multipart: false },
-  "miuno/blog/post/mine": { method: "GET", path: "/me/blog/posts", pathParams: [], queryParams: ["state", "query", "limit", "offset"], bodyParams: [], multipart: false },
-  "miuno/blog/post/pin": { method: "PUT", path: "/blog/posts/{postId}/pin", pathParams: ["postId"], queryParams: [], bodyParams: ["pinned"], multipart: false },
-  "miuno/blog/post/publish": { method: "POST", path: "/blog/posts/{postId}/publish", pathParams: ["postId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/blog/post/show": { method: "GET", path: "/blog/posts/lookup", pathParams: [], queryParams: ["postId", "slug"], bodyParams: [], multipart: false },
-  "miuno/blog/post/unpublish": { method: "POST", path: "/blog/posts/{postId}/unpublish", pathParams: ["postId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/blog/post/update": { method: "PATCH", path: "/blog/posts/{postId}", pathParams: ["postId"], queryParams: [], bodyParams: ["content", "coverUrl", "summary", "tags", "title", "version", "visibility"], multipart: false },
-  "miuno/blog/tags": { method: "GET", path: "/blog/tags", pathParams: [], queryParams: ["authorId", "limit"], bodyParams: [], multipart: false },
   "miuno/discovery/notes": { method: "GET", path: "/discovery/notes", pathParams: [], queryParams: ["view", "origin", "limit", "offset", "sinceId", "untilId", "tag"], bodyParams: [], multipart: false },
   "miuno/emoji/export": { method: "POST", path: "/me/exports/emojis/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/emoji/import-zip": { method: "POST", path: "/admin/emojis/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
@@ -1412,18 +1388,6 @@ export interface OperationInputs {
   "invite/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "meta": { "detail"?: boolean; };
   "miauth/gen-token": { "description"?: string | null; "iconUrl"?: string | null; "name"?: string | null; "permission": Array<unknown>; "session": string | null; };
-  "miuno/blog/author": { "userId"?: string; "username"?: string; };
-  "miuno/blog/post/archive": { "postId": string; };
-  "miuno/blog/post/create": { "content"?: string; "coverUrl"?: string | null; "summary"?: string; "tags"?: Array<unknown>; "title"?: string; "visibility"?: string; };
-  "miuno/blog/post/delete": { "postId": string; };
-  "miuno/blog/post/list": { "tab"?: string; "tag"?: string; "query"?: string; "authorId"?: string; "state"?: string; "limit"?: number; "offset"?: number; };
-  "miuno/blog/post/mine": { "state"?: string; "query"?: string; "limit"?: number; "offset"?: number; };
-  "miuno/blog/post/pin": { "postId": string; "pinned"?: boolean; };
-  "miuno/blog/post/publish": { "postId": string; };
-  "miuno/blog/post/show": { "postId"?: string; "slug"?: string; };
-  "miuno/blog/post/unpublish": { "postId": string; };
-  "miuno/blog/post/update": { "postId": string; "content"?: string; "coverUrl"?: string | null; "summary"?: string; "tags"?: Array<unknown>; "title"?: string; "version"?: number; "visibility"?: string; };
-  "miuno/blog/tags": { "authorId"?: string; "limit"?: number; };
   "miuno/discovery/notes": { "view"?: "featured" | "hot" | "latest" | null; "origin"?: "combined" | "local" | "remote" | null; "limit"?: number | null; "offset"?: number | null; "sinceId"?: string | null; "untilId"?: string | null; "tag"?: string | null; };
   "miuno/emoji/export": Record<string, never>;
   "miuno/emoji/import-zip": { "fileId": string; };
@@ -1930,18 +1894,6 @@ export interface OperationOutputs {
   "invite/list": Array<InviteCode>;
   "meta": MetaLite | MetaDetailed;
   "miauth/gen-token": { "token": string; };
-  "miuno/blog/author": BlogAuthorSpace;
-  "miuno/blog/post/archive": BlogPost;
-  "miuno/blog/post/create": BlogPost;
-  "miuno/blog/post/delete": void;
-  "miuno/blog/post/list": BlogPage;
-  "miuno/blog/post/mine": BlogPostPage;
-  "miuno/blog/post/pin": BlogPost;
-  "miuno/blog/post/publish": BlogPost;
-  "miuno/blog/post/show": BlogPost;
-  "miuno/blog/post/unpublish": BlogPost;
-  "miuno/blog/post/update": BlogPost;
-  "miuno/blog/tags": Array<BlogTag>;
   "miuno/discovery/notes": Array<Note>;
   "miuno/emoji/export": { "exported": number; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; };
@@ -2108,18 +2060,6 @@ export type Antenna = { "caseSensitive": boolean; "createdAt": string; "excludeB
 export type App = { "callbackUrl": string | null; "id": string; "isAuthorized"?: boolean; "name": string; "permission": Array<string>; "secret"?: string; };
 
 export type Blocking = { "blockee": UserDetailedNotMe; "blockeeId": string; "createdAt": string; "id": string; };
-
-export type BlogAuthor = { "avatarUrl": string | null; "description": string | null; "host": string | null; "id": string; "name": string | null; "username": string; };
-
-export type BlogAuthorSpace = { "pinnedPost": BlogPost | unknown | null; "postCount": number; "user": BlogAuthor; };
-
-export type BlogPage = { "hasMore": boolean; "posts": Array<BlogPost>; };
-
-export type BlogPost = { "author": BlogAuthor; "content"?: string | null; "coverUrl": string | null; "createdAt": string; "id": string; "pinned": boolean; "publishedAt": string | null; "readingMinutes": number; "remoteUrl": string | null; "slug": string; "state": string; "summary": string; "tags": Array<string>; "title": string; "updatedAt": string; "userId": string; "version": number; "visibility": string; };
-
-export type BlogPostPage = { "posts": Array<BlogPost>; };
-
-export type BlogTag = { "count": number; "tag": string; };
 
 export type Channel = { "allowRenoteToExternal": boolean; "bannerId": string | null; "bannerUrl": string | null; "color": string; "createdAt": string; "description": string | null; "hasUnreadNote"?: boolean; "id": string; "isArchived": boolean; "isFavorited"?: boolean; "isFollowing"?: boolean; "isModerator"?: boolean; "isMuting"?: boolean; "isSensitive": boolean; "lastNotedAt": string | null; "name": string; "notesCount": number; "pinnedNoteIds": Array<string>; "pinnedNotes"?: Array<Note>; "postingPermission": "everyone" | "managers" | "members"; "rules": Array<string>; "userId": string | null; "usersCount": number; };
 
@@ -3070,30 +3010,6 @@ export interface MiauthOperations {
 }
 
 export interface MiunoOperations {
-  /** Show the blog space of an account of the instance. */
-  blogAuthor(input?: OperationInputs["miuno/blog/author"]): Promise<BlogAuthorSpace>;
-  /** Archive a blog post of the caller. */
-  blogPostArchive(input: OperationInputs["miuno/blog/post/archive"]): Promise<BlogPost>;
-  /** Write a new draft of Miuno Blog. */
-  blogPostCreate(input?: OperationInputs["miuno/blog/post/create"]): Promise<BlogPost>;
-  /** Take a blog post of the caller away. */
-  blogPostDelete(input: OperationInputs["miuno/blog/post/delete"]): Promise<void>;
-  /** List a page of the feeds of Miuno Blog. */
-  blogPostList(input?: OperationInputs["miuno/blog/post/list"]): Promise<BlogPage>;
-  /** List a page of the posts of the caller, drafts included. */
-  blogPostMine(input?: OperationInputs["miuno/blog/post/mine"]): Promise<BlogPostPage>;
-  /** Pin a published blog post of the caller or take the pin away. */
-  blogPostPin(input: OperationInputs["miuno/blog/post/pin"]): Promise<BlogPost>;
-  /** Publish a blog post of the caller. */
-  blogPostPublish(input: OperationInputs["miuno/blog/post/publish"]): Promise<BlogPost>;
-  /** Show one blog post. A request of the author reads a draft as well. */
-  blogPostShow(input?: OperationInputs["miuno/blog/post/show"]): Promise<BlogPost>;
-  /** Return a published blog post of the caller to the drafts. */
-  blogPostUnpublish(input: OperationInputs["miuno/blog/post/unpublish"]): Promise<BlogPost>;
-  /** Write the fields and the body of a blog post of the caller. */
-  blogPostUpdate(input: OperationInputs["miuno/blog/post/update"]): Promise<BlogPost>;
-  /** List the tags of the public blog, or of the blog of one author. */
-  blogTags(input?: OperationInputs["miuno/blog/tags"]): Promise<Array<BlogTag>>;
   /** Show the notes of the feed of the discovery of the instance. */
   discoveryNotes(input?: OperationInputs["miuno/discovery/notes"]): Promise<Array<Note>>;
   /** Export the custom emojis into the drive of the caller and name the archive. */
@@ -3985,18 +3901,6 @@ export class MiunoClient {
   };
 
   readonly miuno: MiunoOperations = {
-    blogAuthor: (input) => this.request("miuno/blog/author", input),
-    blogPostArchive: (input) => this.request("miuno/blog/post/archive", input),
-    blogPostCreate: (input) => this.request("miuno/blog/post/create", input),
-    blogPostDelete: (input) => this.request("miuno/blog/post/delete", input),
-    blogPostList: (input) => this.request("miuno/blog/post/list", input),
-    blogPostMine: (input) => this.request("miuno/blog/post/mine", input),
-    blogPostPin: (input) => this.request("miuno/blog/post/pin", input),
-    blogPostPublish: (input) => this.request("miuno/blog/post/publish", input),
-    blogPostShow: (input) => this.request("miuno/blog/post/show", input),
-    blogPostUnpublish: (input) => this.request("miuno/blog/post/unpublish", input),
-    blogPostUpdate: (input) => this.request("miuno/blog/post/update", input),
-    blogTags: (input) => this.request("miuno/blog/tags", input),
     discoveryNotes: (input) => this.request("miuno/discovery/notes", input),
     emojiExport: () => this.request("miuno/emoji/export"),
     emojiImportZip: (input) => this.request("miuno/emoji/import-zip", input),

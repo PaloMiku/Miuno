@@ -93,16 +93,6 @@ UPDATE note SET
   "updatedAt" = sqlc.arg('updated_at')::timestamptz
 WHERE id = sqlc.arg('id');
 
--- name: NoteRemoteArticleEditApply :execrows
-UPDATE note SET
-  text = sqlc.narg('text')::text,
-  cw = sqlc.narg('cw')::text,
-  visibility = sqlc.arg('visibility')::note_visibility_enum,
-  "visibleUserIds" = sqlc.arg('visible_user_ids')::varchar[],
-  "updatedAt" = sqlc.arg('updated_at')::timestamptz
-WHERE id = sqlc.arg('id') AND "userHost" IS NOT NULL
-  AND ("updatedAt" IS NULL OR "updatedAt" < sqlc.arg('updated_at')::timestamptz);
-
 -- name: NoteRepliesCountIncrease :exec
 UPDATE note SET "repliesCount" = "repliesCount" + 1 WHERE id = sqlc.arg('id');
 
@@ -130,17 +120,3 @@ WHERE u.id = ANY(sqlc.arg('ids')::text[]) AND u.host IS NOT NULL;
 
 -- name: NoteAuthorCountIncrease :exec
 UPDATE "user" SET "notesCount" = "notesCount" + 1, "updatedAt" = now() WHERE id = sqlc.arg('id');
-
-
--- name: NoteUpdateArticleAnnouncement :one
-UPDATE note SET
-  text = sqlc.arg('text')::text,
-  "updatedAt" = sqlc.arg('updated_at')::timestamptz,
-  visibility = sqlc.arg('visibility')::note_visibility_enum
-WHERE id = sqlc.arg('id') AND "userId" = sqlc.arg('user_id')
-RETURNING *;
-
--- name: NoteLockArticleAnnouncement :one
-SELECT * FROM note
-WHERE id = sqlc.arg('id') AND "userId" = sqlc.arg('user_id')
-FOR UPDATE;

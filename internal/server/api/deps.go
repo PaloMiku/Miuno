@@ -17,7 +17,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/apps"
 	"github.com/PaloMiku/miuno/internal/core/backup"
 	"github.com/PaloMiku/miuno/internal/core/blocking"
-	"github.com/PaloMiku/miuno/internal/core/blog"
 	"github.com/PaloMiku/miuno/internal/core/bubblegame"
 	"github.com/PaloMiku/miuno/internal/core/channel"
 	"github.com/PaloMiku/miuno/internal/core/chat"
@@ -145,9 +144,6 @@ type Deps struct {
 	// Blockings is the service of the blocking package, built once by the
 	// composition root.
 	Blockings *blocking.Service
-	// Blog is the service of the blog package, built once by the composition
-	// root.
-	Blog *blog.Service
 	// BubbleGames is the service of the bubble game package, built once by
 	// the composition root.
 	BubbleGames *bubblegame.Service

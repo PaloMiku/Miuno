@@ -477,8 +477,6 @@ BEGIN
         urls := ARRAY[NEW."avatarUrl", NEW."bannerUrl"];
     ELSIF reference_owner_kind = 'emoji' THEN
         urls := ARRAY[NEW."originalUrl", NEW."publicUrl"];
-    ELSIF reference_owner_kind = 'blog_post' THEN
-        urls := ARRAY[NEW."coverUrl"];
     ELSIF reference_owner_kind = 'avatar_decoration' THEN
         urls := ARRAY[NEW.url];
     ELSIF reference_owner_kind = 'ad' THEN
@@ -2033,200 +2031,6 @@ COMMENT ON COLUMN public.blocking."blockeeId" IS 'The blockee user ID.';
 --
 
 COMMENT ON COLUMN public.blocking."blockerId" IS 'The blocker user ID.';
-
-
---
--- Name: blog_federation_event; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.blog_federation_event (
-    id bigint NOT NULL,
-    "postId" character varying(32) NOT NULL,
-    kind character varying(16) NOT NULL,
-    payload jsonb NOT NULL,
-    "leaseToken" character varying(32),
-    "leaseUntil" timestamp with time zone,
-    CONSTRAINT blog_federation_event_kind_check CHECK (((kind)::text = ANY ((ARRAY['Create'::character varying, 'Update'::character varying, 'Delete'::character varying])::text[])))
-);
-
-
---
--- Name: blog_federation_event_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.blog_federation_event_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: blog_federation_event_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.blog_federation_event_id_seq OWNED BY public.blog_federation_event.id;
-
-
---
--- Name: blog_post; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.blog_post (
-    id character varying(32) NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    slug character varying(64) NOT NULL,
-    title character varying(256) DEFAULT ''::character varying NOT NULL,
-    summary character varying(1024) DEFAULT ''::character varying NOT NULL,
-    content text DEFAULT ''::text NOT NULL,
-    "coverUrl" character varying(1024),
-    visibility character varying(16) DEFAULT 'public'::character varying NOT NULL,
-    state character varying(16) DEFAULT 'draft'::character varying NOT NULL,
-    tags character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
-    pinned boolean DEFAULT false NOT NULL,
-    "readingMinutes" integer DEFAULT 1 NOT NULL,
-    "contentVersion" integer DEFAULT 1 NOT NULL,
-    "publishedAt" timestamp with time zone,
-    "createdAt" timestamp with time zone NOT NULL,
-    "updatedAt" timestamp with time zone NOT NULL,
-    "remoteUri" character varying(2048),
-    "remoteUrl" character varying(2048),
-    "remoteDeleted" boolean DEFAULT false NOT NULL,
-    "outboxId" character varying(32),
-    "timelineNoteId" character varying(32),
-    CONSTRAINT blog_post_state_check CHECK (((state)::text = ANY (ARRAY[('draft'::character varying)::text, ('published'::character varying)::text, ('archived'::character varying)::text]))),
-    CONSTRAINT blog_post_visibility_check CHECK (((visibility)::text = ANY (ARRAY[('public'::character varying)::text, ('unlisted'::character varying)::text])))
-);
-
-
---
--- Name: TABLE blog_post; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.blog_post IS 'An article of Miuno Blog.';
-
-
---
--- Name: COLUMN blog_post.id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.id IS 'The identifier of the article.';
-
-
---
--- Name: COLUMN blog_post."userId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."userId" IS 'The account that wrote the article.';
-
-
---
--- Name: COLUMN blog_post.slug; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.slug IS 'The unique address of the article.';
-
-
---
--- Name: COLUMN blog_post.title; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.title IS 'The title of the article.';
-
-
---
--- Name: COLUMN blog_post.summary; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.summary IS 'The summary of the article that a card shows.';
-
-
---
--- Name: COLUMN blog_post.content; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.content IS 'The sanitized HTML body of the article.';
-
-
---
--- Name: COLUMN blog_post."coverUrl"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."coverUrl" IS 'The picture that stands for the article.';
-
-
---
--- Name: COLUMN blog_post.visibility; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.visibility IS 'Whether a published article enters the public lists.';
-
-
---
--- Name: COLUMN blog_post.state; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.state IS 'The draft, published or archived state of the article.';
-
-
---
--- Name: COLUMN blog_post.tags; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.tags IS 'The tags of the article.';
-
-
---
--- Name: COLUMN blog_post.pinned; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post.pinned IS 'Whether the article is pinned in the blog of its author.';
-
-
---
--- Name: COLUMN blog_post."readingMinutes"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."readingMinutes" IS 'The estimated minutes a reader spends on the article.';
-
-
---
--- Name: COLUMN blog_post."contentVersion"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."contentVersion" IS 'The version of the body that an autosave names.';
-
-
---
--- Name: COLUMN blog_post."publishedAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."publishedAt" IS 'The moment the article was published, or nothing for a draft.';
-
-
---
--- Name: COLUMN blog_post."createdAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."createdAt" IS 'The moment the article was written.';
-
-
---
--- Name: COLUMN blog_post."updatedAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.blog_post."updatedAt" IS 'The moment the article last changed.';
-
-
---
--- Name: blog_remote_tombstone; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.blog_remote_tombstone (
-    uri character varying(2048) NOT NULL,
-    "userId" character varying(32) NOT NULL
-);
 
 
 --
@@ -5334,13 +5138,6 @@ ALTER TABLE ONLY public.__chart_day__users ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- Name: blog_federation_event id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_federation_event ALTER COLUMN id SET DEFAULT nextval('public.blog_federation_event_id_seq'::regclass);
-
-
---
 -- Name: note_federation_event id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -6504,46 +6301,6 @@ ALTER TABLE ONLY public.__chart__per_user_pv
 
 ALTER TABLE ONLY public.__chart_day__instance
     ADD CONSTRAINT "UQ_fea7c0278325a1a2492f2d6acbf" UNIQUE (date, "group");
-
-
---
--- Name: blog_federation_event blog_federation_event_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_federation_event
-    ADD CONSTRAINT blog_federation_event_pkey PRIMARY KEY (id);
-
-
---
--- Name: blog_post blog_post_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_post
-    ADD CONSTRAINT blog_post_pkey PRIMARY KEY (id);
-
-
---
--- Name: blog_post blog_post_remote_uri_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_post
-    ADD CONSTRAINT blog_post_remote_uri_key UNIQUE ("remoteUri");
-
-
---
--- Name: blog_post blog_post_slug_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_post
-    ADD CONSTRAINT blog_post_slug_key UNIQUE (slug);
-
-
---
--- Name: blog_remote_tombstone blog_remote_tombstone_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_remote_tombstone
-    ADD CONSTRAINT blog_remote_tombstone_pkey PRIMARY KEY (uri, "userId");
 
 
 --
@@ -8832,34 +8589,6 @@ CREATE UNIQUE INDEX "IDX_user_oauth_user_provider" ON public.user_oauth USING bt
 
 
 --
--- Name: blog_federation_event_post_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX blog_federation_event_post_idx ON public.blog_federation_event USING btree ("postId", id);
-
-
---
--- Name: blog_post_author_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX blog_post_author_idx ON public.blog_post USING btree ("userId", state, "updatedAt" DESC);
-
-
---
--- Name: blog_post_feed_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX blog_post_feed_idx ON public.blog_post USING btree (state, visibility, pinned DESC, "publishedAt" DESC);
-
-
---
--- Name: blog_post_tags_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX blog_post_tags_idx ON public.blog_post USING gin (tags);
-
-
---
 -- Name: drive_file_md5_user_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9011,13 +8740,6 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON pub
 --
 
 CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.avatar_decoration FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
-
-
---
--- Name: blog_post drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.blog_post FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
 
 
 --
@@ -10018,22 +9740,6 @@ ALTER TABLE ONLY public.announcement
 
 ALTER TABLE ONLY public.user_security_key
     ADD CONSTRAINT "FK_ff9ca3b5f3ee3d0681367a9b447" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: blog_post blog_post_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_post
-    ADD CONSTRAINT blog_post_user_fkey FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: blog_remote_tombstone blog_remote_tombstone_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.blog_remote_tombstone
-    ADD CONSTRAINT "blog_remote_tombstone_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --

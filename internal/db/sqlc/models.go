@@ -905,56 +905,6 @@ type Blocking struct {
 	BlockerID string
 }
 
-type BlogFederationEvent struct {
-	ID         int64
-	PostID     string
-	Kind       string
-	Payload    []byte
-	LeaseToken *string
-	LeaseUntil pgtype.Timestamptz
-}
-
-// An article of Miuno Blog.
-type BlogPost struct {
-	// The identifier of the article.
-	ID string
-	// The account that wrote the article.
-	UserID string
-	// The unique address of the article.
-	Slug string
-	// The title of the article.
-	Title string
-	// The summary of the article that a card shows.
-	Summary string
-	// The sanitized HTML body of the article.
-	Content string
-	// The picture that stands for the article.
-	CoverURL *string
-	// Whether a published article enters the public lists.
-	Visibility string
-	// The draft, published or archived state of the article.
-	State string
-	// The tags of the article.
-	Tags []string
-	// Whether the article is pinned in the blog of its author.
-	Pinned bool
-	// The estimated minutes a reader spends on the article.
-	ReadingMinutes int32
-	// The version of the body that an autosave names.
-	ContentVersion int32
-	// The moment the article was published, or nothing for a draft.
-	PublishedAt pgtype.Timestamptz
-	// The moment the article was written.
-	CreatedAt pgtype.Timestamptz
-	// The moment the article last changed.
-	UpdatedAt      pgtype.Timestamptz
-	RemoteURI      *string
-	RemoteURL      *string
-	RemoteDeleted  bool
-	OutboxID       *string
-	TimelineNoteID *string
-}
-
 type BubbleGameRecord struct {
 	ID          string
 	UserID      string

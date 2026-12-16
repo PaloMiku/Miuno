@@ -729,26 +729,12 @@ func (a *inboxActions) Create(ctx context.Context, actor *activitypub.RemoteAcco
 	if err != nil {
 		return "", err
 	}
-	if kind, _ := activitypub.APType(object); kind == "Article" && a.deps != nil && a.deps.Blog != nil && ownsRemoteArticle(actor, object) {
-		deleted, err := a.deps.Blog.RemoteDeleted(ctx, uri, actor.ID)
-		if err != nil {
-			return "", err
-		}
-		if deleted {
-			return "skip: article was deleted", nil
-		}
-	}
 
 	exist, err := a.noteOf(ctx, uri)
 	if err != nil {
 		return "", err
 	}
 	if exist != nil {
-		if kind, _ := activitypub.APType(object); kind == "Article" && actor != nil && exist.UserID == actor.ID {
-			if err := a.syncRemoteBlog(ctx, actor, object, resolver); err != nil {
-				return "", err
-			}
-		}
 		return "skip: note exists", nil
 	}
 
@@ -777,29 +763,6 @@ func (a *inboxActions) Create(ctx context.Context, actor *activitypub.RemoteAcco
 	// Source: packages/backend/src/core/activitypub/ApInboxService.ts
 	// Source: packages/backend/src/core/NoteCreateService.ts (createMentionedEvents)
 	if remoteNote != nil {
-		if kind, _ := activitypub.APType(object); kind == "Article" {
-			if err := a.syncRemoteBlog(ctx, actor, object, resolver); err != nil {
-				return "", err
-			}
-			if a.deps != nil && a.deps.Blog != nil {
-				deleted, err := a.deps.Blog.RemoteDeleted(ctx, uri, actor.ID)
-				if err != nil {
-					return "", err
-				}
-				if deleted {
-					stored, err := a.noteOf(ctx, uri)
-					if err != nil {
-						return "", err
-					}
-					if stored != nil && a.notes != nil {
-						if err := a.notes.Delete(ctx, stored, false); err != nil && !errors.Is(err, note.ErrNoteGone) {
-							return "", err
-						}
-					}
-					return "skip: article was deleted", nil
-				}
-			}
-		}
 		a.notifyMentionedLocals(ctx, remoteNote, actor)
 		a.collectTheNote(ctx, remoteNote, actor)
 	}
@@ -1148,17 +1111,6 @@ func (a *inboxActions) DeleteNote(ctx context.Context, actor *activitypub.Remote
 	if err != nil {
 		return "", err
 	}
-	if a.deps != nil && a.deps.Blog != nil && actor != nil && strings.EqualFold(hostOfAddress(uri), actor.Host) {
-		known, err := a.deps.Blog.KnowsRemote(ctx, uri, actor.ID)
-		if err != nil {
-			return "", err
-		}
-		if known || articleTombstone(activity["object"]) {
-			if err := a.deps.Blog.DeleteRemote(ctx, uri, actor.ID); err != nil {
-				return "", err
-			}
-		}
-	}
 
 	target, err := a.noteOf(ctx, uri)
 	if err != nil {
@@ -1281,9 +1233,6 @@ func (a *inboxActions) DeleteActor(ctx context.Context, actor *activitypub.Remot
 func (a *inboxActions) Update(ctx context.Context, actor *activitypub.RemoteAccount, _ activitypub.IObject, object activitypub.IObject, resolver activitypub.Resolver) (string, error) {
 	kind, _ := activitypub.APType(object)
 
-	if kind == "Article" {
-		return a.updateRemoteArticle(ctx, actor, object, resolver)
-	}
 	if kind == "Note" {
 		return a.updateNote(ctx, actor, object)
 	}

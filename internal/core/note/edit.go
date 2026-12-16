@@ -342,32 +342,6 @@ func (s *Service) ApplyRemoteEdit(ctx context.Context, n *sqlc.Note, text *strin
 	return nil
 }
 
-// ApplyRemoteArticleEdit updates the body and audience together for an Article.
-func (s *Service) ApplyRemoteArticleEdit(ctx context.Context, n *sqlc.Note, text, cw *string, updatedAt time.Time, visibility string, visibleUserIDs []string) error {
-	if visibleUserIDs == nil {
-		visibleUserIDs = []string{}
-	}
-	rows, err := s.queries.NoteRemoteArticleEditApply(ctx, sqlc.NoteRemoteArticleEditApplyParams{
-		ID: n.ID, Text: text, CW: cw, UpdatedAt: sqlc.At(updatedAt),
-		Visibility: sqlc.NoteVisibilityEnum(visibility), VisibleUserIDs: visibleUserIDs,
-	})
-	if err != nil {
-		return fmt.Errorf("note: edit the remote article: %w", err)
-	}
-	if rows == 0 {
-		return nil
-	}
-	n.Text, n.CW, n.UpdatedAt = text, cw, sqlc.At(updatedAt)
-	n.Visibility, n.VisibleUserIDs = sqlc.NoteVisibilityEnum(visibility), visibleUserIDs
-	s.publishChange(n, "updated", map[string]any{"text": text, "cw": cw, "updatedAt": isoString(updatedAt)})
-	if visibility == "public" || visibility == "home" {
-		search.IndexNote(s.cfg, n)
-	} else {
-		search.UnindexNote(s.cfg, n)
-	}
-	return nil
-}
-
 // pollOfNote reads the poll of a note.
 //
 // It answers with nothing when the note holds no poll.

@@ -29,7 +29,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/apps"
 	"github.com/PaloMiku/miuno/internal/core/backup"
 	"github.com/PaloMiku/miuno/internal/core/blocking"
-	"github.com/PaloMiku/miuno/internal/core/blog"
 	"github.com/PaloMiku/miuno/internal/core/bubblegame"
 	"github.com/PaloMiku/miuno/internal/core/channel"
 	"github.com/PaloMiku/miuno/internal/core/chart"
@@ -266,7 +265,6 @@ func Build(
 		Backups:            backup.NewService(pool, queries, cfg, driveRegistry),
 		Blockings:          blockingService,
 		BubbleGames:        bubblegame.NewService(queries),
-		Blog:               blog.NewService(pool, queries, queueBackend != nil && federation != nil).SharePublications(notes, cfg.URL),
 		Channels:           channel.NewService(pool, queries, cfg, notes, driveRegistry),
 		Chat:               chatService,
 		Clips:              clip.NewService(pool, queries, cfg),

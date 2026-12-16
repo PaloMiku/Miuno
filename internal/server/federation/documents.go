@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/activitypub"
-	"github.com/PaloMiku/miuno/internal/core/blog"
 	notecore "github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
@@ -628,16 +627,6 @@ func (s *Service) serveOutbox(w http.ResponseWriter, r *http.Request) {
 
 	partOf := instanceURL(s.cfg) + "/users/" + account.ID + "/outbox"
 	total := int(account.NotesCount)
-	blogAvailable := s.deps != nil && s.deps.Blog != nil && !account.IsSuspended && !account.IsDeleted
-	if blogAvailable {
-		count, err := s.deps.Blog.OutboxCount(r.Context(), account.ID)
-		if err != nil {
-			s.logger.Error("count the articles of the outbox", "error", err)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		total += count
-	}
 
 	if query.Get("page") != "true" {
 		document := s.renderer.RenderOrderedCollection(
@@ -659,31 +648,13 @@ func (s *Service) serveOutbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := time.Now()
-	type outboxEntry struct {
-		id   string
-		note *sqlc.Note
-		post *blog.Post
-	}
-	visible := make([]outboxEntry, 0, len(notes))
+	visible := make([]*sqlc.Note, 0, len(notes))
 	for _, note := range notes {
 		if notecore.VisibleToFederation(note, account, now) {
-			visible = append(visible, outboxEntry{id: note.ID, note: note})
+			visible = append(visible, note)
 		}
 	}
-	if blogAvailable {
-		posts, err := s.deps.Blog.OutboxPage(r.Context(), account.ID, sinceID, untilID, 20)
-		if err != nil {
-			s.logger.Error("read the articles of the outbox", "error", err)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		for i := range posts {
-			if posts[i].OutboxID != nil {
-				visible = append(visible, outboxEntry{id: *posts[i].OutboxID, post: &posts[i]})
-			}
-		}
-	}
-	sort.Slice(visible, func(i, j int) bool { return visible[i].id > visible[j].id })
+	sort.Slice(visible, func(i, j int) bool { return visible[i].ID > visible[j].ID })
 	if len(visible) > 20 {
 		if sinceID != "" {
 			visible = visible[len(visible)-20:]
@@ -693,18 +664,14 @@ func (s *Service) serveOutbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	activities := make([]activitypub.IObject, 0, len(visible))
-	for _, entry := range visible {
-		if entry.post != nil {
-			activities = append(activities, s.renderer.RenderBlogCreate(entry.post))
-			continue
-		}
-		shape, err := s.noteOf(r.Context(), entry.note)
+	for _, note := range visible {
+		shape, err := s.noteOf(r.Context(), note)
 		if err != nil {
 			s.logger.Error("render the note of the account of the request", "error", err)
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		activity, err := s.packActivity(r, entry.note, shape)
+		activity, err := s.packActivity(r, note, shape)
 		if err != nil {
 			s.logger.Error("render the activity of the note of the account of the request", "error", err)
 			w.WriteHeader(http.StatusInternalServerError)
@@ -715,8 +682,8 @@ func (s *Service) serveOutbox(w http.ResponseWriter, r *http.Request) {
 
 	var prev, next string
 	if len(visible) > 0 {
-		prev = partOf + "?page=true&since_id=" + visible[0].id
-		next = partOf + "?page=true&until_id=" + visible[len(visible)-1].id
+		prev = partOf + "?page=true&since_id=" + visible[0].ID
+		next = partOf + "?page=true&until_id=" + visible[len(visible)-1].ID
 	}
 
 	document := s.renderer.RenderOrderedCollectionPage(

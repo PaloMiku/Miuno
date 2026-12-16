@@ -15,19 +15,6 @@ func registerNativeRoutes(r *api.Registry) {
 	for _, route := range []struct {
 		name, method, path string
 	}{
-		{"miuno/blog/post/list", http.MethodGet, "/blog/posts"},
-		{"miuno/blog/post/create", http.MethodPost, "/blog/posts"},
-		{"miuno/blog/post/show", http.MethodGet, "/blog/posts/lookup"},
-		{"miuno/blog/post/mine", http.MethodGet, "/me/blog/posts"},
-		{"miuno/blog/post/update", http.MethodPatch, "/blog/posts/{postId}"},
-		{"miuno/blog/post/delete", http.MethodDelete, "/blog/posts/{postId}"},
-		{"miuno/blog/post/publish", http.MethodPost, "/blog/posts/{postId}/publish"},
-		{"miuno/blog/post/unpublish", http.MethodPost, "/blog/posts/{postId}/unpublish"},
-		{"miuno/blog/post/archive", http.MethodPost, "/blog/posts/{postId}/archive"},
-		{"miuno/blog/post/pin", http.MethodPut, "/blog/posts/{postId}/pin"},
-		{"miuno/blog/author", http.MethodGet, "/blog/authors/lookup"},
-		{"miuno/blog/tags", http.MethodGet, "/blog/tags"},
-
 		{"miuno/ticket/list", http.MethodGet, "/tickets"},
 		{"miuno/ticket/create", http.MethodPost, "/tickets"},
 		{"miuno/ticket/show", http.MethodGet, "/tickets/{ticketId}"},

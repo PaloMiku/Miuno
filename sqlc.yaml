@@ -104,7 +104,6 @@ sql:
           "objectStorageBaseUrl": ObjectStorageBaseURL
           "originalUrl": OriginalURL
           "otherId": OtherID
-          "outboxId": OutboxID
           "ownerId": OwnerID
           "pageId": PageID
           "parentId": ParentID
@@ -117,8 +116,6 @@ sql:
           "publicUrl": PublicURL
           "public_urls": PublicURLs
           "publickey": PublicKey
-          "remoteUri": RemoteURI
-          "remoteUrl": RemoteURL
           "renoteChannelId": RenoteChannelID
           "renoteId": RenoteID
           "renoteUserId": RenoteUserID
@@ -153,7 +150,6 @@ sql:
           "threadId": ThreadID
           "thumbnailUrl": ThumbnailURL
           "ticketId": TicketID
-          "timelineNoteId": TimelineNoteID
           "timeoutUserId": TimeoutUserID
           "toRoomId": ToRoomID
           "toUserId": ToUserID
@@ -211,8 +207,6 @@ sql:
           "pinned_note_ids": PinnedNoteIDs
           "post_ids": PostIDs
           "public_url": PublicURL
-          "remote_uri": RemoteURI
-          "remote_url": RemoteURL
           "request_ip": RequestIP
           "role_ids": RoleIDs
           "source_url": SourceURL

@@ -20,8 +20,8 @@ import (
 //   - collections are plural nouns, and the caller's own resources live under
 //     /me (native_client.go: /me/blocks, /me/favorite-notes)
 //   - a value that is either on or off is a sub-resource with PUT to set it and
-//     DELETE to clear it (native.go: /blog/posts/{postId}/pin,
-//     /market/items/{itemId}/like; native_client.go: /channels/{id}/favorite)
+//     DELETE to clear it (native.go: /market/items/{itemId}/like;
+//     native_client.go: /channels/{id}/favorite)
 //   - a lookup by an attribute other than the identifier is "lookup", and the
 //     resource a caller searches is "search" (native_client.go:
 //     /admin/users/lookup, /admin/queues/jobs/search)
