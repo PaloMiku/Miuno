@@ -9,6 +9,8 @@ import { ref, nextTick } from 'vue';
 import { EventEmitter } from 'eventemitter3';
 import lightTheme from '@@/themes/_light.json5';
 import darkTheme from '@@/themes/_dark.json5';
+import defaultLightTheme from '@@/themes/l-miuno.json5';
+import defaultDarkTheme from '@@/themes/d-miuno.json5';
 import { version } from '@@/js/config.js';
 import { getBuiltinThemes, parseThemeCode, themeProps, compile } from '@@/js/theme.js';
 import type { Theme, CompiledTheme } from '@@/js/theme.js';
@@ -148,6 +150,7 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 
 		const colorScheme = this.currentTheme.base === 'dark' ? 'dark' : 'light';
 		window.document.documentElement.dataset.colorScheme = colorScheme;
+		window.document.documentElement.toggleAttribute('data-miuno-theme', this.currentTheme.id === defaultLightTheme.id || this.currentTheme.id === defaultDarkTheme.id);
 
 		for (const tag of window.document.head.children) {
 			if (tag.tagName === 'META' && tag.getAttribute('name') === 'theme-color') {

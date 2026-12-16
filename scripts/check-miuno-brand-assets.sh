@@ -12,8 +12,10 @@
 # client customisations that the upstream client replaced.
 #
 # The editable symbol is the source of the icon; the wordmarks are the same
-# identity in the two colours the welcome screen uses. Misskey protocol
-# identifiers and the AGPL notices are deliberately accepted for compatibility.
+# identity in the two colours the welcome screen uses. All client brand assets
+# are vector files, and the server derivatives are rendered from the symbol.
+# Misskey protocol identifiers and the AGPL notices are deliberately accepted
+# for compatibility.
 #
 # .EXAMPLE
 #   bash scripts/check-miuno-brand-assets.sh
@@ -27,7 +29,6 @@ backend_assets=$MIUNO_BACKEND_DIR/internal/assets/backend
 
 command -v magick >/dev/null
 command -v rg >/dev/null
-command -v sha256sum >/dev/null
 
 fail() {
     printf 'miuno-brand: %s\n' "$*" >&2
@@ -59,32 +60,51 @@ assert_opaque() {
         fail "$file must be opaque for maskable/PWA use"
 }
 
+brand_symbol=$frontend_assets/miuno/brand/symbol.svg
+brand_wordmark=$frontend_assets/miuno/brand/wordmark.svg
+brand_wordmark_white=$frontend_assets/miuno/brand/wordmark-white.svg
+
+assert_svg() {
+    local file=$1
+    local view_box=$2
+    local size=$3
+    rg -q '<svg ' "$file" || fail "$file is not an SVG"
+    rg -q "<svg[^>]*viewBox=\"$view_box\"" "$file" ||
+        fail "$file has the wrong viewBox"
+    rg -Fq "$size" "$file" || fail "$file has the wrong intrinsic size"
+    rg -q '<path ' "$file" || fail "$file has no vector paths"
+    if rg -q 'data:image|<image\b' "$file"; then
+        fail "$file embeds a raster image"
+    fi
+}
+
 required=(
-    "$frontend_assets/about-icon.png"
-    "$frontend_assets/miuno-wordmark.png"
-    "$frontend_assets/miuno-wordmark-white.png"
-    "$frontend_assets/miuno/brand/symbol.svg"
-    "$frontend_assets/misskey.svg"
+    "$brand_symbol"
+    "$brand_wordmark"
+    "$brand_wordmark_white"
 )
 for file in "${required[@]}"; do
     require_file "$file"
 done
 
-assert_dimension "$frontend_assets/about-icon.png" 256x256
-assert_dimension "$frontend_assets/miuno-wordmark.png" 640x177
-assert_dimension "$frontend_assets/miuno-wordmark-white.png" 640x177
+assert_svg "$brand_symbol" '0 0 256 256' 'width="256" height="256"'
+assert_svg "$brand_wordmark" '0 0 640 177' 'width="640" height="177"'
+assert_svg "$brand_wordmark_white" '0 0 640 177' 'width="640" height="177"'
 
-expected_icon_hash=e43d7ed4930a4377e8e33a07fd6c55110e31f81e914927b2bfea6ad7cddb1966
-actual_icon_hash=$(sha256sum "$frontend_assets/about-icon.png" | cut -d ' ' -f 1)
-test "$actual_icon_hash" = "$expected_icon_hash" ||
-    fail "about-icon.png geometry source changed without a visual identity review"
+for path in \
+    "$frontend_assets/about-icon.png" \
+    "$frontend_assets/miuno-wordmark.png" \
+    "$frontend_assets/miuno-wordmark-white.png" \
+    "$frontend_assets/misskey.svg"; do
+    test ! -e "$path" || fail "the raster logo is still there: $path"
+done
 
-# The welcome screen and the QR page import misskey.svg by its upstream name,
-# so the file holds the Miuno wordmark instead of the Misskey wordmark.
-rg -q 'data:image/png;base64' "$frontend_assets/misskey.svg" ||
-    fail "misskey.svg does not carry the Miuno wordmark"
-rg -q 'width="640" height="177"' "$frontend_assets/misskey.svg" ||
-    fail "misskey.svg does not carry the Miuno wordmark dimensions"
+rg -q 'MIUNO_WORDMARK_WHITE_URL' "$MIUNO_CLIENT_SRC/pages/welcome.entrance.classic.vue" ||
+    fail "the classic welcome screen does not use the vector wordmark"
+rg -q 'MIUNO_WORDMARK_WHITE_URL' "$MIUNO_CLIENT_SRC/pages/welcome.entrance.simple.vue" ||
+    fail "the simple welcome screen does not use the vector wordmark"
+rg -q 'MIUNO_WORDMARK_WHITE_URL' "$MIUNO_CLIENT_SRC/pages/qr.show.vue" ||
+    fail "the QR screen does not use the vector wordmark"
 
 rg -q 'Welcome to Miuno!' "$MIUNO_CLIENT_SRC/pages/welcome.setup.vue" ||
     fail "the setup screen does not name Miuno"

@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<a :href="url" :class="$style.instanceIconLink" target="_blank" rel="noopener noreferrer">
 					<img
 						:class="$style.instanceIcon"
-						:src="serverMetadata.iconUrl || '/favicon.ico'"
+						:src="serverMetadata.iconUrl || MIUNO_SYMBOL_URL"
 					/>
 				</a>
 			</div>
@@ -48,6 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref, computed, inject, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import { url, instanceName } from '@@/js/config.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import { defaultEmbedParams } from '@@/js/embed-page.js';
 import { scrollToTop } from '@@/js/scroll.js';
 import { isLink } from '@@/js/is-link.js';

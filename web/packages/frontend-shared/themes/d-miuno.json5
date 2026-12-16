@@ -1,0 +1,38 @@
+{
+	id: '73a4e8b6-ebb6-4d06-a791-ce920aa1787e',
+	name: 'Miuno',
+	author: 'Miuno',
+	base: 'dark',
+
+	props: {
+		accent: '#ccb0ff',
+		bg: '#18172d',
+		fg: '#f2eaff',
+		fgOnAccent: '#261939',
+		fgOnWhite: '#6940ae',
+		navBg: '#252144',
+		panel: '#24213d',
+		panelHighlight: '#322c50',
+		popup: '#302a4c',
+		link: '#9fcaff',
+		hashtag: '#ffa8d5',
+		love: '#ff91b7',
+		renote: '#70e1cb',
+		buttonGradateB: '#ffaad2',
+		badge: '#ffa8d5',
+		success: '#70e1cb',
+		warn: '#ffd18c',
+		error: '#ff91aa',
+		mentionMe: '@hashtag',
+		indicator: '@hashtag',
+		divider: ':alpha<0.13<@fg',
+		shadow: 'rgba(9, 7, 30, 0.32)',
+		inputBorder: ':alpha<0.28<@fg',
+		inputBorderHover: '@accent',
+		panelHeaderBg: '@panelHighlight',
+	},
+
+	codeHighlighter: {
+		base: 'catppuccin-mocha',
+	},
+}

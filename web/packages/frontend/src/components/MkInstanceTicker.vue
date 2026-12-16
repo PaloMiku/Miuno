@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { instanceName as localInstanceName } from '@@/js/config.js';
+import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import type { CSSProperties } from 'vue';
 import { instance as localInstance } from '@/instance.js';
 import { getProxiedImageUrlNullable } from '@/utility/media-proxy.js';
@@ -33,7 +34,7 @@ const faviconUrl = computed(() => {
 	let imageSrc: string | null = null;
 	if (props.host == null) {
 		if (localInstance.iconUrl == null) {
-			return '/favicon.ico';
+			return MIUNO_SYMBOL_URL;
 		} else {
 			imageSrc = localInstance.iconUrl;
 		}

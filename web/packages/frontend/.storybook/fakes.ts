@@ -101,7 +101,7 @@ export function emojiDetailed(id = 'someemojiid', name = 'some_emoji'): entities
 		name,
 		category: 'emojiCategory',
 		host: null,
-		url: '/client-assets/about-icon.png',
+		url: '/client-assets/miuno/brand/symbol.svg',
 		license: null,
 		isSensitive: false,
 		localOnly: false,

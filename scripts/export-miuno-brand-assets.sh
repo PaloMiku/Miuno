@@ -20,13 +20,13 @@ set -eu
 
 asset_dir=$MIUNO_FRONTEND_DIR/packages/frontend/assets/miuno
 source_dir=$MIUNO_DOCS_DIR/design/assets/miuno/source
-about_icon=$MIUNO_FRONTEND_DIR/packages/frontend/assets/about-icon.png
-wordmark=$MIUNO_FRONTEND_DIR/packages/frontend/assets/miuno-wordmark.png
+symbol=$asset_dir/brand/symbol.svg
+wordmark=$asset_dir/brand/wordmark.svg
 backend_assets=$MIUNO_BACKEND_DIR/internal/assets/backend
 tutorial_assets=$MIUNO_FRONTEND_DIR/packages/frontend/assets/tutorial
 
 command -v magick >/dev/null
-test -f "$about_icon"
+test -f "$symbol"
 test -f "$wordmark"
 test -f "$source_dir/star-orbit-welcome.png"
 test -f "$source_dir/miu-fullbody.png"

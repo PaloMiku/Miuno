@@ -6,8 +6,8 @@
 import { watch, version as vueVersion } from 'vue';
 import { compareVersions } from 'compare-versions';
 import { version, lang, isSafeMode } from '@@/js/config.js';
-import defaultLightTheme from '@@/themes/l-light.json5';
-import defaultDarkTheme from '@@/themes/d-green-lime.json5';
+import defaultLightTheme from '@@/themes/l-miuno.json5';
+import defaultDarkTheme from '@@/themes/d-miuno.json5';
 import { storeBootloaderErrors } from '@@/js/store-boot-errors';
 import type { App } from 'vue';
 import widgets from '@/widgets/index.js';
@@ -152,6 +152,12 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	//#endregion
 
 	if (!isSafeMode) {
+		// Theme preferences store full snapshots, including retired themes and old names.
+		if (prefer.s.lightTheme?.id === 'c3f1a2b4-7d5e-4f6a-9b8c-1d2e3f4a5b6c') prefer.commit('lightTheme', null);
+		if (prefer.s.darkTheme?.id === 'd4e2b3c5-8e6f-4a7b-8c9d-2e3f4a5b6c7d') prefer.commit('darkTheme', null);
+		if (prefer.s.lightTheme?.id === defaultLightTheme.id && prefer.s.lightTheme.name !== defaultLightTheme.name) prefer.commit('lightTheme', defaultLightTheme);
+		if (prefer.s.darkTheme?.id === defaultDarkTheme.id && prefer.s.darkTheme.name !== defaultDarkTheme.name) prefer.commit('darkTheme', defaultDarkTheme);
+
 		// TODO: instance.defaultLightTheme/instance.defaultDarkThemeが不正な形式だった場合のケア
 		if (prefer.s.lightTheme == null && instance.defaultLightTheme != null) prefer.commit('lightTheme', JSON.parse(instance.defaultLightTheme));
 		if (prefer.s.darkTheme == null && instance.defaultDarkTheme != null) prefer.commit('darkTheme', JSON.parse(instance.defaultDarkTheme));
