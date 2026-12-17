@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { ApiError, API_ORIGIN, request } from './api/client.js';
+import { ApiError, apiOrigin, request } from './api/client.js';
 import { classifyApiError, isRetryableApiError } from './api/errors.js';
 import { getFileExt, MAX_COUNT } from './attachments.js';
 import type { TranslationMessage } from '../i18n/index.js';
@@ -13,7 +13,6 @@ import type { Credential } from './credential.js';
  * 文档识别：POST /v1/tools/ocr，multipart 上传一个文件，按页返回纯文本。
  * 文件不会存入 Files API，也不需要 file_id；识别结果作为文本随消息发送。
  */
-const OCR_URL = `${API_ORIGIN}/v1/tools/ocr`;
 
 /** OCR 支持的格式（官方文档：PDF、Word、PowerPoint 与常见位图） */
 const OCR_EXTS = new Set([
@@ -101,7 +100,7 @@ export const recognizeDocument = async (
 	// purpose 必须排在 file 之前
 	form.append('purpose', purpose);
 	form.append('file', file, file.name);
-	const response = await request(OCR_URL, {
+	const response = await request(`${apiOrigin()}/v1/tools/ocr`, {
 		method: 'POST',
 		headers: ocrHeaders(credential),
 		body: form,

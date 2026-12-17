@@ -4,6 +4,8 @@
  */
 
 import { translate } from '../../i18n/index.js';
+import { getSourceConfig } from '../aiSource.js';
+import { useSettings } from '../settings.js';
 import { readMessageEvent } from './parseEvent.js';
 import { readServerSentEvents } from './sse.js';
 import type { TranslationMessage } from '../../i18n/index.js';
@@ -14,9 +16,8 @@ import type {
 	MessageStreamEvent,
 } from './types.js';
 
-export const API_ORIGIN = 'https://api.deepseek.com';
-/** Anthropic 兼容接口的前缀 */
-const ANTHROPIC_BASE_URL = `${API_ORIGIN}/anthropic/v1`;
+export const apiOrigin = () =>
+	getSourceConfig(useSettings.getState().aiSource).apiOrigin;
 
 export type ApiErrorKind =
   /** 非 2xx 响应 */
@@ -86,7 +87,7 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
 
 /** 用 GET /models 校验 API Key（不产生费用） */
 export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
-	await request(`${API_ORIGIN}/models`, {
+	await request(`${apiOrigin()}/models`, {
 		method: 'GET',
 		headers: { Authorization: `Bearer ${apiKey}` },
 		signal,
@@ -102,7 +103,7 @@ export async function* streamMessage(
 	body: CreateMessageRequest,
 	signal: AbortSignal,
 ): AsyncGenerator<MessageStreamEvent> {
-	const response = await request(`${ANTHROPIC_BASE_URL}/messages`, {
+	const response = await request(`${apiOrigin()}/anthropic/v1/messages`, {
 		method: 'POST',
 		headers: {
 			'x-api-key': credential.token,

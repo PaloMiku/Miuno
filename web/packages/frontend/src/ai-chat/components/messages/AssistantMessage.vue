@@ -44,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 			<template v-if="notice.action === 'topUp'">
 				{{ ' ' }}
-				<a :class="styles.noticeAction" :href="TOP_UP_URL" target="_blank" rel="noreferrer">
+				<a :class="styles.noticeAction" :href="topUpLink" target="_blank" rel="noreferrer">
 					{{ t('topUp') }}
 				</a>
 			</template>
@@ -96,7 +96,8 @@ import { computed, toRef } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js';
 import { describeReply } from '../../services/chat/describe.js';
-import { TOP_UP_URL } from '../../services/deepseekUrls.js';
+import { topUpUrl } from '../../services/deepseekUrls.js';
+import { useSettings } from '../../services/settings.js';
 import { canContinueReply } from '../../services/chat/reply.js';
 import { continueReply, regenerateReply } from '../../services/chat/store.js';
 import { stopReadAloud } from '../../services/speech/readAloud.js';
@@ -127,6 +128,8 @@ const props = defineProps<{
 }>();
 
 const t = useTranslate();
+const aiSource = useSettings((state) => state.aiSource);
+const topUpLink = computed(() => topUpUrl(aiSource.value));
 const { openSettings } = useAssistantSettings();
 const messageRef = toRef(props, 'message');
 const streamingRef = toRef(props, 'streaming');

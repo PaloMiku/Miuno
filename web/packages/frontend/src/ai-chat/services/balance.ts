@@ -4,7 +4,7 @@
  */
 
 import { createStore } from './store.js';
-import { API_ORIGIN } from './api/client.js';
+import { apiOrigin } from './api/client.js';
 import { getCredential } from './credential.js';
 
 /** 自动刷新最短间隔；手动刷新不受限制。 */
@@ -48,7 +48,7 @@ const pickWallet = <T extends { currency?: string }>(wallets: T[]): T | undefine
   wallets[0];
 
 const fromApiKey = async (token: string): Promise<Balance> => {
-	const response = await window.fetch(`${API_ORIGIN}/user/balance`, {
+	const response = await window.fetch(`${apiOrigin()}/user/balance`, {
 		credentials: 'omit',
 		redirect: 'error',
 		headers: { Authorization: `Bearer ${token}` },

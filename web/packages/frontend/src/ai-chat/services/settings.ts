@@ -6,12 +6,14 @@
 import { getStorageName } from './storage.js';
 import { createStore } from './store.js';
 import type { ChatModel, ThinkingEffort } from './api/types.js';
+import type { AISource } from './aiSource.js';
 import type { TtsVoice } from './api/speech.js';
 
-/** 本机设置，存 localStorage：API Key、模型、朗读音色、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
+/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
 type Settings = {
 	apiKey: string | null
 	model: ChatModel
+	aiSource: AISource
 	ttsVoice: TtsVoice
 	effort: ThinkingEffort
 	search: boolean
@@ -28,6 +30,7 @@ type Settings = {
 const KEYS = {
 	apiKey: 'api-key',
 	model: 'model',
+	aiSource: 'ai-source',
 	ttsVoice: 'tts-voice',
 	effort: 'effort',
 	search: 'search',
@@ -81,6 +84,10 @@ const initialEffort = (): ThinkingEffort => {
 	return 'high';
 };
 
+/** 未保存过时使用国内版 */
+const initialAISource = (): AISource =>
+	read(KEYS.aiSource) === 'intl' ? 'intl' : 'cn';
+
 const initialMiunoRead = () => read(KEYS.miunoRead) === 'true';
 
 export const useSettings = createStore<Settings>(() => {
@@ -89,6 +96,7 @@ export const useSettings = createStore<Settings>(() => {
 	return {
 		apiKey: read(KEYS.apiKey),
 		model: initialModel(),
+		aiSource: initialAISource(),
 		ttsVoice: initialTtsVoice(),
 		effort: initialEffort(),
 		search: read(KEYS.search) === 'true',
@@ -116,6 +124,11 @@ export const setApiKey = (apiKey: string | null) => {
 export const setModel = (model: ChatModel) => {
 	write(KEYS.model, model);
 	useSettings.setState({ model });
+};
+
+export const setAISource = (aiSource: AISource) => {
+	write(KEYS.aiSource, aiSource);
+	useSettings.setState({ aiSource });
 };
 
 export const setEffort = (effort: ThinkingEffort) => {

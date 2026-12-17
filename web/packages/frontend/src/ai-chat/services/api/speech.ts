@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { ApiError, API_ORIGIN, request } from './client.js';
+import { ApiError, apiOrigin, request } from './client.js';
 import type { Credential } from '../credential.js';
 
 /**
@@ -12,7 +12,7 @@ import type { Credential } from '../credential.js';
  * - TTS：POST /v1/tools/tts，返回音频字节流（产出首帧后即返回 200）
  * 鉴权都用 Authorization: Bearer。
  */
-const TOOLS_BASE_URL = `${API_ORIGIN}/v1/tools`;
+const toolsBaseUrl = () => `${apiOrigin()}/v1/tools`;
 
 const voiceHeaders = (credential: Credential): Record<string, string> =>
 	({ Authorization: `Bearer ${credential.token}` });
@@ -30,7 +30,7 @@ export const transcribe = async (
 ): Promise<string> => {
 	const form = new FormData();
 	form.append('file', audio, 'recording.wav');
-	const response = await request(`${TOOLS_BASE_URL}/asr`, {
+	const response = await request(`${toolsBaseUrl()}/asr`, {
 		method: 'POST',
 		headers: voiceHeaders(credential),
 		body: form,
@@ -61,7 +61,7 @@ export const synthesize = async (
 	voice: TtsVoice,
 	signal: AbortSignal,
 ): Promise<ReadableStream<Uint8Array>> => {
-	const response = await request(`${TOOLS_BASE_URL}/tts`, {
+	const response = await request(`${toolsBaseUrl()}/tts`, {
 		method: 'POST',
 		headers: { ...voiceHeaders(credential), 'Content-Type': 'application/json' },
 		body: JSON.stringify({ text, voice_id: voice, format: 'pcm', filter_markdown: true }),

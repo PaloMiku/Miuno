@@ -22,9 +22,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div :class="styles.balanceMeta">{{ balanceMeta }}</div>
 		<div :class="styles.balanceActions">
-			<a :class="styles.primaryLink" :href="TOP_UP_URL" target="_blank" rel="noreferrer">{{ t('topUp') }}</a>
-			<a :class="styles.secondaryLink" :href="USAGE_URL" target="_blank" rel="noreferrer">{{ t('accountUsage') }}</a>
+			<a :class="styles.primaryLink" :href="topUpLink" target="_blank" rel="noreferrer">{{ t('topUp') }}</a>
+			<a :class="styles.secondaryLink" :href="usageLink" target="_blank" rel="noreferrer">{{ t('accountUsage') }}</a>
 		</div>
+	</section>
+
+	<section :class="styles.sourceCard">
+		<div :class="styles.sourceText">
+			<div :class="styles.label">{{ t('aiSource') }}</div>
+			<div :class="styles.description">{{ t('aiSourceDescription') }}</div>
+		</div>
+		<MkRadios v-model="sourceModel" :options="sourceOptions" :aria-label="t('aiSource')"/>
 	</section>
 
 	<section :class="styles.keyCard">
@@ -40,13 +48,16 @@ import { computed, ref } from 'vue';
 import { useIsMobile } from '../../app/viewport.js';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
-import { TOP_UP_URL, USAGE_URL } from '../../services/deepseekUrls.js';
+import { topUpUrl, usageUrl } from '../../services/deepseekUrls.js';
+import { setAISource, useSettings } from '../../services/settings.js';
 import { IconRefreshOutline16 } from '../base/icons.js';
 import IconButton from '../base/IconButton.vue';
 import ApiKeyConfirm from './ApiKeyConfirm.vue';
 import ApiKeyField from './ApiKeyField.vue';
 import styles from './AccountPanel.module.css';
+import type { AISource } from '../../services/aiSource.js';
 import type { ApiKeyEditor } from './useApiKeyEditor.js';
+import MkRadios from '@/components/MkRadios.vue';
 
 defineProps<{ apiKeyEditor: ApiKeyEditor }>();
 
@@ -56,6 +67,17 @@ const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);
 const refreshing = ref(false);
+const source = useSettings((state) => state.aiSource);
+const sourceModel = computed({
+	get: () => source.value,
+	set: (value: AISource) => setAISource(value),
+});
+const sourceOptions = computed(() => [
+	{ value: 'cn', label: t('aiSourceCn') },
+	{ value: 'intl', label: t('aiSourceIntl') },
+]);
+const topUpLink = computed(() => topUpUrl(source.value));
+const usageLink = computed(() => usageUrl(source.value));
 
 const refresh = async () => {
 	if (refreshing.value) return;

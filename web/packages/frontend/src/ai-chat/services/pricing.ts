@@ -4,23 +4,19 @@
  */
 
 import { onScopeDispose, ref } from 'vue';
+import { getSourceConfig } from './aiSource.js';
 import type { Ref } from 'vue';
+import type { AISource } from './aiSource.js';
 import type { ChatModel } from './api/types.js';
 
 /** 计费时段：峰时全价，谷时五折 */
 export type BillingPeriod = 'peak' | 'offpeak';
 
-/** 高峰价（元 / 百万 tokens）；谷时按 OFF_PEAK_MULTIPLIER 折算 */
+/** 高峰价（当地货币 / 百万 tokens）；谷时按 OFF_PEAK_MULTIPLIER 折算 */
 export type ModelPrice = {
 	/** 输入（缓存未命中） */
 	input: number
 	output: number
-};
-
-/** 官方价目，见 api-docs.deepseek.com/zh-cn/quick_start/pricing */
-export const MODEL_PRICES: Record<ChatModel, ModelPrice> = {
-	'deepseek-flash': { input: 2, output: 8 },
-	'deepseek-v4-pro': { input: 9, output: 27 },
 };
 
 /** 谷时价格是峰时的一半 */
@@ -93,8 +89,8 @@ export const getBillingPeriod = (now = Date.now()): BillingPeriod => {
 };
 
 /** 当前时段下的实际单价 */
-export const priceFor = (model: ChatModel, period: BillingPeriod): ModelPrice => {
-	const price = MODEL_PRICES[model];
+export const priceFor = (model: ChatModel, period: BillingPeriod, source: AISource): ModelPrice => {
+	const price = getSourceConfig(source).prices[model];
 	return period === 'peak'
 		? price
 		: {
@@ -103,8 +99,9 @@ export const priceFor = (model: ChatModel, period: BillingPeriod): ModelPrice =>
 		};
 };
 
-/** 价格保留必要的小数位：¥1、¥4.5、¥2.25 */
-export const formatPrice = (value: number) => `¥${Number(value.toFixed(2))}`;
+/** 价格保留必要的小数位：¥1、¥4.5、¥2.25、$0.3 */
+export const formatPrice = (value: number, source: AISource) =>
+	`${getSourceConfig(source).currency === 'USD' ? '$' : '¥'}${Number(value.toFixed(2))}`;
 
 /** 时段只有整点切换，半分钟轮询一次足够 */
 export const useBillingPeriod = (): Ref<BillingPeriod> => {

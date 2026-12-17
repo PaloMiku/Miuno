@@ -5,7 +5,8 @@
 }
 
 .keyCard,
-.balanceCard {
+.balanceCard,
+.sourceCard {
   padding: 16px;
   background: var(--MI_THEME-panel);
   border: 1px solid var(--dsw-alias-border-l2);
@@ -16,6 +17,30 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.sourceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sourceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sourceText .label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.sourceText .description {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .balanceCard {

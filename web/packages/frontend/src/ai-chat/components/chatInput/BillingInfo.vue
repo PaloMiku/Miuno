@@ -26,8 +26,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<tbody>
 			<tr v-for="item in MODELS" :key="item.value" :class="item.value === model && styles.currentPrice">
 				<th scope="row">{{ item.short }}</th>
-				<td>{{ formatPrice(priceFor(item.value, period).input) }}</td>
-				<td>{{ formatPrice(priceFor(item.value, period).output) }}</td>
+				<td>{{ formatPrice(priceFor(item.value, period, source).input, source) }}</td>
+				<td>{{ formatPrice(priceFor(item.value, period, source).output, source) }}</td>
 			</tr>
 		</tbody>
 	</table>
@@ -38,6 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatPrice, priceFor } from '../../services/pricing.js';
+import { useSettings } from '../../services/settings.js';
 import { MODELS } from './models.js';
 import styles from './ModelSelector.module.css';
 import type { BillingPeriod } from '../../services/pricing.js';
@@ -45,5 +46,6 @@ import type { ChatModel } from '../../services/api/types.js';
 
 const props = defineProps<{ model: ChatModel; period: BillingPeriod }>();
 const t = useTranslate();
+const source = useSettings((state) => state.aiSource);
 const offPeak = computed(() => props.period === 'offpeak');
 </script>
