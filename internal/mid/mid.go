@@ -38,10 +38,9 @@ const (
 //
 // It is safe for concurrent use.
 type Generator struct {
-	mu          sync.Mutex
-	aidCounter  uint16
-	aidxNode    string
-	aidxCounter uint64
+	mu         sync.Mutex
+	aidCounter uint16
+	aidxNode   string
 }
 
 // NewGenerator returns a Generator seeded with random entropy.
