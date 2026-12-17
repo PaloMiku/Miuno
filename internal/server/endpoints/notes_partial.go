@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/config"
+	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
@@ -140,6 +141,40 @@ func notesTranslate(ctx context.Context, req *api.Request) (any, error) {
 	// The upstream backend answers with nothing when the note holds no text.
 	if strings.TrimSpace(text) == "" {
 		return nil, nil
+	}
+
+	// The administration configures the translation feature in the database
+	// with OpenAI-compatible providers and a fallback chain. An instance that
+	// holds no such setting keeps the translator of its configuration file,
+	// which is the way it translated before the feature existed.
+	if req.Deps.AI != nil {
+		configured, err := req.Deps.AI.TranslateConfigured(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if configured {
+			if allowed, ok := policies["canUseAiTranslate"].(bool); !ok || !allowed {
+				return nil, newNoteError("AI translation is not available to you.", "UNAVAILABLE", errIDTranslateUnavailable)
+			}
+			result, err := req.Deps.AI.Translate(ctx, ai.TranslateRequest{
+				TargetLang: targetLang,
+				Text:       text,
+				UserID:     me.ID,
+				Limiter:    limiterOf(req, noteTranslateLimiter),
+			})
+			switch {
+			case errors.Is(err, ai.ErrQuotaExceeded):
+				return nil, apierr.NewRateLimitExceeded()
+			case errors.Is(err, ai.ErrFeatureDisabled), errors.Is(err, ai.ErrUnavailable):
+				return nil, newNoteError("AI translation is not available.", "UNAVAILABLE", errIDTranslateUnavailable)
+			case err != nil:
+				return nil, err
+			}
+			return map[string]any{
+				"sourceLang": result.SourceLang,
+				"text":       result.Text,
+			}, nil
+		}
 	}
 
 	translator, err := translate.FromConfig(req.Deps.Config)

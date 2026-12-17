@@ -1,0 +1,88 @@
+<!--
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<input
+	v-if="editing"
+	:class="styles.renameInput"
+	:value="displayTitle"
+	autofocus
+	@focus="(event) => (event.target as HTMLInputElement).select()"
+	@blur="(event) => finish((event.target as HTMLInputElement).value)"
+	@keydown="onKeyDown"
+/>
+<div
+	v-else
+	:class="[styles.item, active && styles.active]"
+	@click="onSelect"
+>
+	<div :class="styles.title">{{ displayTitle }}</div>
+	<div :class="styles.action" @click.stop>
+		<Menu :options="menuOptions">
+			<template #default="{ toggle }">
+				<IconButton :icon="IconEllipsisOutline16" :aria-label="t('more')" @click="toggle"/>
+			</template>
+		</Menu>
+	</div>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref } from 'vue';
+import { useTranslate } from '../../i18n/index.js';
+import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '../base/icons.js';
+import { renameSession, selectSession } from '../../services/chat/store.js';
+import IconButton from '../base/IconButton.vue';
+import Menu from '../base/Menu.vue';
+import { closeMobileSider } from './mobileSiderState.js';
+import styles from './SessionItem.module.css';
+import type { SessionSummary } from '../../services/chat/types.js';
+
+const props = defineProps<{
+	session: SessionSummary
+	active: boolean
+	onDelete: () => void
+}>();
+
+const t = useTranslate();
+const editing = ref(false);
+const displayTitle = computed(() => props.session.title || t('untitledChat'));
+
+const finish = (title: string) => {
+	if (!editing.value) return;
+	editing.value = false;
+	if (title.trim() && title.trim() !== displayTitle.value) {
+		renameSession(props.session.id, title.trim());
+	}
+};
+const onSelect = () => {
+	selectSession(props.session.id);
+	closeMobileSider();
+};
+const onKeyDown = (event: KeyboardEvent) => {
+	if (event.key === 'Enter' && !event.isComposing) {
+		finish((event.currentTarget as HTMLInputElement).value);
+	} else if (event.key === 'Escape') {
+		editing.value = false;
+	}
+};
+const menuOptions = computed(() => [
+	{
+		key: 'rename',
+		label: t('sessionItemMenuRenameOption'),
+		icon: IconEditOutline16,
+		onSelect: () => {
+			editing.value = true;
+		},
+	},
+	{
+		key: 'delete',
+		label: t('delete'),
+		icon: IconTrashOutline16,
+		danger: true,
+		onSelect: props.onDelete,
+	},
+]);
+</script>

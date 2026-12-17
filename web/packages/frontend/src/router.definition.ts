@@ -56,6 +56,10 @@ export const ROUTE_DEF = [{
 	path: '/clips/:clipId',
 	component: page(() => import('@/pages/clip.vue')),
 }, {
+	path: '/ai-chat',
+	component: page(() => import('@/pages/ai-chat.vue')),
+	loginRequired: true,
+}, {
 	path: '/chat',
 	component: chatPage(() => import('@/pages/chat/home.vue')),
 	loginRequired: true,
@@ -95,6 +99,10 @@ export const ROUTE_DEF = [{
 		path: '/emoji-palette',
 		name: 'emoji-palette',
 		component: page(() => import('@/pages/settings/emoji-palette.vue')),
+	}, {
+		path: '/assistant',
+		name: 'assistant',
+		component: page(() => import('@/pages/settings/assistant.vue')),
 	}, {
 		path: '/drive',
 		name: 'drive',
@@ -502,6 +510,10 @@ export const ROUTE_DEF = [{
 		name: 'external-services',
 		component: page(() => import('@/pages/admin/external-services.vue')),
 	}, {
+		path: '/ai',
+		name: 'ai',
+		component: page(() => import('@/pages/admin/ai.vue')),
+	}, {
 		path: '/performance',
 		name: 'performance',
 		component: page(() => import('@/pages/admin/performance.vue')),
@@ -593,6 +605,10 @@ export const ROUTE_DEF = [{
 	path: '/games',
 	component: page(() => import('@/pages/games.vue')),
 	loginRequired: false,
+}, {
+	path: '/games/:game',
+	component: page(() => import('@/pages/arcade.vue')),
+	loginRequired: true,
 }, {
 	path: '/bubble-game',
 	component: page(() => import('@/pages/drop-and-fusion.vue')),

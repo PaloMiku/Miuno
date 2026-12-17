@@ -1,0 +1,84 @@
+<!--
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div :class="styles.panel">
+	<section :class="styles.balanceCard">
+		<div :class="styles.balanceHead">
+			<span>{{ t('accountBalanceTitle') }}</span>
+			<IconButton
+				:icon="IconRefreshOutline16"
+				:tooltip="t('accountRefresh')"
+				:disabled="refreshing || status === 'loading'"
+				@click="refresh"
+			/>
+		</div>
+		<div :class="styles.balanceAmount">
+			<template v-if="balance">{{ formatBalance(balance) }}</template>
+			<span v-else-if="status === 'loading'" :class="styles.loadingValue"></span>
+			<template v-else>--</template>
+		</div>
+		<div :class="styles.balanceMeta">{{ balanceMeta }}</div>
+		<div :class="styles.balanceActions">
+			<a :class="styles.primaryLink" :href="TOP_UP_URL" target="_blank" rel="noreferrer">{{ t('topUp') }}</a>
+			<a :class="styles.secondaryLink" :href="USAGE_URL" target="_blank" rel="noreferrer">{{ t('accountUsage') }}</a>
+		</div>
+	</section>
+
+	<section :class="styles.keyCard">
+		<ApiKeyField :editor="apiKeyEditor"/>
+		<ApiKeyConfirm v-if="isMobile" :editor="apiKeyEditor"/>
+		<div :class="styles.notice">{{ t('apiKeySavedLocally') }}</div>
+	</section>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref } from 'vue';
+import { useIsMobile } from '../../app/viewport.js';
+import { useTranslate } from '../../i18n/index.js';
+import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
+import { TOP_UP_URL, USAGE_URL } from '../../services/deepseekUrls.js';
+import { IconRefreshOutline16 } from '../base/icons.js';
+import IconButton from '../base/IconButton.vue';
+import ApiKeyConfirm from './ApiKeyConfirm.vue';
+import ApiKeyField from './ApiKeyField.vue';
+import styles from './AccountPanel.module.css';
+import type { ApiKeyEditor } from './useApiKeyEditor.js';
+
+defineProps<{ apiKeyEditor: ApiKeyEditor }>();
+
+const t = useTranslate();
+const isMobile = useIsMobile();
+const status = useBalance((state) => state.status);
+const balance = useBalance((state) => state.balance);
+const error = useBalance((state) => state.error);
+const refreshing = ref(false);
+
+const refresh = async () => {
+	if (refreshing.value) return;
+	refreshing.value = true;
+	try {
+		await refreshBalance(true);
+	} finally {
+		refreshing.value = false;
+	}
+};
+
+const balanceMeta = computed(() =>
+	balance.value
+		? t('balanceBreakdown', {
+			toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
+			granted: formatMoney(balance.value.currency, balance.value.granted),
+		})
+		: status.value === 'error'
+			? error.value === 'unauthorized'
+				? t('balanceUnauthorized')
+				: t('balanceError')
+			: status.value === 'loading'
+				? t('balanceLoading')
+				: t('balanceEmpty'),
+);
+</script>

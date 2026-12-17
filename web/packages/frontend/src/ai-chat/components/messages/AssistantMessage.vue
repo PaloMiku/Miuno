@@ -1,0 +1,162 @@
+<!--
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div :class="styles.message">
+	<ReplyArea
+		v-if="!refused"
+		:message="message"
+		:view="view"
+		:streaming="streaming"
+		:hasResponse="Boolean(responseText)"
+	/>
+	<Markdown
+		v-if="answer"
+		className="ds-assistant-message-main-content"
+		:content="answer.markdown"
+		:loading="streaming"
+		:cacheKey="message.id"
+		:disableLink="false"
+		:sources="view.sources"
+	/>
+	<div v-if="waiting" :class="styles.waiting">
+		<span v-for="index in 3" :key="index" :class="styles.waitingDot"></span>
+	</div>
+	<Markdown
+		v-if="notice?.presentation === 'response'"
+		className="ds-assistant-message-main-content"
+		:content="notice.text"
+		:loading="false"
+		:cacheKey="`${message.id}-template`"
+		:disableLink="false"
+	/>
+	<div v-else-if="notice" :class="styles.notice">
+		<IconWarningOutline16/>
+		<span>
+			{{ notice.text }}
+			<template v-if="notice.action === 'apiKey'">
+				{{ ' ' }}
+				<button type="button" :class="styles.noticeAction" @click="openSettings()">
+					{{ t('changeApiKey') }}
+				</button>
+			</template>
+			<template v-if="notice.action === 'topUp'">
+				{{ ' ' }}
+				<a :class="styles.noticeAction" :href="TOP_UP_URL" target="_blank" rel="noreferrer">
+					{{ t('topUp') }}
+				</a>
+			</template>
+		</span>
+	</div>
+	<div
+		v-if="!streaming && !refused && view.searchResults.length > 0"
+		:class="[styles.summary, panelEntry === summaryEntry && styles.summaryActive]"
+		@click="toggleSearchPanel(summaryEntry, view.searchResults)"
+	>
+		<SiteThumbnails :sources="view.searchResults"/>
+		<span>
+			{{
+				t(view.searchResults.length === 1 ? 'messageSearchSummary' : 'messageSearchSummaries', {
+					count: view.searchResults.length,
+				})
+			}}
+		</span>
+	</div>
+	<div v-if="!streaming" :class="styles.bottom">
+		<BranchSwitcher :versions="versions" :disabled="busy" :onSelect="onSelectVersion"/>
+		<div :class="[styles.actions, isLast && styles.alwaysShow]">
+			<CopyButton v-if="copyContent" :text="copyContent"/>
+			<ReadAloudButton v-if="responseText && !refused" :messageId="message.id" :text="responseText"/>
+			<IconButton
+				:icon="IconRefreshOutline16"
+				:tooltip="t('regenerate')"
+				tooltipPlacement="bottom"
+				:disabled="busy || refused"
+				@click="regenerate"
+			/>
+		</div>
+		<Button
+			v-if="isLast && canContinueReply(message)"
+			variant="outlined"
+			size="s"
+			:class="styles.continueButton"
+			:disabled="busy"
+			@click="continueGeneration"
+		>
+			{{ t('continueGenerating') }}
+		</Button>
+	</div>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, toRef } from 'vue';
+import { useTranslate } from '../../i18n/index.js';
+import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js';
+import { describeReply } from '../../services/chat/describe.js';
+import { TOP_UP_URL } from '../../services/deepseekUrls.js';
+import { canContinueReply } from '../../services/chat/reply.js';
+import { continueReply, regenerateReply } from '../../services/chat/store.js';
+import { stopReadAloud } from '../../services/speech/readAloud.js';
+import { useAssistantSettings } from '../settings/useAssistantSettings.js';
+import IconButton from '../base/IconButton.vue';
+import Button from '../base/Button.vue';
+import Markdown from '../markdown/Markdown.vue';
+import SiteThumbnails from '../search/SiteThumbnails.vue';
+import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js';
+import ReadAloudButton from './ReadAloudButton.vue';
+import CopyButton from './CopyButton.vue';
+import ReplyArea from './ReplyArea.vue';
+import { useReplyView } from './useReplyView.js';
+import BranchSwitcher from './BranchSwitcher.vue';
+import styles from './AssistantMessage.module.css';
+import type { SelectMessageVersion } from './types.js';
+import type { MessageVersions } from '../../services/chat/branches.js';
+import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js';
+
+const props = defineProps<{
+	sessionId: string
+	message: AssistantMessageType
+	isLast: boolean
+	streaming: boolean
+	busy: boolean
+	versions: MessageVersions
+	onSelectVersion: SelectMessageVersion
+}>();
+
+const t = useTranslate();
+const { openSettings } = useAssistantSettings();
+const messageRef = toRef(props, 'message');
+const streamingRef = toRef(props, 'streaming');
+const view = useReplyView(messageRef, streamingRef);
+const panelEntry = useSearchPanel((state) => state.entry);
+const notice = computed(() => (props.streaming ? null : describeReply(props.message)));
+// 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
+const refused = computed(() => props.message.stopReason === 'refusal');
+const answer = computed(() => (refused.value ? null : view.value.answer));
+const responseText = computed(() =>
+	[answer.value?.text, notice.value?.presentation === 'response' ? notice.value.text : null]
+		.filter(Boolean)
+		.join('\n\n'),
+);
+const copyContent = computed(() => responseText.value || notice.value?.text);
+const waiting = computed(
+	() =>
+		props.streaming &&
+    view.value.steps.length === 0 &&
+    !view.value.answer &&
+    !props.message.thinking,
+);
+const summaryEntry = computed(() => `${props.message.id}-summary`);
+
+const regenerate = () => {
+	stopReadAloud();
+	regenerateReply(props.sessionId, props.message.id);
+};
+const continueGeneration = () => {
+	stopReadAloud();
+	continueReply(props.sessionId, props.message.id);
+};
+</script>

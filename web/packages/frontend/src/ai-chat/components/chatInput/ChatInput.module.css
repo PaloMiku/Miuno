@@ -1,0 +1,279 @@
+.pill {
+  --line-height: 24px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 26px;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  line-height: var(--line-height);
+  cursor: text;
+  overflow: hidden;
+  box-shadow: var(--pill-shadow, none);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:focus-within {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
+}
+
+/* 生成中：边框让位给跑马灯，底色交给 beamInner 兜住 */
+.pill.streaming {
+  background: transparent;
+  border-color: transparent;
+}
+
+/*
+ * 跑马灯：一个比胶囊大的方块带着圆锥渐变匀速旋转，被 overflow 裁成胶囊形状，
+ * 内层再用和输入框同色的底盖住中间，只留下贴边的一圈光。
+ * 渐变下面垫一层极淡的描边色，两道光之间的空档也能看出边界。
+ */
+.beam {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160%;
+  aspect-ratio: 1;
+  background:
+    conic-gradient(
+      from 0deg,
+      transparent 0deg 10deg,
+      var(--dsw-alias-brand-text) 45deg,
+      var(--dsw-alias-brand-primary) 60deg,
+      transparent 95deg,
+      transparent 190deg,
+      var(--dsw-alias-brand-text) 225deg,
+      var(--dsw-alias-brand-primary) 240deg,
+      transparent 275deg,
+      transparent 360deg
+    ),
+    var(--dsw-alias-border-l2-darkmode-thin);
+  animation: beamSpin 2.8s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.beamInner {
+  position: absolute;
+  inset: 3px;
+  border-radius: 23px;
+  background: var(--dsw-specific-input-major);
+  pointer-events: none;
+}
+
+@keyframes beamSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam {
+    animation: none;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.session {
+  --pill-shadow: 0 1px 2px var(--MI_THEME-shadow);
+}
+
+.home {
+  --pill-shadow: 0 12px 36px var(--MI_THEME-shadow);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-text) 32%, transparent);
+  border-radius: 24px;
+
+  &:not(.streaming):focus-within {
+    box-shadow: var(--pill-shadow), 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-text) 10%, transparent);
+  }
+}
+
+.row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+}
+
+/* 加号按钮给一层浅底，和胶囊内的纯图标按钮区分开 */
+.attach {
+  background-color: var(--dsw-alias-bg-skeleton);
+
+  &.attachOpen {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.search {
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--dsw-alias-button-ghost-active-fill);
+    color: var(--dsw-alias-brand-text);
+  }
+}
+
+.attachments {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 12px 0;
+  overflow-x: auto;
+  cursor: default;
+}
+
+.textareaWrapper {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 0;
+}
+
+.textarea,
+.mirror {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--line-height);
+  margin: 0;
+  padding: 0;
+  border: none;
+  font: inherit;
+  line-height: inherit;
+  font-variant-ligatures: no-contextual;
+  word-break: break-word;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+
+.textarea {
+  position: absolute;
+  inset: 5px 0;
+  height: auto;
+  resize: none;
+  outline: none;
+  overscroll-behavior: contain;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  caret-color: var(--dsw-alias-brand-text);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+    user-select: none;
+  }
+}
+
+/* 录音中由频谱接管第一行，隐藏正文但保留高度 */
+.textareaHidden {
+  visibility: hidden;
+}
+
+/* 撑高的隐形副本，超过 8 行后内部滚动 */
+.mirror {
+  visibility: hidden;
+  pointer-events: none;
+  max-height: calc(var(--line-height) * 8);
+}
+
+@media not all and (min-width: 768px) {
+  .pill {
+    flex-shrink: 0;
+    max-height: calc(var(--app-viewport-height, 100dvh) - 132px);
+  }
+
+  .search {
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--dsw-alias-button-ghost-active-fill);
+    color: var(--dsw-alias-brand-text);
+  }
+}
+
+.attachments {
+    flex-shrink: 0;
+  }
+}
+
+.right {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.sendButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--MI_THEME-fgOnAccent);
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:not(.disabled):hover {
+    background: var(--dsw-alias-button-primary-hover);
+  }
+
+  &.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.home .row {
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px;
+  row-gap: 16px;
+}
+
+.home .textareaWrapper {
+  order: -1;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+}
+
+.home .textarea,
+.home .mirror {
+  padding-inline: 8px;
+}
+
+.home .right {
+  margin-left: auto;
+}
+
+@media (max-width: 480px) {
+  .session .row { flex-wrap: wrap; }
+  .session .textareaWrapper { order: -1; flex: 0 0 100%; }
+  .session .right { margin-left: auto; }
+}

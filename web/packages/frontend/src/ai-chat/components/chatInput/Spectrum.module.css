@@ -1,0 +1,24 @@
+/*
+ * 覆盖输入区，左右边距与正文一致。
+ * 与胶囊内的单行文本区对齐：上下各留 5px 内边距。
+ */
+.spectrum {
+  position: absolute;
+  inset: 5px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.bar {
+  flex-shrink: 0;
+  width: 2px;
+  height: 5px;
+  border-radius: 1px;
+  background-color: var(--MI_THEME-accent);
+  transform-origin: center;
+  will-change: transform;
+}

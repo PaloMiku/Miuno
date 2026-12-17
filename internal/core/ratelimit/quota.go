@@ -37,3 +37,17 @@ func AllowAITranslate(l *Limiter, userID string, max int) bool {
 	}
 	return l.Limit(AITranslateKey(userID), AITranslateWindow, max)
 }
+
+// AIFeatureKey renders the key of the quota of one AI feature of a user.
+func AIFeatureKey(feature, userID string) string {
+	return "ai:" + feature + ":" + userID
+}
+
+// AllowAIFeature records a use of an AI feature by a user and reports whether
+// the quota of the user holds it.
+func AllowAIFeature(l *Limiter, feature, userID string, max int) bool {
+	if l == nil || userID == "" {
+		return true
+	}
+	return l.Limit(AIFeatureKey(feature, userID), AITranslateWindow, max)
+}

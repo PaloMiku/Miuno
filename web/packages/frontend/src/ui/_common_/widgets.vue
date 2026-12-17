@@ -15,8 +15,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		@exit="editMode = false"
 	/>
 
-	<button v-if="editMode" class="_textButton" style="font-size: 0.9em;" @click="editMode = false"><i class="ti ti-check"></i> {{ i18n.ts.editWidgetsExit }}</button>
-	<button v-else class="_textButton" data-testid="widget-edit" :class="$style.edit" style="font-size: 0.9em; margin-top: 16px;" @click="editMode = true"><i class="ti ti-pencil"></i> {{ i18n.ts.editWidgets }}</button>
+	<button v-if="editMode" class="_button" :class="$style.editToggle" @click="editMode = false"><i class="ti ti-check"></i> {{ i18n.ts.editWidgetsExit }}</button>
+	<button v-else class="_button" data-testid="widget-edit" :class="$style.editToggle" @click="editMode = true"><i class="ti ti-pencil"></i> {{ i18n.ts.editWidgets }}</button>
 </div>
 </template>
 
@@ -87,7 +87,22 @@ function updateWidgets(thisWidgets: Widget[]) {
 </script>
 
 <style lang="scss" module>
-.edit {
+.editToggle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
 	width: 100%;
+	margin-top: 16px;
+	padding: 8px;
+	border-radius: var(--MI-radiusControl);
+	color: color-mix(in srgb, var(--MI_THEME-fg) 70%, transparent);
+	font-size: 0.9em;
+	transition: background 0.15s ease, color 0.15s ease;
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
 }
 </style>

@@ -1,0 +1,169 @@
+/*
+ * SPDX-FileCopyrightText: Miuno
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { getStorageName } from './storage.js';
+import { createStore } from './store.js';
+import type { ChatModel, ThinkingEffort } from './api/types.js';
+import type { TtsVoice } from './api/speech.js';
+
+/** 本机设置，存 localStorage：API Key、模型、朗读音色、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
+type Settings = {
+	apiKey: string | null
+	model: ChatModel
+	ttsVoice: TtsVoice
+	effort: ThinkingEffort
+	search: boolean
+	miunoCapabilities: boolean
+	miunoRead: boolean
+	miunoNotifications: boolean
+	miunoSettings: boolean
+	safetyCheck: boolean
+	intelligentUi: boolean
+	embeddedHtml: boolean
+	siderCollapsed: boolean
+};
+
+const KEYS = {
+	apiKey: 'api-key',
+	model: 'model',
+	ttsVoice: 'tts-voice',
+	effort: 'effort',
+	search: 'search',
+	miunoCapabilities: 'miuno-capabilities',
+	miunoRead: 'miuno-read',
+	miunoNotifications: 'miuno-notifications',
+	miunoSettings: 'miuno-settings',
+	safetyCheck: 'safety-check',
+	intelligentUi: 'intelligent-ui',
+	embeddedHtml: 'embedded-html',
+	siderCollapsed: 'sider-collapsed',
+} as const;
+
+const read = (key: string) => {
+	const storageName = getStorageName();
+	try {
+		return localStorage.getItem(`${storageName}:${key}`);
+	} catch (error) {
+		console.error('[storage] failed to read AI chat setting', key, error);
+		return null;
+	}
+};
+
+const write = (key: string, value: string | null) => {
+	const storageName = getStorageName();
+	try {
+		if (value === null) {
+			localStorage.removeItem(`${storageName}:${key}`);
+		} else {
+			localStorage.setItem(`${storageName}:${key}`, value);
+		}
+	} catch (error) {
+		// 存储不可用时只在内存中生效
+		console.error('[storage] failed to write AI chat setting', key, error);
+	}
+};
+
+/** 未保存过时使用服务端默认音色 stella（海星） */
+const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella');
+
+/** 未保存过时使用 deepseek-flash，同时支持深度思考与图片输入 */
+const initialModel = (): ChatModel =>
+	read(KEYS.model) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash';
+
+/** 未保存过时沿用旧版开关（开→high、关→none），都没有则用服务端默认的 high */
+const initialEffort = (): ThinkingEffort => {
+	const saved = read(KEYS.effort);
+	if (saved === 'none' || saved === 'low' || saved === 'high' || saved === 'max') {
+		return saved;
+	}
+	return 'high';
+};
+
+const initialMiunoRead = () => read(KEYS.miunoRead) === 'true';
+
+export const useSettings = createStore<Settings>(() => {
+	const miunoRead = initialMiunoRead();
+	const miunoCapabilities = read(KEYS.miunoCapabilities);
+	return {
+		apiKey: read(KEYS.apiKey),
+		model: initialModel(),
+		ttsVoice: initialTtsVoice(),
+		effort: initialEffort(),
+		search: read(KEYS.search) === 'true',
+		miunoCapabilities: miunoCapabilities === null ? miunoRead : miunoCapabilities === 'true',
+		miunoRead,
+		miunoNotifications: read(KEYS.miunoNotifications) === 'true',
+		miunoSettings: read(KEYS.miunoSettings) === 'true',
+		safetyCheck: read(KEYS.safetyCheck) !== 'false',
+		intelligentUi: read(KEYS.intelligentUi) === 'true',
+		embeddedHtml: read(KEYS.embeddedHtml) === 'true',
+		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+	};
+});
+
+export const setTtsVoice = (ttsVoice: TtsVoice) => {
+	write(KEYS.ttsVoice, ttsVoice);
+	useSettings.setState({ ttsVoice });
+};
+
+export const setApiKey = (apiKey: string | null) => {
+	write(KEYS.apiKey, apiKey);
+	useSettings.setState({ apiKey });
+};
+
+export const setModel = (model: ChatModel) => {
+	write(KEYS.model, model);
+	useSettings.setState({ model });
+};
+
+export const setEffort = (effort: ThinkingEffort) => {
+	write(KEYS.effort, effort);
+	useSettings.setState({ effort });
+};
+
+export const setSearch = (search: boolean) => {
+	write(KEYS.search, String(search));
+	useSettings.setState({ search });
+};
+
+export const setMiunoCapabilities = (miunoCapabilities: boolean) => {
+	write(KEYS.miunoCapabilities, String(miunoCapabilities));
+	useSettings.setState({ miunoCapabilities });
+};
+
+export const setMiunoRead = (miunoRead: boolean) => {
+	write(KEYS.miunoRead, String(miunoRead));
+	useSettings.setState({ miunoRead });
+};
+
+export const setMiunoNotifications = (miunoNotifications: boolean) => {
+	write(KEYS.miunoNotifications, String(miunoNotifications));
+	useSettings.setState({ miunoNotifications });
+};
+
+export const setMiunoSettings = (miunoSettings: boolean) => {
+	write(KEYS.miunoSettings, String(miunoSettings));
+	useSettings.setState({ miunoSettings });
+};
+
+export const setSafetyCheck = (safetyCheck: boolean) => {
+	write(KEYS.safetyCheck, String(safetyCheck));
+	useSettings.setState({ safetyCheck });
+};
+
+export const setIntelligentUi = (intelligentUi: boolean) => {
+	write(KEYS.intelligentUi, String(intelligentUi));
+	useSettings.setState({ intelligentUi });
+};
+
+export const setEmbeddedHtml = (embeddedHtml: boolean) => {
+	write(KEYS.embeddedHtml, String(embeddedHtml));
+	useSettings.setState({ embeddedHtml });
+};
+
+export const setSiderCollapsed = (siderCollapsed: boolean) => {
+	write(KEYS.siderCollapsed, String(siderCollapsed));
+	useSettings.setState({ siderCollapsed });
+};

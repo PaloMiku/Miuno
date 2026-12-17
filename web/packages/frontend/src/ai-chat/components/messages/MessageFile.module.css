@@ -1,0 +1,42 @@
+.image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--message-file-image-size, 120px);
+  height: var(--message-file-image-size, 120px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-markdown-placeholder);
+  font: inherit;
+  text-decoration: none;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+}
+
+.imageThumb {
+  position: relative;
+  container-type: inline-size;
+}
+
+button.image {
+  cursor: pointer;
+}
+
+.failedIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--dsw-alias-label-secondary);
+}

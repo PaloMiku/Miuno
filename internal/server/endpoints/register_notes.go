@@ -53,6 +53,18 @@ func registerNotes(r *api.Registry) {
 	})
 
 	r.Register(api.Spec{
+		Name:              "notes/summary",
+		Tags:              []string{"notes"},
+		AppPermission:     "read:account",
+		RequireCredential: true,
+		Description:       "Summarize a note.",
+		Response: api.JSON(api.Object(map[string]api.Schema{
+			"summary": api.String(),
+		}, "summary")),
+		Handler: notesSummary,
+	})
+
+	r.Register(api.Spec{
 		Name:              "notes/timeline",
 		Tags:              []string{"notes"},
 		AppPermission:     "read:account",

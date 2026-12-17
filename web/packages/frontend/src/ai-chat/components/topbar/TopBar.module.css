@@ -1,0 +1,22 @@
+/* 顶栏外观与高度由 MkTopBar 提供，这里只保留内容排布 */
+.header {
+  position: relative;
+  z-index: 20;
+}
+
+.header .iconButton {
+  color: var(--MI_THEME-pageHeaderFg);
+}
+
+.header .shellPanelActive {
+  color: var(--MI_THEME-accent);
+}
+
+.title {
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: bold;
+}

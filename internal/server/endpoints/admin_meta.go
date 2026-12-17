@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/appinfo"
+	"github.com/PaloMiku/miuno/internal/core/ai"
+	"github.com/PaloMiku/miuno/internal/core/mail"
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/moderationlog"
 	"github.com/PaloMiku/miuno/internal/core/policy"
@@ -101,6 +103,26 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	if translator, err := translate.FromConfig(req.Deps.Config); err == nil && translator != nil {
 		out["translatorAvailable"] = true
 	}
+	if req.Deps.AI != nil {
+		configured, err := req.Deps.AI.TranslateConfigured(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if configured {
+			features, err := req.Deps.AI.FeatureList(ctx)
+			if err != nil {
+				return nil, err
+			}
+			available := false
+			for _, feature := range features {
+				if feature.Feature == ai.FeatureTranslate {
+					available = feature.Enabled && len(feature.Routes) > 0
+					break
+				}
+			}
+			out["translatorAvailable"] = available
+		}
+	}
 
 	// The policies of the instance are the policies of the default role
 	// together with the ones that the instance sets.
@@ -116,6 +138,29 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	out["enableNoteLottery"] = instance.NoteLotteryEnabled()
 
 	return out, nil
+}
+
+// validateMailSettings refuses provider settings that no sender could use.
+func validateMailSettings(sets map[string]any) error {
+	if value, present := sets["emailProvider"]; present {
+		provider, ok := value.(string)
+		if !ok || !mail.ValidProvider(provider) {
+			return apierr.NewInvalidParam()
+		}
+	}
+	if value, present := sets["mailgunRegion"]; present {
+		region, ok := value.(string)
+		if !ok || !mail.ValidMailgunRegion(region) {
+			return apierr.NewInvalidParam()
+		}
+	}
+	if value, present := sets["sesRegion"]; present {
+		region, ok := value.(string)
+		if !ok || !mail.ValidSESRegion(region) {
+			return apierr.NewInvalidParam()
+		}
+	}
+	return nil
 }
 
 // validateDriveStorageParams refuses storage settings that no backend could
@@ -439,6 +484,9 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 	if err := validateDriveStorageParams(sets); err != nil {
 		return nil, err
 	}
+	if err := validateMailSettings(sets); err != nil {
+		return nil, err
+	}
 
 	before, err := meta.LoadAdmin(ctx, req.Deps.Queries)
 	if err != nil {
@@ -641,6 +689,15 @@ var adminMetaParams = []adminMetaParam{
 	{name: "smtpPort", kind: adminMetaInt},
 	{name: "smtpUser", kind: adminMetaString},
 	{name: "smtpPass", kind: adminMetaString},
+	{name: "emailProvider", kind: adminMetaString},
+	{name: "resendApiKey", kind: adminMetaString, empty: true},
+	{name: "sendgridApiKey", kind: adminMetaString, empty: true},
+	{name: "mailgunApiKey", kind: adminMetaString, empty: true},
+	{name: "mailgunDomain", kind: adminMetaString},
+	{name: "mailgunRegion", kind: adminMetaString},
+	{name: "sesAccessKeyId", kind: adminMetaString, empty: true},
+	{name: "sesSecretAccessKey", kind: adminMetaString, empty: true},
+	{name: "sesRegion", kind: adminMetaString},
 	{name: "enableServiceWorker", kind: adminMetaBool},
 	{name: "swPublicKey", kind: adminMetaString},
 	{name: "swPrivateKey", kind: adminMetaString},

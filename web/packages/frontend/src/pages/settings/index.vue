@@ -35,7 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onActivated, onMounted, onUnmounted, provide, ref, useTemplateRef, watch } from 'vue';
 import type { PageMetadata } from '@/page.js';
 import type { SuperMenuDef } from '@/components/MkSuperMenu.vue';
 import { i18n } from '@/i18n.js';
@@ -50,16 +50,16 @@ import { enableAutoBackup, getPreferencesProfileMenu } from '@/preferences/utili
 import { store } from '@/store.js';
 import { signout } from '@/signout.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
+import { DI } from '@/di.js';
 import { enableStoragePersistence, getStoragePersistenceStatusRef, storagePersistenceSupported, skipStoragePersistence } from '@/utility/storage.js';
 
 const searchIndex = await import('search-index:settings').then(({ searchIndexes }) => genSearchIndexes(searchIndexes));
 
 const storagePersisted = await getStoragePersistenceStatusRef();
 
-const indexInfo = {
+const indexInfo: PageMetadata = {
 	title: i18n.ts.settings,
 	icon: 'ti ti-settings',
-	hideHeader: true,
 };
 const INFO = ref<PageMetadata>(indexInfo);
 const el = useTemplateRef('el');
@@ -137,6 +137,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 	}],
 }, {
 	items: [{
+		icon: 'ti ti-sparkles',
+		text: i18n.ts.aiAssistant,
+		to: '/settings/assistant',
+		active: currentPage.value?.route.name === 'assistant',
+	}, {
 		icon: 'ti ti-cloud',
 		text: i18n.ts.drive,
 		to: '/settings/drive',
@@ -230,12 +235,19 @@ provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();
 	if (info == null) {
 		childInfo.value = null;
+		INFO.value = { ...indexInfo };
 	} else {
 		childInfo.value = info;
-		INFO.value.needWideArea = info.needWideArea ?? undefined;
+		INFO.value = {
+			...indexInfo,
+			subpageTitle: info.title,
+			needWideArea: info.needWideArea ?? undefined,
+		};
 	}
 });
 provideReactiveMetadata(INFO);
+
+provide(DI.pageMenu, computed(() => narrow.value ? { to: '/settings', title: i18n.ts.settings } : null));
 
 const headerActions = computed(() => []);
 

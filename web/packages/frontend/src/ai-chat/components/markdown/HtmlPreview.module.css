@@ -1,0 +1,14 @@
+.wrapper {
+  padding: 0;
+  border-radius: 0 0 var(--dsl-code-block-border-radius) var(--dsl-code-block-border-radius);
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+
+/* 高度由预览页通过 postMessage 告知，超出上限后 iframe 内滚动 */
+.frame {
+  display: block;
+  width: 100%;
+  border: none;
+  background: var(--dsw-alias-bg-base);
+}

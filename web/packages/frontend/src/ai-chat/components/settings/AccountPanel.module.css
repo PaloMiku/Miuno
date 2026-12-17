@@ -1,0 +1,115 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.keyCard,
+.balanceCard {
+  padding: 16px;
+  background: var(--MI_THEME-panel);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+}
+
+.keyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.balanceCard {
+  background:
+    linear-gradient(135deg, var(--dsw-alias-button-ghost-active-fill), transparent 62%),
+    var(--dsw-alias-bg-layer-2);
+}
+
+.balanceHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.balanceAmount {
+  margin-top: 4px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.loadingValue {
+  display: inline-block;
+  width: 96px;
+  height: 26px;
+  border-radius: 7px;
+  background-color: var(--dsw-alias-bg-skeleton);
+  animation: balancePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes balancePulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.balanceMeta {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.balanceActions {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.primaryLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 15px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.primaryLink {
+  background-color: var(--dsw-alias-button-primary-fill);
+  color: var(--MI_THEME-fgOnAccent);
+
+  &:hover {
+    background-color: var(--dsw-alias-button-primary-hover);
+  }
+}
+
+.secondaryLink {
+  border: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  background-color: transparent;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.notice {
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-tertiary);
+}

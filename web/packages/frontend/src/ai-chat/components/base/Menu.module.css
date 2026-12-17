@@ -1,0 +1,74 @@
+.anchor {
+  display: inline-flex;
+}
+
+.menu {
+  position: fixed;
+  z-index: 900;
+  box-sizing: border-box;
+  min-width: 124px;
+  max-width: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: var(--dsw-specific-menu);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2), 0 12px 32px var(--MI_THEME-shadow);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.icon {
+  display: flex;
+  justify-content: center;
+  width: 16px;
+  font-size: 16px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.check {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-brand-text);
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 6px;
+  background-color: var(--dsw-alias-border-l2);
+}
+
+/* 自定义行（滑块等）自己负责内边距 */
+.slot {
+  padding: 2px 0;
+}
+
+.danger {
+  color: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover-danger);
+  }
+}

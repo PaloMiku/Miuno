@@ -1,0 +1,19 @@
+.trigger {
+  display: contents;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 2000;
+  box-sizing: border-box;
+  max-width: calc(100vw - 28px);
+  padding: 4px 8px;
+  border: 1px solid var(--MI_THEME-divider);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-tooltip-bg);
+  color: var(--MI_THEME-fg);
+  box-shadow: 0 4px 12px var(--MI_THEME-shadow);
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
+}

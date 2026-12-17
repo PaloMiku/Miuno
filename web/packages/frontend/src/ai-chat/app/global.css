@@ -1,0 +1,47 @@
+.miuno-ai-chat {
+  --message-list-max-width: 840px;
+  --message-list-padding-horizontal: 44px;
+}
+
+@media (max-width: 1023px) {
+  .miuno-ai-chat {
+    --message-list-max-width: 712px;
+    --message-list-padding-horizontal: 36px;
+  }
+}
+
+.miuno-ai-chat {
+  overflow: hidden;
+  margin: 0;
+  word-break: break-word;
+  font-family: var(--dsw-font-family);
+  font-size: var(--ds-font-size-m);
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-bg-base);
+  -webkit-text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --scroll-color: var(--MI_THEME-scrollbarHandle);
+  --scroll-color-hover: var(--MI_THEME-scrollbarHandleHover);
+}
+
+.miuno-ai-chat.dark {
+  color-scheme: dark;
+}
+
+.miuno-ai-chat.change-theme *,
+.miuno-ai-chat.change-theme *::before,
+.miuno-ai-chat.change-theme *::after {
+  transition: none !important;
+}
+
+@media not all and (min-width: 768px) {
+  .miuno-ai-chat {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+}

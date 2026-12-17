@@ -54,10 +54,9 @@ const isEmpty = (x: string | null) => x == null || x === '';
 
 const router = useRouter();
 
-const indexInfo = {
+const indexInfo: PageMetadata = {
 	title: i18n.ts.controlPanel,
 	icon: 'ti ti-settings',
-	hideHeader: true,
 };
 
 provide('shouldOmitHeaderTitle', false);
@@ -83,6 +82,7 @@ misskeyApi('admin/abuse-user-reports', {
 });
 
 provide(DI.pageMenu, computed(() => narrow.value ? { to: '/admin', title: i18n.ts.controlPanel } : null));
+provide(DI.pageSection, computed(() => ({ to: '/admin', title: i18n.ts.controlPanel })));
 
 // Reserve 600px for the page next to the 280px admin menu.
 const NARROW_THRESHOLD = 880;
@@ -224,6 +224,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.externalServices,
 		to: '/admin/external-services',
 		active: currentPage.value?.route.name === 'external-services',
+	}, {
+		icon: 'ti ti-robot',
+		text: i18n.ts.aiSettings,
+		to: '/admin/ai',
+		active: currentPage.value?.route.name === 'ai',
 	}, {
 		icon: 'ti ti-webhook',
 		text: i18n.ts._settings.webhook,

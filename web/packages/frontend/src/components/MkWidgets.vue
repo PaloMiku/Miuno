@@ -7,11 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root" class="_gaps_s">
 	<template v-if="edit">
 		<header :class="$style.editHeader">
-			<MkSelect v-model="widgetAdderSelected" :items="widgetAdderSelectedDef" style="margin-bottom: var(--MI-margin)" data-testid="widget-select">
+			<div :class="$style.editHeaderTitle"><i class="ti ti-apps"></i><span>{{ i18n.ts.editWidgets }}</span></div>
+			<MkSelect v-model="widgetAdderSelected" :items="widgetAdderSelectedDef" data-testid="widget-select">
 				<template #label>{{ i18n.ts.selectWidget }}</template>
 			</MkSelect>
-			<MkButton inline primary data-testid="widget-add" @click="addWidget"><i class="ti ti-plus"></i> {{ i18n.ts.add }}</MkButton>
-			<MkButton inline @click="emit('exit')">{{ i18n.ts.close }}</MkButton>
+			<div :class="$style.editHeaderButtons">
+				<MkButton primary data-testid="widget-add" :disabled="widgetAdderSelected == null" @click="addWidget"><i class="ti ti-plus"></i> {{ i18n.ts.add }}</MkButton>
+				<MkButton @click="emit('exit')"><i class="ti ti-check"></i> {{ i18n.ts.close }}</MkButton>
+			</div>
 		</header>
 		<MkDraggable
 			:modelValue="props.widgets"
@@ -21,10 +24,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@update:modelValue="v => emit('updateWidgets', v)"
 		>
 			<template #default="{ item }">
-				<div :class="[$style.widget, $style.customizeContainer]" data-testid="customize-container">
-					<button :class="$style.customizeContainerConfig" class="_button" @click.prevent.stop="configWidget(item.id)"><i class="ti ti-settings"></i></button>
-					<button :class="$style.customizeContainerRemove" data-testid="customize-container-remove" class="_button" @click.prevent.stop="removeWidget(item)"><i class="ti ti-x"></i></button>
-					<component :is="`widget-${item.name}`" :ref="(el: any) => widgetRefs[item.id] = el" :class="$style.customizeContainerHandleWidget" :widget="item" @updateProps="updateWidget(item.id, $event)"/>
+				<div :class="$style.customizeContainer" data-testid="customize-container">
+					<div :class="$style.customizeToolbar">
+						<i class="ti ti-grip-vertical" :class="$style.customizeHandle"></i>
+						<span :class="$style.customizeName">{{ widgetName(item) }}</span>
+						<button v-tooltip.noDelay="i18n.ts.settings" :class="$style.customizeButton" :aria-label="i18n.ts.settings" @click.prevent.stop="configWidget(item.id)"><i class="ti ti-settings"></i></button>
+						<button v-tooltip.noDelay="i18n.ts.remove" :class="[$style.customizeButton, $style.customizeRemoveButton]" data-testid="customize-container-remove" :aria-label="i18n.ts.remove" @click.prevent.stop="removeWidget(item)"><i class="ti ti-trash"></i></button>
+					</div>
+					<component :is="`widget-${item.name}`" :ref="(el: any) => widgetRefs[item.id] = el" :class="[$style.widget, $style.customizeWidget]" :widget="item" @updateProps="updateWidget(item.id, $event)"/>
 				</div>
 			</template>
 		</MkDraggable>
@@ -83,8 +90,12 @@ const emit = defineEmits<{
 
 const widgetRefs = {} as Record<string, Component & { configure: () => void }>;
 
+function widgetName(widget: Widget): string {
+	return i18n.ts._widgets[widget.name as typeof widgetDefs[number]];
+}
+
 function configWidget(id: string) {
-	widgetRefs[id].configure();
+	widgetRefs[id]?.configure();
 }
 
 const {
@@ -123,7 +134,7 @@ function onContextmenu(widget: Widget, ev: PointerEvent) {
 
 	os.contextMenu([{
 		type: 'label',
-		text: i18n.ts._widgets[widget.name as typeof widgetDefs[number]],
+		text: widgetName(widget),
 	}, {
 		icon: 'ti ti-settings',
 		text: i18n.ts.settings,
@@ -143,48 +154,110 @@ function onContextmenu(widget: Widget, ev: PointerEvent) {
 	contain: content;
 }
 
-.edit {
-	&Header {
-		margin: 16px 0;
+.editHeader {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+	border-radius: var(--MI-radius);
+	background: var(--MI_THEME-panel);
+	box-shadow: 0 0 0 1px var(--MI_THEME-divider);
+}
 
-		> * {
-			width: 100%;
-			padding: 4px;
-		}
+.editHeaderTitle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: bold;
+	color: var(--MI_THEME-fg);
+}
+
+.editHeaderButtons {
+	display: flex;
+	gap: 8px;
+
+	> * {
+		flex: 1;
+		min-width: 0;
 	}
 }
 
 .customizeContainer {
-	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 	cursor: move;
+	border-radius: var(--MI-radius);
+	transition: box-shadow 0.2s ease;
 
-	&Config,
-	&Remove {
-		position: absolute;
-		z-index: 10000;
-		top: 8px;
-		width: 32px;
-		height: 32px;
-		color: #fff;
-		background: rgba(#000, 0.7);
-		border-radius: 4px;
+	&:hover {
+		box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--MI_THEME-accent) 60%, transparent);
 	}
-
-	&Config {
-		right: 8px + 8px + 32px;
-	}
-
-	&Remove {
-		right: 8px;
-	}
-
-	&Handle {
-
-		&Widget {
-			pointer-events: none;
-		}
-	}
-
 }
 
+.customizeToolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 4px 4px 10px;
+	border-radius: var(--MI-radiusControl);
+	background: var(--MI_THEME-panel);
+	box-shadow: 0 0 0 1px var(--MI_THEME-divider);
+	color: var(--MI_THEME-fg);
+	font-size: 0.9em;
+}
+
+.customizeHandle {
+	flex-shrink: 0;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 45%, transparent);
+}
+
+.customizeName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: bold;
+}
+
+.customizeButton {
+	appearance: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	margin: 0;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 65%, transparent);
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+	touch-action: manipulation;
+	transition: background 0.15s ease, color 0.15s ease;
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
+}
+
+.customizeRemoveButton {
+	&:hover {
+		background: color-mix(in srgb, var(--MI_THEME-error) 14%, transparent);
+		color: var(--MI_THEME-error);
+	}
+}
+
+.customizeWidget {
+	pointer-events: none;
+	user-select: none;
+	opacity: 0.65;
+	transition: opacity 0.2s ease;
+}
 </style>
