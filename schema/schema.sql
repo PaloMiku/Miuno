@@ -468,8 +468,6 @@ BEGIN
         ids := ARRAY[NEW."eyeCatchingImageId"];
     ELSIF reference_owner_kind = 'channel' THEN
         ids := ARRAY[NEW."bannerId"];
-    ELSIF reference_owner_kind = 'ticket_drive_file' THEN
-        ids := ARRAY[NEW."fileId"];
     ELSIF reference_owner_kind = 'user' THEN
         ids := ARRAY[NEW."avatarId", NEW."bannerId"];
         urls := ARRAY[NEW."avatarUrl", NEW."bannerUrl"];
@@ -1886,6 +1884,50 @@ COMMENT ON COLUMN public.ad."startsAt" IS 'The expired date of the Ad.';
 
 
 --
+-- Name: ai_feature_route; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_feature_route (
+    feature character varying(64) NOT NULL,
+    "position" integer NOT NULL,
+    "providerId" character varying(32) NOT NULL,
+    model character varying(256) NOT NULL,
+    CONSTRAINT ai_feature_route_position_check CHECK (("position" >= 0))
+);
+
+
+--
+-- Name: ai_feature_setting; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_feature_setting (
+    feature character varying(64) NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    "limitPerHour" integer DEFAULT 10 NOT NULL,
+    "maxInputChars" integer DEFAULT 6000 NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ai_feature_setting_limit_check CHECK (("limitPerHour" >= 0)),
+    CONSTRAINT ai_feature_setting_max_input_check CHECK (("maxInputChars" > 0))
+);
+
+
+--
+-- Name: ai_provider; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_provider (
+    id character varying(32) NOT NULL,
+    name character varying(128) NOT NULL,
+    "baseUrl" character varying(1024) NOT NULL,
+    "apiKey" character varying(1024) NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ai_provider_base_url_check CHECK ((("baseUrl")::text ~ '^https?://'::text)),
+    CONSTRAINT ai_provider_name_check CHECK (((name)::text <> ''::text))
+);
+
+
+--
 -- Name: announcement; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2025,6 +2067,19 @@ COMMENT ON COLUMN public.app.permission IS 'The permission of the App.';
 --
 
 COMMENT ON COLUMN public.app."callbackUrl" IS 'The callbackUrl of the App.';
+
+
+--
+-- Name: arcade_game; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.arcade_game (
+    "userId" character varying(32) NOT NULL,
+    game character varying(16) NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    board jsonb NOT NULL,
+    best integer DEFAULT 0 NOT NULL
+);
 
 
 --
@@ -2612,7 +2667,7 @@ CREATE TABLE public.drive_storage (
     CONSTRAINT drive_storage_backend_kind_check CHECK (((backend_kind IS NULL) OR (backend_kind = ANY (ARRAY['local'::text, 's3'::text, 'webdav'::text, 'sftp'::text, 'ftps'::text])))),
     CONSTRAINT drive_storage_check CHECK (((backend_id IS NULL) = (backend_kind IS NULL))),
     CONSTRAINT drive_storage_check1 CHECK (((state = 'retained'::text) OR (backend_id IS NOT NULL))),
-    CONSTRAINT drive_storage_check2 CHECK ((((cardinality(object_keys) >= 1) AND (cardinality(object_keys) <= 3)) AND (cardinality(object_keys) = cardinality(public_urls)))),
+    CONSTRAINT drive_storage_check2 CHECK (((cardinality(object_keys) >= 1) AND (cardinality(object_keys) <= 3) AND (cardinality(object_keys) = cardinality(public_urls)))),
     CONSTRAINT drive_storage_state_check CHECK ((state = ANY (ARRAY['writing'::text, 'ready'::text, 'pending'::text, 'quarantined'::text, 'deleted'::text, 'failed'::text, 'retained'::text])))
 );
 
@@ -3313,7 +3368,27 @@ CREATE TABLE public.meta (
     "driveStorageBackend" character varying(64) DEFAULT ''::character varying NOT NULL,
     "driveStorageConfig" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "drivePreviousStorage" jsonb DEFAULT '[]'::jsonb NOT NULL,
-    "configVersion" bigint DEFAULT 0 NOT NULL
+    "configVersion" bigint DEFAULT 0 NOT NULL,
+    "emailProvider" character varying(32) DEFAULT 'smtp'::character varying NOT NULL,
+    "resendApiKey" character varying(1024),
+    "sendgridApiKey" character varying(1024),
+    "mailgunApiKey" character varying(1024),
+    "mailgunDomain" character varying(1024),
+    "mailgunRegion" character varying(32) DEFAULT 'us'::character varying NOT NULL,
+    "sesAccessKeyId" character varying(1024),
+    "sesSecretAccessKey" character varying(1024),
+    "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL
+);
+
+
+--
+-- Name: misskey_go_migrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.misskey_go_migrations (
+    version character varying(255) NOT NULL,
+    name character varying(255) NOT NULL,
+    applied_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -3784,7 +3859,8 @@ CREATE TABLE public.oauth_state (
     provider character varying(16) NOT NULL,
     "userId" character varying(32),
     binding boolean DEFAULT false NOT NULL,
-    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "codeVerifier" character varying(128) DEFAULT ''::character varying NOT NULL
 );
 
 
@@ -4270,49 +4346,6 @@ CREATE TABLE public.system_webhook (
     "on" character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
     url character varying(1024) NOT NULL,
     secret character varying(1024) NOT NULL
-);
-
-
---
--- Name: ticket; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.ticket (
-    id character varying(32) NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    title character varying(256) NOT NULL,
-    category character varying(32) DEFAULT 'other'::character varying NOT NULL,
-    state character varying(16) DEFAULT 'open'::character varying NOT NULL,
-    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
-    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
-    priority character varying(16) DEFAULT 'medium'::character varying NOT NULL
-);
-
-
---
--- Name: ticket_drive_file; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.ticket_drive_file (
-    id character varying(32) NOT NULL,
-    "ticketId" character varying(32) NOT NULL,
-    "fileId" character varying(32) NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: ticket_message; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.ticket_message (
-    id character varying(32) NOT NULL,
-    "ticketId" character varying(32) NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "isStaff" boolean DEFAULT false NOT NULL,
-    body text NOT NULL,
-    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -6385,6 +6418,46 @@ ALTER TABLE ONLY public.__chart_day__instance
 
 
 --
+-- Name: ai_feature_route ai_feature_route_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_route
+    ADD CONSTRAINT ai_feature_route_pkey PRIMARY KEY (feature, "position");
+
+
+--
+-- Name: ai_feature_setting ai_feature_setting_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_setting
+    ADD CONSTRAINT ai_feature_setting_pkey PRIMARY KEY (feature);
+
+
+--
+-- Name: ai_provider ai_provider_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_provider
+    ADD CONSTRAINT ai_provider_name_key UNIQUE (name);
+
+
+--
+-- Name: ai_provider ai_provider_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_provider
+    ADD CONSTRAINT ai_provider_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: arcade_game arcade_game_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.arcade_game
+    ADD CONSTRAINT arcade_game_pkey PRIMARY KEY ("userId", game);
+
+
+--
 -- Name: drive_file_reference drive_file_reference_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6454,6 +6527,14 @@ ALTER TABLE ONLY public.market_like
 
 ALTER TABLE ONLY public.mastodon_report
     ADD CONSTRAINT mastodon_report_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: misskey_go_migrations misskey_go_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.misskey_go_migrations
+    ADD CONSTRAINT misskey_go_migrations_pkey PRIMARY KEY (version);
 
 
 --
@@ -6582,30 +6663,6 @@ ALTER TABLE ONLY public.oauth_state
 
 ALTER TABLE ONLY public.reaction_outbox
     ADD CONSTRAINT reaction_outbox_pkey PRIMARY KEY (id);
-
-
---
--- Name: ticket_drive_file ticket_drive_file_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ticket_drive_file
-    ADD CONSTRAINT ticket_drive_file_pkey PRIMARY KEY (id);
-
-
---
--- Name: ticket_message ticket_message_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ticket_message
-    ADD CONSTRAINT ticket_message_pkey PRIMARY KEY (id);
-
-
---
--- Name: ticket ticket_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ticket
-    ADD CONSTRAINT ticket_pkey PRIMARY KEY (id);
 
 
 --
@@ -8607,55 +8664,6 @@ CREATE INDEX "IDX_system_webhook_on" ON public.system_webhook USING gin ("on");
 
 
 --
--- Name: IDX_ticket_drive_file_file; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_drive_file_file" ON public.ticket_drive_file USING btree ("fileId");
-
-
---
--- Name: IDX_ticket_drive_file_ticket; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_drive_file_ticket" ON public.ticket_drive_file USING btree ("ticketId", id);
-
-
---
--- Name: IDX_ticket_drive_file_unique; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_ticket_drive_file_unique" ON public.ticket_drive_file USING btree ("ticketId", "fileId");
-
-
---
--- Name: IDX_ticket_message_ticket; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_message_ticket" ON public.ticket_message USING btree ("ticketId", id);
-
-
---
--- Name: IDX_ticket_priority_updated; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_priority_updated" ON public.ticket USING btree (priority, "updatedAt");
-
-
---
--- Name: IDX_ticket_state_updated; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_state_updated" ON public.ticket USING btree (state, "updatedAt");
-
-
---
--- Name: IDX_ticket_user; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_ticket_user" ON public.ticket USING btree ("userId");
-
-
---
 -- Name: IDX_user_oauth_provider_user; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8667,6 +8675,13 @@ CREATE UNIQUE INDEX "IDX_user_oauth_provider_user" ON public.user_oauth USING bt
 --
 
 CREATE UNIQUE INDEX "IDX_user_oauth_user_provider" ON public.user_oauth USING btree ("userId", provider);
+
+
+--
+-- Name: arcade_ranking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX arcade_ranking ON public.arcade_game USING btree (game, best DESC, "userId") WHERE (best <> 0);
 
 
 --
@@ -8919,13 +8934,6 @@ CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON pub
 --
 
 CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.role FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
-
-
---
--- Name: ticket_drive_file drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.ticket_drive_file FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
 
 
 --
@@ -9919,6 +9927,22 @@ ALTER TABLE ONLY public.announcement
 
 ALTER TABLE ONLY public.user_security_key
     ADD CONSTRAINT "FK_ff9ca3b5f3ee3d0681367a9b447" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ai_feature_route ai_feature_route_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_route
+    ADD CONSTRAINT ai_feature_route_provider_id_fkey FOREIGN KEY ("providerId") REFERENCES public.ai_provider(id) ON DELETE CASCADE;
+
+
+--
+-- Name: arcade_game arcade_game_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.arcade_game
+    ADD CONSTRAINT "arcade_game_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --

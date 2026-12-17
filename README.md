@@ -2,7 +2,7 @@
 
 Miuno is a self-hosted federated social server with a Go backend, a Vue 3 web client, and ActivityPub federation. The built-in client uses the Miuno v1 API. The server also exposes Misskey-compatible API routes.
 
-**Release 0.1.1 supports fresh installations.** Use an empty PostgreSQL database. Upgrades from earlier Miuno builds are outside this release's scope.
+**Release 0.1.2 supports fresh installations.** Use an empty PostgreSQL database. Upgrades from earlier Miuno builds are outside this release's scope.
 
 ## Install a release binary
 

@@ -2,7 +2,7 @@
 
 Read the [repository rules](../AGENTS.md), [SQL guide](../sql/AGENTS.md) and [release rules](../migrations/AGENTS.md).
 
-- The v0.1.1 installation baseline in [schema.sql](schema.sql) is frozen with [schema.sql.sha256](schema.sql.sha256). Leave the baseline and its digest unchanged. Add release migrations according to the [release rules](../migrations/AGENTS.md).
+- The v0.1.2 installation baseline in [schema.sql](schema.sql) is frozen with [schema.sql.sha256](schema.sql.sha256). Leave the baseline and its digest unchanged. Add release migrations according to the [release rules](../migrations/AGENTS.md).
 - Keep [final.sql](final.sql) generated for sqlc and the other schema consumers. Never edit it by hand. The source fixture in `scripts/rehearse/` belongs to import rehearsals only.
 
 ## Regeneration and verification
