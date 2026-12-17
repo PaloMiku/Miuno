@@ -23,13 +23,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div
 				:class="$style.grid" :aria-busy="busy"
-				@touchstart.passive="touchStart" @touchend="touchEnd"
+				@touchstart.passive="touchStart" @touchend="touchEnd" @contextmenu="contextMenu"
 			>
 				<button
 					v-for="(cell, i) in cells" :key="i" type="button"
 					class="_button" :class="[$style.cell, cell < 0 && $style.covered, cell === -3 && $style.bomb]"
 					:style="cellStyle(cell)" :aria-label="String(i + 1) + ' ' + label(cell)"
-					:disabled="tiles || finished || cell === -3 || cell >= 0"
+					:disabled="!mines && (tiles || finished || cell === -3 || cell >= 0)"
 					@click="select(i, flag)" @contextmenu.prevent="select(i, true)"
 				>
 					<template v-if="tiles">
@@ -248,8 +248,14 @@ async function restart() {
 	await play('start');
 }
 
+function contextMenu(event: MouseEvent) {
+	if (!mines) return;
+	event.preventDefault();
+}
+
 function select(index: number, mark: boolean) {
 	if (tiles || (mark && !mines)) return;
+	if (mines && cells.value[index] >= 0) return;
 	move(mark ? index + 81 : index);
 }
 
