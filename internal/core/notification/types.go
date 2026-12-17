@@ -32,9 +32,6 @@ var Types = []string{
 	"app",
 	"test",
 	"chatRoomInvitationReceived",
-	// The ticket kind is the port's own: the upstream backend has no ticket,
-	// so it is not in the list of the upstream types.ts.
-	"ticket",
 }
 
 // FilterReceiveConfig removes preferences for notification types the

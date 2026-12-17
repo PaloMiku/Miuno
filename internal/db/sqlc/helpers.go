@@ -172,9 +172,6 @@ type Notification struct {
 	CustomIcon *string
 	// NoteDraftID is the draft a scheduled note notification is about.
 	NoteDraftID string
-	// TicketID is the ticket a ticket notification is about. The kind exists
-	// only in the port, so it has no upstream counterpart.
-	TicketID string
 	// InvitationID is the invitation a chat room invitation notification is
 	// about.
 	InvitationID string

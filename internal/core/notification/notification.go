@@ -601,15 +601,6 @@ func (s *Service) packOne(ctx context.Context, n sqlc.Notification, me *sqlc.Use
 	case "exportCompleted":
 		out["exportedEntity"] = n.ExportedEntity
 		out["fileId"] = n.FileID
-	case "ticket":
-		// The notification of a ticket carries the ticket itself, the way the
-		// notification of a role carries the role. A ticket that is gone (it
-		// was deleted) leaves the notification out rather than pointing at
-		// nothing.
-		if n.TicketID == "" {
-			return nil, nil
-		}
-		out["ticketId"] = n.TicketID
 	case "app":
 		out["body"] = n.CustomBody
 		out["header"] = n.CustomHeader

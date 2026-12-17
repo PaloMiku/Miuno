@@ -156,7 +156,6 @@ sql:
           "termsOfServiceUrl": TermsOfServiceURL
           "threadId": ThreadID
           "thumbnailUrl": ThumbnailURL
-          "ticketId": TicketID
           "timeoutUserId": TimeoutUserID
           "toRoomId": ToRoomID
           "toUserId": ToUserID

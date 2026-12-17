@@ -36,7 +36,6 @@ type stored struct {
 	CustomHeader     *string                     `json:"customHeader,omitempty"`
 	CustomIcon       *string                     `json:"customIcon,omitempty"`
 	NoteDraftID      string                      `json:"noteDraftId,omitempty"`
-	TicketID         string                      `json:"ticketId,omitempty"`
 	InvitationID     string                      `json:"invitationId,omitempty"`
 	Reactions        []sqlc.NotificationReaction `json:"reactions,omitempty"`
 	UserIDs          []string                    `json:"userIds,omitempty"`
@@ -62,7 +61,6 @@ func encode(n sqlc.Notification) ([]byte, error) {
 		CustomHeader:     n.CustomHeader,
 		CustomIcon:       n.CustomIcon,
 		NoteDraftID:      n.NoteDraftID,
-		TicketID:         n.TicketID,
 		InvitationID:     n.InvitationID,
 		Reactions:        n.Reactions,
 		UserIDs:          n.UserIDs,
@@ -99,7 +97,6 @@ func decode(raw []byte) (sqlc.Notification, error) {
 		CustomHeader:     in.CustomHeader,
 		CustomIcon:       in.CustomIcon,
 		NoteDraftID:      in.NoteDraftID,
-		TicketID:         in.TicketID,
 		InvitationID:     in.InvitationID,
 		Reactions:        in.Reactions,
 		UserIDs:          in.UserIDs,
