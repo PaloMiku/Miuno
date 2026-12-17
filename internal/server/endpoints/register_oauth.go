@@ -5,7 +5,11 @@
 
 package endpoints
 
-import "github.com/PaloMiku/miuno/internal/server/api"
+import (
+	"time"
+
+	"github.com/PaloMiku/miuno/internal/server/api"
+)
 
 // registerOAuth adds the endpoints of the sign in of a service.
 //
@@ -13,8 +17,16 @@ import "github.com/PaloMiku/miuno/internal/server/api"
 // no sign in of a service to be compatible with.
 func registerOAuth(r *api.Registry) {
 	r.Register(api.Spec{
+		Name:        "miuno/oauth/providers",
+		Tags:        []string{"account"},
+		Description: "Show the external services an account may sign in with.",
+		Handler:     oauthProviders,
+	})
+
+	r.Register(api.Spec{
 		Name:        "miuno/oauth/url",
 		Tags:        []string{"account"},
+		Limit:       &api.Limit{Duration: time.Minute, Max: 30},
 		Description: "Write the address of the service an account signs in with or binds itself to.",
 		Handler:     oauthURL,
 	})

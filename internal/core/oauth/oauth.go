@@ -13,8 +13,11 @@
 package oauth
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,22 +25,18 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/PaloMiku/miuno/internal/config"
-	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
-)
-
-// The providers the instance signs an account in with.
-const (
-	ProviderGithub = "github"
-	ProviderGoogle = "google"
+	"github.com/PaloMiku/miuno/internal/netguard"
 )
 
 // ErrNoSuchProvider names a provider the instance does not sign in with.
@@ -73,47 +72,24 @@ type Service struct {
 	queries *sqlc.Queries
 	cfg     *config.Config
 	client  *http.Client
+
+	discoveryMu sync.Mutex
+	discovery   map[string]cachedDiscovery
 }
 
 // NewService returns a Service that works on the given pool and queries.
 func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config) *Service {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if cfg != nil {
+		transport.DialContext = netguard.New(cfg.AllowedPrivateNetworks).DialContext
+	}
 	return &Service{
-		pool:    pool,
-		queries: queries,
-		cfg:     cfg,
-		client:  &http.Client{Timeout: 15 * time.Second},
+		pool:      pool,
+		queries:   queries,
+		cfg:       cfg,
+		client:    &http.Client{Timeout: 15 * time.Second, Transport: transport},
+		discovery: map[string]cachedDiscovery{},
 	}
-}
-
-// Settings are the key and the secret of a service.
-type Settings struct {
-	ClientID     string
-	ClientSecret string
-}
-
-// settingsOf reads the key and the secret of a service.
-func (s *Service) settingsOf(ctx context.Context, provider string) (Settings, error) {
-	instance, err := meta.Load(ctx, s.pool)
-	if err != nil {
-		return Settings{}, err
-	}
-
-	switch provider {
-	case ProviderGithub:
-		if instance.GithubClientID == nil || *instance.GithubClientID == "" ||
-			instance.GithubClientSecret == nil || *instance.GithubClientSecret == "" {
-			return Settings{}, ErrNotConfigured
-		}
-		return Settings{ClientID: *instance.GithubClientID, ClientSecret: *instance.GithubClientSecret}, nil
-	case ProviderGoogle:
-		if instance.GoogleClientID == nil || *instance.GoogleClientID == "" ||
-			instance.GoogleClientSecret == nil || *instance.GoogleClientSecret == "" {
-			return Settings{}, ErrNotConfigured
-		}
-		return Settings{ClientID: *instance.GoogleClientID, ClientSecret: *instance.GoogleClientSecret}, nil
-	}
-
-	return Settings{}, ErrNoSuchProvider
 }
 
 // redirectOf names the address a service answers the instance on.
@@ -125,8 +101,12 @@ func redirectOf(cfg *config.Config, provider string) string {
 //
 // The state is written down before the address is answered, so that an answer
 // nobody asked for is refused when it arrives.
-func (s *Service) AuthorizeURL(ctx context.Context, provider string, userID *string, binding bool) (string, error) {
-	settings, err := s.settingsOf(ctx, provider)
+func (s *Service) AuthorizeURL(ctx context.Context, providerID string, userID *string, binding bool) (string, error) {
+	p, err := s.resolveProvider(ctx, providerID)
+	if err != nil {
+		return "", err
+	}
+	authorization, _, _, err := s.endpointsOf(ctx, p)
 	if err != nil {
 		return "", err
 	}
@@ -135,56 +115,67 @@ func (s *Service) AuthorizeURL(ctx context.Context, provider string, userID *str
 	if err != nil {
 		return "", err
 	}
+	verifier, err := newCodeVerifier()
+	if err != nil {
+		return "", err
+	}
 
+	if _, err := s.queries.OAuthStateDeleteExpired(ctx); err != nil {
+		return "", fmt.Errorf("oauth: remove expired states: %w", err)
+	}
 	if err := s.queries.OAuthStateCreate(ctx, sqlc.OAuthStateCreateParams{
-		ID:       state,
-		Provider: provider,
-		UserID:   userID,
-		Binding:  binding,
+		ID:           state,
+		Provider:     providerID,
+		UserID:       userID,
+		Binding:      binding,
+		CodeVerifier: verifier,
 	}); err != nil {
 		return "", fmt.Errorf("oauth: keep the state: %w", err)
 	}
 
-	redirect := redirectOf(s.cfg, provider)
-
-	switch provider {
-	case ProviderGithub:
-		return "https://github.com/login/oauth/authorize?" + url.Values{
-			"client_id":    {settings.ClientID},
-			"redirect_uri": {redirect},
-			"state":        {state},
-			"scope":        {"read:user"},
-		}.Encode(), nil
-	case ProviderGoogle:
-		return "https://accounts.google.com/o/oauth2/v2/auth?" + url.Values{
-			"client_id":     {settings.ClientID},
-			"redirect_uri":  {redirect},
-			"response_type": {"code"},
-			"scope":         {"openid email profile"},
-			"state":         {state},
-		}.Encode(), nil
+	target, err := url.Parse(authorization)
+	if err != nil {
+		return "", fmt.Errorf("oauth: the authorization address of %q is not valid: %w", providerID, err)
 	}
-
-	return "", ErrNoSuchProvider
+	query, err := url.ParseQuery(target.RawQuery)
+	if err != nil {
+		return "", fmt.Errorf("oauth: the authorization address of %q is not valid: %w", providerID, err)
+	}
+	query.Set("client_id", p.ClientID)
+	query.Set("redirect_uri", redirectOf(s.cfg, providerID))
+	query.Set("state", state)
+	query.Set("code_challenge", codeChallenge(verifier))
+	query.Set("code_challenge_method", codeChallengeMethod)
+	if len(p.Scopes) > 0 {
+		query.Set("scope", strings.Join(p.Scopes, " "))
+	}
+	if p.Type != config.OAuthTypeGithub {
+		query.Set("response_type", "code")
+	}
+	target.RawQuery = query.Encode()
+	return target.String(), nil
 }
 
 // TakeState reads the state of an answer and takes it away.
 //
 // A state is asked for once: the row of it is read and taken away by one
 // answer, and every answer after the first finds nothing.
-func (s *Service) TakeState(ctx context.Context, state, provider string) (userID *string, binding bool, err error) {
+func (s *Service) TakeState(ctx context.Context, state, provider string) (userID *string, binding bool, codeVerifier string, err error) {
 	row, err := s.queries.OAuthStateTake(ctx, sqlc.OAuthStateTakeParams{
 		ID:       state,
 		Provider: provider,
 	})
 	if err != nil {
-		return nil, false, ErrNoSuchState
+		return nil, false, "", ErrNoSuchState
+	}
+	if row.CodeVerifier == "" {
+		return nil, false, "", ErrNoSuchState
 	}
 
 	if row.UserID != nil && *row.UserID != "" {
 		userID = row.UserID
 	}
-	return userID, row.Binding, nil
+	return userID, row.Binding, row.CodeVerifier, nil
 }
 
 // Bind writes the mark of a service into the profile of an account.
@@ -288,58 +279,56 @@ func (s *Service) BindingsOf(ctx context.Context, userID string) ([]Binding, err
 }
 
 // Exchange trades the answer of a service for the identity of an account of it.
-func (s *Service) Exchange(ctx context.Context, provider, code string) (Identity, error) {
-	settings, err := s.settingsOf(ctx, provider)
+func (s *Service) Exchange(ctx context.Context, providerID, code, codeVerifier string) (Identity, error) {
+	p, err := s.resolveProvider(ctx, providerID)
+	if err != nil {
+		return Identity{}, err
+	}
+	_, tokenURL, userinfoURL, err := s.endpointsOf(ctx, p)
 	if err != nil {
 		return Identity{}, err
 	}
 
-	redirect := redirectOf(s.cfg, provider)
-
-	var token string
-	switch provider {
-	case ProviderGithub:
-		token, err = s.tokenOf(ctx,
-			"https://github.com/login/oauth/access_token",
-			url.Values{
-				"client_id":     {settings.ClientID},
-				"client_secret": {settings.ClientSecret},
-				"code":          {code},
-				"redirect_uri":  {redirect},
-			}, true)
-		if err != nil {
-			return Identity{}, err
-		}
-		return s.githubIdentity(ctx, token)
-	case ProviderGoogle:
-		token, err = s.tokenOf(ctx,
-			"https://oauth2.googleapis.com/token",
-			url.Values{
-				"code":          {code},
-				"client_id":     {settings.ClientID},
-				"client_secret": {settings.ClientSecret},
-				"redirect_uri":  {redirect},
-				"grant_type":    {"authorization_code"},
-			}, false)
-		if err != nil {
-			return Identity{}, err
-		}
-		return s.googleIdentity(ctx, token)
+	token, err := s.tokenOf(ctx, p, tokenURL, redirectOf(s.cfg, providerID), code, codeVerifier)
+	if err != nil {
+		return Identity{}, err
 	}
-
-	return Identity{}, ErrNoSuchProvider
+	return s.identityOf(ctx, p, userinfoURL, token)
 }
 
 // tokenOf trades the answer of a service for the token of it.
-func (s *Service) tokenOf(ctx context.Context, endpoint string, form url.Values, acceptJSON bool) (string, error) {
+func (s *Service) tokenOf(ctx context.Context, p provider, endpoint, redirect, code, codeVerifier string) (string, error) {
+	form := url.Values{
+		"grant_type":   {"authorization_code"},
+		"code":         {code},
+		"redirect_uri": {redirect},
+	}
+	if codeVerifier != "" {
+		form.Set("code_verifier", codeVerifier)
+	}
+	useBasic := p.TokenAuthMethod == config.OAuthTokenAuthClientSecretBasic
+	if useBasic {
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+		if err != nil {
+			return "", fmt.Errorf("oauth: ask for the token: %w", err)
+		}
+		request.SetBasicAuth(url.QueryEscape(p.ClientID), url.QueryEscape(p.ClientSecret))
+		return s.readToken(request)
+	}
+	form.Set("client_id", p.ClientID)
+	form.Set("client_secret", p.ClientSecret)
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", fmt.Errorf("oauth: ask for the token: %w", err)
 	}
+	return s.readToken(request)
+}
+
+// readToken posts a token request and reads the token out of the answer.
+func (s *Service) readToken(request *http.Request) (string, error) {
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if acceptJSON {
-		request.Header.Set("Accept", "application/json")
-	}
+	request.Header.Set("Accept", "application/json")
 
 	response, err := s.client.Do(request)
 	if err != nil {
@@ -352,96 +341,124 @@ func (s *Service) tokenOf(ctx context.Context, endpoint string, form url.Values,
 		return "", fmt.Errorf("oauth: read the token: %w", err)
 	}
 
-	var out struct {
-		AccessToken      string `json:"access_token"`
-		Error            string `json:"error"`
-		ErrorDescription string `json:"error_description"`
+	var token, refusal, description string
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		var out struct {
+			AccessToken      string `json:"access_token"`
+			Error            string `json:"error"`
+			ErrorDescription string `json:"error_description"`
+		}
+		if err := json.Unmarshal(trimmed, &out); err != nil {
+			return "", fmt.Errorf("oauth: read the token: the service answered with %d", response.StatusCode)
+		}
+		token, refusal, description = out.AccessToken, out.Error, out.ErrorDescription
+	} else {
+		values, err := url.ParseQuery(string(trimmed))
+		if err != nil {
+			return "", fmt.Errorf("oauth: read the token: the service answered with %d", response.StatusCode)
+		}
+		token, refusal, description = values.Get("access_token"), values.Get("error"), values.Get("error_description")
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return "", fmt.Errorf("oauth: read the token: the service answered with %d", response.StatusCode)
-	}
-	if out.AccessToken == "" {
-		if out.Error != "" {
-			return "", fmt.Errorf("oauth: the service refused the token: %s", out.Error)
+
+	if token == "" {
+		if refusal != "" {
+			if description != "" {
+				return "", fmt.Errorf("oauth: the service refused the token: %s: %s", refusal, description)
+			}
+			return "", fmt.Errorf("oauth: the service refused the token: %s", refusal)
 		}
 		return "", fmt.Errorf("oauth: the service refused the token with %d", response.StatusCode)
 	}
-
-	return out.AccessToken, nil
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("oauth: the service answered the token with %d", response.StatusCode)
+	}
+	return token, nil
 }
 
-// githubIdentity reads the identity of an account from GitHub.
-func (s *Service) githubIdentity(ctx context.Context, token string) (Identity, error) {
-	body, err := s.getJSON(ctx, "https://api.github.com/user", token)
-	if err != nil {
-		return Identity{}, err
-	}
-
-	var out struct {
-		ID    int64  `json:"id"`
-		Login string `json:"login"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil || out.ID == 0 {
-		return Identity{}, fmt.Errorf("oauth: read the identity of GitHub: %w", err)
-	}
-
-	return Identity{
-		ProviderUserID:   fmt.Sprintf("%d", out.ID),
-		ProviderUsername: out.Login,
-	}, nil
-}
-
-// googleIdentity reads the identity of an account from Google.
-func (s *Service) googleIdentity(ctx context.Context, token string) (Identity, error) {
-	body, err := s.getJSON(ctx, "https://openidconnect.googleapis.com/v1/userinfo", token)
-	if err != nil {
-		return Identity{}, err
-	}
-
-	var out struct {
-		Sub   string `json:"sub"`
-		Name  string `json:"name"`
-		Email string `json:"email"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil || out.Sub == "" {
-		return Identity{}, fmt.Errorf("oauth: read the identity of Google: %w", err)
-	}
-
-	name := out.Name
-	if name == "" {
-		name = out.Email
-	}
-
-	return Identity{
-		ProviderUserID:   out.Sub,
-		ProviderUsername: name,
-	}, nil
-}
-
-// getJSON reads a document of a service with the token of the instance.
-func (s *Service) getJSON(ctx context.Context, endpoint, token string) ([]byte, error) {
+// identityOf reads the identity of an account of a service from its userinfo
+// document.
+func (s *Service) identityOf(ctx context.Context, p provider, endpoint, token string) (Identity, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, fmt.Errorf("oauth: read the identity: %w", err)
+		return Identity{}, fmt.Errorf("oauth: read the identity: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Accept", "application/json")
 
 	response, err := s.client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("oauth: read the identity: %w", err)
+		return Identity{}, fmt.Errorf("oauth: read the identity: %w", err)
 	}
 	defer response.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return nil, fmt.Errorf("oauth: read the identity: %w", err)
+		return Identity{}, fmt.Errorf("oauth: read the identity: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("oauth: the service answered with %d", response.StatusCode)
+		return Identity{}, fmt.Errorf("oauth: the identity of %q answered with %d", p.ID, response.StatusCode)
 	}
 
-	return body, nil
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	var claims map[string]any
+	if err := decoder.Decode(&claims); err != nil {
+		return Identity{}, fmt.Errorf("oauth: read the identity of %q: %w", p.ID, err)
+	}
+
+	userID := claimString(claims, p.UserIDClaim)
+	if userID == "" {
+		return Identity{}, fmt.Errorf("oauth: the identity of %q holds no %q claim", p.ID, p.UserIDClaim)
+	}
+
+	username := claimString(claims, p.UsernameClaim)
+	if username == "" {
+		for _, name := range []string{"preferred_username", "username", "login", "name", "email"} {
+			if username = claimString(claims, name); username != "" {
+				break
+			}
+		}
+	}
+	if username == "" {
+		username = userID
+	}
+
+	return Identity{
+		ProviderUserID:   userID,
+		ProviderUsername: username,
+	}, nil
+}
+
+// claimString reads a string or number claim out of a userinfo document.
+//
+// A claim path may name a nested field with dots, such as "user.id".
+func claimString(claims map[string]any, path string) string {
+	if path == "" {
+		return ""
+	}
+	var current any = claims
+	for _, part := range strings.Split(path, ".") {
+		fields, ok := current.(map[string]any)
+		if !ok {
+			return ""
+		}
+		current, ok = fields[part]
+		if !ok || current == nil {
+			return ""
+		}
+	}
+	switch value := current.(type) {
+	case string:
+		return value
+	case json.Number:
+		return value.String()
+	case float64:
+		return strconv.FormatFloat(value, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(value)
+	}
+	return ""
 }
 
 // newState answers a fresh state.
@@ -451,4 +468,23 @@ func newState() (string, error) {
 		return "", fmt.Errorf("oauth: draw a state: %w", err)
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+// codeChallengeMethod is the only PKCE challenge method the instance sends.
+const codeChallengeMethod = "S256"
+
+// newCodeVerifier answers a fresh PKCE verifier, which is 43 characters of
+// the unreserved alphabet of the RFC 7636.
+func newCodeVerifier() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("oauth: draw a code verifier: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// codeChallenge answers the S256 challenge of the verifier.
+func codeChallenge(verifier string) string {
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }

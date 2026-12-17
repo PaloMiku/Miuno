@@ -14,6 +14,25 @@ import (
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 )
 
+// oauthProviders answers the services an account may sign in with.
+func oauthProviders(ctx context.Context, req *api.Request) (any, error) {
+	providers, err := req.Deps.OAuth.AvailableProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]any, 0, len(providers))
+	for i := range providers {
+		out = append(out, map[string]any{
+			"id":   providers[i].ID,
+			"name": providers[i].Name,
+			"type": providers[i].Type,
+		})
+	}
+
+	return out, nil
+}
+
 // oauthURL writes the address the browser of an account is sent to.
 //
 // An account that is signed in may ask for the address of a binding, and the

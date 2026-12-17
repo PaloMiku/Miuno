@@ -13,15 +13,17 @@ import (
 
 const oAuthStateCreate = `-- name: OAuthStateCreate :exec
 
-INSERT INTO oauth_state (id, provider, "userId", binding, "createdAt")
-VALUES ($1, $2, $3, $4, now())
+INSERT INTO oauth_state (id, provider, "userId", binding, "codeVerifier", "createdAt")
+VALUES ($1, $2, $3, $4,
+        $5, now())
 `
 
 type OAuthStateCreateParams struct {
-	ID       string
-	Provider string
-	UserID   *string
-	Binding  bool
+	ID           string
+	Provider     string
+	UserID       *string
+	Binding      bool
+	CodeVerifier string
 }
 
 // SPDX-FileCopyrightText: Miuno
@@ -35,21 +37,40 @@ type OAuthStateCreateParams struct {
 // row of it is read and taken away by one answer, and every answer after the
 // first finds nothing.
 //
-//	INSERT INTO oauth_state (id, provider, "userId", binding, "createdAt")
-//	VALUES ($1, $2, $3, $4, now())
+//	INSERT INTO oauth_state (id, provider, "userId", binding, "codeVerifier", "createdAt")
+//	VALUES ($1, $2, $3, $4,
+//	        $5, now())
 func (q *Queries) OAuthStateCreate(ctx context.Context, arg OAuthStateCreateParams) error {
 	_, err := q.db.Exec(ctx, oAuthStateCreate,
 		arg.ID,
 		arg.Provider,
 		arg.UserID,
 		arg.Binding,
+		arg.CodeVerifier,
 	)
 	return err
 }
 
+const oAuthStateDeleteExpired = `-- name: OAuthStateDeleteExpired :execrows
+DELETE FROM oauth_state WHERE "createdAt" <= now() - interval '10 minutes'
+`
+
+// OAuthStateDeleteExpired
+//
+//	DELETE FROM oauth_state WHERE "createdAt" <= now() - interval '10 minutes'
+func (q *Queries) OAuthStateDeleteExpired(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, oAuthStateDeleteExpired)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const oAuthStateTake = `-- name: OAuthStateTake :one
-DELETE FROM oauth_state WHERE id = $1 AND provider = $2
-RETURNING "userId", binding
+DELETE FROM oauth_state
+WHERE id = $1 AND provider = $2
+  AND "createdAt" > now() - interval '10 minutes'
+RETURNING "userId", binding, "codeVerifier"
 `
 
 type OAuthStateTakeParams struct {
@@ -58,18 +79,21 @@ type OAuthStateTakeParams struct {
 }
 
 type OAuthStateTakeRow struct {
-	UserID  *string
-	Binding bool
+	UserID       *string
+	Binding      bool
+	CodeVerifier string
 }
 
 // OAuthStateTake
 //
-//	DELETE FROM oauth_state WHERE id = $1 AND provider = $2
-//	RETURNING "userId", binding
+//	DELETE FROM oauth_state
+//	WHERE id = $1 AND provider = $2
+//	  AND "createdAt" > now() - interval '10 minutes'
+//	RETURNING "userId", binding, "codeVerifier"
 func (q *Queries) OAuthStateTake(ctx context.Context, arg OAuthStateTakeParams) (OAuthStateTakeRow, error) {
 	row := q.db.QueryRow(ctx, oAuthStateTake, arg.ID, arg.Provider)
 	var i OAuthStateTakeRow
-	err := row.Scan(&i.UserID, &i.Binding)
+	err := row.Scan(&i.UserID, &i.Binding, &i.CodeVerifier)
 	return i, err
 }
 

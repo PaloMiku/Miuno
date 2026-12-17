@@ -78,7 +78,7 @@ func (s *Service) serveOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
-	userID, binding, err := service.TakeState(ctx, state, provider)
+	userID, binding, codeVerifier, err := service.TakeState(ctx, state, provider)
 	if err != nil {
 		if errors.Is(err, oauth.ErrNoSuchState) {
 			s.logger.Warn("an answer of a service named a state nobody asked for", "provider", provider)
@@ -87,7 +87,7 @@ func (s *Service) serveOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	identity, err := service.Exchange(ctx, provider, code)
+	identity, err := service.Exchange(ctx, provider, code, codeVerifier)
 	if err != nil {
 		s.logger.Warn("a service refused the sign in", "provider", provider, "error", err)
 		redirect(url.Values{"result": {"error"}, "reason": {"exchange"}})
