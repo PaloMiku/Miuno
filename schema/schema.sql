@@ -3382,17 +3382,6 @@ CREATE TABLE public.meta (
 
 
 --
--- Name: misskey_go_migrations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.misskey_go_migrations (
-    version character varying(255) NOT NULL,
-    name character varying(255) NOT NULL,
-    applied_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
 -- Name: moderation_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6527,14 +6516,6 @@ ALTER TABLE ONLY public.market_like
 
 ALTER TABLE ONLY public.mastodon_report
     ADD CONSTRAINT mastodon_report_pkey PRIMARY KEY (id);
-
-
---
--- Name: misskey_go_migrations misskey_go_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.misskey_go_migrations
-    ADD CONSTRAINT misskey_go_migrations_pkey PRIMARY KEY (version);
 
 
 --
