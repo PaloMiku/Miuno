@@ -21,6 +21,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/reactionbuffering"
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
+	"github.com/PaloMiku/miuno/internal/core/translate"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 	"github.com/PaloMiku/miuno/internal/storage"
@@ -94,9 +95,10 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	}
 	out["proxyAccountId"] = proxy.ID
 
-	// The translator is only there when the instance has a key for it.
+	// The translator is there when the configuration names one the instance
+	// may ask.
 	out["translatorAvailable"] = false
-	if key, ok := settings["deeplAuthKey"].(string); ok && key != "" {
+	if translator, err := translate.FromConfig(req.Deps.Config); err == nil && translator != nil {
 		out["translatorAvailable"] = true
 	}
 

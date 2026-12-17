@@ -80,7 +80,7 @@ var Default = map[string]any{
 	// against a user who translates the timeline through a service of a
 	// language model. It is false by default and it is separate from
 	// canUseTranslator, so that an instance that lets everybody translate a
-	// note with DeepL lets nobody spend the budget of the model.
+	// note with a free service lets nobody spend the budget of the model.
 	"canUseAiTranslate": false,
 }
 

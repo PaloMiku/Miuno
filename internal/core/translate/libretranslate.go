@@ -35,7 +35,7 @@ func (l *libreTranslate) Translate(ctx context.Context, targetLang, text string)
 	payload, err := json.Marshal(map[string]any{
 		"q": text,
 		// The language of the text is detected rather than named, the way the
-		// upstream backend asks DeepL to detect it.
+		// translator detects it.
 		"source": "auto",
 		"target": baseLanguage(targetLang),
 		"format": "text",

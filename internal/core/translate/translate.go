@@ -5,11 +5,11 @@
 
 // Package translate translates the notes of the instance.
 //
-// The upstream backend translates the notes with the service of DeepL. This
-// port asks the same service when the instance names it, and it also asks the
-// three services that an instance may name instead: the free web endpoint of
-// Google Translate, a server of LibreTranslate, and a service of a language
-// model that speaks the API of OpenAI.
+// The port translates the notes with the free web endpoint of Bing Translator,
+// which it asks by default, and it also asks the services that an instance may
+// name instead: the free web endpoint of Google Translate, a server of
+// LibreTranslate, and a service of a language model that speaks the API of
+// OpenAI.
 //
 // The four of them answer the same way, so the endpoint of the notes does not
 // know which one translated the note.
@@ -65,12 +65,6 @@ type Options struct {
 	// of the configuration.
 	Provider string
 
-	// DeepLKey is the key of DeepL, which the table of the settings of the
-	// instance holds rather than the configuration file.
-	DeepLKey string
-	// DeepLPro tells whether the key belongs to the paid plan.
-	DeepLPro bool
-
 	// LibreTranslateURL is the address of the server of LibreTranslate, and
 	// LibreTranslateAPIKey is the key of it.
 	LibreTranslateURL    string
@@ -116,15 +110,10 @@ type Service struct {
 
 // FromConfig returns the translator that the instance holds.
 //
-// The answer is nil, with no error, when the instance holds no translator: an
-// instance that names DeepL and holds no key of it answers the endpoint of the
-// translation as unavailable rather than refusing to start, which is what the
-// upstream backend does.
-func FromConfig(cfg *config.Config, deepLKey string, deepLPro bool) (*Service, error) {
+// The answer is nil, with no error, when the instance holds no translator.
+func FromConfig(cfg *config.Config) (*Service, error) {
 	opts := Options{
-		Provider: config.TranslateDeepL,
-		DeepLKey: deepLKey,
-		DeepLPro: deepLPro,
+		Provider: config.TranslateBing,
 	}
 
 	if cfg != nil {
@@ -141,14 +130,13 @@ func FromConfig(cfg *config.Config, deepLKey string, deepLPro bool) (*Service, e
 
 // New returns the translator that the options name.
 //
-// The answer is nil, with no error, when the options name a translator that
-// the instance cannot ask: DeepL without a key. A configuration that names a
-// translator whose section is incomplete is refused by the validation of the
-// configuration, so it does not reach this point.
+// The answer is nil, with no error, when the options name no translator. A
+// configuration that names a translator whose section is incomplete is refused
+// by the validation of the configuration, so it does not reach this point.
 func New(opts Options) (*Service, error) {
 	provider := opts.Provider
 	if provider == "" {
-		provider = config.TranslateDeepL
+		provider = config.TranslateBing
 	}
 
 	client := opts.HTTPClient
@@ -157,17 +145,14 @@ func New(opts Options) (*Service, error) {
 	}
 
 	switch provider {
-	case config.TranslateDeepL:
-		if opts.DeepLKey == "" {
-			return nil, nil
-		}
-		address := FreeAddress
-		if opts.DeepLPro {
-			address = ProAddress
-		}
+	case config.TranslateBing:
 		return &Service{
-			provider: &deepL{client: client, key: opts.DeepLKey, address: address},
-			tag:      provider,
+			provider: &bing{
+				client:      client,
+				authAddress: BingAuthAddress,
+				address:     BingTranslateAddress,
+			},
+			tag: provider,
 		}, nil
 
 	case config.TranslateGoogle:
@@ -239,8 +224,8 @@ func (s *Service) Translate(ctx context.Context, req Request) (*Result, error) {
 
 // baseLanguage drops the region of a language code.
 //
-// The upstream endpoint does the same before it asks DeepL, and none of the
-// four providers wants the region.
+// The upstream endpoint does the same before it asks a translator, and none of
+// the four providers wants the region.
 func baseLanguage(lang string) string {
 	if i := strings.IndexByte(lang, '-'); i >= 0 {
 		return lang[:i]

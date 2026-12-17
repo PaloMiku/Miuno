@@ -3305,9 +3305,6 @@ _adminPanel:
   _externalServices:
     googleAnalytics: "Google Analytics"
     measurementId: "衡量 ID"
-    deepLTranslation: "DeepL 翻译"
-    authKey: "认证密钥"
-    proAccount: "Pro 账户"
   _security:
     activeEmailValidation: "主动邮箱验证"
     enable: "启用"

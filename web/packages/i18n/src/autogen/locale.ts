@@ -12782,18 +12782,6 @@ export interface Locale extends ILocale {
              * 測定ID
              */
             "measurementId": string;
-            /**
-             * DeepL翻訳
-             */
-            "deepLTranslation": string;
-            /**
-             * 認証キー
-             */
-            "authKey": string;
-            /**
-             * Proアカウント
-             */
-            "proAccount": string;
         };
         "_security": {
             /**

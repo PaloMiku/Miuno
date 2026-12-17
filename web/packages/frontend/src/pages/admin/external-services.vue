@@ -25,27 +25,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
-				<SearchMarker v-slot="slotProps">
-					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.deepLTranslation }}</SearchLabel></template>
-
-						<div class="_gaps_m">
-							<SearchMarker>
-								<MkInput v-model="deeplAuthKey">
-									<template #prefix><i class="ti ti-key"></i></template>
-									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.authKey }}</SearchLabel></template>
-								</MkInput>
-							</SearchMarker>
-
-							<SearchMarker>
-								<MkSwitch v-model="deeplIsPro">
-									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.proAccount }}</SearchLabel></template>
-								</MkSwitch>
-							</SearchMarker>
-
-							<MkButton primary @click="save_deepl">{{ i18n.ts.save }}</MkButton>
-						</div>
-					</MkFolder>
 				</SearchMarker>
 			</div>
 		</SearchMarker>
@@ -67,18 +46,7 @@ import MkFolder from '@/components/MkFolder.vue';
 
 const meta = await misskeyApi('admin/meta');
 
-const deeplAuthKey = ref(meta.deeplAuthKey ?? '');
-const deeplIsPro = ref(meta.deeplIsPro);
 const googleAnalyticsMeasurementId = ref(meta.googleAnalyticsMeasurementId ?? '');
-
-function save_deepl() {
-	os.apiWithDialog('admin/update-meta', {
-		deeplAuthKey: deeplAuthKey.value,
-		deeplIsPro: deeplIsPro.value,
-	}).then(() => {
-		fetchInstance(true);
-	});
-}
 
 function save_googleAnalytics() {
 	os.apiWithDialog('admin/update-meta', {

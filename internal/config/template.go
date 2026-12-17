@@ -123,13 +123,13 @@ redis:
 
 # The service that translates the notes.
 #
-# deepl (the default) is the translator of the upstream backend, and its key is
-# written by the administration of the instance rather than here.
+# bing (the default) asks the free web endpoint of Bing Translator. It needs no
+# key, and it is not an endpoint that Microsoft documents or promises: an
+# instance that names it translates the notes as long as the endpoint answers,
+# and stops translating them when it does not.
 #
-# google asks the free web endpoint of Google Translate. It needs no key, and it
-# is not an endpoint that Google documents or promises: an instance that names it
-# translates the notes as long as the endpoint answers, and stops translating
-# them when it does not.
+# google asks the free web endpoint of Google Translate. It needs no key and
+# carries the same caveat as bing.
 #
 # libreTranslate asks a server of LibreTranslate, which is free software that the
 # operator runs. The url is the address of the server, without the path of the
@@ -141,7 +141,7 @@ redis:
 # hour.
 #
 # translate:
-#   provider: deepl
+#   provider: bing
 #   libreTranslate:
 #     url: http://127.0.0.1:5000
 #     apiKey: ""

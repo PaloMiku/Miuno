@@ -959,7 +959,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"notesPerOneAd":                   m.NotesPerOneAd,
 		"enableEmail":                     m.EnableEmail,
 		"enableServiceWorker":             m.EnableServiceWorker,
-		"translatorAvailable":             s.translatorAvailable(m),
+		"translatorAvailable":             s.translatorAvailable(),
 		"serverRules":                     stringSlice(m.ServerRules),
 		"policies":                        policies,
 		"sentryForFrontend":               s.sentryForFrontend(),
@@ -982,23 +982,14 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 // translatorAvailable reports whether the instance holds a translator it may
 // ask.
 //
-// The upstream backend holds the key of DeepL in the settings of the instance
-// and answers that it translates when the key is there. The port holds four
-// translators, and the other three are named in the configuration of the
-// instance, so the answer asks the configuration rather than the settings.
-func (s *Service) translatorAvailable(m *Meta) bool {
+// The port holds four translators, and they are named in the configuration of
+// the instance, so the answer asks the configuration rather than the settings.
+func (s *Service) translatorAvailable() bool {
 	if s == nil || s.cfg == nil {
 		return false
 	}
 
-	// The key of DeepL is held in the settings of the instance, and the
-	// other three translators are named in the configuration of it.
-	key := ""
-	if m.DeeplAuthKey != nil {
-		key = *m.DeeplAuthKey
-	}
-
-	translator, err := translate.FromConfig(s.cfg, key, m.DeeplIsPro)
+	translator, err := translate.FromConfig(s.cfg)
 	if err != nil {
 		return false
 	}

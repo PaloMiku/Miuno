@@ -147,21 +147,14 @@ const (
 
 // TranslateConfig describes the translator of the notes.
 //
-// The upstream backend translates the notes with DeepL only, and it keeps the
-// key of it in the table of the settings of the instance, where the
-// administration writes it. The port keeps that arrangement for DeepL, and it
-// reads the translators that the upstream backend does not have out of this
-// section, because they are the settings of an operator rather than the
-// settings of an instance: they name a service that the operator runs or pays
-// for.
+// The port reads the translator out of this section, because the translators
+// are the settings of an operator rather than the settings of an instance: they
+// name a service that the operator runs or pays for.
 type TranslateConfig struct {
 	// Provider is the name of the translator.
 	//
-	// The default is deepl, which is the translator of the upstream backend,
-	// so an instance that says nothing about it translates the way it did.
-	//
-	// Source: packages/backend/src/core/NoteService.ts (the translate
-	// endpoint of the notes, which asks DeepL and nothing else).
+	// The default is bing, which asks the free web endpoint of Bing
+	// Translator.
 	Provider string `yaml:"provider"`
 
 	// LibreTranslate names the server of LibreTranslate.
@@ -205,9 +198,9 @@ type AITranslateConfig struct {
 
 // The translators that the port supports.
 const (
-	// TranslateDeepL translates the notes with DeepL, with the key that the
-	// table of the settings of the instance holds.
-	TranslateDeepL = "deepl"
+	// TranslateBing translates the notes with the free web endpoint of Bing
+	// Translator, which asks for no key.
+	TranslateBing = "bing"
 	// TranslateGoogle translates the notes with the free web endpoint of
 	// Google Translate, which asks for no key.
 	TranslateGoogle = "google"
@@ -557,10 +550,10 @@ func (c *Config) applyDefaults() {
 		c.FulltextSearch.Provider = FulltextSearchSQLLike
 	}
 
-	// DeepL is the translator of the upstream backend, so an instance that
-	// names no translator keeps translating the way it did.
+	// Bing is the translator of the port, so an instance that names no
+	// translator translates with the free web endpoint of Bing Translator.
 	if c.Translate.Provider == "" {
-		c.Translate.Provider = TranslateDeepL
+		c.Translate.Provider = TranslateBing
 	}
 	if c.Translate.AI.LimitPerHour == 0 {
 		c.Translate.AI.LimitPerHour = DefaultAITranslateLimitPerHour
@@ -607,13 +600,11 @@ func (c *Config) Validate() error {
 // that translated the notes with a service it did not name would translate
 // nothing.
 //
-// DeepL is the exception: its key lives in the table of the settings of the
-// instance, so this file says nothing about it, and an instance without a key
-// answers the translate endpoint as unavailable rather than refusing to start.
-// The upstream backend does the same.
+// Bing and Google are the exceptions: their endpoints ask for no key, so this
+// file says nothing about them.
 func (c *Config) validateTranslate() error {
 	switch c.Translate.Provider {
-	case TranslateDeepL, TranslateGoogle:
+	case TranslateBing, TranslateGoogle:
 	case TranslateLibreTranslate:
 		if c.Translate.LibreTranslate.URL == "" {
 			return errors.New("config: translate.provider libreTranslate: translate.libreTranslate.url is required")
@@ -630,7 +621,7 @@ func (c *Config) validateTranslate() error {
 		}
 	default:
 		return fmt.Errorf("config: translate.provider %q: name %s, %s, %s or %s",
-			c.Translate.Provider, TranslateDeepL, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
+			c.Translate.Provider, TranslateBing, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
 	}
 
 	if c.Translate.AI.LimitPerHour < 0 {

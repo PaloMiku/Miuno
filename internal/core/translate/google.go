@@ -27,7 +27,7 @@ import (
 // a shape that is not the one of today is an error of the translation rather
 // than a crash of the endpoint.
 //
-// An instance that needs a translation it can count on names DeepL, a server of
+// An instance that needs a translation it can count on names a server of
 // LibreTranslate or a service of a language model instead.
 const GoogleAddress = "https://translate.googleapis.com/translate_a/single"
 
@@ -41,8 +41,7 @@ type google struct {
 func (g *google) Translate(ctx context.Context, targetLang, text string) (*Result, error) {
 	query := url.Values{}
 	query.Set("client", "gtx")
-	// The language of the text is detected rather than named, the way the
-	// upstream backend asks DeepL to detect it.
+	// The language of the text is detected rather than named.
 	query.Set("sl", "auto")
 	query.Set("tl", baseLanguage(targetLang))
 	query.Set("dt", "t")

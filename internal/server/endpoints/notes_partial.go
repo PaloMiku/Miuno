@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/config"
-	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
@@ -143,16 +142,7 @@ func notesTranslate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, nil
 	}
 
-	instance, err := meta.Load(ctx, req.Deps.Pool)
-	if err != nil {
-		return nil, err
-	}
-
-	deepLKey := ""
-	if instance.DeeplAuthKey != nil {
-		deepLKey = *instance.DeeplAuthKey
-	}
-	translator, err := translate.FromConfig(req.Deps.Config, deepLKey, instance.DeeplIsPro)
+	translator, err := translate.FromConfig(req.Deps.Config)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +152,8 @@ func notesTranslate(ctx context.Context, req *api.Request) (any, error) {
 
 	// A service of a language model is paid by the token, so the role of the
 	// caller has to allow it on its own: an instance that lets everybody
-	// translate a note with DeepL lets nobody spend the budget of a model.
+	// translate a note with a free service lets nobody spend the budget of a
+	// model.
 	if translator.IsAI() {
 		if allowed, ok := policies["canUseAiTranslate"].(bool); !ok || !allowed {
 			return nil, newNoteError("AI translation is not available to you.", "UNAVAILABLE", errIDTranslateUnavailable)
