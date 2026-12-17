@@ -19,7 +19,8 @@
 # frontend directory holds no vite/manifest.json, so this script points the
 # development configuration at an empty directory and mounts only the locale
 # JSON there. The client files that are not modules (illustrations, sounds)
-# come from the last build, which the configuration names as clientDir.
+# are served from the source assets directory that the configuration names as
+# clientDir, so a changed or new picture shows up without a build.
 #
 # The backend is not a set of modules, so it cannot be hot-replaced the way
 # Vite replaces the client. scripts/dev-backend.mjs watches its sources
@@ -100,7 +101,7 @@ for line in path.read_text().splitlines():
 
     if in_frontend and line.startswith('  dir:'):
         lines.append(f'  dir: {root}/frontend/dev')
-        lines.append(f'  clientDir: {root}/frontend/dist/client')
+        lines.append(f'  clientDir: {root}/web/packages/frontend/assets')
         continue
 
     lines.append(line)

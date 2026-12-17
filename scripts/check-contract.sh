@@ -72,7 +72,7 @@ roots = [
 allowlist = pathlib.Path(sys.argv[2])
 extensions = {".vue", ".ts", ".js", ".mjs", ".mts"}
 call = re.compile(
-    r"(?<!function )\b(misskeyApi(?:Get)?|apiWithDialog|"
+    r"(?<!function )\b(misskeyApi(?:Get)?|miunoApi|apiWithDialog|"
     r"Paginator|swos\.api)(?:<[^>\n]+>)?\("
 )
 literal = re.compile(r"\s*(?:'([^']*)'|\"([^\"]*)\"|`([^`]*)`)", re.S)
@@ -94,7 +94,7 @@ unexpected_compatibility = []
 native_calls = Counter()
 compatibility_calls = Counter()
 embed_pagination_names = set()
-native_wrappers = {"misskeyApi", "misskeyApiGet", "apiWithDialog", "Paginator", "swos.api"}
+native_wrappers = {"misskeyApi", "misskeyApiGet", "miunoApi", "apiWithDialog", "Paginator", "swos.api"}
 legacy_markers = ("misskeyCompatibilityApi", "compatibilityRequest", "Misskey.api.APIClient")
 for root, prefix in roots:
     if not root.is_dir():
