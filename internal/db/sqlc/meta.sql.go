@@ -57,132 +57,141 @@ UPDATE meta SET
   "driveStorageBackend" = CASE WHEN $59::boolean THEN $60::text ELSE "driveStorageBackend" END,
   "driveStorageConfig" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "driveStorageConfig" END,
   "email" = CASE WHEN $63::boolean THEN $64::text ELSE "email" END,
-  "emailRequiredForSignup" = CASE WHEN $65::boolean THEN $66::boolean ELSE "emailRequiredForSignup" END,
-  "enableActiveEmailValidation" = CASE WHEN $67::boolean THEN $68::boolean ELSE "enableActiveEmailValidation" END,
-  "enableCap" = CASE WHEN $69::boolean THEN $70::boolean ELSE "enableCap" END,
-  "enableChartsForFederatedInstances" = CASE WHEN $71::boolean THEN $72::boolean ELSE "enableChartsForFederatedInstances" END,
-  "enableChartsForRemoteUser" = CASE WHEN $73::boolean THEN $74::boolean ELSE "enableChartsForRemoteUser" END,
-  "enableEmail" = CASE WHEN $75::boolean THEN $76::boolean ELSE "enableEmail" END,
-  "enableFanoutTimeline" = CASE WHEN $77::boolean THEN $78::boolean ELSE "enableFanoutTimeline" END,
-  "enableFanoutTimelineDbFallback" = CASE WHEN $79::boolean THEN $80::boolean ELSE "enableFanoutTimelineDbFallback" END,
-  "enableHcaptcha" = CASE WHEN $81::boolean THEN $82::boolean ELSE "enableHcaptcha" END,
-  "enableIdenticonGeneration" = CASE WHEN $83::boolean THEN $84::boolean ELSE "enableIdenticonGeneration" END,
-  "enableIpLogging" = CASE WHEN $85::boolean THEN $86::boolean ELSE "enableIpLogging" END,
-  "enableMcaptcha" = CASE WHEN $87::boolean THEN $88::boolean ELSE "enableMcaptcha" END,
-  "enableReactionsBuffering" = CASE WHEN $89::boolean THEN $90::boolean ELSE "enableReactionsBuffering" END,
-  "enableRecaptcha" = CASE WHEN $91::boolean THEN $92::boolean ELSE "enableRecaptcha" END,
-  "enableRemoteNotesCleaning" = CASE WHEN $93::boolean THEN $94::boolean ELSE "enableRemoteNotesCleaning" END,
-  "enableSensitiveMediaDetectionForVideos" = CASE WHEN $95::boolean THEN $96::boolean ELSE "enableSensitiveMediaDetectionForVideos" END,
-  "enableServerMachineStats" = CASE WHEN $97::boolean THEN $98::boolean ELSE "enableServerMachineStats" END,
-  "enableServiceWorker" = CASE WHEN $99::boolean THEN $100::boolean ELSE "enableServiceWorker" END,
-  "enableStatsForFederatedInstances" = CASE WHEN $101::boolean THEN $102::boolean ELSE "enableStatsForFederatedInstances" END,
-  "enableTruemailApi" = CASE WHEN $103::boolean THEN $104::boolean ELSE "enableTruemailApi" END,
-  "enableTurnstile" = CASE WHEN $105::boolean THEN $106::boolean ELSE "enableTurnstile" END,
-  "enableVerifymailApi" = CASE WHEN $107::boolean THEN $108::boolean ELSE "enableVerifymailApi" END,
-  "federation" = CASE WHEN $109::boolean THEN $110::text ELSE "federation" END,
-  "federationHosts" = CASE WHEN $111::boolean THEN $112::text[] ELSE "federationHosts" END,
-  "feedbackUrl" = CASE WHEN $113::boolean THEN $114::text ELSE "feedbackUrl" END,
-  "githubClientId" = CASE WHEN $115::boolean THEN $116::text ELSE "githubClientId" END,
-  "githubClientSecret" = CASE WHEN $117::boolean THEN $118::text ELSE "githubClientSecret" END,
-  "googleAnalyticsMeasurementId" = CASE WHEN $119::boolean THEN $120::text ELSE "googleAnalyticsMeasurementId" END,
-  "googleClientId" = CASE WHEN $121::boolean THEN $122::text ELSE "googleClientId" END,
-  "googleClientSecret" = CASE WHEN $123::boolean THEN $124::text ELSE "googleClientSecret" END,
-  "hcaptchaSecretKey" = CASE WHEN $125::boolean THEN $126::text ELSE "hcaptchaSecretKey" END,
-  "hcaptchaSiteKey" = CASE WHEN $127::boolean THEN $128::text ELSE "hcaptchaSiteKey" END,
-  "hiddenTags" = CASE WHEN $129::boolean THEN $130::text[] ELSE "hiddenTags" END,
-  "iconUrl" = CASE WHEN $131::boolean THEN $132::text ELSE "iconUrl" END,
-  "impressumUrl" = CASE WHEN $133::boolean THEN $134::text ELSE "impressumUrl" END,
-  "infoImageUrl" = CASE WHEN $135::boolean THEN $136::text ELSE "infoImageUrl" END,
-  "inquiryUrl" = CASE WHEN $137::boolean THEN $138::text ELSE "inquiryUrl" END,
-  "langs" = CASE WHEN $139::boolean THEN $140::text[] ELSE "langs" END,
-  "logoImageUrl" = CASE WHEN $141::boolean THEN $142::text ELSE "logoImageUrl" END,
-  "maintainerEmail" = CASE WHEN $143::boolean THEN $144::text ELSE "maintainerEmail" END,
-  "maintainerName" = CASE WHEN $145::boolean THEN $146::text ELSE "maintainerName" END,
-  "manifestJsonOverride" = CASE WHEN $147::boolean THEN $148::text ELSE "manifestJsonOverride" END,
-  "mcaptchaInstanceUrl" = CASE WHEN $149::boolean THEN $150::text ELSE "mcaptchaInstanceUrl" END,
-  "mcaptchaSecretKey" = CASE WHEN $151::boolean THEN $152::text ELSE "mcaptchaSecretKey" END,
-  "mcaptchaSitekey" = CASE WHEN $153::boolean THEN $154::text ELSE "mcaptchaSitekey" END,
-  "mediaSilencedHosts" = CASE WHEN $155::boolean THEN $156::text[] ELSE "mediaSilencedHosts" END,
-  "microsoftClarityProjectId" = CASE WHEN $157::boolean THEN $158::text ELSE "microsoftClarityProjectId" END,
-  "name" = CASE WHEN $159::boolean THEN $160::text ELSE "name" END,
-  "notFoundImageUrl" = CASE WHEN $161::boolean THEN $162::text ELSE "notFoundImageUrl" END,
-  "notesPerOneAd" = CASE WHEN $163::boolean THEN $164::integer ELSE "notesPerOneAd" END,
-  "objectStorageAccessKey" = CASE WHEN $165::boolean THEN $166::text ELSE "objectStorageAccessKey" END,
-  "objectStorageBaseUrl" = CASE WHEN $167::boolean THEN $168::text ELSE "objectStorageBaseUrl" END,
-  "objectStorageBucket" = CASE WHEN $169::boolean THEN $170::text ELSE "objectStorageBucket" END,
-  "objectStorageEndpoint" = CASE WHEN $171::boolean THEN $172::text ELSE "objectStorageEndpoint" END,
-  "objectStoragePort" = CASE WHEN $173::boolean THEN $174::integer ELSE "objectStoragePort" END,
-  "objectStoragePrefix" = CASE WHEN $175::boolean THEN $176::text ELSE "objectStoragePrefix" END,
-  "objectStorageRegion" = CASE WHEN $177::boolean THEN $178::text ELSE "objectStorageRegion" END,
-  "objectStorageS3ForcePathStyle" = CASE WHEN $179::boolean THEN $180::boolean ELSE "objectStorageS3ForcePathStyle" END,
-  "objectStorageSecretKey" = CASE WHEN $181::boolean THEN $182::text ELSE "objectStorageSecretKey" END,
-  "objectStorageSetPublicRead" = CASE WHEN $183::boolean THEN $184::boolean ELSE "objectStorageSetPublicRead" END,
-  "objectStorageUseProxy" = CASE WHEN $185::boolean THEN $186::boolean ELSE "objectStorageUseProxy" END,
-  "objectStorageUseSSL" = CASE WHEN $187::boolean THEN $188::boolean ELSE "objectStorageUseSSL" END,
-  "perLocalUserUserTimelineCacheMax" = CASE WHEN $189::boolean THEN $190::integer ELSE "perLocalUserUserTimelineCacheMax" END,
-  "perRemoteUserUserTimelineCacheMax" = CASE WHEN $191::boolean THEN $192::integer ELSE "perRemoteUserUserTimelineCacheMax" END,
-  "perUserHomeTimelineCacheMax" = CASE WHEN $193::boolean THEN $194::integer ELSE "perUserHomeTimelineCacheMax" END,
-  "perUserListTimelineCacheMax" = CASE WHEN $195::boolean THEN $196::integer ELSE "perUserListTimelineCacheMax" END,
-  "pinnedUsers" = CASE WHEN $197::boolean THEN $198::text[] ELSE "pinnedUsers" END,
+  "emailProvider" = CASE WHEN $65::boolean THEN $66::text ELSE "emailProvider" END,
+  "emailRequiredForSignup" = CASE WHEN $67::boolean THEN $68::boolean ELSE "emailRequiredForSignup" END,
+  "enableActiveEmailValidation" = CASE WHEN $69::boolean THEN $70::boolean ELSE "enableActiveEmailValidation" END,
+  "enableCap" = CASE WHEN $71::boolean THEN $72::boolean ELSE "enableCap" END,
+  "enableChartsForFederatedInstances" = CASE WHEN $73::boolean THEN $74::boolean ELSE "enableChartsForFederatedInstances" END,
+  "enableChartsForRemoteUser" = CASE WHEN $75::boolean THEN $76::boolean ELSE "enableChartsForRemoteUser" END,
+  "enableEmail" = CASE WHEN $77::boolean THEN $78::boolean ELSE "enableEmail" END,
+  "enableFanoutTimeline" = CASE WHEN $79::boolean THEN $80::boolean ELSE "enableFanoutTimeline" END,
+  "enableFanoutTimelineDbFallback" = CASE WHEN $81::boolean THEN $82::boolean ELSE "enableFanoutTimelineDbFallback" END,
+  "enableHcaptcha" = CASE WHEN $83::boolean THEN $84::boolean ELSE "enableHcaptcha" END,
+  "enableIdenticonGeneration" = CASE WHEN $85::boolean THEN $86::boolean ELSE "enableIdenticonGeneration" END,
+  "enableIpLogging" = CASE WHEN $87::boolean THEN $88::boolean ELSE "enableIpLogging" END,
+  "enableMcaptcha" = CASE WHEN $89::boolean THEN $90::boolean ELSE "enableMcaptcha" END,
+  "enableReactionsBuffering" = CASE WHEN $91::boolean THEN $92::boolean ELSE "enableReactionsBuffering" END,
+  "enableRecaptcha" = CASE WHEN $93::boolean THEN $94::boolean ELSE "enableRecaptcha" END,
+  "enableRemoteNotesCleaning" = CASE WHEN $95::boolean THEN $96::boolean ELSE "enableRemoteNotesCleaning" END,
+  "enableSensitiveMediaDetectionForVideos" = CASE WHEN $97::boolean THEN $98::boolean ELSE "enableSensitiveMediaDetectionForVideos" END,
+  "enableServerMachineStats" = CASE WHEN $99::boolean THEN $100::boolean ELSE "enableServerMachineStats" END,
+  "enableServiceWorker" = CASE WHEN $101::boolean THEN $102::boolean ELSE "enableServiceWorker" END,
+  "enableStatsForFederatedInstances" = CASE WHEN $103::boolean THEN $104::boolean ELSE "enableStatsForFederatedInstances" END,
+  "enableTruemailApi" = CASE WHEN $105::boolean THEN $106::boolean ELSE "enableTruemailApi" END,
+  "enableTurnstile" = CASE WHEN $107::boolean THEN $108::boolean ELSE "enableTurnstile" END,
+  "enableVerifymailApi" = CASE WHEN $109::boolean THEN $110::boolean ELSE "enableVerifymailApi" END,
+  "federation" = CASE WHEN $111::boolean THEN $112::text ELSE "federation" END,
+  "federationHosts" = CASE WHEN $113::boolean THEN $114::text[] ELSE "federationHosts" END,
+  "feedbackUrl" = CASE WHEN $115::boolean THEN $116::text ELSE "feedbackUrl" END,
+  "githubClientId" = CASE WHEN $117::boolean THEN $118::text ELSE "githubClientId" END,
+  "githubClientSecret" = CASE WHEN $119::boolean THEN $120::text ELSE "githubClientSecret" END,
+  "googleAnalyticsMeasurementId" = CASE WHEN $121::boolean THEN $122::text ELSE "googleAnalyticsMeasurementId" END,
+  "googleClientId" = CASE WHEN $123::boolean THEN $124::text ELSE "googleClientId" END,
+  "googleClientSecret" = CASE WHEN $125::boolean THEN $126::text ELSE "googleClientSecret" END,
+  "hcaptchaSecretKey" = CASE WHEN $127::boolean THEN $128::text ELSE "hcaptchaSecretKey" END,
+  "hcaptchaSiteKey" = CASE WHEN $129::boolean THEN $130::text ELSE "hcaptchaSiteKey" END,
+  "hiddenTags" = CASE WHEN $131::boolean THEN $132::text[] ELSE "hiddenTags" END,
+  "iconUrl" = CASE WHEN $133::boolean THEN $134::text ELSE "iconUrl" END,
+  "impressumUrl" = CASE WHEN $135::boolean THEN $136::text ELSE "impressumUrl" END,
+  "infoImageUrl" = CASE WHEN $137::boolean THEN $138::text ELSE "infoImageUrl" END,
+  "inquiryUrl" = CASE WHEN $139::boolean THEN $140::text ELSE "inquiryUrl" END,
+  "langs" = CASE WHEN $141::boolean THEN $142::text[] ELSE "langs" END,
+  "logoImageUrl" = CASE WHEN $143::boolean THEN $144::text ELSE "logoImageUrl" END,
+  "mailgunApiKey" = CASE WHEN $145::boolean THEN $146::text ELSE "mailgunApiKey" END,
+  "mailgunDomain" = CASE WHEN $147::boolean THEN $148::text ELSE "mailgunDomain" END,
+  "mailgunRegion" = CASE WHEN $149::boolean THEN $150::text ELSE "mailgunRegion" END,
+  "maintainerEmail" = CASE WHEN $151::boolean THEN $152::text ELSE "maintainerEmail" END,
+  "maintainerName" = CASE WHEN $153::boolean THEN $154::text ELSE "maintainerName" END,
+  "manifestJsonOverride" = CASE WHEN $155::boolean THEN $156::text ELSE "manifestJsonOverride" END,
+  "mcaptchaInstanceUrl" = CASE WHEN $157::boolean THEN $158::text ELSE "mcaptchaInstanceUrl" END,
+  "mcaptchaSecretKey" = CASE WHEN $159::boolean THEN $160::text ELSE "mcaptchaSecretKey" END,
+  "mcaptchaSitekey" = CASE WHEN $161::boolean THEN $162::text ELSE "mcaptchaSitekey" END,
+  "mediaSilencedHosts" = CASE WHEN $163::boolean THEN $164::text[] ELSE "mediaSilencedHosts" END,
+  "microsoftClarityProjectId" = CASE WHEN $165::boolean THEN $166::text ELSE "microsoftClarityProjectId" END,
+  "name" = CASE WHEN $167::boolean THEN $168::text ELSE "name" END,
+  "notFoundImageUrl" = CASE WHEN $169::boolean THEN $170::text ELSE "notFoundImageUrl" END,
+  "notesPerOneAd" = CASE WHEN $171::boolean THEN $172::integer ELSE "notesPerOneAd" END,
+  "objectStorageAccessKey" = CASE WHEN $173::boolean THEN $174::text ELSE "objectStorageAccessKey" END,
+  "objectStorageBaseUrl" = CASE WHEN $175::boolean THEN $176::text ELSE "objectStorageBaseUrl" END,
+  "objectStorageBucket" = CASE WHEN $177::boolean THEN $178::text ELSE "objectStorageBucket" END,
+  "objectStorageEndpoint" = CASE WHEN $179::boolean THEN $180::text ELSE "objectStorageEndpoint" END,
+  "objectStoragePort" = CASE WHEN $181::boolean THEN $182::integer ELSE "objectStoragePort" END,
+  "objectStoragePrefix" = CASE WHEN $183::boolean THEN $184::text ELSE "objectStoragePrefix" END,
+  "objectStorageRegion" = CASE WHEN $185::boolean THEN $186::text ELSE "objectStorageRegion" END,
+  "objectStorageS3ForcePathStyle" = CASE WHEN $187::boolean THEN $188::boolean ELSE "objectStorageS3ForcePathStyle" END,
+  "objectStorageSecretKey" = CASE WHEN $189::boolean THEN $190::text ELSE "objectStorageSecretKey" END,
+  "objectStorageSetPublicRead" = CASE WHEN $191::boolean THEN $192::boolean ELSE "objectStorageSetPublicRead" END,
+  "objectStorageUseProxy" = CASE WHEN $193::boolean THEN $194::boolean ELSE "objectStorageUseProxy" END,
+  "objectStorageUseSSL" = CASE WHEN $195::boolean THEN $196::boolean ELSE "objectStorageUseSSL" END,
+  "perLocalUserUserTimelineCacheMax" = CASE WHEN $197::boolean THEN $198::integer ELSE "perLocalUserUserTimelineCacheMax" END,
+  "perRemoteUserUserTimelineCacheMax" = CASE WHEN $199::boolean THEN $200::integer ELSE "perRemoteUserUserTimelineCacheMax" END,
+  "perUserHomeTimelineCacheMax" = CASE WHEN $201::boolean THEN $202::integer ELSE "perUserHomeTimelineCacheMax" END,
+  "perUserListTimelineCacheMax" = CASE WHEN $203::boolean THEN $204::integer ELSE "perUserListTimelineCacheMax" END,
+  "pinnedUsers" = CASE WHEN $205::boolean THEN $206::text[] ELSE "pinnedUsers" END,
   "policies" = CASE
-    WHEN $199::boolean AND $200::boolean
-      THEN jsonb_set(COALESCE($201::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
-    WHEN $199::boolean
-      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
-    WHEN $200::boolean THEN $201::jsonb
+    WHEN $207::boolean AND $208::boolean
+      THEN jsonb_set(COALESCE($209::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb($210::boolean), true)
+    WHEN $207::boolean
+      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb($210::boolean), true)
+    WHEN $208::boolean THEN $209::jsonb
     ELSE "policies"
   END,
-  "preservedUsernames" = CASE WHEN $203::boolean THEN $204::text[] ELSE "preservedUsernames" END,
-  "privacyPolicyUrl" = CASE WHEN $205::boolean THEN $206::text ELSE "privacyPolicyUrl" END,
-  "prohibitedWords" = CASE WHEN $207::boolean THEN $208::text[] ELSE "prohibitedWords" END,
-  "prohibitedWordsForNameOfUser" = CASE WHEN $209::boolean THEN $210::text[] ELSE "prohibitedWordsForNameOfUser" END,
-  "proxyRemoteFiles" = CASE WHEN $211::boolean THEN $212::boolean ELSE "proxyRemoteFiles" END,
-  "recaptchaSecretKey" = CASE WHEN $213::boolean THEN $214::text ELSE "recaptchaSecretKey" END,
-  "recaptchaSiteKey" = CASE WHEN $215::boolean THEN $216::text ELSE "recaptchaSiteKey" END,
-  "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $217::boolean THEN $218::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
-  "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $219::boolean THEN $220::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
-  "repositoryUrl" = CASE WHEN $221::boolean THEN $222::text ELSE "repositoryUrl" END,
-  "rootUserId" = CASE WHEN $223::boolean THEN $224::text ELSE "rootUserId" END,
-  "sensitiveMediaDetection" = CASE WHEN $225::boolean THEN $226::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
-  "sensitiveMediaDetectionApiKey" = CASE WHEN $227::boolean THEN $228::text ELSE "sensitiveMediaDetectionApiKey" END,
-  "sensitiveMediaDetectionApiUrl" = CASE WHEN $229::boolean THEN $230::text ELSE "sensitiveMediaDetectionApiUrl" END,
-  "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $231::boolean THEN $232::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
-  "sensitiveMediaDetectionSensitivity" = CASE WHEN $233::boolean THEN $234::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
-  "sensitiveMediaDetectionTimeout" = CASE WHEN $235::boolean THEN $236::integer ELSE "sensitiveMediaDetectionTimeout" END,
-  "sensitiveWords" = CASE WHEN $237::boolean THEN $238::text[] ELSE "sensitiveWords" END,
-  "serverErrorImageUrl" = CASE WHEN $239::boolean THEN $240::text ELSE "serverErrorImageUrl" END,
-  "serverRules" = CASE WHEN $241::boolean THEN $242::text[] ELSE "serverRules" END,
-  "setSensitiveFlagAutomatically" = CASE WHEN $243::boolean THEN $244::boolean ELSE "setSensitiveFlagAutomatically" END,
-  "shortName" = CASE WHEN $245::boolean THEN $246::text ELSE "shortName" END,
-  "showRoleBadgesOfRemoteUsers" = CASE WHEN $247::boolean THEN $248::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
-  "signToActivityPubGet" = CASE WHEN $249::boolean THEN $250::boolean ELSE "signToActivityPubGet" END,
-  "silencedHosts" = CASE WHEN $251::boolean THEN $252::text[] ELSE "silencedHosts" END,
-  "singleUserMode" = CASE WHEN $253::boolean THEN $254::boolean ELSE "singleUserMode" END,
-  "smtpHost" = CASE WHEN $255::boolean THEN $256::text ELSE "smtpHost" END,
-  "smtpPass" = CASE WHEN $257::boolean THEN $258::text ELSE "smtpPass" END,
-  "smtpPort" = CASE WHEN $259::boolean THEN $260::integer ELSE "smtpPort" END,
-  "smtpSecure" = CASE WHEN $261::boolean THEN $262::boolean ELSE "smtpSecure" END,
-  "smtpUser" = CASE WHEN $263::boolean THEN $264::text ELSE "smtpUser" END,
-  "swPrivateKey" = CASE WHEN $265::boolean THEN $266::text ELSE "swPrivateKey" END,
-  "swPublicKey" = CASE WHEN $267::boolean THEN $268::text ELSE "swPublicKey" END,
-  "termsOfServiceUrl" = CASE WHEN $269::boolean THEN $270::text ELSE "termsOfServiceUrl" END,
-  "themeColor" = CASE WHEN $271::boolean THEN $272::text ELSE "themeColor" END,
-  "truemailAuthKey" = CASE WHEN $273::boolean THEN $274::text ELSE "truemailAuthKey" END,
-  "truemailInstance" = CASE WHEN $275::boolean THEN $276::text ELSE "truemailInstance" END,
-  "turnstileSecretKey" = CASE WHEN $277::boolean THEN $278::text ELSE "turnstileSecretKey" END,
-  "turnstileSiteKey" = CASE WHEN $279::boolean THEN $280::text ELSE "turnstileSiteKey" END,
-  "twoFactorPolicy" = CASE WHEN $281::boolean THEN $282::text ELSE "twoFactorPolicy" END,
-  "ugcVisibilityForVisitor" = CASE WHEN $283::boolean THEN $284::text ELSE "ugcVisibilityForVisitor" END,
-  "urlPreviewAllowRedirect" = CASE WHEN $285::boolean THEN $286::boolean ELSE "urlPreviewAllowRedirect" END,
-  "urlPreviewEnabled" = CASE WHEN $287::boolean THEN $288::boolean ELSE "urlPreviewEnabled" END,
-  "urlPreviewMaximumContentLength" = CASE WHEN $289::boolean THEN $290::bigint ELSE "urlPreviewMaximumContentLength" END,
-  "urlPreviewRequireContentLength" = CASE WHEN $291::boolean THEN $292::boolean ELSE "urlPreviewRequireContentLength" END,
-  "urlPreviewSensitiveList" = CASE WHEN $293::boolean THEN $294::text[] ELSE "urlPreviewSensitiveList" END,
-  "urlPreviewSummaryProxyUrl" = CASE WHEN $295::boolean THEN $296::text ELSE "urlPreviewSummaryProxyUrl" END,
-  "urlPreviewTimeout" = CASE WHEN $297::boolean THEN $298::integer ELSE "urlPreviewTimeout" END,
-  "urlPreviewUserAgent" = CASE WHEN $299::boolean THEN $300::text ELSE "urlPreviewUserAgent" END,
-  "useObjectStorage" = CASE WHEN $301::boolean THEN $302::boolean ELSE "useObjectStorage" END,
-  "verifymailAuthKey" = CASE WHEN $303::boolean THEN $304::text ELSE "verifymailAuthKey" END
+  "preservedUsernames" = CASE WHEN $211::boolean THEN $212::text[] ELSE "preservedUsernames" END,
+  "privacyPolicyUrl" = CASE WHEN $213::boolean THEN $214::text ELSE "privacyPolicyUrl" END,
+  "prohibitedWords" = CASE WHEN $215::boolean THEN $216::text[] ELSE "prohibitedWords" END,
+  "prohibitedWordsForNameOfUser" = CASE WHEN $217::boolean THEN $218::text[] ELSE "prohibitedWordsForNameOfUser" END,
+  "proxyRemoteFiles" = CASE WHEN $219::boolean THEN $220::boolean ELSE "proxyRemoteFiles" END,
+  "recaptchaSecretKey" = CASE WHEN $221::boolean THEN $222::text ELSE "recaptchaSecretKey" END,
+  "recaptchaSiteKey" = CASE WHEN $223::boolean THEN $224::text ELSE "recaptchaSiteKey" END,
+  "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $225::boolean THEN $226::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
+  "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $227::boolean THEN $228::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
+  "repositoryUrl" = CASE WHEN $229::boolean THEN $230::text ELSE "repositoryUrl" END,
+  "resendApiKey" = CASE WHEN $231::boolean THEN $232::text ELSE "resendApiKey" END,
+  "rootUserId" = CASE WHEN $233::boolean THEN $234::text ELSE "rootUserId" END,
+  "sendgridApiKey" = CASE WHEN $235::boolean THEN $236::text ELSE "sendgridApiKey" END,
+  "sensitiveMediaDetection" = CASE WHEN $237::boolean THEN $238::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
+  "sensitiveMediaDetectionApiKey" = CASE WHEN $239::boolean THEN $240::text ELSE "sensitiveMediaDetectionApiKey" END,
+  "sensitiveMediaDetectionApiUrl" = CASE WHEN $241::boolean THEN $242::text ELSE "sensitiveMediaDetectionApiUrl" END,
+  "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $243::boolean THEN $244::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
+  "sensitiveMediaDetectionSensitivity" = CASE WHEN $245::boolean THEN $246::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
+  "sensitiveMediaDetectionTimeout" = CASE WHEN $247::boolean THEN $248::integer ELSE "sensitiveMediaDetectionTimeout" END,
+  "sensitiveWords" = CASE WHEN $249::boolean THEN $250::text[] ELSE "sensitiveWords" END,
+  "serverErrorImageUrl" = CASE WHEN $251::boolean THEN $252::text ELSE "serverErrorImageUrl" END,
+  "serverRules" = CASE WHEN $253::boolean THEN $254::text[] ELSE "serverRules" END,
+  "sesAccessKeyId" = CASE WHEN $255::boolean THEN $256::text ELSE "sesAccessKeyId" END,
+  "sesRegion" = CASE WHEN $257::boolean THEN $258::text ELSE "sesRegion" END,
+  "sesSecretAccessKey" = CASE WHEN $259::boolean THEN $260::text ELSE "sesSecretAccessKey" END,
+  "setSensitiveFlagAutomatically" = CASE WHEN $261::boolean THEN $262::boolean ELSE "setSensitiveFlagAutomatically" END,
+  "shortName" = CASE WHEN $263::boolean THEN $264::text ELSE "shortName" END,
+  "showRoleBadgesOfRemoteUsers" = CASE WHEN $265::boolean THEN $266::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
+  "signToActivityPubGet" = CASE WHEN $267::boolean THEN $268::boolean ELSE "signToActivityPubGet" END,
+  "silencedHosts" = CASE WHEN $269::boolean THEN $270::text[] ELSE "silencedHosts" END,
+  "singleUserMode" = CASE WHEN $271::boolean THEN $272::boolean ELSE "singleUserMode" END,
+  "smtpHost" = CASE WHEN $273::boolean THEN $274::text ELSE "smtpHost" END,
+  "smtpPass" = CASE WHEN $275::boolean THEN $276::text ELSE "smtpPass" END,
+  "smtpPort" = CASE WHEN $277::boolean THEN $278::integer ELSE "smtpPort" END,
+  "smtpSecure" = CASE WHEN $279::boolean THEN $280::boolean ELSE "smtpSecure" END,
+  "smtpUser" = CASE WHEN $281::boolean THEN $282::text ELSE "smtpUser" END,
+  "swPrivateKey" = CASE WHEN $283::boolean THEN $284::text ELSE "swPrivateKey" END,
+  "swPublicKey" = CASE WHEN $285::boolean THEN $286::text ELSE "swPublicKey" END,
+  "termsOfServiceUrl" = CASE WHEN $287::boolean THEN $288::text ELSE "termsOfServiceUrl" END,
+  "themeColor" = CASE WHEN $289::boolean THEN $290::text ELSE "themeColor" END,
+  "truemailAuthKey" = CASE WHEN $291::boolean THEN $292::text ELSE "truemailAuthKey" END,
+  "truemailInstance" = CASE WHEN $293::boolean THEN $294::text ELSE "truemailInstance" END,
+  "turnstileSecretKey" = CASE WHEN $295::boolean THEN $296::text ELSE "turnstileSecretKey" END,
+  "turnstileSiteKey" = CASE WHEN $297::boolean THEN $298::text ELSE "turnstileSiteKey" END,
+  "twoFactorPolicy" = CASE WHEN $299::boolean THEN $300::text ELSE "twoFactorPolicy" END,
+  "ugcVisibilityForVisitor" = CASE WHEN $301::boolean THEN $302::text ELSE "ugcVisibilityForVisitor" END,
+  "urlPreviewAllowRedirect" = CASE WHEN $303::boolean THEN $304::boolean ELSE "urlPreviewAllowRedirect" END,
+  "urlPreviewEnabled" = CASE WHEN $305::boolean THEN $306::boolean ELSE "urlPreviewEnabled" END,
+  "urlPreviewMaximumContentLength" = CASE WHEN $307::boolean THEN $308::bigint ELSE "urlPreviewMaximumContentLength" END,
+  "urlPreviewRequireContentLength" = CASE WHEN $309::boolean THEN $310::boolean ELSE "urlPreviewRequireContentLength" END,
+  "urlPreviewSensitiveList" = CASE WHEN $311::boolean THEN $312::text[] ELSE "urlPreviewSensitiveList" END,
+  "urlPreviewSummaryProxyUrl" = CASE WHEN $313::boolean THEN $314::text ELSE "urlPreviewSummaryProxyUrl" END,
+  "urlPreviewTimeout" = CASE WHEN $315::boolean THEN $316::integer ELSE "urlPreviewTimeout" END,
+  "urlPreviewUserAgent" = CASE WHEN $317::boolean THEN $318::text ELSE "urlPreviewUserAgent" END,
+  "useObjectStorage" = CASE WHEN $319::boolean THEN $320::boolean ELSE "useObjectStorage" END,
+  "verifymailAuthKey" = CASE WHEN $321::boolean THEN $322::text ELSE "verifymailAuthKey" END
 WHERE id = (SELECT id FROM meta ORDER BY id DESC LIMIT 1)
 `
 
@@ -251,6 +260,8 @@ type MetaAdminUpdateParams struct {
 	Drivestorageconfig                                     []byte
 	GivenEmail                                             bool
 	Email                                                  *string
+	GivenEmailprovider                                     bool
+	Emailprovider                                          *string
 	GivenEmailrequiredforsignup                            bool
 	Emailrequiredforsignup                                 *bool
 	GivenEnableactiveemailvalidation                       bool
@@ -329,6 +340,12 @@ type MetaAdminUpdateParams struct {
 	Langs                                                  []string
 	GivenLogoimageurl                                      bool
 	Logoimageurl                                           *string
+	GivenMailgunapikey                                     bool
+	Mailgunapikey                                          *string
+	GivenMailgundomain                                     bool
+	Mailgundomain                                          *string
+	GivenMailgunregion                                     bool
+	Mailgunregion                                          *string
 	GivenMaintaineremail                                   bool
 	Maintaineremail                                        *string
 	GivenMaintainername                                    bool
@@ -409,8 +426,12 @@ type MetaAdminUpdateParams struct {
 	Remotenotescleaningmaxprocessingdurationinminutes      *int32
 	GivenRepositoryurl                                     bool
 	Repositoryurl                                          *string
+	GivenResendapikey                                      bool
+	Resendapikey                                           *string
 	GivenRootuserid                                        bool
 	Rootuserid                                             *string
+	GivenSendgridapikey                                    bool
+	Sendgridapikey                                         *string
 	GivenSensitivemediadetection                           bool
 	Sensitivemediadetection                                *MetaSensitivemediadetectionEnum
 	GivenSensitivemediadetectionapikey                     bool
@@ -429,6 +450,12 @@ type MetaAdminUpdateParams struct {
 	Servererrorimageurl                                    *string
 	GivenServerrules                                       bool
 	Serverrules                                            []string
+	GivenSesaccesskeyid                                    bool
+	Sesaccesskeyid                                         *string
+	GivenSesregion                                         bool
+	Sesregion                                              *string
+	GivenSessecretaccesskey                                bool
+	Sessecretaccesskey                                     *string
 	GivenSetsensitiveflagautomatically                     bool
 	Setsensitiveflagautomatically                          *bool
 	GivenShortname                                         bool
@@ -532,132 +559,141 @@ type MetaAdminUpdateParams struct {
 //	  "driveStorageBackend" = CASE WHEN $59::boolean THEN $60::text ELSE "driveStorageBackend" END,
 //	  "driveStorageConfig" = CASE WHEN $61::boolean THEN $62::jsonb ELSE "driveStorageConfig" END,
 //	  "email" = CASE WHEN $63::boolean THEN $64::text ELSE "email" END,
-//	  "emailRequiredForSignup" = CASE WHEN $65::boolean THEN $66::boolean ELSE "emailRequiredForSignup" END,
-//	  "enableActiveEmailValidation" = CASE WHEN $67::boolean THEN $68::boolean ELSE "enableActiveEmailValidation" END,
-//	  "enableCap" = CASE WHEN $69::boolean THEN $70::boolean ELSE "enableCap" END,
-//	  "enableChartsForFederatedInstances" = CASE WHEN $71::boolean THEN $72::boolean ELSE "enableChartsForFederatedInstances" END,
-//	  "enableChartsForRemoteUser" = CASE WHEN $73::boolean THEN $74::boolean ELSE "enableChartsForRemoteUser" END,
-//	  "enableEmail" = CASE WHEN $75::boolean THEN $76::boolean ELSE "enableEmail" END,
-//	  "enableFanoutTimeline" = CASE WHEN $77::boolean THEN $78::boolean ELSE "enableFanoutTimeline" END,
-//	  "enableFanoutTimelineDbFallback" = CASE WHEN $79::boolean THEN $80::boolean ELSE "enableFanoutTimelineDbFallback" END,
-//	  "enableHcaptcha" = CASE WHEN $81::boolean THEN $82::boolean ELSE "enableHcaptcha" END,
-//	  "enableIdenticonGeneration" = CASE WHEN $83::boolean THEN $84::boolean ELSE "enableIdenticonGeneration" END,
-//	  "enableIpLogging" = CASE WHEN $85::boolean THEN $86::boolean ELSE "enableIpLogging" END,
-//	  "enableMcaptcha" = CASE WHEN $87::boolean THEN $88::boolean ELSE "enableMcaptcha" END,
-//	  "enableReactionsBuffering" = CASE WHEN $89::boolean THEN $90::boolean ELSE "enableReactionsBuffering" END,
-//	  "enableRecaptcha" = CASE WHEN $91::boolean THEN $92::boolean ELSE "enableRecaptcha" END,
-//	  "enableRemoteNotesCleaning" = CASE WHEN $93::boolean THEN $94::boolean ELSE "enableRemoteNotesCleaning" END,
-//	  "enableSensitiveMediaDetectionForVideos" = CASE WHEN $95::boolean THEN $96::boolean ELSE "enableSensitiveMediaDetectionForVideos" END,
-//	  "enableServerMachineStats" = CASE WHEN $97::boolean THEN $98::boolean ELSE "enableServerMachineStats" END,
-//	  "enableServiceWorker" = CASE WHEN $99::boolean THEN $100::boolean ELSE "enableServiceWorker" END,
-//	  "enableStatsForFederatedInstances" = CASE WHEN $101::boolean THEN $102::boolean ELSE "enableStatsForFederatedInstances" END,
-//	  "enableTruemailApi" = CASE WHEN $103::boolean THEN $104::boolean ELSE "enableTruemailApi" END,
-//	  "enableTurnstile" = CASE WHEN $105::boolean THEN $106::boolean ELSE "enableTurnstile" END,
-//	  "enableVerifymailApi" = CASE WHEN $107::boolean THEN $108::boolean ELSE "enableVerifymailApi" END,
-//	  "federation" = CASE WHEN $109::boolean THEN $110::text ELSE "federation" END,
-//	  "federationHosts" = CASE WHEN $111::boolean THEN $112::text[] ELSE "federationHosts" END,
-//	  "feedbackUrl" = CASE WHEN $113::boolean THEN $114::text ELSE "feedbackUrl" END,
-//	  "githubClientId" = CASE WHEN $115::boolean THEN $116::text ELSE "githubClientId" END,
-//	  "githubClientSecret" = CASE WHEN $117::boolean THEN $118::text ELSE "githubClientSecret" END,
-//	  "googleAnalyticsMeasurementId" = CASE WHEN $119::boolean THEN $120::text ELSE "googleAnalyticsMeasurementId" END,
-//	  "googleClientId" = CASE WHEN $121::boolean THEN $122::text ELSE "googleClientId" END,
-//	  "googleClientSecret" = CASE WHEN $123::boolean THEN $124::text ELSE "googleClientSecret" END,
-//	  "hcaptchaSecretKey" = CASE WHEN $125::boolean THEN $126::text ELSE "hcaptchaSecretKey" END,
-//	  "hcaptchaSiteKey" = CASE WHEN $127::boolean THEN $128::text ELSE "hcaptchaSiteKey" END,
-//	  "hiddenTags" = CASE WHEN $129::boolean THEN $130::text[] ELSE "hiddenTags" END,
-//	  "iconUrl" = CASE WHEN $131::boolean THEN $132::text ELSE "iconUrl" END,
-//	  "impressumUrl" = CASE WHEN $133::boolean THEN $134::text ELSE "impressumUrl" END,
-//	  "infoImageUrl" = CASE WHEN $135::boolean THEN $136::text ELSE "infoImageUrl" END,
-//	  "inquiryUrl" = CASE WHEN $137::boolean THEN $138::text ELSE "inquiryUrl" END,
-//	  "langs" = CASE WHEN $139::boolean THEN $140::text[] ELSE "langs" END,
-//	  "logoImageUrl" = CASE WHEN $141::boolean THEN $142::text ELSE "logoImageUrl" END,
-//	  "maintainerEmail" = CASE WHEN $143::boolean THEN $144::text ELSE "maintainerEmail" END,
-//	  "maintainerName" = CASE WHEN $145::boolean THEN $146::text ELSE "maintainerName" END,
-//	  "manifestJsonOverride" = CASE WHEN $147::boolean THEN $148::text ELSE "manifestJsonOverride" END,
-//	  "mcaptchaInstanceUrl" = CASE WHEN $149::boolean THEN $150::text ELSE "mcaptchaInstanceUrl" END,
-//	  "mcaptchaSecretKey" = CASE WHEN $151::boolean THEN $152::text ELSE "mcaptchaSecretKey" END,
-//	  "mcaptchaSitekey" = CASE WHEN $153::boolean THEN $154::text ELSE "mcaptchaSitekey" END,
-//	  "mediaSilencedHosts" = CASE WHEN $155::boolean THEN $156::text[] ELSE "mediaSilencedHosts" END,
-//	  "microsoftClarityProjectId" = CASE WHEN $157::boolean THEN $158::text ELSE "microsoftClarityProjectId" END,
-//	  "name" = CASE WHEN $159::boolean THEN $160::text ELSE "name" END,
-//	  "notFoundImageUrl" = CASE WHEN $161::boolean THEN $162::text ELSE "notFoundImageUrl" END,
-//	  "notesPerOneAd" = CASE WHEN $163::boolean THEN $164::integer ELSE "notesPerOneAd" END,
-//	  "objectStorageAccessKey" = CASE WHEN $165::boolean THEN $166::text ELSE "objectStorageAccessKey" END,
-//	  "objectStorageBaseUrl" = CASE WHEN $167::boolean THEN $168::text ELSE "objectStorageBaseUrl" END,
-//	  "objectStorageBucket" = CASE WHEN $169::boolean THEN $170::text ELSE "objectStorageBucket" END,
-//	  "objectStorageEndpoint" = CASE WHEN $171::boolean THEN $172::text ELSE "objectStorageEndpoint" END,
-//	  "objectStoragePort" = CASE WHEN $173::boolean THEN $174::integer ELSE "objectStoragePort" END,
-//	  "objectStoragePrefix" = CASE WHEN $175::boolean THEN $176::text ELSE "objectStoragePrefix" END,
-//	  "objectStorageRegion" = CASE WHEN $177::boolean THEN $178::text ELSE "objectStorageRegion" END,
-//	  "objectStorageS3ForcePathStyle" = CASE WHEN $179::boolean THEN $180::boolean ELSE "objectStorageS3ForcePathStyle" END,
-//	  "objectStorageSecretKey" = CASE WHEN $181::boolean THEN $182::text ELSE "objectStorageSecretKey" END,
-//	  "objectStorageSetPublicRead" = CASE WHEN $183::boolean THEN $184::boolean ELSE "objectStorageSetPublicRead" END,
-//	  "objectStorageUseProxy" = CASE WHEN $185::boolean THEN $186::boolean ELSE "objectStorageUseProxy" END,
-//	  "objectStorageUseSSL" = CASE WHEN $187::boolean THEN $188::boolean ELSE "objectStorageUseSSL" END,
-//	  "perLocalUserUserTimelineCacheMax" = CASE WHEN $189::boolean THEN $190::integer ELSE "perLocalUserUserTimelineCacheMax" END,
-//	  "perRemoteUserUserTimelineCacheMax" = CASE WHEN $191::boolean THEN $192::integer ELSE "perRemoteUserUserTimelineCacheMax" END,
-//	  "perUserHomeTimelineCacheMax" = CASE WHEN $193::boolean THEN $194::integer ELSE "perUserHomeTimelineCacheMax" END,
-//	  "perUserListTimelineCacheMax" = CASE WHEN $195::boolean THEN $196::integer ELSE "perUserListTimelineCacheMax" END,
-//	  "pinnedUsers" = CASE WHEN $197::boolean THEN $198::text[] ELSE "pinnedUsers" END,
+//	  "emailProvider" = CASE WHEN $65::boolean THEN $66::text ELSE "emailProvider" END,
+//	  "emailRequiredForSignup" = CASE WHEN $67::boolean THEN $68::boolean ELSE "emailRequiredForSignup" END,
+//	  "enableActiveEmailValidation" = CASE WHEN $69::boolean THEN $70::boolean ELSE "enableActiveEmailValidation" END,
+//	  "enableCap" = CASE WHEN $71::boolean THEN $72::boolean ELSE "enableCap" END,
+//	  "enableChartsForFederatedInstances" = CASE WHEN $73::boolean THEN $74::boolean ELSE "enableChartsForFederatedInstances" END,
+//	  "enableChartsForRemoteUser" = CASE WHEN $75::boolean THEN $76::boolean ELSE "enableChartsForRemoteUser" END,
+//	  "enableEmail" = CASE WHEN $77::boolean THEN $78::boolean ELSE "enableEmail" END,
+//	  "enableFanoutTimeline" = CASE WHEN $79::boolean THEN $80::boolean ELSE "enableFanoutTimeline" END,
+//	  "enableFanoutTimelineDbFallback" = CASE WHEN $81::boolean THEN $82::boolean ELSE "enableFanoutTimelineDbFallback" END,
+//	  "enableHcaptcha" = CASE WHEN $83::boolean THEN $84::boolean ELSE "enableHcaptcha" END,
+//	  "enableIdenticonGeneration" = CASE WHEN $85::boolean THEN $86::boolean ELSE "enableIdenticonGeneration" END,
+//	  "enableIpLogging" = CASE WHEN $87::boolean THEN $88::boolean ELSE "enableIpLogging" END,
+//	  "enableMcaptcha" = CASE WHEN $89::boolean THEN $90::boolean ELSE "enableMcaptcha" END,
+//	  "enableReactionsBuffering" = CASE WHEN $91::boolean THEN $92::boolean ELSE "enableReactionsBuffering" END,
+//	  "enableRecaptcha" = CASE WHEN $93::boolean THEN $94::boolean ELSE "enableRecaptcha" END,
+//	  "enableRemoteNotesCleaning" = CASE WHEN $95::boolean THEN $96::boolean ELSE "enableRemoteNotesCleaning" END,
+//	  "enableSensitiveMediaDetectionForVideos" = CASE WHEN $97::boolean THEN $98::boolean ELSE "enableSensitiveMediaDetectionForVideos" END,
+//	  "enableServerMachineStats" = CASE WHEN $99::boolean THEN $100::boolean ELSE "enableServerMachineStats" END,
+//	  "enableServiceWorker" = CASE WHEN $101::boolean THEN $102::boolean ELSE "enableServiceWorker" END,
+//	  "enableStatsForFederatedInstances" = CASE WHEN $103::boolean THEN $104::boolean ELSE "enableStatsForFederatedInstances" END,
+//	  "enableTruemailApi" = CASE WHEN $105::boolean THEN $106::boolean ELSE "enableTruemailApi" END,
+//	  "enableTurnstile" = CASE WHEN $107::boolean THEN $108::boolean ELSE "enableTurnstile" END,
+//	  "enableVerifymailApi" = CASE WHEN $109::boolean THEN $110::boolean ELSE "enableVerifymailApi" END,
+//	  "federation" = CASE WHEN $111::boolean THEN $112::text ELSE "federation" END,
+//	  "federationHosts" = CASE WHEN $113::boolean THEN $114::text[] ELSE "federationHosts" END,
+//	  "feedbackUrl" = CASE WHEN $115::boolean THEN $116::text ELSE "feedbackUrl" END,
+//	  "githubClientId" = CASE WHEN $117::boolean THEN $118::text ELSE "githubClientId" END,
+//	  "githubClientSecret" = CASE WHEN $119::boolean THEN $120::text ELSE "githubClientSecret" END,
+//	  "googleAnalyticsMeasurementId" = CASE WHEN $121::boolean THEN $122::text ELSE "googleAnalyticsMeasurementId" END,
+//	  "googleClientId" = CASE WHEN $123::boolean THEN $124::text ELSE "googleClientId" END,
+//	  "googleClientSecret" = CASE WHEN $125::boolean THEN $126::text ELSE "googleClientSecret" END,
+//	  "hcaptchaSecretKey" = CASE WHEN $127::boolean THEN $128::text ELSE "hcaptchaSecretKey" END,
+//	  "hcaptchaSiteKey" = CASE WHEN $129::boolean THEN $130::text ELSE "hcaptchaSiteKey" END,
+//	  "hiddenTags" = CASE WHEN $131::boolean THEN $132::text[] ELSE "hiddenTags" END,
+//	  "iconUrl" = CASE WHEN $133::boolean THEN $134::text ELSE "iconUrl" END,
+//	  "impressumUrl" = CASE WHEN $135::boolean THEN $136::text ELSE "impressumUrl" END,
+//	  "infoImageUrl" = CASE WHEN $137::boolean THEN $138::text ELSE "infoImageUrl" END,
+//	  "inquiryUrl" = CASE WHEN $139::boolean THEN $140::text ELSE "inquiryUrl" END,
+//	  "langs" = CASE WHEN $141::boolean THEN $142::text[] ELSE "langs" END,
+//	  "logoImageUrl" = CASE WHEN $143::boolean THEN $144::text ELSE "logoImageUrl" END,
+//	  "mailgunApiKey" = CASE WHEN $145::boolean THEN $146::text ELSE "mailgunApiKey" END,
+//	  "mailgunDomain" = CASE WHEN $147::boolean THEN $148::text ELSE "mailgunDomain" END,
+//	  "mailgunRegion" = CASE WHEN $149::boolean THEN $150::text ELSE "mailgunRegion" END,
+//	  "maintainerEmail" = CASE WHEN $151::boolean THEN $152::text ELSE "maintainerEmail" END,
+//	  "maintainerName" = CASE WHEN $153::boolean THEN $154::text ELSE "maintainerName" END,
+//	  "manifestJsonOverride" = CASE WHEN $155::boolean THEN $156::text ELSE "manifestJsonOverride" END,
+//	  "mcaptchaInstanceUrl" = CASE WHEN $157::boolean THEN $158::text ELSE "mcaptchaInstanceUrl" END,
+//	  "mcaptchaSecretKey" = CASE WHEN $159::boolean THEN $160::text ELSE "mcaptchaSecretKey" END,
+//	  "mcaptchaSitekey" = CASE WHEN $161::boolean THEN $162::text ELSE "mcaptchaSitekey" END,
+//	  "mediaSilencedHosts" = CASE WHEN $163::boolean THEN $164::text[] ELSE "mediaSilencedHosts" END,
+//	  "microsoftClarityProjectId" = CASE WHEN $165::boolean THEN $166::text ELSE "microsoftClarityProjectId" END,
+//	  "name" = CASE WHEN $167::boolean THEN $168::text ELSE "name" END,
+//	  "notFoundImageUrl" = CASE WHEN $169::boolean THEN $170::text ELSE "notFoundImageUrl" END,
+//	  "notesPerOneAd" = CASE WHEN $171::boolean THEN $172::integer ELSE "notesPerOneAd" END,
+//	  "objectStorageAccessKey" = CASE WHEN $173::boolean THEN $174::text ELSE "objectStorageAccessKey" END,
+//	  "objectStorageBaseUrl" = CASE WHEN $175::boolean THEN $176::text ELSE "objectStorageBaseUrl" END,
+//	  "objectStorageBucket" = CASE WHEN $177::boolean THEN $178::text ELSE "objectStorageBucket" END,
+//	  "objectStorageEndpoint" = CASE WHEN $179::boolean THEN $180::text ELSE "objectStorageEndpoint" END,
+//	  "objectStoragePort" = CASE WHEN $181::boolean THEN $182::integer ELSE "objectStoragePort" END,
+//	  "objectStoragePrefix" = CASE WHEN $183::boolean THEN $184::text ELSE "objectStoragePrefix" END,
+//	  "objectStorageRegion" = CASE WHEN $185::boolean THEN $186::text ELSE "objectStorageRegion" END,
+//	  "objectStorageS3ForcePathStyle" = CASE WHEN $187::boolean THEN $188::boolean ELSE "objectStorageS3ForcePathStyle" END,
+//	  "objectStorageSecretKey" = CASE WHEN $189::boolean THEN $190::text ELSE "objectStorageSecretKey" END,
+//	  "objectStorageSetPublicRead" = CASE WHEN $191::boolean THEN $192::boolean ELSE "objectStorageSetPublicRead" END,
+//	  "objectStorageUseProxy" = CASE WHEN $193::boolean THEN $194::boolean ELSE "objectStorageUseProxy" END,
+//	  "objectStorageUseSSL" = CASE WHEN $195::boolean THEN $196::boolean ELSE "objectStorageUseSSL" END,
+//	  "perLocalUserUserTimelineCacheMax" = CASE WHEN $197::boolean THEN $198::integer ELSE "perLocalUserUserTimelineCacheMax" END,
+//	  "perRemoteUserUserTimelineCacheMax" = CASE WHEN $199::boolean THEN $200::integer ELSE "perRemoteUserUserTimelineCacheMax" END,
+//	  "perUserHomeTimelineCacheMax" = CASE WHEN $201::boolean THEN $202::integer ELSE "perUserHomeTimelineCacheMax" END,
+//	  "perUserListTimelineCacheMax" = CASE WHEN $203::boolean THEN $204::integer ELSE "perUserListTimelineCacheMax" END,
+//	  "pinnedUsers" = CASE WHEN $205::boolean THEN $206::text[] ELSE "pinnedUsers" END,
 //	  "policies" = CASE
-//	    WHEN $199::boolean AND $200::boolean
-//	      THEN jsonb_set(COALESCE($201::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
-//	    WHEN $199::boolean
-//	      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb($202::boolean), true)
-//	    WHEN $200::boolean THEN $201::jsonb
+//	    WHEN $207::boolean AND $208::boolean
+//	      THEN jsonb_set(COALESCE($209::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb($210::boolean), true)
+//	    WHEN $207::boolean
+//	      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb($210::boolean), true)
+//	    WHEN $208::boolean THEN $209::jsonb
 //	    ELSE "policies"
 //	  END,
-//	  "preservedUsernames" = CASE WHEN $203::boolean THEN $204::text[] ELSE "preservedUsernames" END,
-//	  "privacyPolicyUrl" = CASE WHEN $205::boolean THEN $206::text ELSE "privacyPolicyUrl" END,
-//	  "prohibitedWords" = CASE WHEN $207::boolean THEN $208::text[] ELSE "prohibitedWords" END,
-//	  "prohibitedWordsForNameOfUser" = CASE WHEN $209::boolean THEN $210::text[] ELSE "prohibitedWordsForNameOfUser" END,
-//	  "proxyRemoteFiles" = CASE WHEN $211::boolean THEN $212::boolean ELSE "proxyRemoteFiles" END,
-//	  "recaptchaSecretKey" = CASE WHEN $213::boolean THEN $214::text ELSE "recaptchaSecretKey" END,
-//	  "recaptchaSiteKey" = CASE WHEN $215::boolean THEN $216::text ELSE "recaptchaSiteKey" END,
-//	  "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $217::boolean THEN $218::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
-//	  "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $219::boolean THEN $220::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
-//	  "repositoryUrl" = CASE WHEN $221::boolean THEN $222::text ELSE "repositoryUrl" END,
-//	  "rootUserId" = CASE WHEN $223::boolean THEN $224::text ELSE "rootUserId" END,
-//	  "sensitiveMediaDetection" = CASE WHEN $225::boolean THEN $226::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
-//	  "sensitiveMediaDetectionApiKey" = CASE WHEN $227::boolean THEN $228::text ELSE "sensitiveMediaDetectionApiKey" END,
-//	  "sensitiveMediaDetectionApiUrl" = CASE WHEN $229::boolean THEN $230::text ELSE "sensitiveMediaDetectionApiUrl" END,
-//	  "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $231::boolean THEN $232::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
-//	  "sensitiveMediaDetectionSensitivity" = CASE WHEN $233::boolean THEN $234::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
-//	  "sensitiveMediaDetectionTimeout" = CASE WHEN $235::boolean THEN $236::integer ELSE "sensitiveMediaDetectionTimeout" END,
-//	  "sensitiveWords" = CASE WHEN $237::boolean THEN $238::text[] ELSE "sensitiveWords" END,
-//	  "serverErrorImageUrl" = CASE WHEN $239::boolean THEN $240::text ELSE "serverErrorImageUrl" END,
-//	  "serverRules" = CASE WHEN $241::boolean THEN $242::text[] ELSE "serverRules" END,
-//	  "setSensitiveFlagAutomatically" = CASE WHEN $243::boolean THEN $244::boolean ELSE "setSensitiveFlagAutomatically" END,
-//	  "shortName" = CASE WHEN $245::boolean THEN $246::text ELSE "shortName" END,
-//	  "showRoleBadgesOfRemoteUsers" = CASE WHEN $247::boolean THEN $248::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
-//	  "signToActivityPubGet" = CASE WHEN $249::boolean THEN $250::boolean ELSE "signToActivityPubGet" END,
-//	  "silencedHosts" = CASE WHEN $251::boolean THEN $252::text[] ELSE "silencedHosts" END,
-//	  "singleUserMode" = CASE WHEN $253::boolean THEN $254::boolean ELSE "singleUserMode" END,
-//	  "smtpHost" = CASE WHEN $255::boolean THEN $256::text ELSE "smtpHost" END,
-//	  "smtpPass" = CASE WHEN $257::boolean THEN $258::text ELSE "smtpPass" END,
-//	  "smtpPort" = CASE WHEN $259::boolean THEN $260::integer ELSE "smtpPort" END,
-//	  "smtpSecure" = CASE WHEN $261::boolean THEN $262::boolean ELSE "smtpSecure" END,
-//	  "smtpUser" = CASE WHEN $263::boolean THEN $264::text ELSE "smtpUser" END,
-//	  "swPrivateKey" = CASE WHEN $265::boolean THEN $266::text ELSE "swPrivateKey" END,
-//	  "swPublicKey" = CASE WHEN $267::boolean THEN $268::text ELSE "swPublicKey" END,
-//	  "termsOfServiceUrl" = CASE WHEN $269::boolean THEN $270::text ELSE "termsOfServiceUrl" END,
-//	  "themeColor" = CASE WHEN $271::boolean THEN $272::text ELSE "themeColor" END,
-//	  "truemailAuthKey" = CASE WHEN $273::boolean THEN $274::text ELSE "truemailAuthKey" END,
-//	  "truemailInstance" = CASE WHEN $275::boolean THEN $276::text ELSE "truemailInstance" END,
-//	  "turnstileSecretKey" = CASE WHEN $277::boolean THEN $278::text ELSE "turnstileSecretKey" END,
-//	  "turnstileSiteKey" = CASE WHEN $279::boolean THEN $280::text ELSE "turnstileSiteKey" END,
-//	  "twoFactorPolicy" = CASE WHEN $281::boolean THEN $282::text ELSE "twoFactorPolicy" END,
-//	  "ugcVisibilityForVisitor" = CASE WHEN $283::boolean THEN $284::text ELSE "ugcVisibilityForVisitor" END,
-//	  "urlPreviewAllowRedirect" = CASE WHEN $285::boolean THEN $286::boolean ELSE "urlPreviewAllowRedirect" END,
-//	  "urlPreviewEnabled" = CASE WHEN $287::boolean THEN $288::boolean ELSE "urlPreviewEnabled" END,
-//	  "urlPreviewMaximumContentLength" = CASE WHEN $289::boolean THEN $290::bigint ELSE "urlPreviewMaximumContentLength" END,
-//	  "urlPreviewRequireContentLength" = CASE WHEN $291::boolean THEN $292::boolean ELSE "urlPreviewRequireContentLength" END,
-//	  "urlPreviewSensitiveList" = CASE WHEN $293::boolean THEN $294::text[] ELSE "urlPreviewSensitiveList" END,
-//	  "urlPreviewSummaryProxyUrl" = CASE WHEN $295::boolean THEN $296::text ELSE "urlPreviewSummaryProxyUrl" END,
-//	  "urlPreviewTimeout" = CASE WHEN $297::boolean THEN $298::integer ELSE "urlPreviewTimeout" END,
-//	  "urlPreviewUserAgent" = CASE WHEN $299::boolean THEN $300::text ELSE "urlPreviewUserAgent" END,
-//	  "useObjectStorage" = CASE WHEN $301::boolean THEN $302::boolean ELSE "useObjectStorage" END,
-//	  "verifymailAuthKey" = CASE WHEN $303::boolean THEN $304::text ELSE "verifymailAuthKey" END
+//	  "preservedUsernames" = CASE WHEN $211::boolean THEN $212::text[] ELSE "preservedUsernames" END,
+//	  "privacyPolicyUrl" = CASE WHEN $213::boolean THEN $214::text ELSE "privacyPolicyUrl" END,
+//	  "prohibitedWords" = CASE WHEN $215::boolean THEN $216::text[] ELSE "prohibitedWords" END,
+//	  "prohibitedWordsForNameOfUser" = CASE WHEN $217::boolean THEN $218::text[] ELSE "prohibitedWordsForNameOfUser" END,
+//	  "proxyRemoteFiles" = CASE WHEN $219::boolean THEN $220::boolean ELSE "proxyRemoteFiles" END,
+//	  "recaptchaSecretKey" = CASE WHEN $221::boolean THEN $222::text ELSE "recaptchaSecretKey" END,
+//	  "recaptchaSiteKey" = CASE WHEN $223::boolean THEN $224::text ELSE "recaptchaSiteKey" END,
+//	  "remoteNotesCleaningExpiryDaysForEachNotes" = CASE WHEN $225::boolean THEN $226::integer ELSE "remoteNotesCleaningExpiryDaysForEachNotes" END,
+//	  "remoteNotesCleaningMaxProcessingDurationInMinutes" = CASE WHEN $227::boolean THEN $228::integer ELSE "remoteNotesCleaningMaxProcessingDurationInMinutes" END,
+//	  "repositoryUrl" = CASE WHEN $229::boolean THEN $230::text ELSE "repositoryUrl" END,
+//	  "resendApiKey" = CASE WHEN $231::boolean THEN $232::text ELSE "resendApiKey" END,
+//	  "rootUserId" = CASE WHEN $233::boolean THEN $234::text ELSE "rootUserId" END,
+//	  "sendgridApiKey" = CASE WHEN $235::boolean THEN $236::text ELSE "sendgridApiKey" END,
+//	  "sensitiveMediaDetection" = CASE WHEN $237::boolean THEN $238::public.meta_sensitivemediadetection_enum ELSE "sensitiveMediaDetection" END,
+//	  "sensitiveMediaDetectionApiKey" = CASE WHEN $239::boolean THEN $240::text ELSE "sensitiveMediaDetectionApiKey" END,
+//	  "sensitiveMediaDetectionApiUrl" = CASE WHEN $241::boolean THEN $242::text ELSE "sensitiveMediaDetectionApiUrl" END,
+//	  "sensitiveMediaDetectionMaxImagesPerRequest" = CASE WHEN $243::boolean THEN $244::integer ELSE "sensitiveMediaDetectionMaxImagesPerRequest" END,
+//	  "sensitiveMediaDetectionSensitivity" = CASE WHEN $245::boolean THEN $246::public.meta_sensitivemediadetectionsensitivity_enum ELSE "sensitiveMediaDetectionSensitivity" END,
+//	  "sensitiveMediaDetectionTimeout" = CASE WHEN $247::boolean THEN $248::integer ELSE "sensitiveMediaDetectionTimeout" END,
+//	  "sensitiveWords" = CASE WHEN $249::boolean THEN $250::text[] ELSE "sensitiveWords" END,
+//	  "serverErrorImageUrl" = CASE WHEN $251::boolean THEN $252::text ELSE "serverErrorImageUrl" END,
+//	  "serverRules" = CASE WHEN $253::boolean THEN $254::text[] ELSE "serverRules" END,
+//	  "sesAccessKeyId" = CASE WHEN $255::boolean THEN $256::text ELSE "sesAccessKeyId" END,
+//	  "sesRegion" = CASE WHEN $257::boolean THEN $258::text ELSE "sesRegion" END,
+//	  "sesSecretAccessKey" = CASE WHEN $259::boolean THEN $260::text ELSE "sesSecretAccessKey" END,
+//	  "setSensitiveFlagAutomatically" = CASE WHEN $261::boolean THEN $262::boolean ELSE "setSensitiveFlagAutomatically" END,
+//	  "shortName" = CASE WHEN $263::boolean THEN $264::text ELSE "shortName" END,
+//	  "showRoleBadgesOfRemoteUsers" = CASE WHEN $265::boolean THEN $266::boolean ELSE "showRoleBadgesOfRemoteUsers" END,
+//	  "signToActivityPubGet" = CASE WHEN $267::boolean THEN $268::boolean ELSE "signToActivityPubGet" END,
+//	  "silencedHosts" = CASE WHEN $269::boolean THEN $270::text[] ELSE "silencedHosts" END,
+//	  "singleUserMode" = CASE WHEN $271::boolean THEN $272::boolean ELSE "singleUserMode" END,
+//	  "smtpHost" = CASE WHEN $273::boolean THEN $274::text ELSE "smtpHost" END,
+//	  "smtpPass" = CASE WHEN $275::boolean THEN $276::text ELSE "smtpPass" END,
+//	  "smtpPort" = CASE WHEN $277::boolean THEN $278::integer ELSE "smtpPort" END,
+//	  "smtpSecure" = CASE WHEN $279::boolean THEN $280::boolean ELSE "smtpSecure" END,
+//	  "smtpUser" = CASE WHEN $281::boolean THEN $282::text ELSE "smtpUser" END,
+//	  "swPrivateKey" = CASE WHEN $283::boolean THEN $284::text ELSE "swPrivateKey" END,
+//	  "swPublicKey" = CASE WHEN $285::boolean THEN $286::text ELSE "swPublicKey" END,
+//	  "termsOfServiceUrl" = CASE WHEN $287::boolean THEN $288::text ELSE "termsOfServiceUrl" END,
+//	  "themeColor" = CASE WHEN $289::boolean THEN $290::text ELSE "themeColor" END,
+//	  "truemailAuthKey" = CASE WHEN $291::boolean THEN $292::text ELSE "truemailAuthKey" END,
+//	  "truemailInstance" = CASE WHEN $293::boolean THEN $294::text ELSE "truemailInstance" END,
+//	  "turnstileSecretKey" = CASE WHEN $295::boolean THEN $296::text ELSE "turnstileSecretKey" END,
+//	  "turnstileSiteKey" = CASE WHEN $297::boolean THEN $298::text ELSE "turnstileSiteKey" END,
+//	  "twoFactorPolicy" = CASE WHEN $299::boolean THEN $300::text ELSE "twoFactorPolicy" END,
+//	  "ugcVisibilityForVisitor" = CASE WHEN $301::boolean THEN $302::text ELSE "ugcVisibilityForVisitor" END,
+//	  "urlPreviewAllowRedirect" = CASE WHEN $303::boolean THEN $304::boolean ELSE "urlPreviewAllowRedirect" END,
+//	  "urlPreviewEnabled" = CASE WHEN $305::boolean THEN $306::boolean ELSE "urlPreviewEnabled" END,
+//	  "urlPreviewMaximumContentLength" = CASE WHEN $307::boolean THEN $308::bigint ELSE "urlPreviewMaximumContentLength" END,
+//	  "urlPreviewRequireContentLength" = CASE WHEN $309::boolean THEN $310::boolean ELSE "urlPreviewRequireContentLength" END,
+//	  "urlPreviewSensitiveList" = CASE WHEN $311::boolean THEN $312::text[] ELSE "urlPreviewSensitiveList" END,
+//	  "urlPreviewSummaryProxyUrl" = CASE WHEN $313::boolean THEN $314::text ELSE "urlPreviewSummaryProxyUrl" END,
+//	  "urlPreviewTimeout" = CASE WHEN $315::boolean THEN $316::integer ELSE "urlPreviewTimeout" END,
+//	  "urlPreviewUserAgent" = CASE WHEN $317::boolean THEN $318::text ELSE "urlPreviewUserAgent" END,
+//	  "useObjectStorage" = CASE WHEN $319::boolean THEN $320::boolean ELSE "useObjectStorage" END,
+//	  "verifymailAuthKey" = CASE WHEN $321::boolean THEN $322::text ELSE "verifymailAuthKey" END
 //	WHERE id = (SELECT id FROM meta ORDER BY id DESC LIMIT 1)
 func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams) error {
 	_, err := q.db.Exec(ctx, metaAdminUpdate,
@@ -725,6 +761,8 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 		arg.Drivestorageconfig,
 		arg.GivenEmail,
 		arg.Email,
+		arg.GivenEmailprovider,
+		arg.Emailprovider,
 		arg.GivenEmailrequiredforsignup,
 		arg.Emailrequiredforsignup,
 		arg.GivenEnableactiveemailvalidation,
@@ -803,6 +841,12 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 		arg.Langs,
 		arg.GivenLogoimageurl,
 		arg.Logoimageurl,
+		arg.GivenMailgunapikey,
+		arg.Mailgunapikey,
+		arg.GivenMailgundomain,
+		arg.Mailgundomain,
+		arg.GivenMailgunregion,
+		arg.Mailgunregion,
 		arg.GivenMaintaineremail,
 		arg.Maintaineremail,
 		arg.GivenMaintainername,
@@ -883,8 +927,12 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 		arg.Remotenotescleaningmaxprocessingdurationinminutes,
 		arg.GivenRepositoryurl,
 		arg.Repositoryurl,
+		arg.GivenResendapikey,
+		arg.Resendapikey,
 		arg.GivenRootuserid,
 		arg.Rootuserid,
+		arg.GivenSendgridapikey,
+		arg.Sendgridapikey,
 		arg.GivenSensitivemediadetection,
 		arg.Sensitivemediadetection,
 		arg.GivenSensitivemediadetectionapikey,
@@ -903,6 +951,12 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 		arg.Servererrorimageurl,
 		arg.GivenServerrules,
 		arg.Serverrules,
+		arg.GivenSesaccesskeyid,
+		arg.Sesaccesskeyid,
+		arg.GivenSesregion,
+		arg.Sesregion,
+		arg.GivenSessecretaccesskey,
+		arg.Sessecretaccesskey,
 		arg.GivenSetsensitiveflagautomatically,
 		arg.Setsensitiveflagautomatically,
 		arg.GivenShortname,
@@ -972,7 +1026,7 @@ func (q *Queries) MetaAdminUpdate(ctx context.Context, arg MetaAdminUpdateParams
 const metaCreate = `-- name: MetaCreate :one
 INSERT INTO meta (id) VALUES ('x')
 ON CONFLICT (id) DO UPDATE SET id = 'x'
-RETURNING "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
+RETURNING "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "emailProvider", "resendApiKey", "sendgridApiKey", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "sesAccessKeyId", "sesSecretAccessKey", "sesRegion", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
 `
 
 type MetaCreateRow struct {
@@ -1045,6 +1099,15 @@ type MetaCreateRow struct {
 	SMTPPort                                   *int32
 	SMTPUser                                   *string
 	SMTPPass                                   *string
+	EmailProvider                              string
+	ResendAPIKey                               *string
+	SendgridAPIKey                             *string
+	MailgunAPIKey                              *string
+	MailgunDomain                              *string
+	MailgunRegion                              string
+	SesAccessKeyID                             *string
+	SesSecretAccessKey                         *string
+	SesRegion                                  string
 	EnableServiceWorker                        bool
 	EnableServerMachineStats                   bool
 	EnableIdenticonGeneration                  bool
@@ -1121,7 +1184,7 @@ type MetaCreateRow struct {
 //
 //	INSERT INTO meta (id) VALUES ('x')
 //	ON CONFLICT (id) DO UPDATE SET id = 'x'
-//	RETURNING "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
+//	RETURNING "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "emailProvider", "resendApiKey", "sendgridApiKey", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "sesAccessKeyId", "sesSecretAccessKey", "sesRegion", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
 func (q *Queries) MetaCreate(ctx context.Context) (MetaCreateRow, error) {
 	row := q.db.QueryRow(ctx, metaCreate)
 	var i MetaCreateRow
@@ -1195,6 +1258,15 @@ func (q *Queries) MetaCreate(ctx context.Context) (MetaCreateRow, error) {
 		&i.SMTPPort,
 		&i.SMTPUser,
 		&i.SMTPPass,
+		&i.EmailProvider,
+		&i.ResendAPIKey,
+		&i.SendgridAPIKey,
+		&i.MailgunAPIKey,
+		&i.MailgunDomain,
+		&i.MailgunRegion,
+		&i.SesAccessKeyID,
+		&i.SesSecretAccessKey,
+		&i.SesRegion,
 		&i.EnableServiceWorker,
 		&i.EnableServerMachineStats,
 		&i.EnableIdenticonGeneration,
@@ -1271,7 +1343,7 @@ func (q *Queries) MetaCreate(ctx context.Context) (MetaCreateRow, error) {
 
 const metaLoad = `-- name: MetaLoad :one
 
-SELECT "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
+SELECT "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "emailProvider", "resendApiKey", "sendgridApiKey", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "sesAccessKeyId", "sesSecretAccessKey", "sesRegion", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
 FROM meta
 ORDER BY id DESC
 LIMIT 1
@@ -1347,6 +1419,15 @@ type MetaLoadRow struct {
 	SMTPPort                                   *int32
 	SMTPUser                                   *string
 	SMTPPass                                   *string
+	EmailProvider                              string
+	ResendAPIKey                               *string
+	SendgridAPIKey                             *string
+	MailgunAPIKey                              *string
+	MailgunDomain                              *string
+	MailgunRegion                              string
+	SesAccessKeyID                             *string
+	SesSecretAccessKey                         *string
+	SesRegion                                  string
 	EnableServiceWorker                        bool
 	EnableServerMachineStats                   bool
 	EnableIdenticonGeneration                  bool
@@ -1434,7 +1515,7 @@ type MetaLoadRow struct {
 // from the row of the settings of the instance and not from a query of
 // its own.
 //
-//	SELECT "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
+//	SELECT "rootUserId", "shortName", "maintainerName", "maintainerEmail", "preservedUsernames", "prohibitedWordsForNameOfUser", "emailRequiredForSignup", "approvalRequiredForRegistration", "disableRegistration", "showRoleBadgesOfRemoteUsers", "prohibitedWords", "sensitiveWords", "hiddenTags", "ugcVisibilityForVisitor", "serverRules", "clientOptions", "termsOfServiceUrl", "repositoryUrl", "feedbackUrl", "impressumUrl", "privacyPolicyUrl", "inquiryUrl", "enableHcaptcha", "hcaptchaSiteKey", "hcaptchaSecretKey", "enableMcaptcha", "mcaptchaSitekey", "mcaptchaSecretKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "recaptchaSecretKey", "enableTurnstile", "turnstileSiteKey", "turnstileSecretKey", "enableCap", "capSitekey", "capSecretKey", "capInstanceUrl", "googleAnalyticsMeasurementId", "swPublicKey", "swPrivateKey", "themeColor", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy", "defaultLightTheme", "defaultDarkTheme", "bannerUrl", "infoImageUrl", "serverErrorImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "manifestJsonOverride", "backgroundImageUrl", "logoImageUrl", "notesPerOneAd", "enableEmail", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "emailProvider", "resendApiKey", "sendgridApiKey", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "sesAccessKeyId", "sesSecretAccessKey", "sesRegion", "enableServiceWorker", "enableServerMachineStats", "enableIdenticonGeneration", "deeplAuthKey", "deeplIsPro", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "useObjectStorage", "objectStorageBucket", "objectStoragePrefix", "objectStorageBaseUrl", "objectStorageEndpoint", "objectStorageRegion", "objectStorageAccessKey", "objectStorageSecretKey", "objectStoragePort", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "objectStorageS3ForcePathStyle", "driveFolder", "driveBaseUrl", "driveAllowNonDurableWrites", "drivePreviousFolders", "drivePreviousS3", "driveStorageBackend", "driveStorageConfig", "drivePreviousStorage", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "proxyRemoteFiles", "signToActivityPubGet", "pinnedUsers", "bannedEmailDomains", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableIpLogging", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "federationHosts", "silencedHosts", "blockedHosts", "mediaSilencedHosts", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableReactionsBuffering", "defaultFollowApprovalLocalSeconds", "name", "description", "policies", "langs", "email", "federation"
 //	FROM meta
 //	ORDER BY id DESC
 //	LIMIT 1
@@ -1511,6 +1592,15 @@ func (q *Queries) MetaLoad(ctx context.Context) (MetaLoadRow, error) {
 		&i.SMTPPort,
 		&i.SMTPUser,
 		&i.SMTPPass,
+		&i.EmailProvider,
+		&i.ResendAPIKey,
+		&i.SendgridAPIKey,
+		&i.MailgunAPIKey,
+		&i.MailgunDomain,
+		&i.MailgunRegion,
+		&i.SesAccessKeyID,
+		&i.SesSecretAccessKey,
+		&i.SesRegion,
 		&i.EnableServiceWorker,
 		&i.EnableServerMachineStats,
 		&i.EnableIdenticonGeneration,

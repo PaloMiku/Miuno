@@ -262,6 +262,15 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Email = &value
 		}
 	},
+	"emailProvider": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenEmailprovider = true
+		if value, ok := v.(string); ok {
+			p.Emailprovider = &value
+		}
+	},
 	"emailRequiredForSignup": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		if v == nil {
 			return
@@ -574,6 +583,27 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Logoimageurl = &value
 		}
 	},
+	"mailgunApiKey": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenMailgunapikey = true
+		if value, ok := v.(string); ok {
+			p.Mailgunapikey = &value
+		}
+	},
+	"mailgunDomain": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenMailgundomain = true
+		if value, ok := v.(string); ok {
+			p.Mailgundomain = &value
+		}
+	},
+	"mailgunRegion": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenMailgunregion = true
+		if value, ok := v.(string); ok {
+			p.Mailgunregion = &value
+		}
+	},
 	"maintainerEmail": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenMaintaineremail = true
 		if value, ok := v.(string); ok {
@@ -865,10 +895,22 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Repositoryurl = &value
 		}
 	},
+	"resendApiKey": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenResendapikey = true
+		if value, ok := v.(string); ok {
+			p.Resendapikey = &value
+		}
+	},
 	"rootUserId": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenRootuserid = true
 		if value, ok := v.(string); ok {
 			p.Rootuserid = &value
+		}
+	},
+	"sendgridApiKey": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenSendgridapikey = true
+		if value, ok := v.(string); ok {
+			p.Sendgridapikey = &value
 		}
 	},
 	"sensitiveMediaDetection": func(p *sqlc.MetaAdminUpdateParams, v any) {
@@ -943,6 +985,27 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 		p.GivenServerrules = true
 		if value, ok := v.([]string); ok {
 			p.Serverrules = value
+		}
+	},
+	"sesAccessKeyId": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenSesaccesskeyid = true
+		if value, ok := v.(string); ok {
+			p.Sesaccesskeyid = &value
+		}
+	},
+	"sesRegion": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenSesregion = true
+		if value, ok := v.(string); ok {
+			p.Sesregion = &value
+		}
+	},
+	"sesSecretAccessKey": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenSessecretaccesskey = true
+		if value, ok := v.(string); ok {
+			p.Sessecretaccesskey = &value
 		}
 	},
 	"setSensitiveFlagAutomatically": func(p *sqlc.MetaAdminUpdateParams, v any) {

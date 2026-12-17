@@ -34,6 +34,7 @@ sql:
         rename:
           "acceptedAnswerId": AcceptedAnswerID
           "announcementId": AnnouncementID
+          "apiKey": APIKey
           "app192IconUrl": App192IconURL
           "app512IconUrl": App512IconURL
           "appId": AppID
@@ -46,6 +47,7 @@ sql:
           "backgroundImageUrl": BackgroundImageURL
           "bannerId": BannerID
           "bannerUrl": BannerURL
+          "baseUrl": BaseURL
           "blockeeId": BlockeeID
           "blockerId": BlockerID
           "bw": BW
@@ -88,6 +90,7 @@ sql:
           "itemId": ItemID
           "keyId": KeyID
           "logoImageUrl": LogoImageURL
+          "mailgunApiKey": MailgunAPIKey
           "manifestJsonOverride": ManifestJSONOverride
           "mcaptchaInstanceUrl": McaptchaInstanceURL
           "md5": MD5
@@ -112,6 +115,7 @@ sql:
           "pinnedPageId": PinnedPageID
           "postId": PostID
           "privacyPolicyUrl": PrivacyPolicyURL
+          "providerId": ProviderID
           "providerUserId": ProviderUserID
           "publicUrl": PublicURL
           "public_urls": PublicURLs
@@ -126,15 +130,18 @@ sql:
           "repositoryUrl": RepositoryURL
           "requestId": RequestID
           "requestIp": RequestIP
+          "resendApiKey": ResendAPIKey
           "roleId": RoleID
           "roleIdsThatCanBeUsedThisDecoration": RoleIDsThatCanBeUsedThisDecoration
           "roleIdsThatCanBeUsedThisEmojiAsReaction": RoleIDs
           "roomId": RoomID
           "rootUserId": RootUserID
           "ruleIds": RuleIDs
+          "sendgridApiKey": SendgridAPIKey
           "sensitiveMediaDetectionApiKey": SensitiveMediaDetectionAPIKey
           "sensitiveMediaDetectionApiUrl": SensitiveMediaDetectionAPIURL
           "serverErrorImageUrl": ServerErrorImageURL
+          "sesAccessKeyId": SesAccessKeyID
           "sha256": SHA256
           "smtpHost": SMTPHost
           "smtpPass": SMTPPass

@@ -1888,6 +1888,50 @@ COMMENT ON COLUMN public.ad."startsAt" IS 'The expired date of the Ad.';
 
 
 --
+-- Name: ai_feature_route; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_feature_route (
+    feature character varying(64) NOT NULL,
+    "position" integer NOT NULL,
+    "providerId" character varying(32) NOT NULL,
+    model character varying(256) NOT NULL,
+    CONSTRAINT ai_feature_route_position_check CHECK (("position" >= 0))
+);
+
+
+--
+-- Name: ai_feature_setting; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_feature_setting (
+    feature character varying(64) NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    "limitPerHour" integer DEFAULT 10 NOT NULL,
+    "maxInputChars" integer DEFAULT 6000 NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ai_feature_setting_limit_check CHECK (("limitPerHour" >= 0)),
+    CONSTRAINT ai_feature_setting_max_input_check CHECK (("maxInputChars" > 0))
+);
+
+
+--
+-- Name: ai_provider; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_provider (
+    id character varying(32) NOT NULL,
+    name character varying(128) NOT NULL,
+    "baseUrl" character varying(1024) NOT NULL,
+    "apiKey" character varying(1024) NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ai_provider_base_url_check CHECK ((("baseUrl")::text ~ '^https?://'::text)),
+    CONSTRAINT ai_provider_name_check CHECK (((name)::text <> ''::text))
+);
+
+
+--
 -- Name: announcement; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3315,7 +3359,16 @@ CREATE TABLE public.meta (
     "driveStorageBackend" character varying(64) DEFAULT ''::character varying NOT NULL,
     "driveStorageConfig" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "drivePreviousStorage" jsonb DEFAULT '[]'::jsonb NOT NULL,
-    "configVersion" bigint DEFAULT 0 NOT NULL
+    "configVersion" bigint DEFAULT 0 NOT NULL,
+    "emailProvider" character varying(32) DEFAULT 'smtp'::character varying NOT NULL,
+    "resendApiKey" character varying(1024),
+    "sendgridApiKey" character varying(1024),
+    "mailgunApiKey" character varying(1024),
+    "mailgunDomain" character varying(1024),
+    "mailgunRegion" character varying(32) DEFAULT 'us'::character varying NOT NULL,
+    "sesAccessKeyId" character varying(1024),
+    "sesSecretAccessKey" character varying(1024),
+    "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL
 );
 
 
@@ -6395,6 +6448,38 @@ ALTER TABLE ONLY public.__chart__per_user_pv
 
 ALTER TABLE ONLY public.__chart_day__instance
     ADD CONSTRAINT "UQ_fea7c0278325a1a2492f2d6acbf" UNIQUE (date, "group");
+
+
+--
+-- Name: ai_feature_route ai_feature_route_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_route
+    ADD CONSTRAINT ai_feature_route_pkey PRIMARY KEY (feature, "position");
+
+
+--
+-- Name: ai_feature_setting ai_feature_setting_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_setting
+    ADD CONSTRAINT ai_feature_setting_pkey PRIMARY KEY (feature);
+
+
+--
+-- Name: ai_provider ai_provider_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_provider
+    ADD CONSTRAINT ai_provider_name_key UNIQUE (name);
+
+
+--
+-- Name: ai_provider ai_provider_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_provider
+    ADD CONSTRAINT ai_provider_pkey PRIMARY KEY (id);
 
 
 --
@@ -9940,6 +10025,14 @@ ALTER TABLE ONLY public.announcement
 
 ALTER TABLE ONLY public.user_security_key
     ADD CONSTRAINT "FK_ff9ca3b5f3ee3d0681367a9b447" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ai_feature_route ai_feature_route_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_feature_route
+    ADD CONSTRAINT ai_feature_route_provider_id_fkey FOREIGN KEY ("providerId") REFERENCES public.ai_provider(id) ON DELETE CASCADE;
 
 
 --

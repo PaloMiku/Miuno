@@ -29,6 +29,21 @@ type ColumnDoc struct {
 // `registry_item` is the one the rows carried before the commit that
 // rewrote the domain of the registry.
 var Columns = map[string]ColumnDoc{
+	"ai_provider.id":                                                 {Table: "ai_provider", Column: "id", Doc: "The identifier of the AI provider."},
+	"ai_provider.name":                                               {Table: "ai_provider", Column: "name", Doc: "The display name of the AI provider."},
+	"ai_provider.baseUrl":                                            {Table: "ai_provider", Column: "baseUrl", Doc: "The base URL of the OpenAI-compatible endpoint of the provider."},
+	"ai_provider.apiKey":                                             {Table: "ai_provider", Column: "apiKey", Doc: "The bearer key of the provider, never returned to a client."},
+	"ai_provider.createdAt":                                          {Table: "ai_provider", Column: "createdAt", Doc: "When the provider was added."},
+	"ai_provider.updatedAt":                                          {Table: "ai_provider", Column: "updatedAt", Doc: "When the provider was last changed."},
+	"ai_feature_route.feature":                                       {Table: "ai_feature_route", Column: "feature", Doc: "The AI feature served by the route."},
+	"ai_feature_route.position":                                      {Table: "ai_feature_route", Column: "position", Doc: "The order of the route in the fallback chain of the feature."},
+	"ai_feature_route.providerId":                                    {Table: "ai_feature_route", Column: "providerId", Doc: "The provider that answers the route."},
+	"ai_feature_route.model":                                         {Table: "ai_feature_route", Column: "model", Doc: "The model name sent to the provider."},
+	"ai_feature_setting.feature":                                     {Table: "ai_feature_setting", Column: "feature", Doc: "The AI feature the setting configures."},
+	"ai_feature_setting.enabled":                                     {Table: "ai_feature_setting", Column: "enabled", Doc: "Whether the feature may be used."},
+	"ai_feature_setting.limitPerHour":                                {Table: "ai_feature_setting", Column: "limitPerHour", Doc: "The number of uses one account may spend on the feature in an hour."},
+	"ai_feature_setting.maxInputChars":                               {Table: "ai_feature_setting", Column: "maxInputChars", Doc: "The maximum number of characters of the input sent to the model."},
+	"ai_feature_setting.updatedAt":                                   {Table: "ai_feature_setting", Column: "updatedAt", Doc: "When the feature setting was last changed."},
 	"__chart__active_users.id":                                       {Table: "__chart__active_users", Column: "id", Doc: "The identifier of the chart bucket."},
 	"__chart_day__active_users.id":                                   {Table: "__chart_day__active_users", Column: "id", Doc: "The identifier of the chart bucket."},
 	"__chart__drive.id":                                              {Table: "__chart__drive", Column: "id", Doc: "The identifier of the chart bucket."},
@@ -638,6 +653,51 @@ It is nil for an announcement of the instance.`,
 		Table:  "meta",
 		Column: "email",
 		Doc:    `Email is a setting of the instance.`,
+	},
+	"meta.emailProvider": {
+		Table:  "meta",
+		Column: "emailProvider",
+		Doc:    `EmailProvider is the service that sends the mails of the instance.`,
+	},
+	"meta.resendApiKey": {
+		Table:  "meta",
+		Column: "resendApiKey",
+		Doc:    `ResendApiKey is the key of the API of Resend.`,
+	},
+	"meta.sendgridApiKey": {
+		Table:  "meta",
+		Column: "sendgridApiKey",
+		Doc:    `SendgridApiKey is the key of the API of SendGrid.`,
+	},
+	"meta.mailgunApiKey": {
+		Table:  "meta",
+		Column: "mailgunApiKey",
+		Doc:    `MailgunApiKey is the key of the API of Mailgun.`,
+	},
+	"meta.mailgunDomain": {
+		Table:  "meta",
+		Column: "mailgunDomain",
+		Doc:    `MailgunDomain is the domain that Mailgun sends the mails from.`,
+	},
+	"meta.mailgunRegion": {
+		Table:  "meta",
+		Column: "mailgunRegion",
+		Doc:    `MailgunRegion is the region of Mailgun: us or eu.`,
+	},
+	"meta.sesAccessKeyId": {
+		Table:  "meta",
+		Column: "sesAccessKeyId",
+		Doc:    `SesAccessKeyId is the identifier of the key of Amazon SES.`,
+	},
+	"meta.sesSecretAccessKey": {
+		Table:  "meta",
+		Column: "sesSecretAccessKey",
+		Doc:    `SesSecretAccessKey is the secret of the key of Amazon SES.`,
+	},
+	"meta.sesRegion": {
+		Table:  "meta",
+		Column: "sesRegion",
+		Doc:    `SesRegion is the region of Amazon SES.`,
 	},
 	"meta.emailRequiredForSignup": {
 		Table:  "meta",
@@ -4608,7 +4668,7 @@ the flag.`},
 	"note_lottery_notification_outbox.last_error":      {Table: "note_lottery_notification_outbox", Column: "last_error", Doc: "The most recent delivery error, if a retry is pending."},
 	"note_lottery_notification_outbox.created_at":      {Table: "note_lottery_notification_outbox", Column: "created_at", Doc: "When this durable delivery was queued."},
 
-	"meta.configVersion":              {Table: "meta", Column: "configVersion", Doc: "The monotonically increasing version of the instance settings that nodes compare while syncing."},
+	"meta.configVersion": {Table: "meta", Column: "configVersion", Doc: "The monotonically increasing version of the instance settings that nodes compare while syncing."},
 
 	"reaction_outbox.id":            {Table: "reaction_outbox", Column: "id", Doc: "The identifier of one durable reaction counter movement."},
 	"reaction_outbox.note_id":       {Table: "reaction_outbox", Column: "note_id", Doc: "The note whose reaction counter the movement changes."},
