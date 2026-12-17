@@ -83,6 +83,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkFolder>
 			</SearchMarker>
 
+			<SearchMarker v-if="$i.policies.canUseTranslator" :keywords="['translation', 'translator', 'bing', 'google']">
+				<MkFolder>
+					<template #icon><SearchIcon><i class="ti ti-language-hiragana"></i></SearchIcon></template>
+					<template #label><SearchLabel>{{ i18n.ts.translate }}</SearchLabel></template>
+
+					<div class="_gaps_m">
+						<MkSelect v-model="translationProvider" :items="translationProviders">
+							<template #label>{{ i18n.ts.translationProvider }}</template>
+							<template #caption>{{ i18n.ts.translationProviderDescription }}</template>
+						</MkSelect>
+					</div>
+				</MkFolder>
+			</SearchMarker>
+
 			<SearchMarker :keywords="['experimental', 'feature', 'flags']">
 				<MkFolder>
 					<template #icon><SearchIcon><i class="ti ti-flask"></i></SearchIcon></template>
@@ -100,9 +114,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkSwitch>
 						<MkSwitch v-model="enableHapticFeedback">
 							<template #label>Enable haptic feedback</template>
-						</MkSwitch>
-						<MkSwitch v-model="enableWebTranslatorApi">
-							<template #label>Enable in-browser translator API</template>
 						</MkSwitch>
 					</div>
 				</MkFolder>
@@ -150,6 +161,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, watch } from 'vue';
 import XMigration from './migration.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
+import MkSelect from '@/components/MkSelect.vue';
 import FormLink from '@/components/form/link.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import FormInfo from '@/components/MkInfo.vue';
@@ -177,7 +189,11 @@ const devMode = prefer.model('devMode');
 const stackingRouterView = prefer.model('experimental.stackingRouterView');
 const enableFolderPageView = prefer.model('experimental.enableFolderPageView');
 const enableHapticFeedback = prefer.model('experimental.enableHapticFeedback');
-const enableWebTranslatorApi = prefer.model('experimental.enableWebTranslatorApi');
+const translationProvider = prefer.model('translationProvider');
+const translationProviders = [
+	{ label: 'Bing', value: 'bing' },
+	{ label: 'Google', value: 'google' },
+];
 
 watch(skipNoteRender, () => {
 	suggestReload();

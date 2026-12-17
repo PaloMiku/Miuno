@@ -524,6 +524,9 @@ export const PREF_DEF = definePreferences({
 		},
 	},
 
+	translationProvider: {
+		default: 'bing' as 'bing' | 'google',
+	},
 	'experimental.stackingRouterView': {
 		default: false,
 	},
@@ -531,9 +534,6 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	'experimental.enableHapticFeedback': {
-		default: false,
-	},
-	'experimental.enableWebTranslatorApi': {
 		default: false,
 	},
 });

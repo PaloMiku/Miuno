@@ -10,7 +10,6 @@ import type { Ref, ShallowRef } from 'vue';
 import type { MenuItem } from '@/types/menu.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
-import { instance } from '@/instance.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
@@ -25,11 +24,7 @@ import { genEmbedCode } from '@/utility/get-embed-code.js';
 import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { globalEvents } from '@/events.js';
-
-const isInBrowserTranslationAvailable = (
-	'LanguageDetector' in window &&
-	'Translator' in window
-);
+import { translateText } from '@/utility/translate.js';
 
 export async function setNoteFavorite(noteId: string, add: boolean) {
 	await misskeyApi(add ? 'notes/favorites/create' : 'notes/favorites/delete', { noteId });
@@ -214,48 +209,22 @@ export function getNoteMenu(props: {
 		if (appearNote.cw != null) {
 			text = `${appearNote.cw}\n-----\n${text}`;
 		}
+		if (text.trim() === '') return;
 
-		if (prefer.s['experimental.enableWebTranslatorApi'] && isInBrowserTranslationAvailable && text.trim() !== '') {
-			props.translating.value = true;
-			try {
-				// @ts-expect-error 実験的なAPIなので型定義がない
-				const detector = await LanguageDetector.create();
-				const langResult = await detector.detect(text);
-				let localStorageLang = miLocalStorage.getItem('lang');
-				if (localStorageLang != null) {
-					localStorageLang = localStorageLang.split('-')[0];
-				}
-
-				// 翻訳元と翻訳先の言語が同じ場合はTranslatorがthrowするのでそのまま返す
-				if (langResult[0]?.detectedLanguage === localStorageLang || langResult[0]?.detectedLanguage === navigator.language) {
-					props.translation.value = {
-						sourceLang: langResult[0]?.detectedLanguage ?? 'unknown',
-						text: text,
-					};
-					return;
-				}
-
-				// @ts-expect-error 実験的なAPIなので型定義がない
-				const translator = await Translator.create({
-					sourceLanguage: langResult[0]?.detectedLanguage,
-					targetLanguage: localStorageLang ?? navigator.language,
-				});
-				const translated = await translator.translate(text);
-				props.translation.value = {
-					sourceLang: langResult[0]?.detectedLanguage ?? 'unknown',
-					text: translated,
-				};
-			} finally {
-				props.translating.value = false;
-			}
-		} else if ($i?.policies.canUseTranslator && instance.translatorAvailable) {
-			props.translating.value = true;
-			const res = await misskeyApi('notes/translate', {
-				noteId: appearNote.id,
-				targetLang: miLocalStorage.getItem('lang') ?? navigator.language,
+		props.translating.value = true;
+		try {
+			props.translation.value = await translateText(
+				prefer.s.translationProvider,
+				text,
+				miLocalStorage.getItem('lang') ?? navigator.language,
+			);
+		} catch {
+			os.alert({
+				type: 'error',
+				text: i18n.ts.somethingHappened,
 			});
+		} finally {
 			props.translating.value = false;
-			props.translation.value = res;
 		}
 	}
 
@@ -314,7 +283,7 @@ export function getNoteMenu(props: {
 			});
 		}
 
-		if ((prefer.s['experimental.enableWebTranslatorApi'] && isInBrowserTranslationAvailable) || ($i.policies.canUseTranslator && instance.translatorAvailable)) {
+		if ($i.policies.canUseTranslator) {
 			menuItems.push({
 				icon: 'ti ti-language-hiragana',
 				text: i18n.ts.translate,

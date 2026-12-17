@@ -3805,6 +3805,14 @@ export interface Locale extends ILocale {
      */
     "translate": string;
     /**
+     * 翻訳プロバイダー
+     */
+    "translationProvider": string;
+    /**
+     * 翻訳はブラウザから選択したサービスにリクエストされます。
+     */
+    "translationProviderDescription": string;
+    /**
      * {x}から翻訳
      */
     "translatedFrom": ParameterizedString<"x">;
