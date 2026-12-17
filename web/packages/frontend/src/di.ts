@@ -31,6 +31,7 @@ export const DI = {
 	router: Symbol() as InjectionKey<Router>,
 	mock: Symbol() as InjectionKey<boolean>,
 	pageMenu: Symbol() as InjectionKey<ComputedRef<{ to: string; title: string } | null>>,
+	pageSection: Symbol() as InjectionKey<ComputedRef<{ to: string; title: string } | null>>,
 	pageMetadata: Symbol() as InjectionKey<Ref<PageMetadata | null>>,
 	viewId: Symbol() as InjectionKey<string>,
 	currentStickyTop: Symbol() as InjectionKey<Ref<number>>,

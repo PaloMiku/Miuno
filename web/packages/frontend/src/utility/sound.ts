@@ -9,7 +9,23 @@ import { getInitialPrefValue } from '@/preferences/manager.js';
 
 let ctx: AudioContext;
 const cache = new Map<string, AudioBuffer>();
+const recentlyPlayed = new Map<string, number>();
+const DEDUPE_WINDOW = 5000;
 let canPlay = true;
+
+function claimDedupeKey(key: string | undefined): boolean {
+	if (key == null) return true;
+	const now = Date.now();
+	const last = recentlyPlayed.get(key);
+	if (last != null && now - last < DEDUPE_WINDOW) return false;
+	if (recentlyPlayed.size >= 128) {
+		for (const [k, at] of recentlyPlayed) {
+			if (now - at >= DEDUPE_WINDOW) recentlyPlayed.delete(k);
+		}
+	}
+	recentlyPlayed.set(key, now);
+	return true;
+}
 
 export const soundsTypes = [
 	// 音声なし
@@ -128,9 +144,9 @@ export async function loadAudio(url: string, options?: { useCache?: boolean; }) 
  * 既定のスプライトを再生する
  * @param type スプライトの種類を指定
  */
-export function playMisskeySfx(operationType: OperationType) {
+export function playMisskeySfx(operationType: OperationType, dedupeKey?: string) {
 	const sound = prefer.s[`sound.on.${operationType}`];
-	playMisskeySfxFile(sound).then((succeed) => {
+	playMisskeySfxFile(sound, dedupeKey).then((succeed) => {
 		if (!succeed && sound.type === '_driveFile_') {
 			// ドライブファイルが存在しない場合はデフォルトのサウンドを再生する
 			const default_ = getInitialPrefValue(`sound.on.${operationType}`);
@@ -148,16 +164,21 @@ export function playMisskeySfx(operationType: OperationType) {
  * サウンド設定形式で指定された音声を再生する
  * @param soundStore サウンド設定
  */
-export async function playMisskeySfxFile(soundStore: SoundStore): Promise<boolean> {
+export async function playMisskeySfxFile(soundStore: SoundStore, dedupeKey?: string): Promise<boolean> {
 	// 連続して再生しない
 	if (!canPlay) return false;
 	// ユーザーアクティベーションが必要な場合はそれがない場合は再生しない
 	if ('userActivation' in navigator && !navigator.userActivation.hasBeenActive) return false;
 	// サウンドがない場合は再生しない
 	if (soundStore.type === null || soundStore.type === '_driveFile_' && !soundStore.fileUrl) return false;
+	// 同じ音を短時間に重ねて再生しない
+	if (!claimDedupeKey(dedupeKey)) return true;
 
 	canPlay = false;
-	return await playMisskeySfxFileInternal(soundStore).finally(() => {
+	return await playMisskeySfxFileInternal(soundStore).then((succeeded) => {
+		if (!succeeded && dedupeKey != null) recentlyPlayed.delete(dedupeKey);
+		return succeeded;
+	}).finally(() => {
 		// ごく短時間に音が重複しないように
 		window.setTimeout(() => {
 			canPlay = true;

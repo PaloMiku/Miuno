@@ -11,7 +11,7 @@ import type { MenuItem } from '@/types/menu.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { store } from '@/store.js';
 import { miLocalStorage } from '@/local-storage.js';
@@ -228,6 +228,21 @@ export function getNoteMenu(props: {
 		}
 	}
 
+	async function summarize(): Promise<void> {
+		try {
+			const res = await miunoApi('notes/summary', { noteId: appearNote.id });
+			os.alert({
+				type: 'success',
+				text: res.summary,
+			});
+		} catch {
+			os.alert({
+				type: 'error',
+				text: i18n.ts.somethingHappened,
+			});
+		}
+	}
+
 	const menuItems: MenuItem[] = [];
 
 	if ($i) {
@@ -288,6 +303,14 @@ export function getNoteMenu(props: {
 				icon: 'ti ti-language-hiragana',
 				text: i18n.ts.translate,
 				action: translate,
+			});
+		}
+
+		if (($i.policies as { canUseAiSummary?: boolean }).canUseAiSummary) {
+			menuItems.push({
+				icon: 'ti ti-align-left',
+				text: i18n.ts.summarize,
+				action: summarize,
 			});
 		}
 

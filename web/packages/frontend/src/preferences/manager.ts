@@ -294,7 +294,9 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 		if (record[2].sync) {
 			// awaitの必要なし
 			// TODO: リクエストを間引く
-			this.io.cloudSet({ key, scope: record[0], value: record[1] });
+			this.io.cloudSet({ key, scope: record[0], value: record[1] }).catch((error: unknown) => {
+				console.error('Failed to save cloud preference', key, error);
+			});
 		}
 	}
 
@@ -362,7 +364,13 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 			}
 		}
 
-		const cloudValues = await this.io.cloudGetBulk({ needs });
+		let cloudValues: Partial<Record<keyof PREF, any>>;
+		try {
+			cloudValues = await this.io.cloudGetBulk({ needs });
+		} catch (error) {
+			console.error('Failed to fetch cloud preferences', error);
+			return;
+		}
 
 		for (const _key in PREF_DEF) {
 			const key = _key as keyof PREF;

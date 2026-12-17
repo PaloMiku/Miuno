@@ -171,7 +171,7 @@ function onActivate(item: EmojiCardItem): void {
 }
 
 .name {
-	font-family: var(--MI-font-monospace, monospace);
+	font-family: var(--MI-font-monospace);
 	font-size: 85%;
 	line-height: 1.25;
 	overflow: hidden;

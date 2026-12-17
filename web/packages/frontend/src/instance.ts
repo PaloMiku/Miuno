@@ -13,11 +13,22 @@ import { miLocalStorage } from '@/local-storage.js';
 //#region loader
 const providedMetaEl = window.document.getElementById('misskey_meta');
 
-let cachedMeta = miLocalStorage.getItem('instance') ? JSON.parse(miLocalStorage.getItem('instance')!) : null;
-let cachedAt = miLocalStorage.getItem('instanceCachedAt') ? parseInt(miLocalStorage.getItem('instanceCachedAt')!) : 0;
-const providedMeta = providedMetaEl && providedMetaEl.textContent ? JSON.parse(providedMetaEl.textContent) : null;
-const providedAt = providedMetaEl && providedMetaEl.dataset.generatedAt ? parseInt(providedMetaEl.dataset.generatedAt) : 0;
-if (providedAt > cachedAt) {
+function parseJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+	if (!raw) return null;
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		return parsed != null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+	} catch (error) {
+		console.error('[storage] failed to parse cached instance metadata', error);
+		return null;
+	}
+}
+
+let cachedMeta = parseJsonObject(miLocalStorage.getItem('instance')) as Misskey.entities.MetaDetailed | null;
+let cachedAt = Number.parseInt(miLocalStorage.getItem('instanceCachedAt') ?? '', 10) || 0;
+const providedMeta = parseJsonObject(providedMetaEl?.textContent) as Misskey.entities.MetaDetailed | null;
+const providedAt = Number.parseInt(providedMetaEl?.dataset.generatedAt ?? '', 10) || 0;
+if (providedMeta != null && providedAt > cachedAt) {
 	miLocalStorage.setItem('instance', JSON.stringify(providedMeta));
 	miLocalStorage.setItem('instanceCachedAt', providedAt.toString());
 	cachedMeta = providedMeta;
@@ -27,7 +38,7 @@ if (providedAt > cachedAt) {
 
 // TODO: instanceをリアクティブにするかは再考の余地あり
 
-export const instance: Misskey.entities.MetaDetailed = reactive(cachedMeta ?? {});
+export const instance: Misskey.entities.MetaDetailed = reactive((cachedMeta ?? {}) as Misskey.entities.MetaDetailed);
 
 export async function fetchInstance(force = false): Promise<Misskey.entities.MetaDetailed> {
 	if (!force) {

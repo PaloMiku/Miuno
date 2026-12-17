@@ -9,7 +9,10 @@ import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { get, set } from '@/utility/idb-proxy.js';
 import { normalizeEmojiCase, normalizeEmojiCategory } from '@@/js/emoji-name.js';
 
-const storageCache = await get('emojis');
+const storageCache = await get('emojis').catch((error: unknown) => {
+	console.error('[storage] failed to load custom emojis', error);
+	return undefined;
+});
 export const customEmojis = shallowRef<Misskey.entities.EmojiSimple[]>(Array.isArray(storageCache) ? storageCache : []);
 export const customEmojisByCategory = computed<Map<string, Misskey.entities.EmojiSimple[]>>(() => {
 	const index = new Map<string, Misskey.entities.EmojiSimple[]>();
@@ -56,7 +59,9 @@ function schedulePersistEmojis() {
 	if (persistTimer != null) window.clearTimeout(persistTimer);
 	persistTimer = window.setTimeout(() => {
 		persistTimer = null;
-		void set('emojis', customEmojis.value);
+		void set('emojis', customEmojis.value).catch((error: unknown) => {
+			console.error('[storage] failed to save custom emojis', error);
+		});
 	}, 200);
 }
 
@@ -118,13 +123,20 @@ export async function fetchCustomEmojis(force = false) {
 	if (force) {
 		res = await misskeyApi('emojis', {});
 	} else {
-		const lastFetchedAt = await get('lastEmojisFetchedAt');
+		const lastFetchedAt = await get('lastEmojisFetchedAt').catch((error: unknown) => {
+			console.error('[storage] failed to load emoji cache timestamp', error);
+			return undefined;
+		});
 		if (lastFetchedAt && (now - lastFetchedAt) < 1000 * 60 * 60) return;
 		res = await misskeyApiGet('emojis', {});
 	}
 
 	cancelScheduledPersist();
 	customEmojis.value = res.emojis;
-	set('emojis', res.emojis);
-	set('lastEmojisFetchedAt', now);
+	void set('emojis', res.emojis).catch((error: unknown) => {
+		console.error('[storage] failed to save custom emojis', error);
+	});
+	void set('lastEmojisFetchedAt', now).catch((error: unknown) => {
+		console.error('[storage] failed to save emoji cache timestamp', error);
+	});
 }

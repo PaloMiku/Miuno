@@ -295,10 +295,11 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 	}
 
 	if (props.sound) {
+		const dedupeKey = `note:${note.id}`;
 		if (props.customSound) {
-			sound.playMisskeySfxFile(props.customSound);
+			sound.playMisskeySfxFile(props.customSound, dedupeKey);
 		} else {
-			sound.playMisskeySfx($i && (note.userId === $i.id) ? 'noteMy' : 'note');
+			sound.playMisskeySfx($i && (note.userId === $i.id) ? 'noteMy' : 'note', dedupeKey);
 		}
 	}
 }

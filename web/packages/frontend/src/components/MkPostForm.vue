@@ -289,7 +289,8 @@ const reactionAcceptance = ref(store.s.reactionAcceptance);
 const scheduledAt = ref<number | null>(null);
 const draghover = ref(false);
 const hasNotSpecifiedMentions = ref(false);
-const recentHashtags = ref(JSON.parse(miLocalStorage.getItem('hashtags') ?? '[]'));
+const storedHashtags = miLocalStorage.getItemAsJson('hashtags');
+const recentHashtags = ref<string[]>(Array.isArray(storedHashtags) ? storedHashtags.filter((tag): tag is string => typeof tag === 'string') : []);
 const imeText = ref('');
 const showingOptions = ref(false);
 const textAreaReadOnly = ref(false);
@@ -311,7 +312,9 @@ const draftKeys = computed(() => getComposerDraftKeys({
 }));
 const localDrafts = createLocalComposerDraftRepository({
 	read: () => miLocalStorage.getItem('drafts'),
-	write: value => miLocalStorage.setItem('drafts', value),
+	write: value => {
+		if (!miLocalStorage.setItem('drafts', value)) throw new Error('Failed to persist composer drafts');
+	},
 });
 let localDraftWriteBlocked = false;
 let suppressDraftSave = false;
@@ -1180,7 +1183,8 @@ async function post(ev?: PointerEvent) {
 			emit('posted');
 			if (postData.text && postData.text !== '') {
 				const hashtags_ = mfm.parse(postData.text).map(x => x.type === 'hashtag' && x.props.hashtag).filter(x => x) as string[];
-				const history = JSON.parse(miLocalStorage.getItem('hashtags') ?? '[]') as string[];
+				const storedHashtags = miLocalStorage.getItemAsJson('hashtags');
+				const history = Array.isArray(storedHashtags) ? storedHashtags.filter((tag): tag is string => typeof tag === 'string') : [];
 				miLocalStorage.setItem('hashtags', JSON.stringify(unique(hashtags_.concat(history))));
 			}
 			posting.value = false;

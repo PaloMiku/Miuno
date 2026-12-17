@@ -389,7 +389,7 @@ await load();
 .credential code,
 .list code,
 .audit code {
-	font-family: var(--MI_FONT-monospace);
+	font-family: var(--MI-font-monospace);
 	word-break: break-all;
 }
 

@@ -2945,6 +2945,54 @@ export interface Locale extends ILocale {
      */
     "smtpSecureInfo": string;
     /**
+     * メールプロバイダー
+     */
+    "emailProvider": string;
+    /**
+     * システムメールの送信に使うサービスです。
+     */
+    "emailProviderDescription": string;
+    /**
+     * Resend API キー
+     */
+    "resendApiKey": string;
+    /**
+     * SendGrid API キー
+     */
+    "sendgridApiKey": string;
+    /**
+     * Mailgun API キー
+     */
+    "mailgunApiKey": string;
+    /**
+     * Mailgun ドメイン
+     */
+    "mailgunDomain": string;
+    /**
+     * Mailgun リージョン
+     */
+    "mailgunRegion": string;
+    /**
+     * 米国 (US)
+     */
+    "mailgunRegionUs": string;
+    /**
+     * 欧州 (EU)
+     */
+    "mailgunRegionEu": string;
+    /**
+     * Amazon SES アクセスキー ID
+     */
+    "sesAccessKeyId": string;
+    /**
+     * Amazon SES シークレットアクセスキー
+     */
+    "sesSecretAccessKey": string;
+    /**
+     * Amazon SES リージョン
+     */
+    "sesRegion": string;
+    /**
      * 配信テスト
      */
     "testEmail": string;
@@ -3329,6 +3377,30 @@ export interface Locale extends ILocale {
      */
     "useSystemFont": string;
     /**
+     * カスタムフォント
+     */
+    "fontFamily": string;
+    /**
+     * ドロップダウンリストから選択するか、お使いのシステムにインストールされているフォント名、またはカンマ区切りのフォント一覧を直接入力してください。空欄の場合はデフォルトのフォントを使用します。
+     */
+    "fontFamily_description": string;
+    /**
+     * カスタム等幅フォント
+     */
+    "monospaceFont": string;
+    /**
+     * コードブロック、等幅テキスト、AI アシスタントなどに使われる等幅フォントです。ドロップダウンリストから選択するか、お使いのシステムにインストールされているフォント名、またはカンマ区切りのフォント一覧を直接入力してください。空欄の場合はデフォルトのフォントを使用します。
+     */
+    "monospaceFont_description": string;
+    /**
+     * ローカルフォントを読み込む
+     */
+    "loadLocalFonts": string;
+    /**
+     * ローカルフォント一覧を読み込めませんでした。ブラウザの権限設定を確認してください。
+     */
+    "failedToLoadLocalFonts": string;
+    /**
      * フォルダー
      */
     "clips": string;
@@ -3344,6 +3416,22 @@ export interface Locale extends ILocale {
      * これは実験的な機能です。仕様が変更されたり、正常に動作しなかったりする可能性があります。
      */
     "thisIsExperimentalFeature": string;
+    /**
+     * ノートのレンダリングをスキップする
+     */
+    "skipNoteRender": string;
+    /**
+     * スタッキングルータービューを有効にする
+     */
+    "stackingRouterView": string;
+    /**
+     * フォルダーページビューを有効にする
+     */
+    "enableFolderPageView": string;
+    /**
+     * 触覚フィードバックを有効にする
+     */
+    "enableHapticFeedback": string;
     /**
      * 開発者
      */
@@ -3809,13 +3897,21 @@ export interface Locale extends ILocale {
      */
     "translationProvider": string;
     /**
-     * 翻訳はブラウザから選択したサービスにリクエストされます。
+     * 翻訳は選択したサービスによって提供されます。
      */
     "translationProviderDescription": string;
+    /**
+     * 火山翻訳
+     */
+    "translationProviderHuoshan": string;
     /**
      * {x}から翻訳
      */
     "translatedFrom": ParameterizedString<"x">;
+    /**
+     * 要約
+     */
+    "summarize": string;
     /**
      * アカウントの削除が進行中です
      */
@@ -5145,6 +5241,10 @@ export interface Locale extends ILocale {
      */
     "externalServices": string;
     /**
+     * AI 機能
+     */
+    "aiSettings": string;
+    /**
      * ソースコード
      */
     "sourceCode": string;
@@ -5645,6 +5745,10 @@ export interface Locale extends ILocale {
      * チャット
      */
     "chat": string;
+    /**
+     * アシスタント
+     */
+    "aiAssistant": string;
     /**
      * ダイレクトメッセージ
      */
@@ -6703,6 +6807,122 @@ export interface Locale extends ILocale {
              */
             "softwareSuspended": string;
         };
+    };
+    "_arcade": {
+        "_lobby": {
+            /**
+             * 今日は何して遊ぶ？
+             */
+            "title": string;
+            /**
+             * おまかせで遊ぶ
+             */
+            "random": string;
+            /**
+             * 果物を合わせて2048を目指そう
+             */
+            "tiles": string;
+            /**
+             * 旗を立てて10個の地雷を回避
+             */
+            "mines": string;
+            /**
+             * 動物のペアを8組見つけよう
+             */
+            "memory": string;
+            /**
+             * 絵文字を落として連鎖を狙おう
+             */
+            "bubble": string;
+            /**
+             * 対戦相手の石をひっくり返そう
+             */
+            "reversi": string;
+        };
+        /**
+         * 絵文字 2048
+         */
+        "emoji2048": string;
+        /**
+         * Miuno ゲーム
+         */
+        "gamesTitle": string;
+        /**
+         * 秒
+         */
+        "seconds": string;
+        /**
+         * 開いた安全なマス
+         */
+        "safe": string;
+        /**
+         * もう一度！
+         */
+        "tryAgain": string;
+        /**
+         * ペアを見つけよう
+         */
+        "findPair": string;
+        /**
+         * 最初のランクインを目指そう！
+         */
+        "first": string;
+        /**
+         * マインスイーパー
+         */
+        "mines": string;
+        /**
+         * 絵合わせ
+         */
+        "memory": string;
+        /**
+         * スワイプか矢印キーで同じ果物を合体させて2048を目指そう。合計得点で順位が決まります。
+         */
+        "tilesHelp": string;
+        /**
+         * 9 × 9 の盤面に地雷が10個。数字は周囲の地雷の数です。右クリックか旗モードで印を付けられます。最初のマスを開いてから安全なマスをすべて開くまでのタイムを競います。
+         */
+        "minesHelp": string;
+        /**
+         * 2枚ずつめくって8組のペアを見つけよう。試行回数が少ないほど上位になります。
+         */
+        "memoryHelp": string;
+        /**
+         * 旗モード
+         */
+        "flag": string;
+        /**
+         * 試行回数
+         */
+        "attempts": string;
+        /**
+         * タイム
+         */
+        "time": string;
+        /**
+         * 自己ベスト
+         */
+        "best": string;
+        /**
+         * やり直す
+         */
+        "restart": string;
+        /**
+         * クリア！
+         */
+        "won": string;
+        /**
+         * ゲームオーバー
+         */
+        "lost": string;
+        /**
+         * サーバー上位10人
+         */
+        "top": string;
+        /**
+         * 未開封
+         */
+        "hidden": string;
     };
     "_bubbleGame": {
         /**
@@ -8491,6 +8711,14 @@ export interface Locale extends ILocale {
              */
             "canUseTranslator": string;
             /**
+             * AI翻訳機能の利用
+             */
+            "canUseAiTranslate": string;
+            /**
+             * AI要約機能の利用
+             */
+            "canUseAiSummary": string;
+            /**
              * チャンネルの作成
              */
             "canCreateChannel": string;
@@ -10245,6 +10473,10 @@ export interface Locale extends ILocale {
          * ダイレクトメッセージ
          */
         "chat": string;
+        /**
+         * DeepSeek 残高
+         */
+        "deepseek": string;
     };
     "_widgetOptions": {
         /**
@@ -12790,6 +13022,88 @@ export interface Locale extends ILocale {
              * 測定ID
              */
             "measurementId": string;
+        };
+        "_ai": {
+            /**
+             * プロバイダー名
+             */
+            "providerName": string;
+            /**
+             * Base URL
+             */
+            "baseUrl": string;
+            /**
+             * APIキー
+             */
+            "apiKey": string;
+            /**
+             * 空欄のままにすると現在のキーを保持します
+             */
+            "apiKeyKeep": string;
+            /**
+             * 接続をテスト
+             */
+            "testConnection": string;
+            /**
+             * AIプロバイダーを追加
+             */
+            "addAiProvider": string;
+            /**
+             * 有効
+             */
+            "featureEnabled": string;
+            /**
+             * 1時間あたりの上限
+             */
+            "limitPerHour": string;
+            /**
+             * 最大入力文字数
+             */
+            "maxInputChars": string;
+            /**
+             * ルート
+             */
+            "routes": string;
+            /**
+             * プロバイダー
+             */
+            "provider": string;
+            /**
+             * モデル
+             */
+            "model": string;
+            /**
+             * ルートを追加
+             */
+            "addRoute": string;
+            /**
+             * 接続に成功しました
+             */
+            "connectionOk": string;
+            /**
+             * AIプロバイダー
+             */
+            "providers": string;
+            /**
+             * AI機能
+             */
+            "features": string;
+            /**
+             * ノート要約
+             */
+            "featureSummary": string;
+            /**
+             * 翻訳
+             */
+            "featureTranslate": string;
+            /**
+             * 上へ
+             */
+            "moveUp": string;
+            /**
+             * 下へ
+             */
+            "moveDown": string;
         };
         "_security": {
             /**

@@ -54,6 +54,12 @@ export const navbarItemDef = reactive<Record<string, NavbarItemDef>>({
 		show: computed(() => $i != null && $i.policies.chatAvailability !== 'unavailable'),
 		indicated: computed(() => $i != null && $i.hasUnreadChatMessages),
 	},
+	aiChat: {
+		title: i18n.ts.aiAssistant,
+		icon: 'ti ti-sparkles',
+		to: '/ai-chat',
+		show: computed(() => $i != null),
+	},
 	channels: {
 		title: i18n.ts.channel,
 		icon: 'ti ti-device-tv',

@@ -226,8 +226,13 @@ function clear() {
 	deleteDraft();
 }
 
+function readChatMessageDrafts(): Record<string, any> {
+	const stored = miLocalStorage.getItemAsJson('chatMessageDrafts');
+	return stored != null && typeof stored === 'object' && !Array.isArray(stored) ? stored as Record<string, any> : {};
+}
+
 function saveDraft() {
-	const drafts = JSON.parse(miLocalStorage.getItem('chatMessageDrafts') || '{}');
+	const drafts = readChatMessageDrafts();
 
 	drafts[getDraftKey()] = {
 		updatedAt: new Date(),
@@ -241,7 +246,7 @@ function saveDraft() {
 }
 
 function deleteDraft() {
-	const drafts = JSON.parse(miLocalStorage.getItem('chatMessageDrafts') || '{}');
+	const drafts = readChatMessageDrafts();
 
 	delete drafts[getDraftKey()];
 
@@ -283,7 +288,7 @@ onMounted(() => {
 	}
 
 	// 書きかけの投稿を復元
-	const draft = JSON.parse(miLocalStorage.getItem('chatMessageDrafts') || '{}')[getDraftKey()];
+	const draft = readChatMessageDrafts()[getDraftKey()];
 	if (draft) {
 		text.value = draft.data.text;
 		file.value = draft.data.file;

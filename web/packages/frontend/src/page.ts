@@ -11,6 +11,7 @@ import type { MaybeRefOrGetter, Ref } from 'vue';
 export type PageMetadata = {
 	title: string;
 	subtitle?: string;
+	subpageTitle?: string;
 	icon?: string | null;
 	avatar?: Misskey.entities.User | null;
 	userName?: Misskey.entities.User | null;

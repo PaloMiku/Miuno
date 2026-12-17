@@ -20,9 +20,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<i v-else-if="pageMetadata.icon" :class="[$style.titleIcon, pageMetadata.icon]"></i>
 
-				<div class="_nowrap" :class="$style.title">
-					<MkUserName v-if="pageMetadata.userName" :user="pageMetadata.userName" :nowrap="true"/>
-					<div v-else-if="pageMetadata.title" class="_nowrap">{{ pageMetadata.title }}</div>
+				<div :class="$style.title">
+					<div :class="$style.titleLine">
+						<template v-if="pageSection">
+							<span :class="$style.sectionTitle">{{ pageSection.title }}</span>
+							<span :class="$style.separator">/</span>
+						</template>
+						<MkUserName v-if="pageMetadata.userName" :user="pageMetadata.userName" :nowrap="true"/>
+						<span v-else-if="pageMetadata.title" class="_nowrap">{{ pageMetadata.title }}</span>
+						<template v-if="pageMetadata.subpageTitle">
+							<span :class="$style.separator">/</span>
+							<span :class="[$style.subpageTitle, '_nowrap']">{{ pageMetadata.subpageTitle }}</span>
+						</template>
+					</div>
 					<div v-if="pageMetadata.subtitle" :class="$style.subtitle">
 						{{ pageMetadata.subtitle }}
 					</div>
@@ -85,6 +95,7 @@ const emit = defineEmits<{
 const injectedPageMetadata = inject(DI.pageMetadata, ref(null));
 const pageMetadata = computed(() => props.overridePageMetadata ?? injectedPageMetadata.value);
 const pageMenu = inject(DI.pageMenu, null);
+const pageSection = inject(DI.pageSection, null);
 const shellPanel = inject(DI.shellPanel, null);
 const hasShellPanelToggle = computed(() => shellPanel?.available.value ?? false);
 const shellPanelExpanded = computed(() => shellPanel?.expanded.value ?? false);
@@ -233,6 +244,33 @@ onUnmounted(() => {
 .title {
 	min-width: 0;
 	line-height: 1.1;
+}
+
+.titleLine {
+	display: flex;
+	align-items: baseline;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.sectionTitle {
+	flex-shrink: 0;
+	opacity: 0.6;
+	font-weight: normal;
+}
+
+.separator {
+	flex-shrink: 0;
+	margin: 0 6px;
+	opacity: 0.4;
+	font-weight: normal;
+}
+
+.subpageTitle {
+	min-width: 0;
+	opacity: 0.75;
+	font-weight: normal;
 }
 
 .subtitle {

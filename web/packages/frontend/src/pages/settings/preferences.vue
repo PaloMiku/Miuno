@@ -614,6 +614,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #label><SearchLabel>{{ i18n.ts.useSystemFont }}</SearchLabel></template>
 							</MkSwitch>
 						</SearchMarker>
+
+						<SearchMarker :keywords="['font', 'family', 'system', 'custom']">
+							<MkInput v-model="fontFamily" :datalist="fontFamilyOptions" placeholder="system-ui, 'Microsoft YaHei', sans-serif">
+								<template #label><SearchLabel>{{ i18n.ts.fontFamily }}</SearchLabel></template>
+								<template #caption><SearchText>{{ i18n.ts.fontFamily_description }}</SearchText></template>
+							</MkInput>
+						</SearchMarker>
+
+						<SearchMarker :keywords="['font', 'monospace', 'code', 'custom']">
+							<MkInput v-model="monospaceFont" :datalist="fontFamilyOptions" placeholder="ui-monospace, 'Cascadia Mono', Consolas, monospace">
+								<template #label><SearchLabel>{{ i18n.ts.monospaceFont }}</SearchLabel></template>
+								<template #caption><SearchText>{{ i18n.ts.monospaceFont_description }}</SearchText></template>
+							</MkInput>
+						</SearchMarker>
+
+						<div v-if="localFontsSupported" class="_buttons">
+							<MkButton small :disabled="loadingLocalFonts" @click="loadLocalFonts">
+								<i class="ti ti-list-search"></i> {{ i18n.ts.loadLocalFonts }}
+							</MkButton>
+						</div>
 					</div>
 				</MkFolder>
 			</SearchMarker>
@@ -868,6 +888,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkDisableSection from '@/components/MkDisableSection.vue';
 import FormLink from '@/components/form/link.vue';
 import MkInfo from '@/components/MkInfo.vue';
+import MkInput from '@/components/MkInput.vue';
 import { store } from '@/store.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -952,6 +973,71 @@ const makeEveryTextElementsSelectable = prefer.model('makeEveryTextElementsSelec
 
 const fontSize = ref(miLocalStorage.getItem('fontSize') as '1' | '2' | '3' | null);
 const useSystemFont = ref(miLocalStorage.getItem('useSystemFont') != null);
+const fontFamily = ref(miLocalStorage.getItem('fontFamily') ?? '');
+const monospaceFont = ref(miLocalStorage.getItem('monospaceFont') ?? '');
+
+const commonFonts = [
+	'system-ui',
+	'sans-serif',
+	'serif',
+	'monospace',
+	'Microsoft YaHei',
+	'PingFang SC',
+	'Noto Sans SC',
+	'Hiragino Sans',
+	'SimSun',
+	'SimHei',
+	'KaiTi',
+	'Segoe UI',
+	'Roboto',
+	'Inter',
+	'Arial',
+	'Helvetica',
+	'Times New Roman',
+	'Georgia',
+	'Consolas',
+	'Cascadia Mono',
+	'Menlo',
+	'Monaco',
+	'JetBrains Mono',
+	'Fira Code',
+	'Ubuntu Mono',
+	'Source Code Pro',
+	'Courier New',
+	'LXGW WenKai',
+];
+
+type LocalFontData = { family: string };
+const queryLocalFonts = (window as Window & { queryLocalFonts?: () => Promise<LocalFontData[]> }).queryLocalFonts;
+const localFontsSupported = ref(typeof queryLocalFonts === 'function');
+const loadingLocalFonts = ref(false);
+const localFonts = ref<string[]>([]);
+const fontFamilyOptions = computed(() => Array.from(new Set([...commonFonts, ...localFonts.value])).sort((a, b) => a.localeCompare(b)));
+
+async function loadLocalFonts() {
+	if (!queryLocalFonts || loadingLocalFonts.value) return;
+	loadingLocalFonts.value = true;
+	try {
+		const fonts = await queryLocalFonts();
+		localFonts.value = Array.from(new Set(fonts.map(font => font.family)));
+	} catch (err) {
+		console.warn('Failed to read local fonts:', err);
+		await os.alert({ type: 'error', text: i18n.ts.failedToLoadLocalFonts });
+	} finally {
+		loadingLocalFonts.value = false;
+	}
+}
+
+function applyUserFontVar(varName: string, storageKey: 'fontFamily' | 'monospaceFont', value: string) {
+	const trimmed = value.trim();
+	if (trimmed) {
+		miLocalStorage.setItem(storageKey, trimmed);
+		window.document.documentElement.style.setProperty(varName, trimmed);
+	} else {
+		miLocalStorage.removeItem(storageKey);
+		window.document.documentElement.style.removeProperty(varName);
+	}
+}
 
 watch(lang, () => {
 	miLocalStorage.setItem('lang', lang.value as string);
@@ -971,6 +1057,14 @@ watch(useSystemFont, () => {
 	} else {
 		miLocalStorage.removeItem('useSystemFont');
 	}
+});
+
+watch(fontFamily, () => {
+	applyUserFontVar('--MI-font-family-user', 'fontFamily', fontFamily.value);
+});
+
+watch(monospaceFont, () => {
+	applyUserFontVar('--MI-font-monospace-user', 'monospaceFont', monospaceFont.value);
 });
 
 watch([

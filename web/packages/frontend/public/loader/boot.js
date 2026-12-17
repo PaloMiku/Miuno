@@ -7,6 +7,29 @@
 
 // ブロックの中に入れないと、定義した変数がブラウザのグローバルスコープに登録されてしまい邪魔なので
 (async () => {
+	const safeGet = (key) => {
+		try {
+			return localStorage.getItem(key);
+		} catch {
+			return null;
+		}
+	};
+	const safeSet = (key, value) => {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// Ignore storage failures while booting.
+		}
+	};
+	const safeParseJson = (raw) => {
+		if (raw == null) return null;
+		try {
+			return JSON.parse(raw);
+		} catch {
+			return null;
+		}
+	};
+
 	window.onerror = (e) => {
 		console.error(e);
 		renderError('SOMETHING_HAPPENED', e);
@@ -16,7 +39,7 @@
 		renderError('SOMETHING_HAPPENED_IN_PROMISE', e.reason || e);
 	};
 
-	let forceError = localStorage.getItem('forceError');
+	let forceError = safeGet('forceError');
 	if (forceError != null) {
 		renderError('FORCED_ERROR', 'This error is forced by having forceError in local storage.');
 		return;
@@ -25,7 +48,7 @@
 	//#region Detect language
 	const supportedLangs = LANGS;
 	/** @type { string } */
-	let lang = localStorage.getItem('lang');
+	let lang = safeGet('lang');
 	if (lang == null || !supportedLangs.includes(lang)) {
 		if (supportedLangs.includes(navigator.language)) {
 			lang = navigator.language;
@@ -43,7 +66,7 @@
 		lang = 'en-US';
 	}
 
-	localStorage.setItem('lang', lang);
+	safeSet('lang', lang);
 	//#endregion
 
 	//#region Script
@@ -65,22 +88,23 @@
 	}
 	//#endregion
 
-	let isSafeMode = (localStorage.getItem('isSafeMode') === 'true');
+	let isSafeMode = (safeGet('isSafeMode') === 'true');
 
 	if (!isSafeMode) {
 		const urlParams = new URLSearchParams(window.location.search);
 
 		if (urlParams.has('safemode') && urlParams.get('safemode') === 'true') {
-			localStorage.setItem('isSafeMode', 'true');
+			safeSet('isSafeMode', 'true');
 			isSafeMode = true;
 		}
 	}
 
 	//#region Theme
 	if (!isSafeMode) {
-		const theme = localStorage.getItem('theme');
-		if (theme) {
-			for (const [k, v] of Object.entries(JSON.parse(theme))) {
+		const theme = safeParseJson(safeGet('theme'));
+		if (theme != null && typeof theme === 'object') {
+			for (const [k, v] of Object.entries(theme)) {
+				if (v == null) continue;
 				document.documentElement.style.setProperty(`--MI_THEME-${k}`, v.toString());
 
 				// HTMLの theme-color 適用
@@ -96,24 +120,34 @@
 		}
 	}
 
-	const colorScheme = localStorage.getItem('colorScheme');
+	const colorScheme = safeGet('colorScheme');
 	if (colorScheme) {
 		document.documentElement.style.setProperty('color-scheme', colorScheme);
 	}
 	//#endregion
 
-	const fontSize = localStorage.getItem('fontSize');
+	const fontSize = safeGet('fontSize');
 	if (fontSize) {
 		document.documentElement.classList.add('f-' + fontSize);
 	}
 
-	const useSystemFont = localStorage.getItem('useSystemFont');
+	const useSystemFont = safeGet('useSystemFont');
 	if (useSystemFont) {
 		document.documentElement.classList.add('useSystemFont');
 	}
 
+	const fontFamily = safeGet('fontFamily');
+	if (fontFamily) {
+		document.documentElement.style.setProperty('--MI-font-family-user', fontFamily);
+	}
+
+	const monospaceFont = safeGet('monospaceFont');
+	if (monospaceFont) {
+		document.documentElement.style.setProperty('--MI-font-monospace-user', monospaceFont);
+	}
+
 	if (!isSafeMode) {
-		const customCss = localStorage.getItem('customCss');
+		const customCss = safeGet('customCss');
 		if (customCss && customCss.length > 0) {
 			const style = document.createElement('style');
 			style.innerHTML = customCss;
@@ -134,19 +168,21 @@
 		}
 
 		let messages = null;
-		const bootloaderLocales = localStorage.getItem('bootloaderLocales');
+		const bootloaderLocales = safeGet('bootloaderLocales');
 		if (bootloaderLocales) {
-			messages = JSON.parse(bootloaderLocales);
+			messages = safeParseJson(bootloaderLocales);
 		}
 		if (!messages) {
 			// older version of misskey does not store bootloaderLocales, stores locale as a whole
-			const legacyLocale = localStorage.getItem('locale');
+			const legacyLocale = safeGet('locale');
 			if (legacyLocale) {
-				const parsed = JSON.parse(legacyLocale);
-				messages = {
-					...(parsed._bootErrors ?? {}),
-					reload: parsed.reload,
-				};
+				const parsed = safeParseJson(legacyLocale);
+				if (parsed != null && typeof parsed === 'object') {
+					messages = {
+						...(parsed._bootErrors ?? {}),
+						reload: parsed.reload,
+					};
+				}
 			}
 		}
 		if (!messages) messages = {};

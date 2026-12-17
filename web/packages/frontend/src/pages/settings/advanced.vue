@@ -4,19 +4,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader>
-	<div class="_spacer" style="--MI_SPACER-w: 800px;">
-		<div class="_gaps_m">
-			<MkSuperMenu :def="menuDef"/>
+<div class="_gaps_m">
+	<MkSuperMenu :def="menuDef"/>
 
-			<MkPreferenceContainer k="devMode">
-				<MkSwitch v-model="devMode">
-					<template #label>{{ i18n.ts.devMode }}</template>
-				</MkSwitch>
-			</MkPreferenceContainer>
-		</div>
-	</div>
-</PageWithHeader>
+	<MkPreferenceContainer k="devMode">
+		<MkSwitch v-model="devMode">
+			<template #label>{{ i18n.ts.devMode }}</template>
+		</MkSwitch>
+	</MkPreferenceContainer>
+</div>
 </template>
 
 <script lang="ts" setup>
@@ -68,10 +64,6 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/registry',
 	}],
 }]);
-
-const headerActions = computed(() => []);
-
-const headerTabs = computed(() => []);
 
 definePage(() => ({
 	title: i18n.ts.advancedSettings,

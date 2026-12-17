@@ -4,41 +4,58 @@
  */
 
 import path from 'node:path';
-import locales from 'i18n';
+import locales, { writeFrontendLocalesJson } from 'i18n';
 import type { Plugin } from 'vite';
 import { version } from '../../../scripts/version.mjs';
 
 const frontendLocalesDir = path.resolve(__dirname, '../../../built/_frontend_dist_/locales');
+const localesSourceDir = path.resolve(__dirname, '../../../locales');
 
 /**
- * 外部ファイルを監視し、必要に応じてwebSocketでメッセージを送るViteプラグイン
+ * 翻訳 YAML を監視し、開発用の locale JSON を更新してブラウザーに再読み込みを通知する Vite プラグイン
  */
 export default function pluginWatchLocales(): Plugin {
 	return {
 		name: 'watch-locales',
 
 		configureServer(server) {
-			const localeJsonPaths = new Map(Object.keys(locales).map(locale => [
-				path.resolve(frontendLocalesDir, `${locale}.${version}.json`),
-				locale,
-			]));
+			const localeNames = Object.keys(locales);
+			const sourcePaths = new Set(localeNames.map(locale => path.resolve(localesSourceDir, `${locale}.yml`)));
+			let timer: ReturnType<typeof setTimeout> | null = null;
+			let queue = Promise.resolve();
 
-			// i18n build が翻訳JSONを書き終えてからブラウザーに再読み込みを通知する。
-			server.watcher.add([...localeJsonPaths.keys()]);
-
-			const notifyLocaleUpdate = (filePath: string) => {
-				const locale = localeJsonPaths.get(path.resolve(filePath));
-				if (locale == null) return;
-
-				server.ws.send({
-					type: 'custom',
-					event: 'locale-update',
-					data: locale,
-				});
+			const logError = (error: unknown) => {
+				server.config.logger.error(`[watch-locales] ${error instanceof Error ? error.message : String(error)}`);
 			};
 
-			server.watcher.on('add', notifyLocaleUpdate);
-			server.watcher.on('change', notifyLocaleUpdate);
+			const refresh = async () => {
+				await writeFrontendLocalesJson(frontendLocalesDir, version, localesSourceDir);
+				for (const locale of localeNames) {
+					server.ws.send({
+						type: 'custom',
+						event: 'locale-update',
+						data: locale,
+					});
+				}
+			};
+
+			const schedule = () => {
+				if (timer != null) clearTimeout(timer);
+				timer = setTimeout(() => {
+					timer = null;
+					queue = queue.then(refresh).catch(logError);
+				}, 100);
+			};
+
+			const onChange = (filePath: string) => {
+				if (sourcePaths.has(path.resolve(filePath))) schedule();
+			};
+
+			server.watcher.add([...sourcePaths]);
+			server.watcher.on('add', onChange);
+			server.watcher.on('change', onChange);
+
+			queue = queue.then(refresh).catch(logError);
 		},
 	};
 }

@@ -190,6 +190,7 @@ export const PREF_DEF = definePreferences({
 			'explore',
 			'notifications',
 			'chat',
+			'aiChat',
 			'channels',
 			'favorites',
 			'drive',
@@ -525,7 +526,7 @@ export const PREF_DEF = definePreferences({
 	},
 
 	translationProvider: {
-		default: 'bing' as 'bing' | 'google',
+		default: 'google' as 'google' | 'yandex' | 'huoshan' | 'translatecom',
 	},
 	'experimental.stackingRouterView': {
 		default: false,

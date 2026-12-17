@@ -22,8 +22,23 @@ const io: StorageProvider = {
 		const savedProfileRaw = miLocalStorage.getItem('preferences');
 		if (savedProfileRaw == null) {
 			return null;
-		} else {
-			return JSON.parse(savedProfileRaw);
+		}
+		try {
+			const parsed: unknown = JSON.parse(savedProfileRaw);
+			if (
+				parsed == null || typeof parsed !== 'object' ||
+				typeof (parsed as { id?: unknown }).id !== 'string' ||
+				(parsed as { preferences?: unknown }).preferences == null ||
+				typeof (parsed as { preferences?: unknown }).preferences !== 'object' ||
+				Object.values((parsed as { preferences: Record<string, unknown> }).preferences).some(records => !Array.isArray(records))
+			) {
+				console.error('[storage] invalid stored preferences');
+				return null;
+			}
+			return parsed as import('@/preferences/manager.js').PossiblyNonNormalizedPreferencesProfile;
+		} catch (error) {
+			console.error('[storage] failed to parse stored preferences', error);
+			return null;
 		}
 	},
 
@@ -152,6 +167,8 @@ createVisibilityAwareInterval(() => {
 
 	cloudBackup().then(() => {
 		latestBackupAt = Date.now();
+	}, (error: unknown) => {
+		console.error('Failed to back up preferences', error);
 	});
 }, 1000 * 60 * 3);
 //#endregion

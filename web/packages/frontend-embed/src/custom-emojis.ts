@@ -9,13 +9,22 @@ import { misskeyApi, misskeyApiGet } from '@/misskey-api.js';
 import { normalizeEmojiCase } from '@@/js/emoji-name.js';
 
 function get(key: string) {
-	const value = localStorage.getItem(key);
-	if (value === null) return null;
-	return JSON.parse(value);
+	try {
+		const value = localStorage.getItem(key);
+		if (value === null) return null;
+		return JSON.parse(value);
+	} catch (error) {
+		console.error('[storage] failed to read', key, error);
+		return null;
+	}
 }
 
 function set(key: string, value: any) {
-	localStorage.setItem(key, JSON.stringify(value));
+	try {
+		localStorage.setItem(key, JSON.stringify(value));
+	} catch (error) {
+		console.error('[storage] failed to write', key, error);
+	}
 }
 
 const storageCache = await get('emojis');

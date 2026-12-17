@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
 }
 
 .errorDetail {
-	font-family: monospace;
+	font-family: var(--MI-font-monospace);
 	font-size: 90%;
 	opacity: 0.8;
 	overflow-wrap: anywhere;

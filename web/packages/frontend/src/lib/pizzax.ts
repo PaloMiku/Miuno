@@ -60,10 +60,18 @@ export class Pizzax<T extends StateDef> {
 
 	// 簡易的にキューイングして占有ロックとする
 	private currentIdbJob: Promise<unknown> = Promise.resolve();
-	private addIdbSetJob<T>(job: () => Promise<T>) {
-		const promise = this.currentIdbJob.then(job, err => {
-			console.error('Pizzax failed to save data to idb!', err);
-			return job();
+	private addIdbSetJob<T>(job: () => Promise<T>): Promise<void> {
+		const promise = this.currentIdbJob.then(async () => {
+			try {
+				await job();
+			} catch (error) {
+				console.error('Pizzax failed to save data to idb!', error);
+				try {
+					await job();
+				} catch (retryError) {
+					console.error('Pizzax failed to save data to idb after retry!', retryError);
+				}
+			}
 		});
 		this.currentIdbJob = promise;
 		return promise;
@@ -107,12 +115,34 @@ export class Pizzax<T extends StateDef> {
 		return value;
 	}
 
-	private async init(): Promise<void> {
-		await this.migrate();
+	private async readState(key: string): Promise<Record<string, any>> {
+		try {
+			const value = await get(key);
+			return this.isPureObject(value) ? value as Record<string, any> : {};
+		} catch (error) {
+			console.error('Pizzax failed to read state from idb!', key, error);
+			return {};
+		}
+	}
 
-		const deviceState: State<T> = await get(this.deviceStateKeyName) || {};
-		const deviceAccountState = $i ? await get(this.deviceAccountStateKeyName) || {} : {};
-		const registryCache = $i ? await get(this.registryCacheKeyName) || {} : {};
+	private async withCrossTabLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+		const locks = typeof navigator !== 'undefined'
+			? (navigator as Navigator & { locks?: { request<R>(name: string, callback: () => Promise<R>): Promise<R>; } }).locks
+			: undefined;
+		if (locks == null) return task();
+		return locks.request(`miuno:pizzax:${key}`, task);
+	}
+
+	private async init(): Promise<void> {
+		try {
+			await this.migrate();
+		} catch (error) {
+			console.error('Pizzax failed to migrate legacy state!', error);
+		}
+
+		const deviceState = await this.readState(this.deviceStateKeyName) as State<T>;
+		const deviceAccountState = $i ? await this.readState(this.deviceAccountStateKeyName) as State<T> : {} as State<T>;
+		const registryCache = $i ? await this.readState(this.registryCacheKeyName) as State<T> : {} as State<T>;
 
 		for (const [k, v] of Object.entries(this.def) as [keyof T, T[keyof T]['default']][]) {
 			if (v.where === 'device' && Object.prototype.hasOwnProperty.call(deviceState, k)) {
@@ -128,38 +158,41 @@ export class Pizzax<T extends StateDef> {
 		}
 
 		this.pizzaxChannel.addEventListener('message', ({ where, key, value, userId }) => {
-			// アカウント変更すればunisonReloadが効くため、このreturnが発火することは
-			// まずないと思うけど一応弾いておく
-			if (where === 'deviceAccount' && !($i && userId !== $i.id)) return;
+			if (!Object.prototype.hasOwnProperty.call(this.def, key)) return;
+			if (this.def[key].where !== where) return;
+			if (where === 'deviceAccount' && !($i && userId === $i.id)) return;
 			this.r[key].value = this.s[key] = value;
 		});
 	}
 
 	private load(): Promise<void> {
-		return new Promise((resolve, reject) => {
+		return new Promise((resolve) => {
 			if ($i) {
 				// api関数と循環参照なので一応setTimeoutしておく
 				window.setTimeout(async () => {
-					await store.ready;
+					try {
+						await store.ready;
 
-					misskeyApi('i/registry/get-all', { scope: ['client', this.key] })
-						.then(kvs => {
-							const cache: Partial<T> = {};
-							for (const [k, v] of Object.entries(this.def) as [keyof T, T[keyof T]['default']][]) {
-								if (v.where === 'account') {
-									if (Object.prototype.hasOwnProperty.call(kvs, k)) {
-										this.r[k].value = this.s[k] = (kvs as Partial<T>)[k];
-										cache[k] = (kvs as Partial<T>)[k];
-									} else {
-										// 参照渡しになるのを防ぐためclone
-										this.r[k].value = this.s[k] = deepClone(v.default);
-									}
+						const kvs = await misskeyApi('i/registry/get-all', { scope: ['client', this.key] });
+						const cache: Partial<T> = {};
+						for (const [k, v] of Object.entries(this.def) as [keyof T, T[keyof T]['default']][]) {
+							if (v.where === 'account') {
+								if (Object.prototype.hasOwnProperty.call(kvs, k)) {
+									this.r[k].value = this.s[k] = (kvs as Partial<T>)[k];
+									cache[k] = (kvs as Partial<T>)[k];
+								} else {
+									// 参照渡しになるのを防ぐためclone
+									this.r[k].value = this.s[k] = deepClone(v.default);
 								}
 							}
+						}
 
-							return set(this.registryCacheKeyName, cache);
-						})
-						.then(() => resolve());
+						await set(this.registryCacheKeyName, cache);
+					} catch (error) {
+						console.error('Pizzax failed to load remote account state!', error);
+					} finally {
+						resolve();
+					}
 				}, 1);
 			} else {
 				resolve();
@@ -177,34 +210,41 @@ export class Pizzax<T extends StateDef> {
 		return this.addIdbSetJob(async () => {
 			switch (this.def[key].where) {
 				case 'device': {
+					await this.withCrossTabLock(this.key, async () => {
+						const deviceState = await get(this.deviceStateKeyName) || {};
+						deviceState[key] = rawValue;
+						await set(this.deviceStateKeyName, deviceState);
+					});
 					this.pizzaxChannel.postMessage({
 						where: 'device',
 						key,
 						value: rawValue,
 					});
-					const deviceState = await get(this.deviceStateKeyName) || {};
-					deviceState[key] = rawValue;
-					await set(this.deviceStateKeyName, deviceState);
 					break;
 				}
 				case 'deviceAccount': {
 					if ($i == null) break;
+					const userId = $i.id;
+					await this.withCrossTabLock(this.key, async () => {
+						const deviceAccountState = await get(this.deviceAccountStateKeyName) || {};
+						deviceAccountState[key] = rawValue;
+						await set(this.deviceAccountStateKeyName, deviceAccountState);
+					});
 					this.pizzaxChannel.postMessage({
 						where: 'deviceAccount',
 						key,
 						value: rawValue,
-						userId: $i.id,
+						userId,
 					});
-					const deviceAccountState = await get(this.deviceAccountStateKeyName) || {};
-					deviceAccountState[key] = rawValue;
-					await set(this.deviceAccountStateKeyName, deviceAccountState);
 					break;
 				}
 				case 'account': {
 					if ($i == null) break;
-					const cache = await get(this.registryCacheKeyName) || {};
-					cache[key] = rawValue;
-					await set(this.registryCacheKeyName, cache);
+					await this.withCrossTabLock(this.key, async () => {
+						const cache = await get(this.registryCacheKeyName) || {};
+						cache[key] = rawValue;
+						await set(this.registryCacheKeyName, cache);
+					});
 					await misskeyApi('i/registry/set', {
 						scope: ['client', this.key],
 						key: key.toString(),
@@ -270,22 +310,40 @@ export class Pizzax<T extends StateDef> {
 
 	// localStorage => indexedDBのマイグレーション
 	private async migrate() {
-		const deviceState = localStorage.getItem(this.deviceStateKeyName);
-		if (deviceState) {
-			await set(this.deviceStateKeyName, JSON.parse(deviceState));
-			localStorage.removeItem(this.deviceStateKeyName);
-		}
+		const migrateEntry = async (key: string) => {
+			let raw: string | null;
+			try {
+				raw = localStorage.getItem(key);
+			} catch (error) {
+				console.error('Pizzax failed to read legacy state!', key, error);
+				return;
+			}
+			if (raw == null) return;
 
-		const deviceAccountState = $i && localStorage.getItem(this.deviceAccountStateKeyName);
-		if ($i && deviceAccountState) {
-			await set(this.deviceAccountStateKeyName, JSON.parse(deviceAccountState));
-			localStorage.removeItem(this.deviceAccountStateKeyName);
-		}
+			let value: unknown;
+			try {
+				value = JSON.parse(raw);
+			} catch (error) {
+				console.error('Pizzax failed to parse legacy state!', key, error);
+				return;
+			}
 
-		const registryCache = $i && localStorage.getItem(this.registryCacheKeyName);
-		if ($i && registryCache) {
-			await set(this.registryCacheKeyName, JSON.parse(registryCache));
-			localStorage.removeItem(this.registryCacheKeyName);
+			try {
+				await set(key, value);
+				try {
+					localStorage.removeItem(key);
+				} catch (error) {
+					console.error('Pizzax failed to remove migrated legacy state!', key, error);
+				}
+			} catch (error) {
+				console.error('Pizzax failed to migrate legacy state!', key, error);
+			}
+		};
+
+		await migrateEntry(this.deviceStateKeyName);
+		if ($i) {
+			await migrateEntry(this.deviceAccountStateKeyName);
+			await migrateEntry(this.registryCacheKeyName);
 		}
 	}
 }

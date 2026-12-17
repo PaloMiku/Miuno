@@ -240,7 +240,7 @@ defineExpose({ close });
 	flex: 1;
 	min-width: 0;
 	font-weight: bold;
-	font-family: var(--MI-font-monospace, monospace);
+	font-family: var(--MI-font-monospace);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -349,7 +349,7 @@ defineExpose({ close });
 }
 
 .mono {
-	font-family: var(--MI-font-monospace, monospace);
+	font-family: var(--MI-font-monospace);
 }
 
 .footer {

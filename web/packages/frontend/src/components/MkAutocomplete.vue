@@ -199,6 +199,25 @@ function setPosition() {
 	}
 }
 
+function readSessionJson(key: string): unknown {
+	try {
+		const raw = sessionStorage.getItem(key);
+		if (raw == null) return null;
+		return JSON.parse(raw);
+	} catch (error) {
+		console.error('[storage] failed to read session cache', key, error);
+		return null;
+	}
+}
+
+function writeSessionJson(key: string, value: unknown) {
+	try {
+		sessionStorage.setItem(key, JSON.stringify(value));
+	} catch (error) {
+		console.error('[storage] failed to write session cache', key, error);
+	}
+}
+
 function exec() {
 	const currentRequest = requestGate.begin();
 	select.value = -1;
@@ -215,10 +234,10 @@ function exec() {
 		}
 
 		const cacheKey = `autocomplete:user:${props.q}`;
-		const cache = sessionStorage.getItem(cacheKey);
+		const cache = readSessionJson(cacheKey);
 
-		if (cache) {
-			users.value = JSON.parse(cache);
+		if (Array.isArray(cache)) {
+			users.value = cache as Misskey.entities.User[];
 			fetching.value = false;
 		} else {
 			const [username, host] = props.q.toString().split('@');
@@ -232,7 +251,7 @@ function exec() {
 					users.value = result;
 					fetching.value = false;
 					// キャッシュ
-					sessionStorage.setItem(cacheKey, JSON.stringify(result));
+					writeSessionJson(cacheKey, result);
 				});
 			}).catch(error => {
 				if (!currentRequest.signal.aborted) throw error;
@@ -240,14 +259,14 @@ function exec() {
 		}
 	} else if (props.type === 'hashtag') {
 		if (!props.q || props.q === '') {
-			hashtags.value = JSON.parse(miLocalStorage.getItem('hashtags') ?? '[]');
+			const storedHashtags = miLocalStorage.getItemAsJson('hashtags');
+			hashtags.value = Array.isArray(storedHashtags) ? storedHashtags.filter((tag): tag is string => typeof tag === 'string') : [];
 			fetching.value = false;
 		} else {
 			const cacheKey = `autocomplete:hashtag:${props.q}`;
-			const cache = sessionStorage.getItem(cacheKey);
-			if (cache) {
-				const hashtags = JSON.parse(cache);
-				hashtags.value = hashtags;
+			const cache = readSessionJson(cacheKey);
+			if (Array.isArray(cache)) {
+				hashtags.value = cache as string[];
 				fetching.value = false;
 			} else {
 				misskeyApi('hashtags/search', {
@@ -258,7 +277,7 @@ function exec() {
 						hashtags.value = result;
 						fetching.value = false;
 						// キャッシュ
-						sessionStorage.setItem(cacheKey, JSON.stringify(result));
+						writeSessionJson(cacheKey, result);
 					});
 				}).catch(error => {
 					if (!currentRequest.signal.aborted) throw error;

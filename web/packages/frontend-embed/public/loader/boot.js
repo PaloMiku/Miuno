@@ -7,6 +7,29 @@
 
 // ブロックの中に入れないと、定義した変数がブラウザのグローバルスコープに登録されてしまい邪魔なので
 (async () => {
+	const safeGet = (key) => {
+		try {
+			return localStorage.getItem(key);
+		} catch {
+			return null;
+		}
+	};
+	const safeSet = (key, value) => {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// Ignore storage failures while booting.
+		}
+	};
+	const safeParseJson = (raw) => {
+		if (raw == null) return null;
+		try {
+			return JSON.parse(raw);
+		} catch {
+			return null;
+		}
+	};
+
 	window.onerror = (e) => {
 		console.error(e);
 		renderError('SOMETHING_HAPPENED');
@@ -16,7 +39,7 @@
 		renderError('SOMETHING_HAPPENED_IN_PROMISE');
 	};
 
-	let forceError = localStorage.getItem('forceError');
+	let forceError = safeGet('forceError');
 	if (forceError != null) {
 		renderError('FORCED_ERROR', 'This error is forced by having forceError in local storage.');
 		return;
@@ -34,7 +57,7 @@
 	//#region Detect language & fetch translations
 	const supportedLangs = LANGS;
 	/** @type { string } */
-	let lang = localStorage.getItem('lang');
+	let lang = safeGet('lang');
 	if (lang == null || !supportedLangs.includes(lang)) {
 		if (supportedLangs.includes(navigator.language)) {
 			lang = navigator.language;
@@ -71,7 +94,7 @@
 		});
 	}
 
-	localStorage.setItem('lang', lang);
+	safeSet('lang', lang);
 	//#endregion
 
 	async function addStyle(styleText) {
@@ -87,19 +110,21 @@
 		}
 
 		let messages = null;
-		const bootloaderLocales = localStorage.getItem('bootloaderLocales');
+		const bootloaderLocales = safeGet('bootloaderLocales');
 		if (bootloaderLocales) {
-			messages = JSON.parse(bootloaderLocales);
+			messages = safeParseJson(bootloaderLocales);
 		}
 		if (!messages) {
 			// older version of misskey does not store bootloaderLocales, stores locale as a whole
-			const legacyLocale = localStorage.getItem('locale');
+			const legacyLocale = safeGet('locale');
 			if (legacyLocale) {
-				const parsed = JSON.parse(legacyLocale);
-				messages = {
-					...(parsed._bootErrors ?? {}),
-					reload: parsed.reload,
-				};
+				const parsed = safeParseJson(legacyLocale);
+				if (parsed != null && typeof parsed === 'object') {
+					messages = {
+						...(parsed._bootErrors ?? {}),
+						reload: parsed.reload,
+					};
+				}
 			}
 		}
 		if (!messages) messages = {};

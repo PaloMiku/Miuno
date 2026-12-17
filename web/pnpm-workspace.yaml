@@ -13,6 +13,7 @@ packages:
   - packages-private/*
 allowBuilds:
   '@nestjs/core': true
+  '@openuidev/lang-core': false
   '@parcel/watcher': true
   '@sentry/profiling-node': true
   '@sentry-internal/node-cpu-profiler': true

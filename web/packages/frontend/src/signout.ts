@@ -11,6 +11,7 @@ import { clear } from '@/utility/idb-proxy.js';
 import { $i } from '@/i.js';
 import { encodePushSubscriptionKey } from '@/utility/encode-push-subscription-key.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { AI_CHAT_STORAGE_PREFIX } from '@/ai-chat/services/storage.js';
 
 export async function signout() {
 	if (!$i) return;
@@ -18,15 +19,35 @@ export async function signout() {
 	waiting();
 
 	if (store.s.enablePreferencesAutoCloudBackup) {
-		await cloudBackup();
+		try {
+			await cloudBackup();
+		} catch (error) {
+			console.error('Failed to back up preferences before signout', error);
+		}
 	}
 
-	localStorage.clear();
+	try {
+		localStorage.clear();
+	} catch (error) {
+		console.error('[storage] failed to clear localStorage', error);
+	}
+
+	const chatDatabaseNames = new Set<string>([`${AI_CHAT_STORAGE_PREFIX}${$i.id}`]);
+	const indexedDBWithDatabases = indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> };
+	if (typeof indexedDBWithDatabases.databases === 'function') {
+		try {
+			for (const database of await indexedDBWithDatabases.databases()) {
+				if (database.name?.startsWith(AI_CHAT_STORAGE_PREFIX)) chatDatabaseNames.add(database.name);
+			}
+		} catch (error) {
+			console.error('Failed to list IndexedDB databases before signout', error);
+		}
+	}
 
 	const idbAbortController = new AbortController();
 	const timeout = window.setTimeout(() => idbAbortController.abort(), 5000);
 
-	const idbPromises = ['MisskeyClient'].map((name, i, arr) => new Promise<void>((res, rej) => {
+	const idbPromises = ['MisskeyClient', ...chatDatabaseNames].map((name) => new Promise<void>((res, rej) => {
 		const delidb = indexedDB.deleteDatabase(name);
 		delidb.onsuccess = () => res();
 		delidb.onerror = e => rej(e);

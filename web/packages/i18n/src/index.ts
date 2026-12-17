@@ -8,6 +8,8 @@
  */
 
 import * as fs from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { load as loadYaml } from 'js-yaml';
 import { languages, primaries } from './const.js';
 import type { Locale } from './autogen/locale.js';
@@ -56,10 +58,11 @@ function removeEmpty<T extends ILocale>(obj: T): T {
 	return obj;
 }
 
-function build(): Record<Language, Locale> {
-	const metaUrl = import.meta.url;
+const defaultLocalesDir = fileURLToPath(new URL('./locales', import.meta.url));
+
+function build(sourceDir = defaultLocalesDir): Record<Language, Locale> {
 	const locales = languages.reduce<Locales>((a, lang) => {
-		a[lang] = (loadYaml(clean(fs.readFileSync(new URL(`./locales/${lang}.yml`, metaUrl), 'utf-8'))) ?? {}) as ILocale;
+		a[lang] = (loadYaml(clean(fs.readFileSync(join(sourceDir, `${lang}.yml`), 'utf-8'))) ?? {}) as ILocale;
 		return a;
 	}, {} as Locales);
 
@@ -102,22 +105,22 @@ const locales = build() as {
  * Service Worker が HTTP 経由で取得するために必要
  * @param destDir 出力先ディレクトリ（例: built/_frontend_dist_/locales）
  * @param version バージョン文字列（ファイル名とJSON内に埋め込まれる）
+ * @param sourceDir 読み込む YAML のディレクトリ（既定: built/locales）
  */
-async function writeFrontendLocalesJson(destDir: string, version: string): Promise<void> {
-	const { mkdir, writeFile } = await import('node:fs/promises');
+async function writeFrontendLocalesJson(destDir: string, version: string, sourceDir?: string): Promise<void> {
+	const { mkdir, rename, writeFile } = await import('node:fs/promises');
 	const { resolve } = await import('node:path');
 
 	await mkdir(destDir, { recursive: true });
 
-	const builtLocales = build();
+	const builtLocales = build(sourceDir);
 	const v = { '_version_': version };
 
 	for (const [lang, locale] of Object.entries(builtLocales)) {
-		await writeFile(
-			resolve(destDir, `${lang}.${version}.json`),
-			JSON.stringify({ ...locale, ...v }),
-			'utf-8',
-		);
+		const path = resolve(destDir, `${lang}.${version}.json`);
+		const tmp = `${path}.${process.pid}.tmp`;
+		await writeFile(tmp, JSON.stringify({ ...locale, ...v }), 'utf-8');
+		await rename(tmp, path);
 	}
 }
 

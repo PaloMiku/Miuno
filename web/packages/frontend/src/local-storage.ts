@@ -18,6 +18,8 @@ export type Keys = (
 	'colorScheme' |
 	'useSystemFont' |
 	'fontSize' |
+	'fontFamily' |
+	'monospaceFont' |
 	'ui' |
 	'ui_temp' |
 	'bootloaderLocales' |
@@ -50,22 +52,47 @@ export type Keys = (
 
 export const miLocalStorage = {
 	getItem: (key: Keys): string | null => {
-		return window.localStorage.getItem(key);
+		try {
+			return window.localStorage.getItem(key);
+		} catch (error) {
+			console.error('[storage] failed to read key', key, error);
+			return null;
+		}
 	},
-	setItem: (key: Keys, value: string): void => {
-		window.localStorage.setItem(key, value);
+	setItem: (key: Keys, value: string): boolean => {
+		try {
+			window.localStorage.setItem(key, value);
+			return true;
+		} catch (error) {
+			console.error('[storage] failed to write key', key, error);
+			return false;
+		}
 	},
 	removeItem: (key: Keys): void => {
-		window.localStorage.removeItem(key);
+		try {
+			window.localStorage.removeItem(key);
+		} catch (error) {
+			console.error('[storage] failed to remove key', key, error);
+		}
 	},
 	getItemAsJson: (key: Keys): any | undefined => {
 		const item = miLocalStorage.getItem(key);
 		if (item === null) {
 			return undefined;
 		}
-		return JSON.parse(item);
+		try {
+			return JSON.parse(item);
+		} catch (error) {
+			console.error('[storage] failed to parse key', key, error);
+			return undefined;
+		}
 	},
-	setItemAsJson: (key: Keys, value: any): void => {
-		miLocalStorage.setItem(key, JSON.stringify(value));
+	setItemAsJson: (key: Keys, value: any): boolean => {
+		try {
+			return miLocalStorage.setItem(key, JSON.stringify(value));
+		} catch (error) {
+			console.error('[storage] failed to serialize key', key, error);
+			return false;
+		}
 	},
 };

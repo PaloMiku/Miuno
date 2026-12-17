@@ -22,7 +22,7 @@
 	--MI-shellPanelWidth: 460px;
 	--MI-shellPanelMin: 320px;
 	--MI-shellPanelMax: 560px;
-	--MI-shellReadingWidth: 760px;
+	--MI-shellReadingWidth: 860px;
 	--MI-shellLine: var(--MI_THEME-divider);
 	--MI-shellShadow: 0 8px 32px var(--MI_THEME-shadow);
 	--MI-shellGap: 8px;
@@ -64,7 +64,11 @@
 html {
 	overflow: auto;
 	overflow-wrap: break-word;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "Hiragino Sans", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--MI-font-family-default: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "Hiragino Sans", "Microsoft YaHei", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--MI-font-monospace-default: Fira code, Fira Mono, Consolas, Menlo, Courier, monospace;
+	--MI-font-family: var(--MI-font-family-user, var(--MI-font-family-default));
+	--MI-font-monospace: var(--MI-font-monospace-user, var(--MI-font-monospace-default));
+	font-family: var(--MI-font-family);
 	font-size: 14px;
 	line-height: 1.5;
 	text-size-adjust: 100%;
@@ -89,7 +93,7 @@ html {
 	}
 
 	&.useSystemFont {
-		font-family: system-ui;
+		--MI-font-family-default: system-ui;
 	}
 
 	&:not(.forceSelectableAll) {
@@ -536,7 +540,7 @@ rt {
 }
 
 ._monospace {
-	font-family: Fira code, Fira Mono, Consolas, Menlo, Courier, monospace !important;
+	font-family: var(--MI-font-monospace) !important;
 }
 
 ._zoom {

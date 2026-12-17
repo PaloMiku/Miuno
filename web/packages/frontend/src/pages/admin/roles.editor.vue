@@ -118,6 +118,13 @@ const noteLotteryPolicyDefaults = {
 	noteLotteryMaxWinners: 100,
 	noteLotteryMinAccountAge: 7 * 24 * 60 * 60,
 };
+const aiPolicyNames = ['canUseAiTranslate', 'canUseAiSummary'] as const;
+const aiPolicyDefaults = {
+	canUseAiTranslate: false,
+	canUseAiSummary: false,
+};
+const customPolicyNames = [...noteLotteryPolicyNames, ...aiPolicyNames];
+const customPolicyDefaults = { ...noteLotteryPolicyDefaults, ...aiPolicyDefaults };
 
 type RoleLike = Pick<Misskey.entities.Role, 'name' | 'description' | 'isAdministrator' | 'isModerator' | 'color' | 'iconUrl' | 'target' | 'isPublic' | 'isExplorable' | 'asBadge' | 'canEditMembersByModerator' | 'displayOrder' | 'preserveAssignmentOnMoveAccount'> & {
 	id?: Misskey.entities.Role['id'] | null;
@@ -137,14 +144,14 @@ const props = defineProps<{
 const role = ref((() => {
 	const base = deepClone(props.modelValue);
 	// fill missing policy
-	const policyNames = [...Misskey.rolePolicies, ...noteLotteryPolicyNames];
+	const policyNames = [...Misskey.rolePolicies, ...customPolicyNames];
 	for (const policyName of policyNames) {
 		if (base.policies[policyName] == null) {
 			base.policies[policyName] = {
 				useDefault: true,
 				priority: 0,
 				value: (instance.policies as unknown as Record<string, unknown>)[policyName]
-					?? noteLotteryPolicyDefaults[policyName as keyof typeof noteLotteryPolicyDefaults],
+					?? customPolicyDefaults[policyName as keyof typeof customPolicyDefaults],
 			};
 		}
 	}
