@@ -24,9 +24,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, ref } from 'vue';
-import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath } from '@@/js/emoji-name.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { computed, inject, ref, watch } from 'vue';
+import { normalizeCustomEmojiName, isLocalCustomEmojiName } from '@@/js/emoji-name.js';
+import { findCustomEmoji } from '@/custom-emojis.js';
 
 import { DI } from '@/di.js';
 
@@ -50,16 +50,16 @@ const rawUrl = computed(() => {
 		return props.url;
 	}
 	if (isLocal.value) {
-		return customEmojisMap.get(customEmojiName.value)?.url ?? null;
+		return findCustomEmoji(customEmojiName.value)?.url ?? null;
 	}
-	return getCustomEmojiImagePath(customEmojiName.value, props.host);
+	return null;
 });
 
 const url = computed(() => {
 	if (rawUrl.value == null) return undefined;
 
 	const proxied =
-		(rawUrl.value.startsWith('/emoji/') || (props.useOriginalSize && isLocal.value))
+		(props.useOriginalSize && isLocal.value)
 			? rawUrl.value
 			: mediaProxy.getProxiedImageUrl(
 				rawUrl.value,
@@ -72,6 +72,9 @@ const url = computed(() => {
 
 const alt = computed(() => `:${customEmojiName.value}:`);
 const errored = ref(url.value == null);
+watch(url, (value) => {
+	errored.value = value == null;
+});
 </script>
 
 <style lang="scss" module>

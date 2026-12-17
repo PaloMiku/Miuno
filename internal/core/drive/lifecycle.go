@@ -225,6 +225,30 @@ type readCloser struct {
 	io.Closer
 }
 
+// OpenOriginal opens the original contents of a file and reports its size.
+//
+// The caller owns the returned reader and closes it. A negative size means
+// the storage did not report the size of the object.
+func (s *Service) OpenOriginal(ctx context.Context, file *sqlc.DriveFile) (io.ReadCloser, int64, error) {
+	key := deref(file.AccessKey)
+	if key == "" || file.IsLink {
+		return nil, 0, ErrStorageLocationUnknown
+	}
+	location, err := s.queries.DriveStorageOfFile(ctx, file.ID)
+	if err != nil && !isMissing(err) {
+		return nil, 0, err
+	}
+	object := &FileObject{File: *file}
+	if err == nil {
+		object.location = &location
+	}
+	reader, info, err := s.OpenObject(ctx, object, key)
+	if err != nil {
+		return nil, 0, err
+	}
+	return reader, info.Size, nil
+}
+
 // ReadOriginal is for importers which already enforce file ownership and size.
 func (s *Service) ReadOriginal(ctx context.Context, file *sqlc.DriveFile, limit int64) ([]byte, error) {
 	key := deref(file.AccessKey)

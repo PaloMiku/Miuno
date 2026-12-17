@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/PaloMiku/miuno/internal/core/pagination"
+	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
@@ -506,7 +507,7 @@ func (s *Service) FindLocalByID(ctx context.Context, id string) (*Detailed, erro
 //
 // It returns nil when there is no such emoji.
 func (s *Service) FindDetailedByName(ctx context.Context, name string) (*Detailed, error) {
-	row, err := s.queries.EmojiOfName(ctx, name)
+	row, err := s.queries.EmojiOfName(ctx, NormalizeName(TrimName(name)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -521,7 +522,7 @@ func (s *Service) FindDetailedByName(ctx context.Context, name string) (*Detaile
 //
 // The rules are the ones of the upstream CustomEmojiService.checkDuplicate.
 func (s *Service) CheckDuplicate(ctx context.Context, name string) (bool, error) {
-	exists, err := s.queries.EmojiCheckDuplicate(ctx, name)
+	exists, err := s.queries.EmojiCheckDuplicate(ctx, NormalizeName(TrimName(name)))
 	if err != nil {
 		return false, fmt.Errorf("emoji: check the name of the emoji: %w", err)
 	}
@@ -596,26 +597,39 @@ func (s *Service) FindByIDs(ctx context.Context, ids []string) ([]*Detailed, err
 // The rules are the ones of the upstream CustomEmojiService.addAliasesBulk: an
 // alias that the emoji holds already is not added twice.
 func (s *Service) AddAliasesBulk(ctx context.Context, ids, aliases []string) error {
-	emojis, err := s.FindByIDs(ctx, ids)
-	if err != nil {
-		return err
+	if len(ids) == 0 {
+		return nil
 	}
 
-	for _, e := range emojis {
-		merged := append([]string(nil), e.Aliases...)
-		for _, alias := range aliases {
-			if !containsString(merged, alias) {
-				merged = append(merged, alias)
+	if err := db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		rows, err := q.EmojiOfIDs(ctx, ids)
+		if err != nil {
+			return fmt.Errorf("emoji: read the emojis: %w", err)
+		}
+		for _, e := range rows {
+			merged := append([]string(nil), e.Aliases...)
+			seen := make(map[string]struct{}, len(merged)+len(aliases))
+			for _, alias := range merged {
+				seen[alias] = struct{}{}
+			}
+			for _, alias := range aliases {
+				if _, ok := seen[alias]; !ok {
+					seen[alias] = struct{}{}
+					merged = append(merged, alias)
+				}
+			}
+			if err := q.EmojiSetAliases(ctx, sqlc.EmojiSetAliasesParams{
+				Aliases:   merged,
+				UpdatedAt: sqlc.Now(),
+				ID:        e.ID,
+			}); err != nil {
+				return fmt.Errorf("emoji: add the aliases: %w", err)
 			}
 		}
-
-		if err := s.queries.EmojiSetAliases(ctx, sqlc.EmojiSetAliasesParams{
-			Aliases:   merged,
-			UpdatedAt: sqlc.Now(),
-			ID:        e.ID,
-		}); err != nil {
-			return fmt.Errorf("emoji: add the aliases: %w", err)
-		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	return s.publishUpdatedByID(ctx, ids)
@@ -644,26 +658,38 @@ func (s *Service) SetAliasesBulk(ctx context.Context, ids, aliases []string) err
 //
 // The rules are the ones of the upstream CustomEmojiService.removeAliasesBulk.
 func (s *Service) RemoveAliasesBulk(ctx context.Context, ids, aliases []string) error {
-	emojis, err := s.FindByIDs(ctx, ids)
-	if err != nil {
-		return err
+	if len(ids) == 0 {
+		return nil
 	}
 
-	for _, e := range emojis {
-		kept := []string{}
-		for _, alias := range e.Aliases {
-			if !containsString(aliases, alias) {
-				kept = append(kept, alias)
+	if err := db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		rows, err := q.EmojiOfIDs(ctx, ids)
+		if err != nil {
+			return fmt.Errorf("emoji: read the emojis: %w", err)
+		}
+		removed := make(map[string]struct{}, len(aliases))
+		for _, alias := range aliases {
+			removed[alias] = struct{}{}
+		}
+		for _, e := range rows {
+			kept := []string{}
+			for _, alias := range e.Aliases {
+				if _, ok := removed[alias]; !ok {
+					kept = append(kept, alias)
+				}
+			}
+			if err := q.EmojiSetAliases(ctx, sqlc.EmojiSetAliasesParams{
+				Aliases:   kept,
+				UpdatedAt: sqlc.Now(),
+				ID:        e.ID,
+			}); err != nil {
+				return fmt.Errorf("emoji: take the aliases away: %w", err)
 			}
 		}
-
-		if err := s.queries.EmojiSetAliases(ctx, sqlc.EmojiSetAliasesParams{
-			Aliases:   kept,
-			UpdatedAt: sqlc.Now(),
-			ID:        e.ID,
-		}); err != nil {
-			return fmt.Errorf("emoji: take the aliases away: %w", err)
-		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	return s.publishUpdatedByID(ctx, ids)

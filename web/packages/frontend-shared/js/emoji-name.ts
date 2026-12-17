@@ -19,7 +19,7 @@ export function getEmojiNameFromReaction(reaction: string): string {
  * (例: `:name@.:` → `name`、`name@host` → `name@host`)
  */
 export function normalizeCustomEmojiName(name: string): string {
-	return (name[0] === ':' ? name.substring(1, name.length - 1) : name).replace('@.', '');
+	return (name[0] === ':' ? name.substring(1, name.length - 1) : name).replace(/@\.$/, '');
 }
 
 /**
@@ -40,9 +40,28 @@ export function isLocalCustomEmojiReaction(reaction: string): boolean {
 }
 
 /**
- * カスタム絵文字の画像パスを組み立てる
- * (例: (`name`, `host`) → `/emoji/name@host.webp`、(`name`, null) → `/emoji/name.webp`)
+ * カスタム絵文字の名前・エイリアス・検索語を比較するための正規化
+ * (大文字小文字と Unicode 正規化の違いを吸収し、表示用の元の名前は保持する)
  */
-export function getCustomEmojiImagePath(name: string, host: string | null | undefined): string {
-	return host ? `/emoji/${name}@${host}.webp` : `/emoji/${name}.webp`;
+export function normalizeEmojiCase(value: string): string {
+	return value.normalize('NFC').toLowerCase();
+}
+
+/**
+ * カスタム絵文字のカテゴリを `/` 区切りのパスに正規化する
+ */
+export function normalizeEmojiCategory(category: string | null | undefined): string {
+	if (!category || category === 'null') return '';
+	return category.split('/').map(part => part.trim()).filter(part => part.length > 0).join('/');
+}
+
+const localCustomEmojiReactionRegex = /^:([\p{L}\p{N}\p{M}_+-]+):$/u;
+
+/**
+ * ローカルカスタム絵文字のリアクションにローカルホストマーク (`@.`) を付ける
+ * (`:name:` → `:name@.:`。Unicode 絵文字とリモート絵文字はそのまま)
+ */
+export function addLocalEmojiHost(reaction: string): string {
+	const match = localCustomEmojiReactionRegex.exec(reaction);
+	return match ? `:${match[1]}@.:` : reaction;
 }

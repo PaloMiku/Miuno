@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkAvatar :user="record.user" :link="false" :class="$style.reactionAvatar"/>
 				<MkReactionIcon
 					:withTooltip="true"
-					:reaction="record.reaction.replace(/^:(\w+):$/, ':$1@.:')"
+					:reaction="addLocalEmojiHost(record.reaction)"
 					:noStyle="true"
 					:class="$style.reactionIcon"
 				/>
@@ -52,6 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, provide } from 'vue';
+import { addLocalEmojiHost } from '@@/js/emoji-name.js';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { url } from '@@/js/config.js';

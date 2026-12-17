@@ -23,7 +23,7 @@ import { initializeSw } from '@/utility/initialize-sw.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { mainRouter } from '@/router.js';
 import { makeHotkey } from '@/utility/hotkey.js';
-import { addCustomEmoji, removeCustomEmojis, updateCustomEmojis } from '@/custom-emojis.js';
+import { addCustomEmoji, fetchCustomEmojis, removeCustomEmojis, updateCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { unisonReload } from '@/utility/unison-reload.js';
@@ -284,7 +284,9 @@ export async function mainBoot() {
 			const stream = useStream();
 
 			let reloadDialogShowing = false;
+			let shouldRefreshEmojis = false;
 			stream.on('_disconnected_', async () => {
+				shouldRefreshEmojis = true;
 				if (prefer.s.serverDisconnectedBehavior === 'reload') {
 					window.location.reload();
 				} else if (prefer.s.serverDisconnectedBehavior === 'dialog') {
@@ -300,6 +302,14 @@ export async function mainBoot() {
 						window.location.reload();
 					}
 				}
+			});
+
+			stream.on('_connected_', () => {
+				if (!shouldRefreshEmojis) return;
+				shouldRefreshEmojis = false;
+				fetchCustomEmojis(true).catch(err => {
+					console.error('Failed to refresh custom emojis:', err);
+				});
 			});
 
 			stream.on('emojiAdded', emojiData => {

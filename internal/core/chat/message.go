@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PaloMiku/miuno/internal/core/emoji"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/stream"
 )
@@ -533,7 +534,10 @@ func (s *Service) Unreact(ctx context.Context, messageID, userID, raw string) er
 // normalizeReaction renders a reaction the way the chat stores it.
 func (s *Service) normalizeReaction(ctx context.Context, raw string, checkEmoji bool) (string, error) {
 	if match := customEmojiPattern.FindStringSubmatch(raw); match != nil {
-		name := match[1]
+		name, err := emoji.CanonicalName(match[1])
+		if err != nil {
+			return "", ErrInvalidEmoji
+		}
 		if checkEmoji {
 			found, err := s.emojis.FindByName(ctx, name)
 			if err != nil {

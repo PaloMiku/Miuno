@@ -47,6 +47,7 @@ export type EmojiImportResult = {
 	failed: number;
 	total: number;
 	errors: EmojiImportFailure[];
+	warnings: EmojiImportFailure[];
 };
 
 export type EmojiExportResult = {
@@ -55,6 +56,7 @@ export type EmojiExportResult = {
 	name: string;
 	exported: number;
 	missing: number;
+	failures: EmojiImportFailure[];
 };
 
 const defaultEmojiApi: EmojiApiCaller = (endpoint, params, signal) => {

@@ -33,8 +33,8 @@ import { $i } from '@/i.js';
 import MkReactionEffect from '@/components/MkReactionEffect.vue';
 import { i18n } from '@/i18n.js';
 import * as sound from '@/utility/sound.js';
-// import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
+import { findCustomEmoji } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
 import { noteEvents } from '@/composables/use-note-capture.js';
@@ -43,6 +43,7 @@ import { addToEmojiPalette } from '@/utility/emoji-palette.js';
 import { haptic } from '@/utility/haptic.js';
 
 const props = defineProps<{
+	note?: Misskey.entities.Note;
 	noteId: Misskey.entities.Note['id'];
 	reaction: string;
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
@@ -64,11 +65,10 @@ const emojiName = computed(() => getEmojiNameFromReaction(props.reaction));
 const isLocalCustomEmoji = computed(() => isLocalCustomEmojiReaction(props.reaction));
 
 const canToggle = computed(() => {
-	const emoji = isLocalCustomEmoji.value ? customEmojisMap.get(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
-
-	// TODO
-	//return $i != null && emoji != null && checkReactionPermissions($i, props.note, emoji);
-	return $i != null && emoji != null;
+	if ($i == null || props.note == null) return false;
+	const emoji = isLocalCustomEmoji.value ? findCustomEmoji(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
+	if (emoji == null) return false;
+	return checkReactionPermissions($i, props.note, emoji);
 });
 
 async function toggleReaction() {
@@ -95,30 +95,37 @@ async function toggleReaction() {
 			return;
 		}
 
-		misskeyApi('notes/reactions/delete', {
-			noteId: props.noteId,
-		}).then(() => {
-			noteEvents.emit(`unreacted:${props.noteId}`, {
-				userId: me.id,
-				reaction: oldReaction,
-			});
-			if (oldReaction !== props.reaction) {
-				misskeyApi('notes/reactions/create', {
-					noteId: props.noteId,
-					reaction: props.reaction,
-				}).then(() => {
-					const emoji = customEmojisMap.get(emojiName.value);
-					if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
-						return;
-					}
-					noteEvents.emit(`reacted:${props.noteId}`, {
-						userId: me.id,
-						reaction: props.reaction,
-						emoji: emoji,
-					});
+		if (oldReaction === props.reaction) {
+			misskeyApi('notes/reactions/delete', {
+				noteId: props.noteId,
+			}).then(() => {
+				noteEvents.emit(`unreacted:${props.noteId}`, {
+					userId: me.id,
+					reaction: oldReaction,
 				});
-			}
-		});
+			});
+		} else {
+			// The replacement is one transaction of the backend: it takes the
+			// old reaction back and writes the new one together.
+			misskeyApi('notes/reactions/create', {
+				noteId: props.noteId,
+				reaction: props.reaction,
+			}).then(() => {
+				noteEvents.emit(`unreacted:${props.noteId}`, {
+					userId: me.id,
+					reaction: oldReaction,
+				});
+				const emoji = findCustomEmoji(emojiName.value);
+				if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
+					return;
+				}
+				noteEvents.emit(`reacted:${props.noteId}`, {
+					userId: me.id,
+					reaction: props.reaction,
+					emoji: emoji,
+				});
+			});
+		}
 	} else {
 		if (prefer.s.confirmOnReact) {
 			const confirm = await os.confirm({
@@ -141,7 +148,7 @@ async function toggleReaction() {
 			noteId: props.noteId,
 			reaction: props.reaction,
 		}).then(() => {
-			const emoji = customEmojisMap.get(emojiName.value);
+			const emoji = findCustomEmoji(emojiName.value);
 			if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
 				return;
 			}

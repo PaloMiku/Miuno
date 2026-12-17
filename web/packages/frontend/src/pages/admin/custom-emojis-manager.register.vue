@@ -153,8 +153,8 @@ function setupGrid(): GridSetting {
 	const unique = validators.unique();
 
 	function removeRows(rows: GridRow[]) {
-		const idxes = [...new Set(rows.map(it => it.index))];
-		gridItems.value = gridItems.value.filter((_, i) => !idxes.includes(i));
+		const idxes = new Set(rows.map(it => it.index));
+		gridItems.value = gridItems.value.filter((_, i) => !idxes.has(i));
 	}
 
 	return {

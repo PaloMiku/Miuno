@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PaloMiku/miuno/internal/core/emoji"
 	"github.com/PaloMiku/miuno/internal/keyword"
 )
 
@@ -1338,6 +1339,14 @@ func (s *NoteService) ExtractEmojis(ctx context.Context, tags APObject, host str
 			return nil, newAPError("invalid Emoji: name")
 		}
 		name = strings.ReplaceAll(name, ":", "")
+		// The name of an emoji is kept in the form every emoji name of the
+		// instance is kept in, and a document that names a name the instance
+		// does not accept holds no emoji of it.
+		normalized, err := emoji.CanonicalName(name)
+		if err != nil {
+			continue
+		}
+		name = normalized
 
 		icon, ok := readIconValue(object["icon"])
 		if !ok || icon.URL == nil {

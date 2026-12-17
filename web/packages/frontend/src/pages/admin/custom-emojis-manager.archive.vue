@@ -24,6 +24,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-if="importResult.failed > 0" :class="[$style.count, $style.failed]" data-testid="archive-import-failed">{{ i18n.ts._customEmojisManager._archive.failed }} {{ importResult.failed }}</span>
 			<span :class="$style.count">{{ i18n.ts._customEmojisManager._archive.total }} {{ importResult.total }}</span>
 		</div>
+		<ul v-if="importResult.warnings.length > 0" :class="$style.errors" data-testid="archive-import-warnings">
+			<li v-for="warning in importResult.warnings" :key="'warning-' + warning.fileName + warning.name">
+				<code>{{ warning.fileName }}</code>
+				<span>{{ warning.reason }}</span>
+			</li>
+		</ul>
 		<ul v-if="importResult.errors.length > 0" :class="$style.errors">
 			<li v-for="failure in shownFailures" :key="failure.fileName + failure.name">
 				<code>{{ failure.fileName }}</code>
@@ -43,6 +49,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.count">{{ i18n.ts._customEmojisManager._archive.exported }} {{ exportResult.exported }}</span>
 			<span v-if="exportResult.missing > 0" :class="[$style.count, $style.failed]">{{ i18n.ts._customEmojisManager._archive.missing }} {{ exportResult.missing }}</span>
 		</div>
+		<ul v-if="exportResult.failures.length > 0" :class="$style.errors" data-testid="archive-export-failures">
+			<li v-for="failure in exportResult.failures" :key="'failure-' + failure.fileName + failure.name">
+				<code>{{ failure.fileName }}</code>
+				<span>{{ failure.reason }}</span>
+			</li>
+		</ul>
 		<a :class="$style.download" :href="exportResult.url" download data-testid="archive-export-download">
 			<i class="ti ti-download"></i>
 			{{ i18n.ts._customEmojisManager._archive.download }} ({{ exportResult.name }})

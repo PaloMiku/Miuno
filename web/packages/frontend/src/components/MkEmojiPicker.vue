@@ -86,14 +86,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</section>
 		</div>
-		<div v-once class="group">
+		<div class="group">
 			<header class="_acrylic">{{ i18n.ts.customEmojis }}</header>
 			<XSection
 				v-for="child in customEmojiFolderRoot.children"
-				:key="`custom:${child.value}`"
+				:key="`custom:${child.category}`"
 				:initialShown="false"
-				:emojis="computed(() => customEmojis.filter(e => filterCategory(e, child.value)).map(e => `:${e.name}:`))"
-				:disabledEmojis="computed(() => customEmojis.filter(e => filterCategory(e, child.value)).filter(e => !canReact(e)).map(e => `:${e.name}:`))"
+				:emojis="computed(() => emojisOfCategory(child.category))"
+				:disabledEmojis="disabledEmojis"
 				:hasChildSection="child.children.length !== 0"
 				:customEmojiTree="child.children"
 				@chosen="chosen"
@@ -136,7 +136,8 @@ import { isTouchUsing } from '@/utility/touch.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { i18n } from '@/i18n.js';
 import { store } from '@/store.js';
-import { customEmojiCategories, customEmojis, customEmojisMap } from '@/custom-emojis.js';
+import { customEmojiCategories, customEmojis, customEmojisByCategory, findCustomEmoji } from '@/custom-emojis.js';
+import { normalizeEmojiCase, normalizeEmojiCategory } from '@@/js/emoji-name.js';
 import { $i } from '@/i.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 import { prefer } from '@/preferences.js';
@@ -189,34 +190,29 @@ const searchResultCustom = ref<Misskey.entities.EmojiSimple[]>([]);
 const searchResultUnicode = ref<UnicodeEmojiDef[]>([]);
 const tab = ref<'index' | 'custom' | 'unicode' | 'tags'>('index');
 
-const customEmojiFolderRoot: CustomEmojiFolderTree = { value: '', category: '', children: [] };
-
-function parseAndMergeCategories(input: string, root: CustomEmojiFolderTree): CustomEmojiFolderTree {
-	const parts = input.split('/').map(p => p.trim());
-	let currentNode: CustomEmojiFolderTree = root;
-
-	for (const part of parts) {
-		let existingNode = currentNode.children.find((node) => node.value === part);
-
-		if (!existingNode) {
-			const newNode: CustomEmojiFolderTree = { value: part, category: input, children: [] };
-			currentNode.children.push(newNode);
-			existingNode = newNode;
+const customEmojiFolderRoot = computed<CustomEmojiFolderTree>(() => {
+	const root: CustomEmojiFolderTree = { value: '', category: '', children: [] };
+	for (const category of customEmojiCategories.value) {
+		if (category == null) continue;
+		const normalized = normalizeEmojiCategory(category);
+		if (normalized === '') continue;
+		let currentNode = root;
+		let path = '';
+		for (const part of normalized.split('/')) {
+			path = path === '' ? part : `${path}/${part}`;
+			let child = currentNode.children.find(node => node.value === part);
+			if (child == null) {
+				child = { value: part, category: path, children: [] };
+				currentNode.children.push(child);
+			}
+			currentNode = child;
 		}
-
-		currentNode = existingNode;
 	}
-
-	return currentNode;
-}
-
-customEmojiCategories.value.forEach(ec => {
-	if (ec !== null) {
-		parseAndMergeCategories(ec, customEmojiFolderRoot);
+	if (customEmojisByCategory.value.has('')) {
+		root.children.unshift({ value: '', category: '', children: [] });
 	}
+	return root;
 });
-
-parseAndMergeCategories('', customEmojiFolderRoot);
 
 watch(q, () => {
 	if (emojisEl.value) emojisEl.value.scrollTop = 0;
@@ -227,14 +223,17 @@ watch(q, () => {
 		return;
 	}
 
-	const newQ = q.value.replace(/:/g, '').toLowerCase();
+	const newQ = normalizeEmojiCase(q.value.replace(/:/g, ''));
 
 	const searchCustom = () => {
 		const max = 100;
 		const emojis = customEmojis.value;
 		const matches = new Set<Misskey.entities.EmojiSimple>();
 
-		const exactMatch = emojis.find(emoji => emoji.name === newQ);
+		const normalizedName = (emoji: Misskey.entities.EmojiSimple) => normalizeEmojiCase(emoji.name);
+		const normalizedAliases = (emoji: Misskey.entities.EmojiSimple) => emoji.aliases.map(normalizeEmojiCase);
+
+		const exactMatch = emojis.find(emoji => normalizedName(emoji) === newQ);
 		if (exactMatch) matches.add(exactMatch);
 
 		if (newQ.includes(' ')) { // AND検索
@@ -242,7 +241,7 @@ watch(q, () => {
 
 			// 名前にキーワードが含まれている
 			for (const emoji of emojis) {
-				if (keywords.every(keyword => emoji.name.includes(keyword))) {
+				if (keywords.every(keyword => normalizedName(emoji).includes(keyword))) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -251,19 +250,20 @@ watch(q, () => {
 
 			// 名前またはエイリアスにキーワードが含まれている
 			for (const emoji of emojis) {
-				if (keywords.every(keyword => emoji.name.includes(keyword) || emoji.aliases.some(alias => alias.includes(keyword)))) {
+				if (keywords.every(keyword => normalizedName(emoji).includes(keyword) || normalizedAliases(emoji).some(alias => alias.includes(keyword)))) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
 			}
 		} else {
-			if (customEmojisMap.has(newQ)) {
-				matches.add(customEmojisMap.get(newQ)!);
+			const exactCustom = findCustomEmoji(newQ);
+			if (exactCustom != null) {
+				matches.add(exactCustom);
 			}
 			if (matches.size >= max) return matches;
 
 			for (const emoji of emojis) {
-				if (emoji.aliases.some(alias => alias === newQ)) {
+				if (normalizedAliases(emoji).some(alias => alias === newQ)) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -271,7 +271,7 @@ watch(q, () => {
 			if (matches.size >= max) return matches;
 
 			for (const emoji of emojis) {
-				if (emoji.name.startsWith(newQ)) {
+				if (normalizedName(emoji).startsWith(newQ)) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -279,7 +279,7 @@ watch(q, () => {
 			if (matches.size >= max) return matches;
 
 			for (const emoji of emojis) {
-				if (emoji.aliases.some(alias => alias.startsWith(newQ))) {
+				if (normalizedAliases(emoji).some(alias => alias.startsWith(newQ))) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -287,7 +287,7 @@ watch(q, () => {
 			if (matches.size >= max) return matches;
 
 			for (const emoji of emojis) {
-				if (emoji.name.includes(newQ)) {
+				if (normalizedName(emoji).includes(newQ)) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -295,7 +295,7 @@ watch(q, () => {
 			if (matches.size >= max) return matches;
 
 			for (const emoji of emojis) {
-				if (emoji.aliases.some(alias => alias.includes(newQ))) {
+				if (normalizedAliases(emoji).some(alias => alias.includes(newQ))) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -310,14 +310,14 @@ watch(q, () => {
 		const emojis = emojilist;
 		const matches = new Set<UnicodeEmojiDef>();
 
-		const exactMatch = emojis.find(emoji => emoji.name === newQ);
+		const exactMatch = emojis.find(emoji => normalizeEmojiCase(emoji.name) === newQ);
 		if (exactMatch) matches.add(exactMatch);
 
 		if (newQ.includes(' ')) { // AND検索
 			const keywords = newQ.split(' ');
 
 			for (const emoji of emojis) {
-				if (keywords.every(keyword => emoji.name.includes(keyword))) {
+				if (keywords.every(keyword => normalizeEmojiCase(emoji.name).includes(keyword))) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -326,7 +326,7 @@ watch(q, () => {
 
 			for (const index of Object.values(store.s.additionalUnicodeEmojiIndexes)) {
 				for (const emoji of emojis) {
-					if (keywords.every(keyword => index[emoji.char]?.some(k => k.includes(keyword)))) {
+					if (keywords.every(keyword => index[emoji.char]?.some(k => normalizeEmojiCase(k).includes(keyword)))) {
 						matches.add(emoji);
 						if (matches.size >= max) break;
 					}
@@ -334,7 +334,7 @@ watch(q, () => {
 			}
 		} else {
 			for (const emoji of emojis) {
-				if (emoji.name.startsWith(newQ)) {
+				if (normalizeEmojiCase(emoji.name).startsWith(newQ)) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -343,7 +343,7 @@ watch(q, () => {
 
 			for (const index of Object.values(store.s.additionalUnicodeEmojiIndexes)) {
 				for (const emoji of emojis) {
-					if (index[emoji.char]?.some(k => k.startsWith(newQ))) {
+					if (index[emoji.char]?.some(k => normalizeEmojiCase(k).startsWith(newQ))) {
 						matches.add(emoji);
 						if (matches.size >= max) break;
 					}
@@ -351,7 +351,7 @@ watch(q, () => {
 			}
 
 			for (const emoji of emojis) {
-				if (emoji.name.includes(newQ)) {
+				if (normalizeEmojiCase(emoji.name).includes(newQ)) {
 					matches.add(emoji);
 					if (matches.size >= max) break;
 				}
@@ -360,7 +360,7 @@ watch(q, () => {
 
 			for (const index of Object.values(store.s.additionalUnicodeEmojiIndexes)) {
 				for (const emoji of emojis) {
-					if (index[emoji.char]?.some(k => k.includes(newQ))) {
+					if (index[emoji.char]?.some(k => normalizeEmojiCase(k).includes(newQ))) {
 						matches.add(emoji);
 						if (matches.size >= max) break;
 					}
@@ -375,12 +375,29 @@ watch(q, () => {
 	searchResultUnicode.value = Array.from(searchUnicode());
 });
 
-function canReact(emoji: Misskey.entities.EmojiSimple | UnicodeEmojiDef | string): boolean {
-	return !props.targetNote || checkReactionPermissions($i!, props.targetNote, emoji);
+const disabledEmojis = computed(() => {
+	if (!props.targetNote) return [];
+	return customEmojis.value.filter(e => !canReact(e)).map(e => `:${e.name}:`);
+});
+
+function resolveEmoji(emoji: Misskey.entities.EmojiSimple | UnicodeEmojiDef | string): Misskey.entities.EmojiSimple | UnicodeEmojiDef | string | null {
+	if (typeof emoji === 'string' && emoji.startsWith(':') && emoji.endsWith(':')) {
+		const name = emoji.slice(1, -1).replace(/@\.$/, '');
+		return findCustomEmoji(name);
+	}
+	return emoji;
 }
 
-function filterCategory(emoji: Misskey.entities.EmojiSimple, category: string): boolean {
-	return category === '' ? (emoji.category === 'null' || !emoji.category) : emoji.category === category;
+function canReact(emoji: Misskey.entities.EmojiSimple | UnicodeEmojiDef | string): boolean {
+	if (!props.targetNote) return true;
+	if (!$i) return false;
+	const resolved = resolveEmoji(emoji);
+	if (resolved == null) return false;
+	return checkReactionPermissions($i, props.targetNote, resolved);
+}
+
+function emojisOfCategory(category: string): string[] {
+	return (customEmojisByCategory.value.get(category) ?? []).map(e => `:${e.name}:`);
 }
 
 function focus() {
@@ -405,7 +422,7 @@ function getDef(emoji: string): string | Misskey.entities.EmojiSimple | UnicodeE
 		// カスタム絵文字が存在する場合はその情報を持つオブジェクトを返し、
 		// サーバの管理画面から削除された等で情報が見つからない場合は名前の文字列をそのまま返しておく（undefinedを返すとエラーになるため）
 		const name = emoji.replaceAll(':', '');
-		return customEmojisMap.get(name) ?? emoji;
+		return findCustomEmoji(name) ?? emoji;
 	} else {
 		return getUnicodeEmoji(emoji);
 	}
@@ -419,6 +436,7 @@ function computeButtonTitle(ev: PointerEvent): void {
 }
 
 function chosen(emoji: string | Misskey.entities.EmojiSimple | UnicodeEmojiDef, ev?: PointerEvent) {
+	if (!canReact(emoji)) return;
 	const el = ev && (ev.currentTarget ?? ev.target) as HTMLElement | null | undefined;
 	if (el && prefer.s.animation) {
 		const rect = el.getBoundingClientRect();
@@ -476,24 +494,27 @@ function done(query?: string): boolean | void {
 	if (query == null || typeof query !== 'string') return;
 
 	const q2 = query.replace(/:/g, '');
-	const exactMatchCustom = customEmojisMap.get(q2);
+	const exactMatchCustom = findCustomEmoji(q2);
 	if (exactMatchCustom) {
+		if (!canReact(exactMatchCustom)) return false;
 		chosen(exactMatchCustom);
 		return true;
 	}
-	const exactMatchUnicode = emojilist.find(emoji => emoji.char === q2 || emoji.name === q2);
+	const exactMatchUnicode = emojilist.find(emoji => emoji.char === q2 || normalizeEmojiCase(emoji.name) === normalizeEmojiCase(q2));
 	if (exactMatchUnicode) {
 		chosen(exactMatchUnicode);
 		return true;
 	}
-	if (searchResultCustom.value.length > 0) {
-		chosen(searchResultCustom.value[0]);
+	const custom = searchResultCustom.value.find(emoji => canReact(emoji));
+	if (custom) {
+		chosen(custom);
 		return true;
 	}
 	if (searchResultUnicode.value.length > 0) {
 		chosen(searchResultUnicode.value[0]);
 		return true;
 	}
+	return false;
 }
 
 function settings() {

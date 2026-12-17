@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { normalizeEmojiCase } from '@@/js/emoji-name.js';
+
 export type EmojiDef = {
 	emoji: string;
 	name: string;
@@ -22,9 +24,11 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	}
 
 	const matched = new Map<string, EmojiScore>();
+	const normalizedQuery = normalizeEmojiCase(query);
+	const normalizedName = (x: EmojiDef) => normalizeEmojiCase(x.name);
 	// 完全一致（エイリアスなし）
 	emojiDb.some(x => {
-		if (x.name === query && !x.aliasOf) {
+		if (normalizedName(x) === normalizedQuery && !x.aliasOf) {
 			matched.set(x.name, { emoji: x, score: query.length + 3 });
 		}
 		return matched.size === max;
@@ -33,7 +37,7 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	// 完全一致（エイリアス込み）
 	if (matched.size < max) {
 		emojiDb.some(x => {
-			if (x.name === query && !matched.has(x.aliasOf ?? x.name)) {
+			if (normalizedName(x) === normalizedQuery && !matched.has(x.aliasOf ?? x.name)) {
 				matched.set(x.aliasOf ?? x.name, { emoji: x, score: query.length + 2 });
 			}
 			return matched.size === max;
@@ -43,7 +47,7 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	// 前方一致（エイリアスなし）
 	if (matched.size < max) {
 		emojiDb.some(x => {
-			if (x.name.startsWith(query) && !x.aliasOf && !matched.has(x.name)) {
+			if (normalizedName(x).startsWith(normalizedQuery) && !x.aliasOf && !matched.has(x.name)) {
 				matched.set(x.name, { emoji: x, score: query.length + 1 });
 			}
 			return matched.size === max;
@@ -53,7 +57,7 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	// 前方一致（エイリアス込み）
 	if (matched.size < max) {
 		emojiDb.some(x => {
-			if (x.name.startsWith(query) && !matched.has(x.aliasOf ?? x.name)) {
+			if (normalizedName(x).startsWith(normalizedQuery) && !matched.has(x.aliasOf ?? x.name)) {
 				matched.set(x.aliasOf ?? x.name, { emoji: x, score: query.length });
 			}
 			return matched.size === max;
@@ -63,7 +67,7 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	// 部分一致（エイリアス込み）
 	if (matched.size < max) {
 		emojiDb.some(x => {
-			if (x.name.includes(query) && !matched.has(x.aliasOf ?? x.name)) {
+			if (normalizedName(x).includes(normalizedQuery) && !matched.has(x.aliasOf ?? x.name)) {
 				matched.set(x.aliasOf ?? x.name, { emoji: x, score: query.length - 1 });
 			}
 			return matched.size === max;
@@ -71,17 +75,18 @@ export function searchEmoji(query: string | null, emojiDb: EmojiDef[], max = 30)
 	}
 
 	// 簡易あいまい検索（3文字以上）
-	if (matched.size < max && query.length > 3) {
-		const queryChars = [...query];
+	if (matched.size < max && normalizedQuery.length > 3) {
+		const queryChars = [...normalizedQuery];
 		const hitEmojis = new Map<string, EmojiScore>();
 
 		for (const x of emojiDb) {
 			// 文字列の位置を進めながら、クエリの文字を順番に探す
+			const name = normalizedName(x);
 
 			let pos = 0;
 			let hit = 0;
 			for (const c of queryChars) {
-				pos = x.name.indexOf(c, pos);
+				pos = name.indexOf(c, pos);
 				if (pos <= -1) break;
 				hit++;
 			}
@@ -111,9 +116,10 @@ export function searchEmojiExact(query: string | null, emojiDb: EmojiDef[], max 
 	}
 
 	const matched = new Map<string, EmojiScore>();
+	const normalizedQuery = normalizeEmojiCase(query);
 	// 完全一致（エイリアスなし）
 	emojiDb.some(x => {
-		if (x.name === query && !x.aliasOf) {
+		if (normalizeEmojiCase(x.name) === normalizedQuery && !x.aliasOf) {
 			matched.set(x.name, { emoji: x, score: query.length + 3 });
 		}
 		return matched.size === max;
@@ -122,7 +128,7 @@ export function searchEmojiExact(query: string | null, emojiDb: EmojiDef[], max 
 	// 完全一致（エイリアス込み）
 	if (matched.size < max) {
 		emojiDb.some(x => {
-			if (x.name === query && !matched.has(x.aliasOf ?? x.name)) {
+			if (normalizeEmojiCase(x.name) === normalizedQuery && !matched.has(x.aliasOf ?? x.name)) {
 				matched.set(x.aliasOf ?? x.name, { emoji: x, score: query.length + 2 });
 			}
 			return matched.size === max;

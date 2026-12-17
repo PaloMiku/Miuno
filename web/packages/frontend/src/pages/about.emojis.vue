@@ -20,48 +20,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</MkFoldableSection>
 
-	<MkFoldableSection v-for="category in customEmojiCategories" v-once :key="category ?? '___root___'" :expanded="false">
+	<MkFoldableSection v-for="category in customEmojiCategories" :key="category ?? '___root___'" :expanded="false">
 		<template #header>{{ category || i18n.ts.other }}</template>
 		<div :class="$style.emojis">
-			<XEmoji v-for="emoji in customEmojis.filter(e => e.category === category)" :key="emoji.name" :emoji="emoji"/>
+			<XEmoji v-for="emoji in emojisInCategory(category)" :key="emoji.name" :emoji="emoji"/>
 		</div>
 	</MkFoldableSection>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { watch, ref } from 'vue';
+import { computed, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import XEmoji from './emojis.emoji.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
-import { customEmojis, customEmojiCategories } from '@/custom-emojis.js';
+import { customEmojiCategories, customEmojis, customEmojisByCategory } from '@/custom-emojis.js';
+import { normalizeEmojiCase, normalizeEmojiCategory } from '@@/js/emoji-name.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 
 const q = ref('');
-const searchEmojis = ref<Misskey.entities.EmojiSimple[] | null>(null);
 
-function search() {
-	if (q.value === '' || q.value == null) {
-		searchEmojis.value = null;
-		return;
-	}
-
-	const queryarry = q.value.match(/\:([a-z0-9_]*)\:/g);
-
-	if (queryarry) {
-		searchEmojis.value = customEmojis.value.filter(emoji =>
-			queryarry.includes(`:${emoji.name}:`),
-		);
-	} else {
-		searchEmojis.value = customEmojis.value.filter(emoji => emoji.name.includes(q.value) || emoji.aliases.includes(q.value));
-	}
+function emojisInCategory(category: string | null): Misskey.entities.EmojiSimple[] {
+	return customEmojisByCategory.value.get(normalizeEmojiCategory(category)) ?? [];
 }
 
-watch(q, () => {
-	search();
+const searchEmojis = computed<Misskey.entities.EmojiSimple[] | null>(() => {
+	if (q.value === '' || q.value == null) return null;
+
+	const queryarry = q.value.match(/:([^:\s]+):/gu);
+	if (queryarry) {
+		const names = new Set(queryarry.map(x => normalizeEmojiCase(x.slice(1, -1))));
+		return customEmojis.value.filter(emoji => names.has(normalizeEmojiCase(emoji.name)));
+	}
+	const query = normalizeEmojiCase(q.value);
+	return customEmojis.value.filter(emoji =>
+		normalizeEmojiCase(emoji.name).includes(query) ||
+		emoji.aliases.some(alias => normalizeEmojiCase(alias).includes(query)),
+	);
 });
 </script>
 

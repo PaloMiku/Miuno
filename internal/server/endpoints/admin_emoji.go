@@ -101,8 +101,8 @@ func adminEmojiAdd(ctx context.Context, req *api.Request) (any, error) {
 	// normalization NFC, and it accepts the letters, the digits and the marks
 	// of every script beside the three characters that the names of the
 	// custom emojis use.
-	name = emoji.NormalizeName(emoji.TrimName(name))
-	if !emoji.ValidName(name) {
+	name, err = emoji.CanonicalName(name)
+	if err != nil {
 		return nil, newEmojiNameError()
 	}
 
@@ -133,7 +133,7 @@ func adminEmojiAdd(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newAdminError("Duplicate name.", "DUPLICATE_NAME", errIDAdminDuplicateName)
 	}
 
-	if !isImageType(file.Type) {
+	if !emoji.IsImageType(file.Type) {
 		return nil, newAdminError("Unsupported file type.", "UNSUPPORTED_FILE_TYPE", errIDAdminUnsupportedFileType)
 	}
 
@@ -243,6 +243,10 @@ func adminEmojiUpdate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newAdminError("No such emoji.", "NO_SUCH_EMOJI", errIDAdminNoSuchEmojiUpdate)
 	}
 
+	if file != nil && !emoji.IsImageType(file.Type) {
+		return nil, newAdminError("Unsupported file type.", "UNSUPPORTED_FILE_TYPE", errIDAdminUnsupportedFileType)
+	}
+
 	sets, err := readEmojiUpdateParams(req)
 	if err != nil {
 		return nil, err
@@ -273,8 +277,8 @@ func adminEmojiUpdate(ctx context.Context, req *api.Request) (any, error) {
 	// changes.
 	if name, ok := sets["name"]; ok {
 		text, _ := name.(string)
-		text = emoji.NormalizeName(emoji.TrimName(text))
-		if !emoji.ValidName(text) {
+		text, err = emoji.CanonicalName(text)
+		if err != nil {
 			return nil, newEmojiNameError()
 		}
 		sets["name"] = text
@@ -299,7 +303,11 @@ func adminEmojiUpdate(ctx context.Context, req *api.Request) (any, error) {
 	}
 	if aliases, ok := sets["aliases"]; ok {
 		if list, isList := aliases.([]string); isList {
-			sets["aliases"] = emoji.NormalizeAliases(list)
+			normalized, err := emoji.AliasesOf(list)
+			if err != nil {
+				return nil, newEmojiNameError()
+			}
+			sets["aliases"] = normalized
 		}
 	}
 
@@ -520,7 +528,7 @@ func adminEmojiCopy(ctx context.Context, req *api.Request) (any, error) {
 		}
 	}()
 
-	if !isImageType(file.Type) {
+	if !emoji.IsImageType(file.Type) {
 		return nil, newAdminError("Unsupported file type.", "UNSUPPORTED_FILE_TYPE", errIDAdminUnsupportedFileType)
 	}
 
@@ -790,11 +798,16 @@ func adminEmojiImportZip(ctx context.Context, req *api.Request) (any, error) {
 		"replaced", result.Replaced,
 		"skipped", result.Skipped,
 		"failed", result.Failed,
+		"warnings", len(result.Warnings),
 		"userId", me.ID)
 
 	if result.Failed > 0 {
 		loggerOf(req).Warn("some of the custom emojis of the archive did not come in",
 			"failed", result.Failed, "errors", result.Errors, "userId", me.ID)
+	}
+	if len(result.Warnings) > 0 {
+		loggerOf(req).Warn("some of the custom emojis of the archive came in without all of their properties",
+			"warnings", result.Warnings, "userId", me.ID)
 	}
 
 	return nil, nil
@@ -1075,27 +1088,4 @@ func callerMayReadRoles(req *api.Request) bool {
 		return true
 	}
 	return slices.Contains(req.User.Permissions, "read:admin:roles")
-}
-
-// isImageType reports whether the kind of the contents belongs to an image.
-//
-// The rules are the ones of the upstream const.js, which names the kinds of
-// the images the drive holds.
-func isImageType(kind string) bool {
-	for _, candidate := range []string{
-		"image/png",
-		"image/gif",
-		"image/jpeg",
-		"image/webp",
-		"image/avif",
-		"image/apng",
-		"image/bmp",
-		"image/tiff",
-		"image/x-icon",
-	} {
-		if kind == candidate {
-			return true
-		}
-	}
-	return false
 }

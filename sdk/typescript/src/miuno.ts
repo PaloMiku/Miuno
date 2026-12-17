@@ -1899,8 +1899,8 @@ export interface OperationOutputs {
   "meta": MetaLite | MetaDetailed;
   "miauth/gen-token": { "token": string; };
   "miuno/discovery/notes": Array<Note>;
-  "miuno/emoji/export": { "exported": number; "fileId": string; "missing": number; "name": string; "url": string; };
-  "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; };
+  "miuno/emoji/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
+  "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/i/update-status": { "cleared"?: boolean; "status"?: UserStatus; };
   "miuno/market/download": { "body": string; "css": string; "sha256": string; };
   "miuno/market/favorite": { "count": number; "on": boolean; };
@@ -3019,9 +3019,9 @@ export interface MiunoOperations {
   /** Show the notes of the feed of the discovery of the instance. */
   discoveryNotes(input?: OperationInputs["miuno/discovery/notes"]): Promise<Array<Note>>;
   /** Export the custom emojis into the drive of the caller and name the archive. */
-  emojiExport(): Promise<{ "exported": number; "fileId": string; "missing": number; "name": string; "url": string; }>;
+  emojiExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import custom emojis from a zip archive and report what the import did. */
-  emojiImportZip(input: OperationInputs["miuno/emoji/import-zip"]): Promise<{ "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; }>;
+  emojiImportZip(input: OperationInputs["miuno/emoji/import-zip"]): Promise<{ "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; }>;
   /** Write the emoji, the name, the expiry and the presence of the status of the caller. */
   iUpdateStatus(input?: OperationInputs["miuno/i/update-status"]): Promise<{ "cleared"?: boolean; "status"?: UserStatus; }>;
   /** Read the text of a resource of the market and count the download. */

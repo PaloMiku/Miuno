@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -69,7 +70,7 @@ type Emoji struct {
 // The upstream backend looks the emoji up by its name and by the host of it,
 // and the emoji of another instance has a host, so it is not found here.
 func (s *Service) FindByName(ctx context.Context, name string) (*Emoji, error) {
-	row, err := s.queries.EmojiOfLocalName(ctx, name)
+	row, err := s.queries.EmojiOfLocalName(ctx, NormalizeName(TrimName(name)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -114,7 +115,7 @@ func (s *Service) LocalURLsOfNames(ctx context.Context, names []string) (map[str
 // Source: packages/backend/src/core/ReactionService.ts
 func (s *Service) FindByHostAndName(ctx context.Context, host, name string) (*Emoji, error) {
 	row, err := s.queries.EmojiOfHostAndName(ctx, sqlc.EmojiOfHostAndNameParams{
-		Name: name,
+		Name: NormalizeName(TrimName(name)),
 		Host: &host,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -245,9 +246,9 @@ func (s *Service) PopulateEmojisMany(ctx context.Context, notes []EmojiNames) ([
 	return out, nil
 }
 
-// emojiStringPattern matches the name of a custom emoji, with the host of the
-// instance of the emoji when it is named.
-var emojiStringPattern = regexp.MustCompile(`^([-\w]+)(?:@([\w.-]+))?$`)
+// emojiHostPattern matches the host of the instance of a custom emoji when it
+// is named.
+var emojiHostPattern = regexp.MustCompile(`^[\w.-]+$`)
 
 // parseEmojiString reads the name of a custom emoji and the host of the
 // instance of it.
@@ -255,23 +256,32 @@ var emojiStringPattern = regexp.MustCompile(`^([-\w]+)(?:@([\w.-]+))?$`)
 // The rules are the ones of the upstream CustomEmojiService.parseEmojiStr: a
 // host of "." is the instance itself, a name without a host belongs to the
 // instance of the owner of the note, and a host that is the host of the
-// instance is the instance itself as well.
+// instance is the instance itself as well. The name is a name of the instance
+// itself, so it is normalized and checked by the rule of every emoji name.
 func parseEmojiString(raw, ownerHost string) (string, string, bool) {
-	match := emojiStringPattern.FindStringSubmatch(raw)
-	if match == nil {
+	namePart := raw
+	hostPart := ""
+	if at := strings.IndexByte(raw, '@'); at >= 0 {
+		namePart = raw[:at]
+		hostPart = raw[at+1:]
+		if !emojiHostPattern.MatchString(hostPart) {
+			return "", "", false
+		}
+	}
+
+	name := NormalizeName(namePart)
+	if !ValidName(name) {
 		return "", "", false
 	}
 
-	name := match[1]
-
 	var host string
-	switch match[2] {
+	switch hostPart {
 	case ".":
 		host = ""
 	case "":
 		host = ownerHost
 	default:
-		host = match[2]
+		host = hostPart
 	}
 
 	return name, host, true

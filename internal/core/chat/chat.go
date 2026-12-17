@@ -24,7 +24,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/blocking"
@@ -35,6 +34,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/sw"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
+	"github.com/PaloMiku/miuno/internal/mfm"
 	"github.com/PaloMiku/miuno/internal/mid"
 	"github.com/PaloMiku/miuno/internal/stream"
 )
@@ -90,7 +90,7 @@ var (
 // customEmojiPattern is the name of a custom emoji of the instance.
 //
 // The rules are the ones of the upstream isCustomEmojiRegexp.
-var customEmojiPattern = regexp.MustCompile(`^:([\w+\-]+)(?:@\.)?:$`)
+var customEmojiPattern = regexp.MustCompile(`^:([\p{L}\p{N}\p{M}_+\-]+)(?:@\.)?:$`)
 
 // Service keeps the conversations and the rooms of the instance.
 type Service struct {
@@ -418,57 +418,11 @@ func escapeLike(text string) string {
 // The rules are the ones of the upstream normalizeEmojiString: the emoji that
 // holds a joiner keeps its selector, because the joiner needs it.
 func normalizeEmojiString(text string) (string, bool) {
-	if text == "" {
+	if !mfm.IsUnicodeEmoji(text) {
 		return "", false
-	}
-	for _, r := range text {
-		if !isEmojiRune(r) {
-			return "", false
-		}
 	}
 	if !strings.ContainsRune(text, '\u200d') {
 		text = strings.ReplaceAll(text, "\ufe0f", "")
 	}
 	return text, true
-}
-
-// isEmojiRune reports whether the code point belongs to an emoji.
-func isEmojiRune(r rune) bool {
-	switch {
-	case r >= 0x1F000 && r <= 0x1FAFF:
-		return true
-	case r >= 0x2600 && r <= 0x27BF:
-		return true
-	case r >= 0x2B00 && r <= 0x2BFF:
-		return true
-	case r >= 0x1F1E6 && r <= 0x1F1FF:
-		return true
-	case r >= 0x1F3FB && r <= 0x1F3FF:
-		return true
-	case r == 0x00A9 || r == 0x00AE:
-		return true
-	case r == 0x203C || r == 0x2049 || r == 0x2122 || r == 0x2139:
-		return true
-	case r == 0x2194 || r == 0x2195 || r == 0x21A9 || r == 0x21AA:
-		return true
-	case r == 0x231A || r == 0x231B || r == 0x2328:
-		return true
-	case r == 0x23CF || (r >= 0x23E9 && r <= 0x23F3) || (r >= 0x23F8 && r <= 0x23FA):
-		return true
-	case r == 0x25AA || r == 0x25AB || r == 0x25B6 || r == 0x25C0:
-		return true
-	case r == 0x2934 || r == 0x2935:
-		return true
-	case r >= 0x3030 && r <= 0x303D || r == 0x3297 || r == 0x3299:
-		return true
-	case r == 0xFE0E || r == 0xFE0F || r == 0x200D || r == 0x20E3:
-		return true
-	case r >= 0xE0020 && r <= 0xE007F:
-		return true
-	case r == '#' || r == '*' || (r >= '0' && r <= '9'):
-		return true
-	case unicode.In(r, unicode.So):
-		return true
-	}
-	return false
 }

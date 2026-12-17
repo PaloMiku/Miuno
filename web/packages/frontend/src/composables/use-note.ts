@@ -18,6 +18,8 @@ import * as sound from '@/utility/sound.js';
 import * as os from '@/os.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
 import { extractUrlFromMfm } from '@/utility/extract-url-from-mfm.js';
+import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
+import { findCustomEmoji } from '@/custom-emojis.js';
 import { openNoteFolderPicker, setNoteFavorite, getNoteMenu, getRenoteMenu, getAbuseNoteMenu, getCopyNoteLinkMenu } from '@/utility/get-note-menu.js';
 import { noteEvents, useNoteCapture } from '@/composables/use-note-capture.js';
 import { deepClone } from '@/utility/clone.js';
@@ -302,6 +304,10 @@ export function useNote(
 		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext });
 		if (!isLoggedIn) return;
 		showMovedDialog();
+		if ($i && reaction.startsWith(':') && reaction.endsWith(':')) {
+			const emoji = findCustomEmoji(reaction.slice(1, -1).replace(/@\.$/, ''));
+			if (emoji == null || !checkReactionPermissions($i, appearNote, emoji)) return;
+		}
 		sound.playMisskeySfx('reaction');
 		misskeyApi('notes/reactions/create', {
 			noteId: appearNote.id,

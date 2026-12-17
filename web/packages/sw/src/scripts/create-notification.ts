@@ -143,17 +143,25 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 
 					if (reaction.startsWith(':')) {
 						// カスタム絵文字の場合
-						const name = reaction.substring(1, reaction.length - 1);
-						const badgeUrl = new URL(`/emoji/${name}.webp`, origin);
-						badgeUrl.searchParams.set('badge', '1');
-						badge = badgeUrl.href;
-						reaction = name.split('@')[0];
+						const rawName = reaction.substring(1, reaction.length - 1);
+						const at = rawName.indexOf('@');
+						const name = at >= 0 ? rawName.slice(0, at) : rawName;
+						const host = at >= 0 ? rawName.slice(at + 1) : '';
+						if (!host || host === '.') {
+							try {
+								const emoji = await api('emoji', data.userId, { name });
+								if (emoji?.url) badge = emoji.url;
+							} catch {
+								badge = undefined;
+							}
+						}
+						reaction = name;
 					} else {
 						// Unicode絵文字の場合
-						badge = `/twemoji-badge/${char2fileName(reaction)}.png`;
+						badge = `/twemoji/${char2fileName(reaction)}.svg`;
 					}
 
-					if (await fetch(badge).then(res => res.status !== 200).catch(() => true)) {
+					if (badge == null || await fetch(badge).then(res => res.status !== 200).catch(() => true)) {
 						badge = iconUrl('plus');
 					}
 

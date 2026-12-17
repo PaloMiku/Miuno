@@ -16,13 +16,16 @@ import (
 	"log/slog"
 	"os"
 	"path"
-	"regexp"
+	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/db"
+	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
 
 // The limits of an import of the custom emojis.
@@ -45,19 +48,12 @@ const (
 	// may hold together after they are read.
 	ImportImageTotalLimit = 512 * 1024 * 1024
 	// ImportEntryCountLimit is the number of entries the archive may hold.
-	ImportEntryCountLimit = 10000
+	//
+	// The meta of the archive is an entry of its own, so the limit keeps room
+	// for a record count at the full limit.
+	ImportEntryCountLimit = ImportRecordCountLimit + 1
 	// ImportRecordCountLimit is the number of emojis the meta may name.
 	ImportRecordCountLimit = 10000
-)
-
-// The patterns of the names of the files and of the emojis of an import.
-//
-// The rules are the ones of the upstream ImportCustomEmojisProcessorService:
-// the name of a file holds letters, digits and underscores, and it may hold
-// an extension of the same kind.
-var (
-	importFileNamePattern  = regexp.MustCompile(`^[a-zA-Z0-9_]+(\.[a-zA-Z0-9]+)*$`)
-	importEmojiNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 )
 
 // importMeta is the meta of an archive of the custom emojis.
@@ -65,6 +61,8 @@ var (
 // The rules are the ones of the upstream ExportCustomEmojisProcessorService,
 // which writes the meta of the archive in this form.
 type importMeta struct {
+	// Host is the address of the instance the emojis come from.
+	Host string `json:"host"`
 	// Emojis lists the emojis of the archive.
 	Emojis []importRecord `json:"emojis"`
 }
@@ -93,6 +91,8 @@ type importEmoji struct {
 	IsSensitive bool `json:"isSensitive"`
 	// LocalOnly keeps the emoji on this instance.
 	LocalOnly bool `json:"localOnly"`
+	// RoleIDs lists the roles that may use the emoji as a reaction.
+	RoleIDs []string `json:"roleIdsThatCanBeUsedThisEmojiAsReaction"`
 }
 
 // ImportOptions describes an import of the custom emojis.
@@ -132,14 +132,30 @@ type ImportResult struct {
 	Failed int
 	// Errors lists the entries that did not come in and why.
 	Errors []ImportFailure
+	// Warnings lists the entries that came in but could not keep all of their
+	// properties, such as the role restrictions of another instance.
+	Warnings []ImportFailure
 }
 
 // note records an entry that did not come in.
 func (r *ImportResult) note(record importRecord, reason string) {
-	if len(r.Errors) == ImportRecordCountLimit {
+	if len(r.Errors) >= ImportRecordCountLimit {
 		return
 	}
 	r.Errors = append(r.Errors, ImportFailure{
+		FileName: record.FileName,
+		Name:     record.Emoji.Name,
+		Reason:   reason,
+	})
+}
+
+// warn records an entry that came in with a property that could not be
+// restored.
+func (r *ImportResult) warn(record importRecord, reason string) {
+	if len(r.Warnings) >= ImportRecordCountLimit {
+		return
+	}
+	r.Warnings = append(r.Warnings, ImportFailure{
 		FileName: record.FileName,
 		Name:     record.Emoji.Name,
 		Reason:   reason,
@@ -191,18 +207,30 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (*ImportResult
 
 	for _, record := range meta.Emojis {
 		if !record.Downloaded {
+			result.Skipped++
+			result.note(record, "the archive holds no image of the emoji")
 			continue
 		}
-		if !validImportName(record.FileName, importFileNamePattern) {
+		if !validImportFileName(record.FileName) {
 			result.Skipped++
 			result.note(record, "the archive names a file whose name the import does not accept")
 			continue
 		}
-		if !validImportName(record.Emoji.Name, importEmojiNamePattern) {
+		name, err := CanonicalName(record.Emoji.Name)
+		if err != nil {
 			result.Skipped++
 			result.note(record, "the archive names an emoji whose name the import does not accept")
 			continue
 		}
+		aliases, err := AliasesOf(record.Emoji.Aliases)
+		if err != nil {
+			result.Skipped++
+			result.note(record, "the archive names an alias the import does not accept")
+			continue
+		}
+		record.Emoji.Name = name
+		record.Emoji.Aliases = aliases
+		record.Emoji.Category = NormalizeCategory(record.Emoji.Category)
 		wanted[record.FileName] = append(wanted[record.FileName], record)
 	}
 
@@ -241,7 +269,7 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (*ImportResult
 		}
 
 		for _, record := range records {
-			replaced, err := s.importEmoji(ctx, opts.Files, record, content)
+			replaced, warnings, err := s.importEmoji(ctx, opts.Files, record, content)
 			if err != nil {
 				result.Failed++
 				result.note(record, err.Error())
@@ -250,6 +278,9 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (*ImportResult
 			result.Imported++
 			if replaced {
 				result.Replaced++
+			}
+			for _, reason := range warnings {
+				result.warn(record, reason)
 			}
 		}
 	}
@@ -269,11 +300,14 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (*ImportResult
 // importEmoji brings one emoji of an archive into the instance.
 //
 // It tells whether the emoji replaced an emoji of the same name of this
-// instance.
-func (s *Service) importEmoji(ctx context.Context, files *drive.Service, record importRecord, content []byte) (bool, error) {
+// instance. The emoji that replaces one is written into the row of the emoji
+// it replaces, so that the identifier of the emoji stays the same and the
+// clients keep holding it. The role restrictions of an emoji that is replaced
+// are kept, because the roles of the archive may be roles of another instance.
+func (s *Service) importEmoji(ctx context.Context, files *drive.Service, record importRecord, content []byte) (bool, []string, error) {
 	path, err := writeImportFile(record.FileName, content)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	defer os.Remove(path)
 
@@ -282,52 +316,148 @@ func (s *Service) importEmoji(ctx context.Context, files *drive.Service, record 
 		Name: record.FileName,
 	})
 	if err != nil {
-		return false, fmt.Errorf("emoji: add the image of %q to the drive: %w", record.FileName, err)
+		return false, nil, fmt.Errorf("emoji: add the image of %q to the drive: %w", record.FileName, err)
 	}
 
-	params := newCreateParams(AddOptions{
-		Name:        record.Emoji.Name,
-		Category:    record.Emoji.Category,
-		Aliases:     record.Emoji.Aliases,
-		OriginalURL: file.URL,
-		PublicURL:   file.URL,
-		Type:        &file.Type,
-		License:     record.Emoji.License,
-		IsSensitive: record.Emoji.IsSensitive,
-		LocalOnly:   record.Emoji.LocalOnly,
-		RoleIDs:     []string{},
-	})
-
-	replaced := false
-	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.queries.WithTx(tx)
-
-		if _, err := q.EmojiOfName(ctx, record.Emoji.Name); err == nil {
-			replaced = true
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("emoji: look the emoji up: %w", err)
-		}
-
-		if err := q.EmojiDeleteByName(ctx, record.Emoji.Name); err != nil {
-			return fmt.Errorf("emoji: delete the emoji: %w", err)
-		}
-
-		if err := q.EmojiCreate(ctx, params); err != nil {
-			return fmt.Errorf("emoji: insert the emoji: %w", asDuplicateName(err))
-		}
-		return nil
-	})
-	if err != nil {
+	discardFile := func() {
 		if deleteErr := files.DeleteFile(ctx, file); deleteErr != nil {
 			slog.Default().Warn("the file of a failed import of a custom emoji stayed in the drive",
 				"error", deleteErr, "fileId", file.ID)
 		}
-		return false, err
 	}
 
-	publishAdded(s.PackDetailed(detailedOfCreate(params)))
+	// The image of an emoji has to be an image of a kind the instance accepts.
+	// The drive tells the kind from the contents, so an image whose contents
+	// are not a picture is refused as well.
+	if !IsImageType(file.Type) {
+		discardFile()
+		return false, nil, fmt.Errorf("emoji: the file %q of the archive is not an accepted image", record.FileName)
+	}
 
-	return replaced, nil
+	aliases := record.Emoji.Aliases
+	if aliases == nil {
+		aliases = []string{}
+	}
+
+	var (
+		replaced  bool
+		warnings  []string
+		published *Detailed
+	)
+
+	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+
+		existing, err := q.EmojiOfName(ctx, record.Emoji.Name)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("emoji: look the emoji up: %w", err)
+		}
+
+		if err == nil {
+			replaced = true
+			name := record.Emoji.Name
+			category := record.Emoji.Category
+			license := record.Emoji.License
+			kind := file.Type
+			publicURL := file.URL
+			if len(record.Emoji.RoleIDs) > 0 && !slices.Equal(record.Emoji.RoleIDs, existing.RoleIDs) {
+				warnings = append(warnings, "the role restrictions of the existing emoji were kept")
+			}
+			if err := q.EmojiUpdate(ctx, sqlc.EmojiUpdateParams{
+				GivenName:        true,
+				Name:             &name,
+				GivenCategory:    true,
+				Category:         category,
+				GivenAliases:     true,
+				Aliases:          aliases,
+				GivenLicense:     true,
+				License:          license,
+				GivenIsSensitive: true,
+				IsSensitive:      &record.Emoji.IsSensitive,
+				GivenLocalOnly:   true,
+				LocalOnly:        &record.Emoji.LocalOnly,
+				GivenOriginalURL: true,
+				OriginalURL:      &file.URL,
+				GivenPublicURL:   true,
+				PublicURL:        &publicURL,
+				GivenType:        true,
+				Type:             &kind,
+				UpdatedAt:        sqlc.Now(),
+				ID:               existing.ID,
+			}); err != nil {
+				return fmt.Errorf("emoji: update the emoji: %w", asDuplicateName(err))
+			}
+			published = &Detailed{
+				ID:          existing.ID,
+				UpdatedAt:   sqlc.Moment(sqlc.Now()),
+				Name:        name,
+				Aliases:     aliases,
+				Category:    category,
+				PublicURL:   publicURL,
+				OriginalURL: file.URL,
+				Type:        &kind,
+				License:     license,
+				IsSensitive: record.Emoji.IsSensitive,
+				LocalOnly:   record.Emoji.LocalOnly,
+				RoleIDs:     existing.RoleIDs,
+			}
+			return nil
+		}
+
+		roleIDs := []string{}
+		if len(record.Emoji.RoleIDs) > 0 {
+			found, err := q.EmojiRoles(ctx, record.Emoji.RoleIDs)
+			if err != nil {
+				return fmt.Errorf("emoji: read the roles of the emoji: %w", err)
+			}
+			known := make(map[string]struct{}, len(found))
+			for _, role := range found {
+				known[role.ID] = struct{}{}
+			}
+			missing := make([]string, 0)
+			for _, id := range record.Emoji.RoleIDs {
+				if _, ok := known[id]; ok {
+					roleIDs = append(roleIDs, id)
+				} else {
+					missing = append(missing, id)
+				}
+			}
+			if len(missing) > 0 {
+				warnings = append(warnings, "the roles "+strings.Join(missing, ", ")+" of the emoji are not on this instance and were not restored")
+			}
+		}
+
+		params := newCreateParams(AddOptions{
+			Name:        record.Emoji.Name,
+			Category:    record.Emoji.Category,
+			Aliases:     aliases,
+			OriginalURL: file.URL,
+			PublicURL:   file.URL,
+			Type:        &file.Type,
+			License:     record.Emoji.License,
+			IsSensitive: record.Emoji.IsSensitive,
+			LocalOnly:   record.Emoji.LocalOnly,
+			RoleIDs:     roleIDs,
+		})
+
+		if err := q.EmojiCreate(ctx, params); err != nil {
+			return fmt.Errorf("emoji: insert the emoji: %w", asDuplicateName(err))
+		}
+		published = detailedOfCreate(params)
+		return nil
+	})
+	if err != nil {
+		discardFile()
+		return false, nil, err
+	}
+
+	if replaced {
+		publishUpdated(s.PackDetailed(published))
+	} else {
+		publishAdded(s.PackDetailed(published))
+	}
+
+	return replaced, warnings, nil
 }
 
 // readImportMeta reads the meta of an archive of the custom emojis.
@@ -396,15 +526,26 @@ func safeImportEntryName(name string) bool {
 	return path.Base(name) == name
 }
 
-// validImportName reports whether the name may be used by an import.
+// validImportFileName reports whether the name of a file of an archive may be
+// used by an import.
 //
-// The rules are the ones of the upstream ImportCustomEmojisProcessorService: a
-// name may not be longer than the limit, and it has to match the pattern.
-func validImportName(value string, pattern *regexp.Regexp) bool {
-	if value == "" || len(value) > ImportNameLengthLimit {
+// The name of the file is independent of the name of the emoji: the archive
+// may name the image of a Chinese or Japanese emoji with its own name, or with
+// any name its exporter made up. The name may not be longer than the limit and
+// it may not name a path.
+func validImportFileName(value string) bool {
+	if value == "" || utf8.RuneCountInString(value) > ImportNameLengthLimit {
 		return false
 	}
-	return pattern.MatchString(value)
+	if value == "meta.json" || value == "." || value == ".." {
+		return false
+	}
+	for _, r := range value {
+		if r == '/' || r == '\\' || r == '\x00' || unicode.IsControl(r) {
+			return false
+		}
+	}
+	return path.Base(value) == value
 }
 
 // writeImportFile writes the contents of an image of an archive to a file of

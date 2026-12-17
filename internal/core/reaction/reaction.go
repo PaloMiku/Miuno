@@ -18,7 +18,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -34,6 +33,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
+	"github.com/PaloMiku/miuno/internal/mfm"
 	"github.com/PaloMiku/miuno/internal/mid"
 	"github.com/PaloMiku/miuno/internal/stream"
 )
@@ -551,7 +551,7 @@ func (s *Service) resolve(ctx context.Context, me *sqlc.User, n *sqlc.Note, reac
 	// the name of the reaction, so that the client of the instance tells
 	// the emoji of the instance from the emoji of another one.
 	if match := customEmojiPattern.FindStringSubmatch(reaction); match != nil {
-		name := match[1]
+		name := emoji.NormalizeName(match[1])
 		reacterHost := ""
 		if me.Host != nil {
 			reacterHost = *me.Host
@@ -572,6 +572,14 @@ func (s *Service) resolve(ctx context.Context, me *sqlc.User, n *sqlc.Note, reac
 			found = remoteEmoji
 		}
 		if found == nil {
+			return Fallback, nil, nil
+		}
+
+		// An emoji that stays on this instance may only react where the
+		// client allows it: the author of the note and, when the note is a
+		// renote, the author of the renote belong to the instance of the
+		// account that reacts.
+		if found.LocalOnly && !canUseLocalOnlyEmoji(me, n) {
 			return Fallback, nil, nil
 		}
 
@@ -619,6 +627,36 @@ func (s *Service) resolve(ctx context.Context, me *sqlc.User, n *sqlc.Note, reac
 	}
 
 	return Normalize(reaction), nil, nil
+}
+
+// canUseLocalOnlyEmoji reports whether the account may react with an emoji
+// that stays on this instance.
+//
+// The rule is the one of the client: the author of the note has to live on the
+// instance of the account, and a renote whose author lives elsewhere does not
+// accept the emoji either.
+func canUseLocalOnlyEmoji(me *sqlc.User, n *sqlc.Note) bool {
+	meHost := ""
+	if me.Host != nil {
+		meHost = *me.Host
+	}
+	noteHost := ""
+	if n.UserHost != nil {
+		noteHost = *n.UserHost
+	}
+	if noteHost != meHost {
+		return false
+	}
+	if n.RenoteID != nil {
+		renoteHost := ""
+		if n.RenoteUserHost != nil {
+			renoteHost = *n.RenoteUserHost
+		}
+		if renoteHost != "" && renoteHost != meHost {
+			return false
+		}
+	}
+	return true
 }
 
 // mediaSilenced reports whether the media of an instance are silenced.
@@ -725,57 +763,16 @@ func Decode(reaction string) string {
 	if match[2] != "" {
 		return reaction
 	}
-	return ":" + match[1] + "@.:"
+	return ":" + emoji.NormalizeName(match[1]) + "@.:"
 }
 
-// isEmoji reports whether the text holds an emoji.
+// isEmoji reports whether the text is one emoji of the Unicode standard.
 //
-// The upstream backend uses the regular expression of the emoji data of
-// Misskey, which holds every emoji of the Unicode standard. This port looks
-// at the code points of the text instead, which tells the emoji of a
-// reaction from an ordinary text.
+// The reader of the markup of the notes holds the expression of the emoji of
+// the upstream data, and a reaction has to be one complete emoji sequence
+// rather than ordinary text that holds an emoji somewhere.
 func isEmoji(text string) bool {
-	for _, r := range text {
-		if isEmojiRune(r) {
-			return true
-		}
-	}
-	return false
-}
-
-// isEmojiRune reports whether the code point belongs to an emoji.
-func isEmojiRune(r rune) bool {
-	switch {
-	case r >= 0x1F300 && r <= 0x1FAFF:
-		return true
-	case r >= 0x1F000 && r <= 0x1F2FF:
-		return true
-	case r >= 0x2600 && r <= 0x27BF:
-		return true
-	case r >= 0x2B00 && r <= 0x2BFF:
-		return true
-	case r >= 0x1F1E6 && r <= 0x1F1FF:
-		return true
-	case r == 0x00A9 || r == 0x00AE:
-		return true
-	case r == 0x203C || r == 0x2049 || r == 0x2122 || r == 0x2139:
-		return true
-	case r == 0x2194 || r == 0x2195 || r == 0x21A9 || r == 0x21AA:
-		return true
-	case r == 0x231A || r == 0x231B || r == 0x2328:
-		return true
-	case r == 0x23CF || r == 0x23E9 || r == 0x23EA || r == 0x23EB || r == 0x23EC:
-		return true
-	case r == 0x25AA || r == 0x25AB || r == 0x25B6 || r == 0x25C0:
-		return true
-	case r == 0x3030 || r == 0x303D || r == 0x3297 || r == 0x3299:
-		return true
-	case r == 0xFE0F || r == 0x200D:
-		return true
-	case unicode.In(r, unicode.So):
-		return true
-	}
-	return false
+	return mfm.IsUnicodeEmoji(text)
 }
 
 // isRenote reports whether the note renotes another note.

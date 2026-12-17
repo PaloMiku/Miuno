@@ -177,14 +177,24 @@ func portResponses() map[string]*api.Response {
 				"name":     api.String(),
 				"reason":   api.String(),
 			}, "fileName", "name", "reason")),
-		}, "imported", "replaced", "skipped", "failed", "total", "errors")),
+			"warnings": api.ArrayOf(api.Object(map[string]api.Schema{
+				"fileName": api.String(),
+				"name":     api.String(),
+				"reason":   api.String(),
+			}, "fileName", "name", "reason")),
+		}, "imported", "replaced", "skipped", "failed", "total", "errors", "warnings")),
 		"miuno/emoji/export": api.JSON(api.Object(map[string]api.Schema{
 			"fileId":   api.String(),
 			"url":      api.String(),
 			"name":     api.String(),
 			"exported": api.Integer(),
 			"missing":  api.Integer(),
-		}, "fileId", "url", "name", "exported", "missing")),
+			"failures": api.ArrayOf(api.Object(map[string]api.Schema{
+				"fileName": api.String(),
+				"name":     api.String(),
+				"reason":   api.String(),
+			}, "fileName", "name", "reason")),
+		}, "fileId", "url", "name", "exported", "missing", "failures")),
 
 		"miuno/oauth/url": api.JSON(api.Object(map[string]api.Schema{
 			"url": api.String(),

@@ -122,3 +122,17 @@ func AliasesOf(aliases []string) ([]string, error) {
 func TrimName(name string) string {
 	return strings.TrimSpace(name)
 }
+
+// CanonicalName trims and normalizes a name and refuses one the instance does
+// not accept.
+//
+// Every entry that takes a name of an emoji uses this rule, so that the
+// administration, the import and the federation accept and keep the same
+// names.
+func CanonicalName(name string) (string, error) {
+	name = NormalizeName(TrimName(name))
+	if !ValidName(name) {
+		return "", InvalidNameError()
+	}
+	return name, nil
+}

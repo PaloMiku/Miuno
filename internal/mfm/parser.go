@@ -7,6 +7,7 @@ package mfm
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -1290,11 +1291,10 @@ func isHashtagExcludedRune(r rune) bool {
 //
 // The library reads a colon that stands at the beginning of a line or that
 // does not follow a letter or a digit, and it holds the colon only when no
-// letter or digit stands behind the second one. The name holds the letters
-// and the digits of the ASCII, so that the markup of a note reads the same
-// way as the markup that the client reads; an emoji whose instance gives it
-// a name of another script still reaches the port when the other instance
-// writes the name of it into the tags of the activity.
+// letter or digit stands behind the second one. The name holds the letters,
+// the digits and the marks of every script and the characters `_ + -`, which
+// are the names the instance accepts (emoji.ValidName), so that an emoji of
+// any script reads the way the administration writes it down.
 //
 // Source: packages/backend/node_modules/mfm-js (emojiCode rule)
 func (p *parser) parseEmojiCode() (Node, bool) {
@@ -1306,7 +1306,7 @@ func (p *parser) parseEmojiCode() (Node, bool) {
 	nameStart := p.pos
 	for p.pos < len(p.input) {
 		r, size := utf8.DecodeRuneInString(p.input[p.pos:])
-		if !isAlphaNumRune(r) && r != '_' && r != '+' && r != '-' {
+		if !isEmojiNameRune(r) {
 			break
 		}
 		p.pos += size
@@ -1319,12 +1319,28 @@ func (p *parser) parseEmojiCode() (Node, bool) {
 	p.pos++
 	if !p.atLineEnd() {
 		after, _ := utf8.DecodeRuneInString(p.input[p.pos:])
-		if isAlphaNumRune(after) {
+		if unicode.IsLetter(after) || unicode.IsNumber(after) {
 			p.pos = start
 			return Node{}, false
 		}
 	}
 	return Node{Kind: KindEmojiCode, Name: name}, true
+}
+
+// isEmojiNameRune reports whether a character belongs to the name of a custom
+// emoji.
+//
+// The rule is the one of the names the instance accepts: the letters, the
+// digits and the marks of every script, and the characters `_ + -`.
+func isEmojiNameRune(r rune) bool {
+	switch {
+	case unicode.IsLetter(r), unicode.IsNumber(r), unicode.IsMark(r):
+		return true
+	case r == '_', r == '+', r == '-':
+		return true
+	default:
+		return false
+	}
 }
 
 // parseLink reads the link of a label and an address, such as the link of

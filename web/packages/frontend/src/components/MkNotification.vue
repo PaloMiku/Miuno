@@ -55,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkReactionIcon
 				v-else-if="notification.type === 'reaction'"
 				:withTooltip="true"
-				:reaction="notification.reaction.replace(/^:(\w+):$/, ':$1@.:')"
+				:reaction="addLocalEmojiHost(notification.reaction)"
 				:noStyle="true"
 				style="width: 100%; height: 100% !important; object-fit: contain;"
 			/>
@@ -164,7 +164,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.reactionsItemReaction">
 						<MkReactionIcon
 							:withTooltip="true"
-							:reaction="reaction.reaction.replace(/^:(\w+):$/, ':$1@.:')"
+							:reaction="addLocalEmojiHost(reaction.reaction)"
 							:noStyle="true"
 							style="width: 100%; height: 100% !important; object-fit: contain;"
 						/>
@@ -183,6 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
+import { addLocalEmojiHost } from '@@/js/emoji-name.js';
 import * as Misskey from 'misskey-js';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import MkButton from '@/components/MkButton.vue';

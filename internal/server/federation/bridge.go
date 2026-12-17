@@ -242,6 +242,9 @@ func emojisOf(ctx context.Context, q *sqlc.Queries, names []string) ([]activityp
 
 	out := make([]activitypub.Emoji, 0, len(rows))
 	for i := range rows {
+		if rows[i].LocalOnly {
+			continue
+		}
 		out = append(out, emojiOf(&rows[i]))
 	}
 	return out, nil

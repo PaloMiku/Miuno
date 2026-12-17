@@ -70,6 +70,14 @@ func miunoEmojiImportZip(ctx context.Context, req *api.Request) (any, error) {
 			"reason":   failure.Reason,
 		})
 	}
+	warnings := make([]any, 0, len(result.Warnings))
+	for _, warning := range result.Warnings {
+		warnings = append(warnings, map[string]any{
+			"fileName": warning.FileName,
+			"name":     warning.Name,
+			"reason":   warning.Reason,
+		})
+	}
 
 	loggerOf(req).Info("the custom emojis are imported",
 		"imported", result.Imported,
@@ -84,8 +92,9 @@ func miunoEmojiImportZip(ctx context.Context, req *api.Request) (any, error) {
 		"skipped":  result.Skipped,
 		"failed":   result.Failed,
 		// Replaced is a part of Imported, so it is not added again.
-		"total":  result.Imported + result.Skipped + result.Failed,
-		"errors": failures,
+		"total":    result.Imported + result.Skipped + result.Failed,
+		"errors":   failures,
+		"warnings": warnings,
 	}, nil
 }
 
@@ -110,11 +119,21 @@ func miunoEmojiExport(ctx context.Context, req *api.Request) (any, error) {
 		return nil, apierr.NewInternalError()
 	}
 
+	failures := make([]any, 0, len(result.Failures))
+	for _, failure := range result.Failures {
+		failures = append(failures, map[string]any{
+			"fileName": failure.FileName,
+			"name":     failure.Name,
+			"reason":   failure.Reason,
+		})
+	}
+
 	return map[string]any{
 		"fileId":   result.File.ID,
 		"url":      result.File.URL,
 		"name":     result.File.Name,
 		"exported": result.Exported,
 		"missing":  result.Missing,
+		"failures": failures,
 	}, nil
 }

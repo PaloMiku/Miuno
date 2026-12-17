@@ -43,12 +43,6 @@ export class MediaProxy {
 	public getStaticImageUrl(baseUrl: string): string {
 		const u = baseUrl.startsWith('http') ? new URL(baseUrl) : new URL(baseUrl, this.url);
 
-		if (u.href.startsWith(`${this.url}/emoji/`)) {
-			// もう既にemojiっぽそうだったらsearchParams付けるだけ
-			u.searchParams.set('static', '1');
-			return u.href;
-		}
-
 		if (u.href.startsWith(this.serverMetadata.mediaProxy + '/')) {
 			// もう既にproxyっぽそうだったらsearchParams付けるだけ
 			u.searchParams.set('static', '1');

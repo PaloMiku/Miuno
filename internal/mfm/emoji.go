@@ -117,6 +117,19 @@ func matchEmoji(input string) (string, bool) {
 	return "", false
 }
 
+// IsUnicodeEmoji reports whether the whole text is one Unicode emoji sequence.
+//
+// The expression of the emoji of the upstream matches a sequence of characters
+// that forms an emoji, and a text that holds ordinary characters beside an
+// emoji is not an emoji of a reaction.
+func IsUnicodeEmoji(text string) bool {
+	if text == "" {
+		return false
+	}
+	matched, ok := matchEmoji(text)
+	return ok && matched == text
+}
+
 // mayBeginEmoji reports whether an emoji may stand at the beginning of a
 // text.
 //

@@ -16,8 +16,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
-	"regexp"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/config"
@@ -27,12 +27,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
-
-// emojiNamePattern matches the name of a custom emoji.
-//
-// The rules are the ones of the upstream ExportCustomEmojisProcessorService:
-// the name of an emoji holds letters, digits and underscores.
-var emojiNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 
 // extensions holds the extension of the kinds of the images of the emojis.
 //
@@ -86,6 +80,20 @@ type CustomEmojisResult struct {
 	Exported int
 	// Missing is the number of the emojis whose image the archive misses.
 	Missing int
+	// Failures lists the emojis whose image the archive does not hold and
+	// why, so that an omission is never silent.
+	Failures []CustomEmojiExportFailure
+}
+
+// CustomEmojiExportFailure tells why the image of an emoji is not in the
+// archive.
+type CustomEmojiExportFailure struct {
+	// FileName is the name of the image in the archive.
+	FileName string
+	// Name is the name of the emoji.
+	Name string
+	// Reason is the reason the image was left out.
+	Reason string
 }
 
 // CustomEmojis writes an archive with the custom emojis of the instance.
@@ -104,27 +112,74 @@ func (s *Service) CustomEmojis(ctx context.Context, opts CustomEmojisOptions) (*
 		return nil, err
 	}
 
-	records := []exportRecord{}
-	images := []exportImage{}
+	if len(emojis) > emoji.ImportRecordCountLimit {
+		return nil, fmt.Errorf("export: the instance holds %d emojis, more than the import accepts (%d)",
+			len(emojis), emoji.ImportRecordCountLimit)
+	}
+
+	archive, err := newArchiveWriter()
+	if err != nil {
+		return nil, err
+	}
+	path := archive.path
+	closed := false
+	defer func() {
+		if !closed {
+			archive.discard()
+		}
+	}()
+
+	records := make([]exportRecord, 0, len(emojis))
+	failures := []CustomEmojiExportFailure{}
 	exported := 0
 	missing := 0
+	readTotal := int64(0)
 
-	for _, e := range emojis {
-		// The upstream backend leaves out an emoji whose name may not be a
-		// name of a file.
-		if !emojiNamePattern.MatchString(e.Name) {
-			continue
+	for index, e := range emojis {
+		// The name of the file of the archive is independent of the name of
+		// the emoji, so that every name the instance accepts - the names of
+		// the Chinese and Japanese scripts and the names with + or - - is
+		// exported as it is.
+		fileName := fmt.Sprintf("emoji_%d%s", index+1, extension(e.Type))
+		fail := func(reason string) {
+			missing++
+			failures = append(failures, CustomEmojiExportFailure{
+				FileName: fileName,
+				Name:     e.Name,
+				Reason:   reason,
+			})
 		}
 
-		fileName := e.Name + extension(e.Type)
-
-		content, err := s.image(ctx, e.OriginalURL)
-		downloaded := err == nil
-		if downloaded {
-			images = append(images, exportImage{Name: fileName, Content: content})
+		var downloaded bool
+		switch {
+		case readTotal >= emoji.ImportImageTotalLimit:
+			fail("the images of the archive are bigger than the import accepts")
+		default:
+			reader, size, err := s.openImage(ctx, e.OriginalURL)
+			if err != nil {
+				fail(err.Error())
+				break
+			}
+			if size > emoji.ImportFileSizeLimit {
+				reader.Close()
+				fail("the image of the emoji is bigger than the import accepts")
+				break
+			}
+			if readTotal+size > emoji.ImportImageTotalLimit {
+				reader.Close()
+				fail("the images of the archive are bigger than the import accepts")
+				break
+			}
+			if err := archive.add(fileName, reader, size); err != nil {
+				reader.Close()
+				return nil, err
+			}
+			if err := reader.Close(); err != nil {
+				return nil, fmt.Errorf("export: close the image %q: %w", e.Name, err)
+			}
+			readTotal += size
+			downloaded = true
 			exported++
-		} else {
-			missing++
 		}
 
 		records = append(records, exportRecord{
@@ -141,11 +196,22 @@ func (s *Service) CustomEmojis(ctx context.Context, opts CustomEmojisOptions) (*
 		Emojis:      records,
 	}
 
-	path, err := writeArchive(meta, images)
-	if err != nil {
+	if err := archive.addMeta(meta); err != nil {
 		return nil, err
 	}
+	if err := archive.close(); err != nil {
+		return nil, err
+	}
+	closed = true
 	defer os.Remove(path)
+
+	// A backup that the import may not read is no backup. The archive itself
+	// has to fit the limit the import reads.
+	if info, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("export: inspect the archive: %w", err)
+	} else if info.Size() > emoji.ImportArchiveSizeLimit {
+		return nil, fmt.Errorf("export: the archive is bigger than the import accepts")
+	}
 
 	file, err := s.files.Create(ctx, drive.CreateOptions{
 		User:  opts.User,
@@ -170,6 +236,7 @@ func (s *Service) CustomEmojis(ctx context.Context, opts CustomEmojisOptions) (*
 		File:     file,
 		Exported: exported,
 		Missing:  missing,
+		Failures: failures,
 	}, nil
 }
 
@@ -181,23 +248,70 @@ func (s *Service) host() string {
 	return s.cfg.Host
 }
 
-// image reads the image of an emoji out of the drive of the instance.
+// openImage opens the image of an emoji out of the drive of the instance.
 //
 // The upstream backend reads the image over the network, and the port reads it
 // out of the drive, which holds the same file.
-func (s *Service) image(ctx context.Context, url string) ([]byte, error) {
+func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int64, error) {
 	file, err := s.files.FindFileByURL(ctx, url)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if file == nil {
-		return nil, fmt.Errorf("export: the drive holds no file with the address %q", url)
+		return nil, 0, fmt.Errorf("export: the drive holds no file with the address %q", url)
 	}
 	if file.AccessKey == nil || *file.AccessKey == "" {
-		return nil, fmt.Errorf("export: the file %q has no key", file.ID)
+		return nil, 0, fmt.Errorf("export: the file %q has no key", file.ID)
 	}
 
-	return s.files.ReadOriginal(ctx, file, int64(file.Size))
+	reader, size, err := s.files.OpenOriginal(ctx, file)
+	if err != nil {
+		return nil, 0, err
+	}
+	if size >= 0 {
+		return reader, size, nil
+	}
+
+	// Some storages do not report the size of an object. Spool that image to
+	// a temporary file so that the archive still streams and the limits of
+	// the import are checked before an entry is written.
+	temp, err := os.CreateTemp("", "miuno-emoji-image-*")
+	if err != nil {
+		reader.Close()
+		return nil, 0, fmt.Errorf("export: buffer the image %q: %w", url, err)
+	}
+	tempPath := temp.Name()
+	written, copyErr := io.Copy(temp, io.LimitReader(reader, emoji.ImportFileSizeLimit+1))
+	reader.Close()
+	if copyErr != nil {
+		temp.Close()
+		os.Remove(tempPath)
+		return nil, 0, copyErr
+	}
+	if written > emoji.ImportFileSizeLimit {
+		temp.Close()
+		os.Remove(tempPath)
+		return nil, 0, fmt.Errorf("the image of the emoji is bigger than the import accepts")
+	}
+	if _, err := temp.Seek(0, io.SeekStart); err != nil {
+		temp.Close()
+		os.Remove(tempPath)
+		return nil, 0, fmt.Errorf("export: buffer the image %q: %w", url, err)
+	}
+	return &tempReadCloser{File: temp, path: tempPath}, written, nil
+}
+
+// tempReadCloser removes the temporary file when the reader is closed.
+type tempReadCloser struct {
+	*os.File
+	path string
+}
+
+// Close closes and removes the temporary file.
+func (t *tempReadCloser) Close() error {
+	err := t.File.Close()
+	os.Remove(t.path)
+	return err
 }
 
 // extension returns the extension of the name of the image of an emoji.
@@ -295,70 +409,74 @@ func exportEmojiOf(e *emoji.Detailed) exportEmoji {
 	}
 }
 
-// exportImage is one image of an archive of the custom emojis.
-type exportImage struct {
-	// Name is the name of the file of the image in the archive.
-	Name string
-	// Content holds the contents of the image.
-	Content []byte
+// archiveWriter streams the entries of an archive to a file of the disk.
+type archiveWriter struct {
+	file *os.File
+	path string
+	zip  *zip.Writer
 }
 
-// writeArchive writes the archive of the custom emojis to a file of the disk.
-//
-// The rules are the ones of the upstream ExportCustomEmojisProcessorService:
-// the archive holds the meta of the emojis and the images of them.
-func writeArchive(meta exportMeta, images []exportImage) (string, error) {
-	content, err := json.Marshal(meta)
-	if err != nil {
-		return "", fmt.Errorf("export: write the meta of the archive: %w", err)
-	}
-
+// newArchiveWriter creates an empty archive file.
+func newArchiveWriter() (*archiveWriter, error) {
 	file, err := os.CreateTemp("", "miuno-emojis-*.zip")
 	if err != nil {
-		return "", fmt.Errorf("export: create the archive: %w", err)
+		return nil, fmt.Errorf("export: create the archive: %w", err)
 	}
-	path := file.Name()
+	return &archiveWriter{
+		file: file,
+		path: file.Name(),
+		zip:  zip.NewWriter(file),
+	}, nil
+}
 
-	archive := zip.NewWriter(file)
-
-	entry, err := archive.Create("meta.json")
+// add streams the contents of an image into the archive.
+func (a *archiveWriter) add(name string, reader io.Reader, size int64) error {
+	entry, err := a.zip.Create(name)
 	if err != nil {
-		file.Close()
-		os.Remove(path)
-		return "", fmt.Errorf("export: write the meta of the archive: %w", err)
+		return fmt.Errorf("export: write the image %q of the archive: %w", name, err)
+	}
+	written, err := io.Copy(entry, io.LimitReader(reader, size+1))
+	if err != nil {
+		return fmt.Errorf("export: write the image %q of the archive: %w", name, err)
+	}
+	if written != size {
+		return fmt.Errorf("export: the image %q of the archive changed while it was written", name)
+	}
+	return nil
+}
+
+// addMeta writes the meta of the archive.
+func (a *archiveWriter) addMeta(meta exportMeta) error {
+	content, err := json.Marshal(meta)
+	if err != nil {
+		return fmt.Errorf("export: write the meta of the archive: %w", err)
+	}
+	entry, err := a.zip.Create("meta.json")
+	if err != nil {
+		return fmt.Errorf("export: write the meta of the archive: %w", err)
 	}
 	if _, err := entry.Write(content); err != nil {
-		archive.Close()
-		file.Close()
-		os.Remove(path)
-		return "", fmt.Errorf("export: write the meta of the archive: %w", err)
+		return fmt.Errorf("export: write the meta of the archive: %w", err)
 	}
+	return nil
+}
 
-	for _, image := range images {
-		entry, err := archive.Create(image.Name)
-		if err != nil {
-			archive.Close()
-			file.Close()
-			os.Remove(path)
-			return "", fmt.Errorf("export: write the image %q of the archive: %w", image.Name, err)
-		}
-		if _, err := entry.Write(image.Content); err != nil {
-			archive.Close()
-			file.Close()
-			os.Remove(path)
-			return "", fmt.Errorf("export: write the image %q of the archive: %w", image.Name, err)
-		}
+// close finishes the archive.
+func (a *archiveWriter) close() error {
+	if err := a.zip.Close(); err != nil {
+		a.discard()
+		return fmt.Errorf("export: close the archive: %w", err)
 	}
+	if err := a.file.Close(); err != nil {
+		a.discard()
+		return fmt.Errorf("export: close the archive: %w", err)
+	}
+	return nil
+}
 
-	if err := archive.Close(); err != nil {
-		file.Close()
-		os.Remove(path)
-		return "", fmt.Errorf("export: close the archive: %w", err)
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(path)
-		return "", fmt.Errorf("export: close the archive: %w", err)
-	}
-
-	return path, nil
+// discard closes and removes the unfinished archive.
+func (a *archiveWriter) discard() {
+	a.zip.Close()
+	a.file.Close()
+	os.Remove(a.path)
 }

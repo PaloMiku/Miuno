@@ -3,24 +3,36 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { shallowRef, computed, markRaw, watch } from 'vue';
+import { shallowRef, computed, markRaw, reactive, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { get, set } from '@/utility/idb-proxy.js';
+import { normalizeEmojiCase, normalizeEmojiCategory } from '@@/js/emoji-name.js';
 
 const storageCache = await get('emojis');
 export const customEmojis = shallowRef<Misskey.entities.EmojiSimple[]>(Array.isArray(storageCache) ? storageCache : []);
-export const customEmojiCategories = computed<[ ...string[], null ]>(() => {
-	const categories = new Set<string>();
+export const customEmojisByCategory = computed<Map<string, Misskey.entities.EmojiSimple[]>>(() => {
+	const index = new Map<string, Misskey.entities.EmojiSimple[]>();
 	for (const emoji of customEmojis.value) {
-		if (emoji.category && emoji.category !== 'null') {
-			categories.add(emoji.category);
+		const category = normalizeEmojiCategory(emoji.category);
+		let emojis = index.get(category);
+		if (emojis == null) {
+			emojis = [];
+			index.set(category, emojis);
 		}
+		emojis.push(emoji);
 	}
-	return markRaw([...Array.from(categories), null]);
+	return index;
 });
 
-export const customEmojisMap = new Map<string, Misskey.entities.EmojiSimple>();
+export const customEmojiCategories = computed<[ ...string[], null ]>(() => {
+	return markRaw([
+		...Array.from(customEmojisByCategory.value.keys()).filter(category => category !== ''),
+		null,
+	]);
+});
+
+export const customEmojisMap = reactive(new Map<string, Misskey.entities.EmojiSimple>());
 watch(customEmojis, emojis => {
 	customEmojisMap.clear();
 	for (const emoji of emojis) {
@@ -28,19 +40,75 @@ watch(customEmojis, emojis => {
 	}
 }, { immediate: true });
 
+export function findCustomEmoji(name: string): Misskey.entities.EmojiSimple | null {
+	const exact = customEmojisMap.get(name);
+	if (exact != null) return exact;
+	const normalized = normalizeEmojiCase(name);
+	for (const emoji of customEmojis.value) {
+		if (normalizeEmojiCase(emoji.name) === normalized) return emoji;
+	}
+	return null;
+}
+
+let persistTimer: number | null = null;
+
+function schedulePersistEmojis() {
+	if (persistTimer != null) window.clearTimeout(persistTimer);
+	persistTimer = window.setTimeout(() => {
+		persistTimer = null;
+		void set('emojis', customEmojis.value);
+	}, 200);
+}
+
+function cancelScheduledPersist() {
+	if (persistTimer != null) {
+		window.clearTimeout(persistTimer);
+		persistTimer = null;
+	}
+}
+
 export function addCustomEmoji(emoji: Misskey.entities.EmojiSimple) {
-	customEmojis.value = [emoji, ...customEmojis.value];
-	set('emojis', customEmojis.value);
+	const next: Misskey.entities.EmojiSimple[] = [];
+	let replaced = false;
+	for (const item of customEmojis.value) {
+		if (normalizeEmojiCase(item.name) === normalizeEmojiCase(emoji.name)) {
+			if (!replaced) {
+				next.push(emoji);
+				replaced = true;
+			}
+			continue;
+		}
+		next.push(item);
+	}
+	if (!replaced) next.unshift(emoji);
+	customEmojis.value = next;
+	schedulePersistEmojis();
 }
 
 export function updateCustomEmojis(emojis: Misskey.entities.EmojiSimple[]) {
-	customEmojis.value = customEmojis.value.map(item => emojis.find(search => search.name === item.name) ?? item);
-	set('emojis', customEmojis.value);
+	const incoming = new Map(emojis.map(emoji => [normalizeEmojiCase(emoji.name), emoji]));
+	const next: Misskey.entities.EmojiSimple[] = [];
+	const seen = new Set<string>();
+	for (const item of customEmojis.value) {
+		const key = normalizeEmojiCase(item.name);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const replacement = incoming.get(key);
+		if (replacement != null) {
+			next.push(replacement);
+			incoming.delete(key);
+		} else {
+			next.push(item);
+		}
+	}
+	customEmojis.value = [...incoming.values(), ...next];
+	schedulePersistEmojis();
 }
 
 export function removeCustomEmojis(emojis: Misskey.entities.EmojiSimple[]) {
-	customEmojis.value = customEmojis.value.filter(item => !emojis.some(search => search.name === item.name));
-	set('emojis', customEmojis.value);
+	const names = new Set(emojis.map(emoji => normalizeEmojiCase(emoji.name)));
+	customEmojis.value = customEmojis.value.filter(item => !names.has(normalizeEmojiCase(item.name)));
+	schedulePersistEmojis();
 }
 
 export async function fetchCustomEmojis(force = false) {
@@ -55,22 +123,8 @@ export async function fetchCustomEmojis(force = false) {
 		res = await misskeyApiGet('emojis', {});
 	}
 
+	cancelScheduledPersist();
 	customEmojis.value = res.emojis;
 	set('emojis', res.emojis);
 	set('lastEmojisFetchedAt', now);
-}
-
-let cachedTags: string[] | null = null;
-export function getCustomEmojiTags() {
-	if (cachedTags) return cachedTags;
-
-	const tags = new Set<string>();
-	for (const emoji of customEmojis.value) {
-		for (const tag of emoji.aliases) {
-			tags.add(tag);
-		}
-	}
-	const res = Array.from(tags);
-	cachedTags = res;
-	return res;
 }

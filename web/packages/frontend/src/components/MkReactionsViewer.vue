@@ -18,6 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:key="reaction"
 		:reaction="reaction"
 		:reactionEmojis="props.reactionEmojis"
+		:note="props.note"
 		:count="count"
 		:isInitial="initialReactions.has(reaction)"
 		:noteId="props.noteId"
@@ -37,10 +38,12 @@ import { getEmojiNameFromReaction, isLocalCustomEmojiReaction } from '@@/js/emoj
 import XReaction from '@/components/MkReactionsViewer.reaction.vue';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { findCustomEmoji } from '@/custom-emojis.js';
 import { DI } from '@/di.js';
+import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 
 const props = withDefaults(defineProps<{
+	note?: Misskey.entities.Note;
 	noteId: Misskey.entities.Note['id'];
 	reactions: Misskey.entities.Note['reactions'];
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
@@ -76,10 +79,11 @@ function onMockToggleReaction(emoji: string, count: number) {
 
 function canReact(reaction: string) {
 	if (!$i) return false;
-	// TODO: CheckPermissions
-	return isLocalCustomEmojiReaction(reaction)
-		? customEmojisMap.has(getEmojiNameFromReaction(reaction))
-		: isSupportedEmoji(reaction);
+	if (!isLocalCustomEmojiReaction(reaction)) return isSupportedEmoji(reaction);
+	const emoji = findCustomEmoji(getEmojiNameFromReaction(reaction));
+	if (emoji == null) return false;
+	if (props.note == null) return true;
+	return checkReactionPermissions($i, props.note, emoji);
 }
 
 watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) => {
