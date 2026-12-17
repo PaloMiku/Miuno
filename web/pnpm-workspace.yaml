@@ -56,6 +56,7 @@ minimumReleaseAgeExclude:
 overrides:
   '@aiscript-dev/aiscript-languageserver': '-'
   chokidar: 5.0.0
+  css-what: 8.1.0
   lodash: 4.18.1
   undici@^7: 7.30.1
   undici@^6: 6.29.1
@@ -67,6 +68,8 @@ overrides:
   happy-dom@<=21.0.3: 21.0.4
   minimatch@>=7.4.0 <=11.0.9: 11.0.10
   sanitize-html@>=2.18.0 <2.18.1: 2.18.1
+  semver@>=6.0.0 <6.3.2: 6.3.2
+  semver@>=7.0.0 <7.8.6: 7.8.6
   storybook@>=10.0.0 <10.6.2: 10.6.2
   tar@<8.0.2: 8.0.2
   undici@>=4.0.0 <6.29.1: 6.29.1
