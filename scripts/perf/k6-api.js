@@ -7,7 +7,7 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { Rate } from 'k6/metrics';
 
-const endpoint = __ENV.ENDPOINT;
+const endpoint = __ENV.ENDPOINT || '';
 const baseURL = (__ENV.BASE_URL || '').replace(/\/$/, '');
 const tokens = (__ENV.TOKENS || __ENV.TOKEN || '')
   .split(',')
@@ -20,71 +20,209 @@ const targetUserID = __ENV.TARGET_USER_ID || '';
 const reactionNoteIDs = (__ENV.REACTION_NOTE_IDS || __ENV.TARGET_NOTE_IDS || __ENV.TARGET_NOTE_ID || '')
   .split(',')
   .filter(Boolean);
-const expectedStatus = endpoint === 'notes/reactions/create' ? [200, 204] : [200];
+const deepCursorID = __ENV.DEEP_CURSOR_ID || '';
+const deepCursorMs = Number(__ENV.DEEP_CURSOR_MS || 0);
+const homeCursorID = __ENV.HOME_CURSOR_ID || deepCursorID;
+const homeCursorMs = Number(__ENV.HOME_CURSOR_MS || deepCursorMs || 0);
+const datasetCursorID = __ENV.DATASET_CURSOR_ID || __ENV.DEEP_CURSOR_ID || '';
+const datasetCursorMs = Number(__ENV.DATASET_CURSOR_MS || deepCursorMs || 0);
+const searchQuery = __ENV.SEARCH_QUERY || 'performance';
+const allowEmpty = __ENV.ALLOW_EMPTY === '1';
+const guest = endpoint.endsWith('-guest');
 const failed = new Rate('failed_requests');
 const timedOut = new Rate('timeout_requests');
 
-const endpoints = {
-  'notes/timeline': () => ({
+function request(path, body, options = {}) {
+  return {
     method: 'POST',
-    path: '/api/notes/timeline',
-    body: JSON.stringify({ limit: 20 }),
-  }),
-  'notes/local-timeline': () => ({
-    method: 'POST',
-    path: '/api/notes/local-timeline',
-    body: JSON.stringify({ limit: 20 }),
-  }),
-  'users/notes': () => ({
-    method: 'POST',
-    path: '/api/users/notes',
-    body: JSON.stringify({ userId: targetUserID, limit: 20 }),
-  }),
-  'users/show': () => ({
-    method: 'POST',
-    path: '/api/users/show',
-    body: JSON.stringify({ userId: targetUserID }),
-  }),
-  'notes/create': () => ({
-    method: 'POST',
-    path: '/api/notes/create',
-    body: JSON.stringify({
+    path,
+    body: JSON.stringify(body),
+    expected: options.expected || [200],
+    bodyKind: options.bodyKind || 'array',
+  };
+}
+
+function writeRequest(path, body) {
+  return request(path, body, { expected: [200, 204], bodyKind: 'none' });
+}
+
+function reactionNoteID() {
+  const index = (__ITER + runOffset * 10) % Math.max(1, reactionNoteIDs.length);
+  return reactionNoteIDs[index];
+}
+
+const scenarios = {
+  'notes/timeline': () => [
+    request('/api/notes/timeline', { limit: 20 }),
+  ],
+  'notes/timeline-deep': () => [
+    request('/api/notes/timeline', { limit: 20, untilId: homeCursorID }),
+  ],
+  'notes/timeline-since': () => [
+    request('/api/notes/timeline', { limit: 20, sinceId: homeCursorID }),
+  ],
+  'notes/timeline-date': () => [
+    request('/api/notes/timeline', { limit: 20, untilDate: homeCursorMs }),
+  ],
+  'notes/timeline-files': () => [
+    request('/api/notes/timeline', { limit: 20, withFiles: true }),
+  ],
+  'notes/local-timeline': () => [
+    request('/api/notes/local-timeline', { limit: 20 }),
+  ],
+  'notes/local-timeline-deep': () => [
+    request('/api/notes/local-timeline', { limit: 20, untilId: datasetCursorID }),
+  ],
+  'notes/local-timeline-files': () => [
+    request('/api/notes/local-timeline', { limit: 20, withFiles: true }),
+  ],
+  'notes/local-timeline-guest': () => [
+    request('/api/notes/local-timeline', { limit: 20 }),
+  ],
+  'notes/global-timeline': () => [
+    request('/api/notes/global-timeline', { limit: 20 }),
+  ],
+  'notes/global-timeline-deep': () => [
+    request('/api/notes/global-timeline', { limit: 20, untilId: datasetCursorID }),
+  ],
+  'notes/global-timeline-files': () => [
+    request('/api/notes/global-timeline', { limit: 20, withFiles: true }),
+  ],
+  'notes/global-timeline-guest': () => [
+    request('/api/notes/global-timeline', { limit: 20 }),
+  ],
+  'notes/hybrid-timeline': () => [
+    request('/api/notes/hybrid-timeline', { limit: 20 }),
+  ],
+  'users/notes': () => [
+    request('/api/users/notes', { userId: targetUserID, limit: 20 }),
+  ],
+  'users/notes-deep': () => [
+    request('/api/users/notes', { userId: targetUserID, limit: 20, untilId: deepCursorID }),
+  ],
+  'users/notes-since': () => [
+    request('/api/users/notes', { userId: targetUserID, limit: 20, sinceId: deepCursorID }),
+  ],
+  'users/notes-files': () => [
+    request('/api/users/notes', { userId: targetUserID, limit: 20, withFiles: true }),
+  ],
+  'users/notes-guest': () => [
+    request('/api/users/notes', { userId: targetUserID, limit: 20 }),
+  ],
+  'users/show': () => [
+    request('/api/users/show', { userId: targetUserID }, { bodyKind: 'user' }),
+  ],
+  'notes/search': () => [
+    request('/api/notes/search', { query: searchQuery, limit: 20 }),
+  ],
+  'notes/search-user': () => [
+    request('/api/notes/search', { query: searchQuery, userId: targetUserID, limit: 20 }),
+  ],
+  'notes/search-until': () => [
+    request('/api/notes/search', { query: searchQuery, untilId: datasetCursorID, limit: 20 }),
+  ],
+  'notes/search-guest': () => [
+    request('/api/notes/search', { query: searchQuery, limit: 20 }),
+  ],
+  'notes/create': () => [
+    request('/api/notes/create', {
       text: `k6 performance note ${__VU}/${__ITER} ${Date.now()}`,
       visibility: 'public',
-    }),
-  }),
-  'notes/reactions/create': () => ({
-    method: 'POST',
-    path: '/api/notes/reactions/create',
-    body: JSON.stringify({
-      noteId: reactionNoteIDs[(__ITER + runOffset * 10) % Math.max(1, reactionNoteIDs.length)],
+    }, { bodyKind: 'createdNote' }),
+  ],
+  'notes/reactions/create': () => [
+    writeRequest('/api/notes/reactions/create', {
+      noteId: reactionNoteID(),
       reaction: '👍',
     }),
-  }),
+  ],
+  'notes/reactions/replace': () => [
+    writeRequest('/api/notes/reactions/create', {
+      noteId: reactionNoteID(),
+      reaction: '❤',
+    }),
+    writeRequest('/api/notes/reactions/create', {
+      noteId: reactionNoteID(),
+      reaction: '😆',
+    }),
+  ],
+  'notes/reactions/delete': () => [
+    writeRequest('/api/notes/reactions/create', {
+      noteId: reactionNoteID(),
+      reaction: '🎉',
+    }),
+    writeRequest('/api/notes/reactions/delete', {
+      noteId: reactionNoteID(),
+    }),
+  ],
 };
 
-const scenario = endpoints[endpoint];
+const scenario = scenarios[endpoint];
 if (!scenario) {
   throw new Error(`unknown ENDPOINT: ${endpoint}`);
 }
-if (!baseURL || tokens.length === 0) {
-  throw new Error('BASE_URL and TOKEN or TOKENS are required');
+if (!baseURL) {
+  throw new Error('BASE_URL is required');
 }
-if ((endpoint === 'users/notes' || endpoint === 'users/show') && !targetUserID) {
-  throw new Error('TARGET_USER_ID is required for this endpoint');
-}
-if (endpoint === 'notes/reactions/create' && reactionNoteIDs.length === 0) {
-  throw new Error('REACTION_NOTE_IDS or TARGET_NOTE_IDS is required for this endpoint');
+if (!guest && tokens.length === 0) {
+  throw new Error('TOKEN or TOKENS is required for authenticated endpoints');
 }
 
-const preAllocatedVUs = Math.min(
-  tokens.length,
-  Number(__ENV.PREALLOCATED_VUS || Math.max(10, Math.ceil(rate * 4))),
-);
-const maxVUs = Math.min(
-  tokens.length,
-  Number(__ENV.MAX_VUS || Math.max(50, Math.ceil(rate * 20))),
-);
+const userEndpoints = new Set([
+  'users/notes',
+  'users/notes-deep',
+  'users/notes-since',
+  'users/notes-files',
+  'users/notes-guest',
+  'users/show',
+  'notes/search-user',
+]);
+if (userEndpoints.has(endpoint) && !targetUserID) {
+  throw new Error(`TARGET_USER_ID is required for ${endpoint}`);
+}
+
+const homeCursorEndpoints = new Set([
+  'notes/timeline-deep',
+  'notes/timeline-since',
+  'notes/timeline-date',
+]);
+if (homeCursorEndpoints.has(endpoint) && !homeCursorID && endpoint !== 'notes/timeline-date') {
+  throw new Error(`HOME_CURSOR_ID or DEEP_CURSOR_ID is required for ${endpoint}`);
+}
+if (endpoint === 'notes/timeline-date' && !(homeCursorMs > 0)) {
+  throw new Error('HOME_CURSOR_MS or DEEP_CURSOR_MS is required for notes/timeline-date');
+}
+
+const deepCursorEndpoints = new Set([
+  'users/notes-deep',
+  'users/notes-since',
+]);
+if (deepCursorEndpoints.has(endpoint) && !deepCursorID) {
+  throw new Error(`DEEP_CURSOR_ID is required for ${endpoint}`);
+}
+
+const datasetCursorEndpoints = new Set([
+  'notes/search-until',
+  'notes/local-timeline-deep',
+  'notes/global-timeline-deep',
+]);
+if (datasetCursorEndpoints.has(endpoint) && !datasetCursorID) {
+  throw new Error(`DATASET_CURSOR_ID or DEEP_CURSOR_ID is required for ${endpoint}`);
+}
+if (endpoint.startsWith('notes/reactions/') && reactionNoteIDs.length === 0) {
+  throw new Error(`REACTION_NOTE_IDS or TARGET_NOTE_IDS is required for ${endpoint}`);
+}
+
+const defaultPreallocatedVUs = Math.max(10, Math.ceil(rate * 4));
+const defaultMaxVUs = Math.max(50, Math.ceil(rate * 20));
+let preAllocatedVUs = Number(__ENV.PREALLOCATED_VUS || defaultPreallocatedVUs);
+let maxVUs = Number(__ENV.MAX_VUS || defaultMaxVUs);
+if (tokens.length > 0) {
+  preAllocatedVUs = Math.min(preAllocatedVUs, tokens.length);
+  maxVUs = Math.min(maxVUs, tokens.length);
+}
+preAllocatedVUs = Math.max(1, preAllocatedVUs);
+maxVUs = Math.max(preAllocatedVUs, maxVUs);
 
 export const options = {
   discardResponseBodies: false,
@@ -110,43 +248,69 @@ export const options = {
   },
 };
 
+function bodyIsValid(kind, response) {
+  if (kind === 'none') {
+    return true;
+  }
+  if (!response.body) {
+    return false;
+  }
+  if (kind === 'array') {
+    const items = response.json();
+    return Array.isArray(items) && (allowEmpty || items.length > 0);
+  }
+  if (kind === 'user') {
+    return response.json('id') === targetUserID;
+  }
+  if (kind === 'createdNote') {
+    return typeof response.json('createdNote.id') === 'string';
+  }
+  return false;
+}
+
 export default function () {
   // A token identifies a user, and the writer pool is large enough that a
   // test has several independent rate-limit windows and reaction keys. VUs
   // stay within the pool because MAX_VUS is capped below its size in the
-  // run script.
-  const token = tokens[(Math.max(1, __VU) - 1) % tokens.length];
-  const request = scenario();
-  const response = http.request(request.method, `${baseURL}${request.path}`, request.body, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'miuno-performance-baseline/1.0',
-    },
-    tags: { endpoint },
-    timeout: '10s',
-  });
+  // run script. Guest scenarios send no Authorization header.
+  const token = tokens.length > 0 ? tokens[(Math.max(1, __VU) - 1) % tokens.length] : '';
+  const requests = scenario();
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'miuno-performance-baseline/1.0',
+  };
+  if (!guest && token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
-  const statusOK = expectedStatus.includes(response.status);
-  const isTimeout = response.error_code === 1050 || response.status === 0;
-  timedOut.add(isTimeout, { endpoint });
+  let ok = true;
+  let anyTimeout = false;
+  for (let index = 0; index < requests.length; index++) {
+    const current = requests[index];
+    const response = http.request(current.method, `${baseURL}${current.path}`, current.body, {
+      headers,
+      tags: {
+        endpoint,
+        step: requests.length > 1 ? String(index + 1) : 'request',
+      },
+      timeout: '10s',
+    });
 
-  let bodyOK = true;
-  if (statusOK && response.body) {
-    if (endpoint === 'notes/timeline' || endpoint === 'notes/local-timeline' ||
-        endpoint === 'users/notes') {
-      const items = response.json();
-      bodyOK = Array.isArray(items) && items.length > 0;
-    } else if (endpoint === 'users/show') {
-      bodyOK = response.json('id') === targetUserID;
-    } else if (endpoint === 'notes/create') {
-      bodyOK = typeof response.json('createdNote.id') === 'string';
+    const statusOK = current.expected.includes(response.status);
+    const isTimeout = response.error_code === 1050 || response.status === 0;
+    if (isTimeout) {
+      anyTimeout = true;
+    }
+    const bodyOK = statusOK ? bodyIsValid(current.bodyKind, response) : true;
+    const stepOK = check(response, {
+      [`${endpoint} status`]: () => statusOK,
+      [`${endpoint} body`]: () => bodyOK,
+    });
+    if (!stepOK || !bodyOK) {
+      ok = false;
     }
   }
 
-  const ok = check(response, {
-    [`${endpoint} status`]: () => statusOK,
-    [`${endpoint} body`]: () => bodyOK,
-  });
-  failed.add(!ok, { endpoint });
+  timedOut.add(anyTimeout ? 1 : 0, { endpoint });
+  failed.add(ok ? 0 : 1, { endpoint });
 }

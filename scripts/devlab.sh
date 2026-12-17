@@ -341,7 +341,7 @@ stop_valkey() {
 seed() {
     local size=${1:-} pgctl pgpass dsnfile manifest
     root_guard; marker_guard; managed_paths_guard
-    case "$size" in small|medium) ;; *) fail 'seed expects small or medium' ;; esac
+    case "$size" in small|medium|large) ;; *) fail 'seed expects small, medium or large' ;; esac
     pgctl=$(pgbin pg_ctl) || fail 'pg_ctl is missing'
     [[ -s "$STATE/postgres/PG_VERSION" ]] && "$pgctl" -D "$STATE/postgres" status >/dev/null 2>&1 || fail 'DevLab PostgreSQL is not running'
     pgpass=$(cat "$SECRETS/postgres.pass")

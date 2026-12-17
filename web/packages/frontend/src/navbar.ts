@@ -10,7 +10,6 @@ import type { ComputedRef } from 'vue';
 import { $i } from '@/i.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { openInstanceMenu, openToolsMenu } from '@/ui/_common_/common.js';
-import { lookup } from '@/utility/lookup.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { unisonReload } from '@/utility/unison-reload.js';
@@ -69,13 +68,6 @@ export const navbarItemDef = reactive<{
 		title: i18n.ts.search,
 		icon: 'ti ti-search',
 		to: '/search',
-	},
-	lookup: {
-		title: i18n.ts.lookup,
-		icon: 'ti ti-world-search',
-		action: (ev) => {
-			lookup();
-		},
 	},
 	qr: {
 		title: i18n.ts.qr,

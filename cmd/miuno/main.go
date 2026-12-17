@@ -42,6 +42,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/server/federation"
 	"github.com/PaloMiku/miuno/internal/server/streaming"
 	"github.com/PaloMiku/miuno/internal/stream"
+	goredis "github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -394,11 +395,9 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		cancel()
 	}
 
-	// The changes of the reactions of a note wait in the Redis of the instance
-	// while the setting of the buffering is on, and an instance that names no
-	// Redis writes every change down as it comes.
-	reactionbuffering.Configure(cfg, pool)
-
+	// The changes of the reactions of a note use the durable outbox while
+	// the setting of the buffering is on, and a standalone instance writes
+	// every change down as it comes.
 	// The observations of the instance - the measures, the profile and the
 	// variables of the process - are served on addresses of their own, which
 	// are off unless the configuration names them (docs/plan, stages A1 and
@@ -469,9 +468,20 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	// process.
 	timelines := fanout.Default
 	if mode == runtime.ModeFull {
-		if client := stream.NewRedisClient(cfg); client != nil {
-			timelines = fanout.NewRedisStore(client, cfg.JobQueueRedisPrefix())
-			logger.Info("the timelines of the instance live in the Redis of the queues")
+		options := cfg.TimelinesRedis()
+		if options.Host != "" {
+			timelineRedis := goredis.NewClient(&goredis.Options{
+				Addr:     options.Addr(),
+				Password: options.Password,
+				DB:       options.DB,
+			})
+			defer func() {
+				if err := timelineRedis.Close(); err != nil {
+					logger.Warn("the connection to the Redis of the timelines did not close", "error", err)
+				}
+			}()
+			timelines = fanout.NewRedisStore(timelineRedis, cfg.TimelinesRedisPrefix()).WithLogger(logger)
+			logger.Info("the timelines of the instance live in the Redis for the timelines")
 		}
 	}
 
@@ -480,6 +490,58 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	// is built by the server, so the server is built first and the App is
 	// handed the service of it before the wiring.
 	application := app.Build(cfg, pool, logger, timelines, srv.Federation(), queueBackend)
+	if application.Cache != nil {
+		defer func() {
+			if err := application.Cache.Close(); err != nil {
+				logger.Warn("the connection to the Redis of the performance cache did not close", "error", err)
+			}
+		}()
+	}
+	if err := application.PerfConfig.Refresh(ctx); err != nil {
+		logger.Warn("the performance settings of the instance were not read at the start up", "error", err)
+	}
+	perfQueries := sqlc.New(pool)
+	metrics.ObservePerformance(func(readCtx context.Context) metrics.PerformanceReport {
+		report := metrics.PerformanceReport{}
+		if application.Cache != nil {
+			stats := application.Cache.Stats()
+			report.Cache = metrics.CacheState{
+				HitsL1:       stats.HitsL1,
+				HitsL2:       stats.HitsL2,
+				Misses:       stats.Misses,
+				Loads:        stats.Loads,
+				Errors:       stats.Errors,
+				RedisErrors:  stats.RedisErrors,
+				Bypassed:     stats.Bypassed,
+				Merged:       stats.Merged,
+				Entries:      stats.Entries,
+				Bytes:        stats.Bytes,
+				RedisOpen:    stats.RedisOpen,
+				RedisEnabled: stats.RedisEnabled,
+			}
+		}
+		report.ConfigVersion.AppliedVersion = application.PerfConfig.Current().Version
+
+		outbox, err := perfQueries.ReactionOutboxStatus(readCtx)
+		if err != nil {
+			return report
+		}
+		report.Outbox.Pending = outbox.PendingCount
+		report.Outbox.Failed = outbox.FailedCount
+		if sqlc.HasMoment(outbox.OldestPendingAt) {
+			report.Outbox.OldestPendingAt = sqlc.Moment(outbox.OldestPendingAt)
+		}
+		if sqlc.HasMoment(outbox.LastAppliedAt) {
+			report.Outbox.LastAppliedAt = sqlc.Moment(outbox.LastAppliedAt)
+		}
+		desired, err := perfQueries.MetaConfigVersion(readCtx)
+		if err != nil {
+			return report
+		}
+		report.DatabaseOK = true
+		report.ConfigVersion.DesiredVersion = desired
+		return report
+	})
 
 	// The search of the notes reads an index of pgroonga when the database
 	// of the instance holds it, and reads the whole table when it does not.
@@ -580,6 +642,8 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	workersCtx, workersCancel := context.WithCancel(ctx)
 	streamCtx, streamCancel := context.WithCancel(ctx)
 	lotteryCtx, lotteryCancel := context.WithCancel(ctx)
+	perfCtx, perfCancel := context.WithCancel(ctx)
+	outboxCtx, outboxCancel := context.WithCancel(ctx)
 
 	// The components the readiness of the instance reads, in the state the
 	// registry of them holds.
@@ -592,6 +656,14 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		return application.NoteLotteries.RunDueWorker(ctx, logger)
 	})
 	components = append(components, "note-lottery-draw")
+	perfConfigDone := lifecycle.Go("perf-config-sync", perfCtx, logger, func(ctx context.Context) error {
+		return application.PerfConfig.Run(ctx)
+	})
+	components = append(components, "perf-config-sync")
+	outboxDone := lifecycle.Go("reaction-outbox", outboxCtx, logger, func(ctx context.Context) error {
+		return reactionbuffering.RunWorker(ctx, pool, logger)
+	})
+	components = append(components, "reaction-outbox")
 
 	// The reading of the events of the other nodes of the instance lasts as
 	// long as the instance does, and it reads in the background: the
@@ -666,9 +738,13 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	lotteryCancel()
 	schedulerCancel()
 	workersCancel()
+	perfCancel()
+	outboxCancel()
 	awaitComponent(logger, "note-lottery-draw", lotteryDone, 15*time.Second)
 	awaitComponent(logger, "drive-storage-recovery", storageDone, 10*time.Second)
 	awaitComponent(logger, "system-scheduler", schedulerDone, 10*time.Second)
+	awaitComponent(logger, "perf-config-sync", perfConfigDone, 10*time.Second)
+	awaitComponent(logger, "reaction-outbox", outboxDone, 15*time.Second)
 
 	if queueBackend != nil {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

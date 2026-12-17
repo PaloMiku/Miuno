@@ -356,7 +356,8 @@ var EndpointParams = map[string][]Param{
 		{Name: "type", Type: "String", Enum: []string{"unused", "used", "expired", "all"}, Default: "all", HasDefault: true},
 		{Name: "sort", Type: "String", Enum: []string{"+createdAt", "-createdAt", "+usedAt", "-usedAt"}},
 	},
-	"admin/meta": {},
+	"admin/meta":        {},
+	"admin/performance": {},
 	"admin/notes/lotteries/cancel": {
 		{Name: "lotteryId", Type: "String", Required: true},
 		{Name: "reason", Type: "String", Required: true, MinLength: 1, MaxLength: 500},
@@ -682,6 +683,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "perLocalUserUserTimelineCacheMax", Type: "Integer"},
 		{Name: "perRemoteUserUserTimelineCacheMax", Type: "Integer"},
 		{Name: "perUserHomeTimelineCacheMax", Type: "Integer"},
+		{Name: "perUserListTimelineCacheMax", Type: "Integer"},
 		{Name: "enableReactionsBuffering", Type: "Boolean"},
 		{Name: "notesPerOneAd", Type: "Integer"},
 		{Name: "silencedHosts", Type: "Array", Nullable: true},

@@ -411,6 +411,7 @@ const queueCountTimeout = time.Second
 // document: the series is declared once and is written by every scrape.
 type scrapeState struct {
 	queues map[string][]float64
+	perf   *PerformanceReport
 }
 
 var (
@@ -633,3 +634,170 @@ func Init(subscriptions func() float64) {
 }
 
 var initOnce sync.Once
+
+// The measures of the performance subsystem.
+const (
+	perfQueryTimeout = 2 * time.Second
+
+	perfCacheHitsName             = prefix + "perf_cache_hits_total"
+	perfCacheMissesName           = prefix + "perf_cache_misses_total"
+	perfCacheLoadsName            = prefix + "perf_cache_loads_total"
+	perfCacheErrorsName           = prefix + "perf_cache_errors_total"
+	perfCacheRedisErrorsName      = prefix + "perf_cache_redis_errors_total"
+	perfCacheBypassesName         = prefix + "perf_cache_bypasses_total"
+	perfCacheMergedName           = prefix + "perf_cache_merged_total"
+	perfCacheEntriesName          = prefix + "perf_cache_entries"
+	perfCacheBytesName            = prefix + "perf_cache_bytes"
+	perfCacheRedisOpenName        = prefix + "perf_cache_redis_open"
+	perfCacheRedisEnabledName     = prefix + "perf_cache_redis_enabled"
+	reactionOutboxPendingName     = prefix + "reaction_outbox_pending"
+	reactionOutboxFailedName      = prefix + "reaction_outbox_failed"
+	reactionOutboxOldestAgeName   = prefix + "reaction_outbox_oldest_age_seconds"
+	reactionOutboxLastAppliedName = prefix + "reaction_outbox_last_applied_age_seconds"
+	perfConfigVersionName         = prefix + "perf_config_version"
+
+	helpPerfCacheHits             = "The hits of the performance cache, by layer."
+	helpPerfCacheMisses           = "The misses of the performance cache."
+	helpPerfCacheLoads            = "The loads of a value of the performance cache from its source."
+	helpPerfCacheErrors           = "The errors of the loaders of the performance cache."
+	helpPerfCacheRedisErrors      = "The errors of the Redis of the performance cache."
+	helpPerfCacheBypasses         = "The reads of the performance cache that bypassed it."
+	helpPerfCacheMerged           = "The calls of the performance cache that joined a load already running."
+	helpPerfCacheEntries          = "The entries of the in-process cache of the performance cache."
+	helpPerfCacheBytes            = "The bytes of the entries of the in-process cache."
+	helpPerfCacheRedisOpen        = "Whether the circuit of the Redis of the performance cache is open."
+	helpPerfCacheRedisEnabled     = "Whether the performance cache has a Redis."
+	helpReactionOutboxPending     = "The reaction counter movements that wait to be applied."
+	helpReactionOutboxFailed      = "The pending reaction counter movements whose last attempt failed."
+	helpReactionOutboxOldestAge   = "The age in seconds of the oldest pending reaction counter movement."
+	helpReactionOutboxLastApplied = "The age in seconds of the last applied reaction counter movement."
+	helpPerfConfigVersion         = "The version of the performance settings, by side."
+)
+
+// CacheState is the snapshot of the performance cache that the measures read.
+type CacheState struct {
+	HitsL1       uint64
+	HitsL2       uint64
+	Misses       uint64
+	Loads        uint64
+	Errors       uint64
+	RedisErrors  uint64
+	Bypassed     uint64
+	Merged       uint64
+	Entries      int
+	Bytes        int64
+	RedisOpen    bool
+	RedisEnabled bool
+}
+
+// OutboxState is the snapshot of the reaction outbox that the measures read.
+type OutboxState struct {
+	Pending         int64
+	Failed          int64
+	OldestPendingAt time.Time
+	LastAppliedAt   time.Time
+}
+
+// ConfigVersionState is the snapshot of the performance settings version.
+type ConfigVersionState struct {
+	DesiredVersion int64
+	AppliedVersion int64
+}
+
+// PerformanceReport is the snapshot that the measures of the performance
+// subsystem read once for one scrape.
+type PerformanceReport struct {
+	Cache         CacheState
+	Outbox        OutboxState
+	ConfigVersion ConfigVersionState
+	DatabaseOK    bool
+}
+
+// ObservePerformance registers the measures of the performance cache, the
+// reaction outbox and the settings convergence.
+//
+// The report is asked for once per scrape, so several series of the document
+// share one bounded question to the database.
+func ObservePerformance(read func(context.Context) PerformanceReport) {
+	if read == nil {
+		return
+	}
+	perfOf := func() PerformanceReport {
+		if scrape := currentScrape(); scrape != nil {
+			if scrape.perf != nil {
+				return *scrape.perf
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), perfQueryTimeout)
+			report := read(ctx)
+			cancel()
+			scrape.perf = &report
+			return report
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), perfQueryTimeout)
+		defer cancel()
+		return read(ctx)
+	}
+
+	counter := func(name, help string, take func(*PerformanceReport) float64, labels ...Label) {
+		DeclareCounterFunc(name, help, func() float64 { report := perfOf(); return take(&report) }, labels...)
+	}
+	counter(perfCacheHitsName, helpPerfCacheHits, func(r *PerformanceReport) float64 { return float64(r.Cache.HitsL1) }, L("layer", "l1"))
+	counter(perfCacheHitsName, helpPerfCacheHits, func(r *PerformanceReport) float64 { return float64(r.Cache.HitsL2) }, L("layer", "l2"))
+	counter(perfCacheMissesName, helpPerfCacheMisses, func(r *PerformanceReport) float64 { return float64(r.Cache.Misses) })
+	counter(perfCacheLoadsName, helpPerfCacheLoads, func(r *PerformanceReport) float64 { return float64(r.Cache.Loads) })
+	counter(perfCacheErrorsName, helpPerfCacheErrors, func(r *PerformanceReport) float64 { return float64(r.Cache.Errors) })
+	counter(perfCacheRedisErrorsName, helpPerfCacheRedisErrors, func(r *PerformanceReport) float64 { return float64(r.Cache.RedisErrors) })
+	counter(perfCacheBypassesName, helpPerfCacheBypasses, func(r *PerformanceReport) float64 { return float64(r.Cache.Bypassed) })
+	counter(perfCacheMergedName, helpPerfCacheMerged, func(r *PerformanceReport) float64 { return float64(r.Cache.Merged) })
+
+	DeclareGaugeFunc(perfCacheEntriesName, helpPerfCacheEntries, func() float64 { return float64(perfOf().Cache.Entries) })
+	DeclareGaugeFunc(perfCacheBytesName, helpPerfCacheBytes, func() float64 { return float64(perfOf().Cache.Bytes) })
+	DeclareGaugeFunc(perfCacheRedisOpenName, helpPerfCacheRedisOpen, func() float64 { return boolValue(perfOf().Cache.RedisOpen) })
+	DeclareGaugeFunc(perfCacheRedisEnabledName, helpPerfCacheRedisEnabled, func() float64 { return boolValue(perfOf().Cache.RedisEnabled) })
+
+	databaseValue := func(take func(*PerformanceReport) float64) float64 {
+		report := perfOf()
+		if !report.DatabaseOK {
+			return math.NaN()
+		}
+		return take(&report)
+	}
+	DeclareGaugeFunc(reactionOutboxPendingName, helpReactionOutboxPending, func() float64 {
+		return databaseValue(func(r *PerformanceReport) float64 { return float64(r.Outbox.Pending) })
+	})
+	DeclareGaugeFunc(reactionOutboxFailedName, helpReactionOutboxFailed, func() float64 {
+		return databaseValue(func(r *PerformanceReport) float64 { return float64(r.Outbox.Failed) })
+	})
+	DeclareGaugeFunc(reactionOutboxOldestAgeName, helpReactionOutboxOldestAge, func() float64 {
+		return databaseValue(func(r *PerformanceReport) float64 {
+			if r.Outbox.Pending == 0 {
+				return 0
+			}
+			if r.Outbox.OldestPendingAt.IsZero() {
+				return math.NaN()
+			}
+			return time.Since(r.Outbox.OldestPendingAt).Seconds()
+		})
+	})
+	DeclareGaugeFunc(reactionOutboxLastAppliedName, helpReactionOutboxLastApplied, func() float64 {
+		return databaseValue(func(r *PerformanceReport) float64 {
+			if r.Outbox.LastAppliedAt.IsZero() {
+				return math.NaN()
+			}
+			return time.Since(r.Outbox.LastAppliedAt).Seconds()
+		})
+	})
+	DeclareGaugeFunc(perfConfigVersionName, helpPerfConfigVersion, func() float64 {
+		return databaseValue(func(r *PerformanceReport) float64 { return float64(r.ConfigVersion.DesiredVersion) })
+	}, L("kind", "desired"))
+	DeclareGaugeFunc(perfConfigVersionName, helpPerfConfigVersion, func() float64 {
+		return float64(perfOf().ConfigVersion.AppliedVersion)
+	}, L("kind", "applied"))
+}
+
+func boolValue(value bool) float64 {
+	if value {
+		return 1
+	}
+	return 0
+}

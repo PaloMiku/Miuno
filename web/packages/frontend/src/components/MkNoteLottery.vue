@@ -40,9 +40,10 @@ defineProps<{
 <style lang="scss" module>
 .root {
 	margin-top: 10px;
-	padding: 12px;
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--MI_THEME-accent) 7%, var(--MI_THEME-panel));
+	padding: 14px;
+	border: 1px solid color-mix(in srgb, var(--MI_THEME-accent) 22%, transparent);
+	border-radius: var(--MI-radiusControl);
+	background: linear-gradient(110deg, color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent), color-mix(in srgb, var(--MI_THEME-love) 5%, transparent));
 }
 
 .heading,
@@ -60,14 +61,14 @@ defineProps<{
 .state {
 	padding: 2px 8px;
 	border-radius: 99px;
-	background: var(--MI_THEME-panel);
-	font-size: .85em;
+	color: var(--MI_THEME-accent);
+	background: var(--MI-softAccentBg);
 }
 
 .details {
 	margin-top: 8px;
-	color: var(--MI_THEME-fgTransparentWeak);
-	font-size: .9em;
+	gap: 4px 18px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 80%, transparent);
 }
 
 .joined {
@@ -81,45 +82,23 @@ defineProps<{
 	align-items: center;
 	margin-top: 10px;
 	color: var(--MI_THEME-accent);
+	font-weight: 600;
 }
 
-:global(html[data-miuno-theme]) {
-	.root {
-		padding: 14px;
-		border: 1px solid color-mix(in srgb, var(--MI_THEME-accent) 22%, transparent);
-		border-radius: var(--MI-radiusControl);
-		background: linear-gradient(110deg, color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent), color-mix(in srgb, var(--MI_THEME-love) 5%, transparent));
-	}
+.heading strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
 
-	.heading strong {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-
-		i {
-			color: var(--MI_THEME-accent);
-			font-size: 1.2em;
-		}
-	}
-
-	.state,
-	.details,
-	.link {
-		font-size: max(12px, .9em);
-	}
-
-	.state {
+	i {
 		color: var(--MI_THEME-accent);
-		background: var(--MI-softAccentBg);
+		font-size: 1.2em;
 	}
+}
 
-	.details {
-		gap: 4px 18px;
-		color: color-mix(in srgb, var(--MI_THEME-fg) 80%, transparent);
-	}
-
-	.link {
-		font-weight: 600;
-	}
+.state,
+.details,
+.link {
+	font-size: max(12px, .9em);
 }
 </style>

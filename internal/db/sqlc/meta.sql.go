@@ -1621,3 +1621,59 @@ func (q *Queries) MetaProxyAccountName(ctx context.Context) (string, error) {
 	err := row.Scan(&username)
 	return username, err
 }
+
+const metaRuntimeConfig = `-- name: MetaRuntimeConfig :one
+SELECT
+    "configVersion",
+    "enableFanoutTimeline",
+    "enableFanoutTimelineDbFallback",
+    "perLocalUserUserTimelineCacheMax",
+    "perRemoteUserUserTimelineCacheMax",
+    "perUserHomeTimelineCacheMax",
+    "perUserListTimelineCacheMax",
+    "enableReactionsBuffering"
+FROM meta
+ORDER BY id DESC
+LIMIT 1
+`
+
+type MetaRuntimeConfigRow struct {
+	ConfigVersion                     int64
+	EnableFanoutTimeline              bool
+	EnableFanoutTimelineDbFallback    bool
+	PerLocalUserUserTimelineCacheMax  int32
+	PerRemoteUserUserTimelineCacheMax int32
+	PerUserHomeTimelineCacheMax       int32
+	PerUserListTimelineCacheMax       int32
+	EnableReactionsBuffering          bool
+}
+
+// MetaRuntimeConfig
+//
+//	SELECT
+//	    "configVersion",
+//	    "enableFanoutTimeline",
+//	    "enableFanoutTimelineDbFallback",
+//	    "perLocalUserUserTimelineCacheMax",
+//	    "perRemoteUserUserTimelineCacheMax",
+//	    "perUserHomeTimelineCacheMax",
+//	    "perUserListTimelineCacheMax",
+//	    "enableReactionsBuffering"
+//	FROM meta
+//	ORDER BY id DESC
+//	LIMIT 1
+func (q *Queries) MetaRuntimeConfig(ctx context.Context) (MetaRuntimeConfigRow, error) {
+	row := q.db.QueryRow(ctx, metaRuntimeConfig)
+	var i MetaRuntimeConfigRow
+	err := row.Scan(
+		&i.ConfigVersion,
+		&i.EnableFanoutTimeline,
+		&i.EnableFanoutTimelineDbFallback,
+		&i.PerLocalUserUserTimelineCacheMax,
+		&i.PerRemoteUserUserTimelineCacheMax,
+		&i.PerUserHomeTimelineCacheMax,
+		&i.PerUserListTimelineCacheMax,
+		&i.EnableReactionsBuffering,
+	)
+	return i, err
+}

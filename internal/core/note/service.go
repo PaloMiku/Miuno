@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,8 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/core/notification"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
+	"github.com/PaloMiku/miuno/internal/core/perfconfig"
 	"github.com/PaloMiku/miuno/internal/core/pollqueue"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/role"
@@ -140,6 +143,17 @@ type Service struct {
 	// queue holds the jobs of the notes, which are the ends of their polls.
 	// A service without one writes its notes and runs no job for them.
 	queue queue.Backend
+
+	// cache keeps the historical pages of the user timelines, and settings
+	// answers the performance settings the instance applies.
+	cache    *perfcache.Manager
+	settings func() perfconfig.Settings
+
+	revMu       sync.Mutex
+	revAt       time.Time
+	revNote     int64
+	revRelation int64
+	revOK       bool
 }
 
 // Reader exposes the note operations other domains need without granting the

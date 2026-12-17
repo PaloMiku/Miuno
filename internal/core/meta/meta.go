@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/ad"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/translate"
 	"github.com/PaloMiku/miuno/internal/db"
@@ -509,6 +511,11 @@ func Load(ctx context.Context, pool *db.Pool) (*Meta, error) {
 		return e.value, nil
 	}
 
+	manager := metaCacheManager.Load()
+	if manager != nil {
+		return loadCached(ctx, pool, manager)
+	}
+
 	m, err := load(ctx, pool)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return create(ctx, pool)
@@ -521,10 +528,55 @@ func Load(ctx context.Context, pool *db.Pool) (*Meta, error) {
 	return m, nil
 }
 
+func loadCached(ctx context.Context, pool *db.Pool, manager *perfcache.Manager) (*Meta, error) {
+	queries := sqlc.New(pool)
+	version, err := queries.MetaConfigVersion(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return create(ctx, pool)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	current := metaCache.Load()
+	if current != nil && current.value != nil && current.version == version {
+		metaCache.Store(&metaCacheEntry{value: current.value, version: version, expires: metaCacheNow().Add(metaCacheTTL)})
+		return current.value, nil
+	}
+
+	loaded, err := perfcache.GetJSONVersion[Meta](ctx, manager, "meta", strconv.FormatInt(version, 10), "row", func(ctx context.Context) (Meta, error) {
+		m, err := load(ctx, pool)
+		if errors.Is(err, pgx.ErrNoRows) {
+			created, err := create(ctx, pool)
+			if err != nil {
+				return Meta{}, err
+			}
+			return *created, nil
+		}
+		if err != nil {
+			return Meta{}, err
+		}
+		return *m, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	value := &loaded
+	metaCache.Store(&metaCacheEntry{value: value, version: version, expires: metaCacheNow().Add(metaCacheTTL)})
+	return value, nil
+}
+
+// ConfigureCache installs the shared cache manager of the process.
+func ConfigureCache(manager *perfcache.Manager) {
+	metaCacheManager.Store(manager)
+	Forget()
+}
+
 // metaCacheEntry is the settings of the instance as the process holds them
 // for a moment.
 type metaCacheEntry struct {
 	value   *Meta
+	version int64
 	expires time.Time
 }
 
@@ -546,6 +598,10 @@ var (
 	// metaCacheNow names the moment for the cache of the settings, so that
 	// a test can hold the time and let it pass.
 	metaCacheNow = time.Now
+
+	// metaCacheManager is the shared cache of the process, when the
+	// composition root assembled one.
+	metaCacheManager atomic.Pointer[perfcache.Manager]
 )
 
 // Forget takes the settings of the instance out of the memory of the
@@ -557,6 +613,9 @@ var (
 // answer for the row that is gone.
 func Forget() {
 	metaCache.Store(nil)
+	if manager := metaCacheManager.Load(); manager != nil {
+		manager.DropNamespace("meta")
+	}
 }
 
 // load reads the row of the settings.
@@ -846,7 +905,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 	}
 
 	out := map[string]any{
-		"enableNoteLottery":              m.NoteLotteryEnabled(),
+		"enableNoteLottery":               m.NoteLotteryEnabled(),
 		"maintainerName":                  m.MaintainerName,
 		"maintainerEmail":                 m.MaintainerEmail,
 		"version":                         appinfo.Version,

@@ -11,7 +11,8 @@ package migrations
 
 import "embed"
 
-// FS holds every migration of the backend.
+// FS includes the package files so embedding also works with zero SQL files.
+// Readers select only top-level .sql files.
 //
-//go:embed *.sql
+//go:embed *
 var FS embed.FS

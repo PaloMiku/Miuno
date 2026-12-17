@@ -30,6 +30,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"math/big"
 	mathrand "math/rand"
 	"os"
@@ -53,6 +54,17 @@ const (
 
 	// batchSize bounds the rows held in memory before a COPY is sent.
 	batchSize = 5000
+
+	// aidxCounterMax is the largest counter a four-character base36 AIDX
+	// suffix holds.
+	aidxCounterMax = int64(36*36*36*36 - 1)
+
+	// followHub is the local account that receives a deterministic share of
+	// the follow graph, and followHubEvery selects the accounts that follow
+	// it. One of every account's follow slots is given to the hub so the
+	// fixture has a large account with many followers at every preset scale.
+	followHub      = 1
+	followHubEvery = 1
 )
 
 // options holds the command line of the seed.
@@ -116,6 +128,13 @@ type manifest struct {
 	FollowerMin         int            `json:"followerMin"`
 	FollowerMax         int            `json:"followerMax"`
 	FollowerMean        float64        `json:"followerMean"`
+	FollowerP50         int            `json:"followerP50"`
+	FollowerP90         int            `json:"followerP90"`
+	FollowerP99         int            `json:"followerP99"`
+	HotUserID           string         `json:"hotUserId"`
+	HotUsername         string         `json:"hotUsername"`
+	HotUserFollowers    int            `json:"hotUserFollowers"`
+	HotUserShare        float64        `json:"hotUserShare"`
 	WriterUsername      string         `json:"writerUsername"`
 	WriterToken         string         `json:"writerToken"`
 	WriterTokens        []string       `json:"writerTokens"`
@@ -125,6 +144,13 @@ type manifest struct {
 	TargetNoteID        string         `json:"targetNoteId"`
 	TargetNoteIDs       []string       `json:"targetNoteIds"`
 	ReactionNoteIDs     []string       `json:"reactionNoteIds"`
+	DeepCursorID        string         `json:"deepCursorId"`
+	DeepCursorMs        int64          `json:"deepCursorMs"`
+	HomeCursorID        string         `json:"homeCursorId"`
+	HomeCursorMs        int64          `json:"homeCursorMs"`
+	DatasetMidCursorID  string         `json:"datasetMidCursorId"`
+	DatasetMidCursorMs  int64          `json:"datasetMidCursorMs"`
+	SearchQuery         string         `json:"searchQuery"`
 	Scenario            string         `json:"scenario"`
 	Preset              string         `json:"preset,omitempty"`
 }
@@ -140,7 +166,7 @@ func main() {
 	flag.IntVar(&opts.follows, "follows-per-user", 50, "accounts followed by each account")
 	flag.Int64Var(&opts.seed, "seed", 20261129, "PRNG seed of the follow graph")
 	flag.StringVar(&opts.baseTime, "base-time", "2026-03-01T12:00:00Z", "fixed RFC3339 base time for deterministic rows")
-	flag.StringVar(&opts.preset, "preset", "", "dataset size preset: small or medium")
+	flag.StringVar(&opts.preset, "preset", "", "dataset size preset: small, medium or large")
 	flag.IntVar(&opts.notifications, "notifications", 20, "notifications written for the writer account")
 	flag.IntVar(&opts.writerTokens, "writer-tokens", 256, "number of accounts whose tokens are put in the write pool")
 	flag.StringVar(&opts.redisAddr, "redis", "", "Redis address for a Misskey notification stream; empty skips it")
@@ -198,6 +224,22 @@ func main() {
 	}
 	if opts.redisFanout && opts.redisAddr == "" {
 		fatalf("-redis-fanout requires -redis")
+	}
+
+	derived := []struct {
+		name  string
+		count int64
+	}{
+		{"local accounts", int64(opts.users)},
+		{"remote accounts", int64(opts.remoteUsers)},
+		{"notes", int64(opts.users) * int64(opts.notesPerUser)},
+		{"follows", int64(opts.users) * int64(opts.follows)},
+		{"reactions", int64(opts.users) * int64(opts.notesPerUser) / 2},
+	}
+	for _, item := range derived {
+		if item.count > aidxCounterMax {
+			fatalf("%s (%d) exceed the four-character AIDX counter (%d)", item.name, item.count, aidxCounterMax)
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -298,8 +340,10 @@ func applyPreset(opts *options, preset string) error {
 		opts.users, opts.remoteUsers, opts.notesPerUser, opts.follows, opts.writerTokens = 100, 1000, 100, 20, 100
 	case "medium":
 		opts.users, opts.remoteUsers, opts.notesPerUser, opts.follows, opts.writerTokens = 1000, 10000, 100, 20, 256
+	case "large":
+		opts.users, opts.remoteUsers, opts.notesPerUser, opts.follows, opts.writerTokens = 10000, 50000, 100, 20, 512
 	default:
-		return fmt.Errorf("unknown dataset preset %q (want small or medium)", preset)
+		return fmt.Errorf("unknown dataset preset %q (want small, medium or large)", preset)
 	}
 	return nil
 }
@@ -382,12 +426,24 @@ func writeSeed(ctx context.Context, pool *pgxpool.Pool, opts options, base time.
 			maxFollowers = count
 		}
 	}
+	hotFollowers := followers[followHub]
+	hotShare := 0.0
+	if len(edges) > 0 {
+		hotShare = math.Round(float64(hotFollowers)/float64(len(edges))*1e6) / 1e6
+	}
 
 	targetNote := notes[opts.notesPerUser+opts.notesPerUser-1]
 	targetNotes := make([]string, opts.notesPerUser)
 	for i := range targetNotes {
 		targetNotes[i] = notes[opts.notesPerUser+i].id
 	}
+	deepNote := notes[opts.notesPerUser+opts.notesPerUser/2]
+	homeCursorIndex := (opts.follows + 1) * opts.notesPerUser / 2
+	if homeCursorIndex >= len(notes) {
+		homeCursorIndex = len(notes) - 1
+	}
+	homeNote := notes[homeCursorIndex]
+	datasetMidNote := notes[len(notes)/2]
 	writerTokens := make([]string, opts.writerTokens)
 	for i := range writerTokens {
 		writerTokens[i] = tokenOf(i)
@@ -406,7 +462,7 @@ func writeSeed(ctx context.Context, pool *pgxpool.Pool, opts options, base time.
 		}
 	}
 	return &manifest{
-		FormatVersion:       1,
+		FormatVersion:       2,
 		Database:            database,
 		Seed:                opts.seed,
 		BaseTime:            base,
@@ -427,6 +483,13 @@ func writeSeed(ctx context.Context, pool *pgxpool.Pool, opts options, base time.
 		FollowerMin:         minFollowers,
 		FollowerMax:         maxFollowers,
 		FollowerMean:        float64(len(edges)) / float64(opts.users),
+		FollowerP50:         followerQuantile(followers, 0.50),
+		FollowerP90:         followerQuantile(followers, 0.90),
+		FollowerP99:         followerQuantile(followers, 0.99),
+		HotUserID:           ids[followHub],
+		HotUsername:         usernameOf(followHub),
+		HotUserFollowers:    hotFollowers,
+		HotUserShare:        hotShare,
 		WriterUsername:      usernameOf(0),
 		WriterToken:         tokenOf(0),
 		WriterTokens:        writerTokens,
@@ -436,9 +499,32 @@ func writeSeed(ctx context.Context, pool *pgxpool.Pool, opts options, base time.
 		TargetNoteID:        targetNote.id,
 		TargetNoteIDs:       targetNotes,
 		ReactionNoteIDs:     reactionNotes,
+		DeepCursorID:        deepNote.id,
+		DeepCursorMs:        deepNote.at.UnixMilli(),
+		HomeCursorID:        homeNote.id,
+		HomeCursorMs:        homeNote.at.UnixMilli(),
+		DatasetMidCursorID:  datasetMidNote.id,
+		DatasetMidCursorMs:  datasetMidNote.at.UnixMilli(),
+		SearchQuery:         "performance",
 		Scenario:            "synthetic local and remote accounts; federation delivery disabled",
 		Preset:              opts.preset,
 	}, nil
+}
+
+func followerQuantile(values []int, p float64) int {
+	if len(values) == 0 {
+		return 0
+	}
+	sorted := append([]int(nil), values...)
+	sort.Ints(sorted)
+	index := int(math.Ceil(p*float64(len(sorted)))) - 1
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(sorted) {
+		index = len(sorted) - 1
+	}
+	return sorted[index]
 }
 
 func accountIDs(opts options, base time.Time) ([]string, []string) {
@@ -479,6 +565,15 @@ func buildFollowGraph(opts options) (following, followers []int, outgoing [][]in
 				}
 				seen[target] = struct{}{}
 				targets = append(targets, target)
+			}
+			// Every account gives one follow slot to the hub account instead
+			// of the last random edge, so every account keeps the configured
+			// number of followees and the hub keeps a deterministic large
+			// share of the follow graph at every dataset scale.
+			if opts.follows > 0 && i != followHub && i%followHubEvery == 0 {
+				if _, ok := seen[followHub]; !ok {
+					targets[len(targets)-1] = followHub
+				}
 			}
 		}
 		following[i] = len(targets)
@@ -525,8 +620,8 @@ func buildNotes(opts options, base time.Time, ids []string, fileID string) ([]no
 
 func createMeta(ctx context.Context, tx pgx.Tx, base time.Time) error {
 	_, err := tx.Exec(ctx, `
-		INSERT INTO meta (id, name, description, "disableRegistration", "ugcVisibilityForVisitor")
-		VALUES ($1, $2, $3, false, 'all')
+		INSERT INTO meta (id, name, description, "disableRegistration", "ugcVisibilityForVisitor", policies)
+		VALUES ($1, $2, $3, false, 'all', '{"canSearchNotes": true}'::jsonb)
 	`, aidxAt(base, "meta", 1), "Performance Baseline", "Synthetic local data for backend performance measurements")
 	if err != nil {
 		return fmt.Errorf("insert meta: %w", err)

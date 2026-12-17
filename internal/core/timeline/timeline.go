@@ -30,10 +30,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
+	"github.com/PaloMiku/miuno/internal/core/perfconfig"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
@@ -44,9 +47,17 @@ var ErrNoUser = errors.New("timeline: the timeline needs a user")
 
 // Service reads the timelines of the instance.
 type Service struct {
-	queries *sqlc.Queries
-	pool    *db.Pool
-	cfg     *config.Config
+	queries  *sqlc.Queries
+	pool     *db.Pool
+	cfg      *config.Config
+	cache    *perfcache.Manager
+	settings func() perfconfig.Settings
+
+	revMu       sync.Mutex
+	revAt       time.Time
+	revNote     int64
+	revRelation int64
+	revOK       bool
 }
 
 // NewService returns a Service that reads from the given pool and queries.
@@ -143,12 +154,23 @@ func (s *Service) Home(ctx context.Context, me *sqlc.User, opts Options) ([]*sql
 		Limit:                 notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineHomeAscending(ctx, sqlc.TimelineHomeAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineHome(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineHomeAscending(ctx, sqlc.TimelineHomeAscendingParams(params))
+		}
+		return s.queries.TimelineHome(ctx, params)
 	}
+	revalidate := commonRevalidate("home", &me.ID, false, false, opts.WithFiles)
+	revalidate.FollowedChannels = nonNil(followedChannels)
+	revalidate.MeOrFollowees = meOrFollowees
+	revalidate.MutedChannels = nonNil(mutedChannels)
+	revalidate.IncludeMyRenotes = opts.IncludeMyRenotes
+	revalidate.IncludeRenotedMyNotes = opts.IncludeRenotedMyNotes
+	revalidate.IncludeLocalRenotes = opts.IncludeLocalRenotes
+	revalidate.CheckWithRenotes = true
+	revalidate.WithRenotes = params.WithRenotes
+	rows, err := s.readCachedTimeline(ctx, "home", until != nil, true, cacheGateHome,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -187,12 +209,20 @@ func (s *Service) Local(ctx context.Context, me *sqlc.User, opts Options) ([]*sq
 		Limit:         notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineLocalAscending(ctx, sqlc.TimelineLocalAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineLocal(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineLocalAscending(ctx, sqlc.TimelineLocalAscendingParams(params))
+		}
+		return s.queries.TimelineLocal(ctx, params)
 	}
+	revalidate := commonRevalidate("local", notequery.MeID(me), flags.none, flags.local, opts.WithFiles)
+	revalidate.MutedChannels = nonNil(mutedChannels)
+	revalidate.WithReplies = opts.WithReplies
+	revalidate.IncludeMyRenotes = true
+	revalidate.IncludeRenotedMyNotes = true
+	revalidate.IncludeLocalRenotes = true
+	rows, err := s.readCachedTimeline(ctx, "local", until != nil, true, cacheGateHome,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -221,12 +251,20 @@ func (s *Service) Global(ctx context.Context, me *sqlc.User, opts Options) ([]*s
 		Limit:       notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineGlobalAscending(ctx, sqlc.TimelineGlobalAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineGlobal(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineGlobalAscending(ctx, sqlc.TimelineGlobalAscendingParams(params))
+		}
+		return s.queries.TimelineGlobal(ctx, params)
 	}
+	revalidate := commonRevalidate("global", notequery.MeID(me), flags.none, flags.local, opts.WithFiles)
+	revalidate.CheckWithRenotes = true
+	revalidate.WithRenotes = opts.WithRenotes
+	revalidate.IncludeMyRenotes = true
+	revalidate.IncludeRenotedMyNotes = true
+	revalidate.IncludeLocalRenotes = true
+	rows, err := s.readCachedTimeline(ctx, "global", until != nil, true, cacheGateHome,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -255,12 +293,21 @@ func (s *Service) User(ctx context.Context, me *sqlc.User, userID string, opts O
 		Limit:        notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineUserAscending(ctx, sqlc.TimelineUserAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineUser(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineUserAscending(ctx, sqlc.TimelineUserAscendingParams(params))
+		}
+		return s.queries.TimelineUser(ctx, params)
 	}
+	revalidate := commonRevalidate("user", notequery.MeID(me), flags.none, flags.local, opts.WithFiles)
+	revalidate.TargetUserID = userID
+	revalidate.WithReplies = opts.WithReplies
+	revalidate.OnlyPinned = opts.OnlyPinned
+	revalidate.IncludeMyRenotes = true
+	revalidate.IncludeRenotedMyNotes = true
+	revalidate.IncludeLocalRenotes = true
+	rows, err := s.readCachedTimeline(ctx, "user", until != nil, !opts.OnlyPinned, cacheGateUser,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -300,12 +347,22 @@ func (s *Service) UserList(ctx context.Context, me *sqlc.User, listID string, op
 		Limit:                 notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineUserListAscending(ctx, sqlc.TimelineUserListAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineUserList(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineUserListAscending(ctx, sqlc.TimelineUserListAscendingParams(params))
+		}
+		return s.queries.TimelineUserList(ctx, params)
 	}
+	revalidate := commonRevalidate("list", &me.ID, false, false, opts.WithFiles)
+	revalidate.TargetListID = listID
+	revalidate.MutedChannels = nonNil(mutedChannels)
+	revalidate.IncludeMyRenotes = opts.IncludeMyRenotes
+	revalidate.IncludeRenotedMyNotes = opts.IncludeRenotedMyNotes
+	revalidate.IncludeLocalRenotes = opts.IncludeLocalRenotes
+	revalidate.CheckWithRenotes = true
+	revalidate.WithRenotes = opts.WithRenotes
+	rows, err := s.readCachedTimeline(ctx, "list", until != nil, true, cacheGateList,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -354,12 +411,22 @@ func (s *Service) Hybrid(ctx context.Context, me *sqlc.User, opts Options) ([]*s
 		Limit:                 notequery.Limit(opts.Limit),
 	}
 
-	var rows []sqlc.Note
-	if ascending {
-		rows, err = s.queries.TimelineHybridAscending(ctx, sqlc.TimelineHybridAscendingParams(params))
-	} else {
-		rows, err = s.queries.TimelineHybrid(ctx, params)
+	loader := func() ([]sqlc.Note, error) {
+		if ascending {
+			return s.queries.TimelineHybridAscending(ctx, sqlc.TimelineHybridAscendingParams(params))
+		}
+		return s.queries.TimelineHybrid(ctx, params)
 	}
+	revalidate := commonRevalidate("hybrid", &me.ID, false, false, opts.WithFiles)
+	revalidate.FollowedChannels = nonNil(followedChannels)
+	revalidate.MeOrFollowees = meOrFollowees
+	revalidate.MutedChannels = nonNil(mutedChannels)
+	revalidate.WithReplies = opts.WithReplies
+	revalidate.IncludeMyRenotes = opts.IncludeMyRenotes
+	revalidate.IncludeRenotedMyNotes = opts.IncludeRenotedMyNotes
+	revalidate.IncludeLocalRenotes = opts.IncludeLocalRenotes
+	rows, err := s.readCachedTimeline(ctx, "hybrid", until != nil, true, cacheGateHome,
+		since, until, ascending, opts.Limit, revalidate, loader)
 	if err != nil {
 		return nil, err
 	}

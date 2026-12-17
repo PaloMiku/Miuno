@@ -86,6 +86,7 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"admin/notes/lotteries/list", http.MethodGet, "/admin/note-lotteries"},
 		{"admin/notes/lotteries/cancel", http.MethodPost, "/admin/note-lotteries/{lotteryId}/cancel"},
 
+		{"admin/performance", http.MethodGet, "/admin/performance"},
 		{"admin/promo/create", http.MethodPost, "/admin/promotions"},
 
 		{"admin/queue/clear", http.MethodPost, "/admin/queues/clear"},

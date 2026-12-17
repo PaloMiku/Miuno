@@ -3,16 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// TODO: (可能な部分を)sharedに抽出して frontend-embed と共通化
-
 import { ref, nextTick } from 'vue';
 import { EventEmitter } from 'eventemitter3';
-import lightTheme from '@@/themes/_light.json5';
-import darkTheme from '@@/themes/_dark.json5';
-import defaultLightTheme from '@@/themes/l-miuno.json5';
-import defaultDarkTheme from '@@/themes/d-miuno.json5';
-import { version } from '@@/js/config.js';
-import { getBuiltinThemes, parseThemeCode, themeProps, compile } from '@@/js/theme.js';
+import { applyThemeVariables, compile, getBuiltinThemes, parseThemeCode } from '@@/js/theme.js';
 import type { Theme, CompiledTheme } from '@@/js/theme.js';
 import { deepClone } from '@/utility/clone.js';
 import { miLocalStorage } from '@/local-storage.js';
@@ -25,150 +18,77 @@ type ThemeManagerEvents = {
 	'themeChanging': () => void;
 	'themeChanged': () => void;
 	'previewStateChanged': (isPreview: boolean) => void;
-	'requestUpdateThemeCache': (theme: Theme, compiled: CompiledTheme) => void;
+};
+
+type ThemeSnapshot = {
+	theme: Theme;
+	compiled: CompiledTheme;
 };
 
 class ThemeManager extends EventEmitter<ThemeManagerEvents> {
-	/** 現在常用しているテーマ */
-	private _theme: Theme | null = null;
-	get theme() { return this._theme; }
-	private _compiledTheme: CompiledTheme | null = null;
-	get compiledTheme() { return this._compiledTheme; }
+	private saved: ThemeSnapshot | null = null;
+	private preview: ThemeSnapshot | null = null;
 
-	/** 現在適用中のテーマ */
-	private _currentTheme: Theme | null = null;
-	get currentTheme() { return this._currentTheme; }
-	get currentThemeId() { return this._currentTheme?.id; }
-	private _currentCompiledTheme: CompiledTheme | null = null;
-	get currentCompiledTheme() { return this._currentCompiledTheme; }
+	get theme() { return this.saved?.theme ?? null; }
+	get compiledTheme() { return this.saved?.compiled ?? null; }
+	get currentTheme() { return (this.preview ?? this.saved)?.theme ?? null; }
+	get currentThemeId() { return this.currentTheme?.id; }
+	get currentCompiledTheme() { return (this.preview ?? this.saved)?.compiled ?? null; }
+	get isPreviewMode() { return this.preview != null; }
 
-	/** プレビュー中かどうか */
-	private _isPreviewMode = false;
-	get isPreviewMode() { return this._isPreviewMode; }
-	set isPreviewMode(value: boolean) {
-		if (this._isPreviewMode !== value) {
-			this._isPreviewMode = value;
-			this.emit('previewStateChanged', value);
-		}
+	public updateTheme(theme: Theme) {
+		this.saved = { theme: deepClone(theme), compiled: compile(theme) };
+		this.clearPreview();
+		miLocalStorage.setItem('theme', JSON.stringify(this.saved.compiled));
+		miLocalStorage.setItem('themeId', this.saved.theme.id);
 	}
 
-	constructor() {
-		super();
-	}
-
-	/** テーマを更新し、同時に適用します。 */
-	public updateTheme(newTheme: Theme) {
-		if (newTheme.id === this.theme?.id && version === miLocalStorage.getItem('themeCachedVersion')) return; // 変更なし
-
-		this.isPreviewMode = false;
-
-		// テーマを更新
-		this._theme = deepClone(newTheme);
-		const compiled = this.compile(newTheme);
-		this._compiledTheme = compiled;
-
-		// 適用中のテーマも更新
-		this._currentTheme = deepClone(this.theme);
-		this._currentCompiledTheme = deepClone(compiled);
-
-		this.applyTheme();
-	}
-
-	/** プレビュー用のテーマを適用します。 */
 	public previewTheme(theme: Theme) {
-		this.isPreviewMode = true;
-
-		// 適用中のテーマを更新
-		this._currentTheme = deepClone(theme);
-		this._currentCompiledTheme = this.compile(theme);
-
+		const wasPreviewing = this.isPreviewMode;
+		this.preview = { theme: deepClone(theme), compiled: compile(theme) };
+		if (!wasPreviewing) this.emit('previewStateChanged', true);
 		this.applyTheme();
 	}
 
-	/** プレビュー状態を解除し、適用中のテーマを常用しているテーマに戻します。 */
 	public clearPreview() {
-		this.isPreviewMode = false;
-
-		// 適用中のテーマを常用しているテーマに戻す
-		this._currentTheme = deepClone(this.theme);
-		this._currentCompiledTheme = deepClone(this.compiledTheme);
-
+		if (this.preview) {
+			this.preview = null;
+			this.emit('previewStateChanged', false);
+		}
 		this.applyTheme();
 	}
 
-	/** 通常のテーマのコンパイルに加え、ベースとなるテーマの値を解決し代入します。 */
-	private compile(theme: Theme) {
-		const _theme = deepClone(theme);
-
-		if (_theme.base != null) {
-			const base = [lightTheme, darkTheme].find(x => x.id === _theme.base);
-			if (base) _theme.props = Object.assign({}, base.props, _theme.props);
-		}
-
-		return compile(_theme);
-	}
-
-	/** currentThemeを適用します。 */
 	private applyTheme() {
 		if (this.currentTheme == null || this.currentCompiledTheme == null) return;
 
-		// visibilityStateがhiddenな状態でstartViewTransitionするとブラウザによってはエラーになる
-		// 通常hiddenな時に呼ばれることはないが、iOSのPWAだとアプリ切り替え時に(何故か)hiddenな状態で(何故か)一瞬デバイスのダークモード判定が変わりapplyThemeが呼ばれる場合がある
+		const root = window.document.documentElement;
 		if (window.document.startViewTransition != null && window.document.visibilityState === 'visible') {
-			window.document.documentElement.classList.add('_themeChanging_');
+			root.classList.add('_themeChanging_');
 			try {
-				window.document.startViewTransition(async () => {
+				const transition = window.document.startViewTransition(async () => {
 					this.updateAttributes();
 					await nextTick();
-				}).finished.then(() => {
-					window.document.documentElement.classList.remove('_themeChanging_');
+				});
+				transition.finished.catch(console.error).finally(() => {
+					root.classList.remove('_themeChanging_');
 					this.emit('themeChanged');
 				});
+				return;
 			} catch (err) {
-				// 様々な理由により startViewTransition は失敗することがある
-				// ref. https://github.com/misskey-dev/misskey/issues/16562
-
-				// FIXME: viewTransitonエラーはtry~catch貫通してそうな気配がする
+				root.classList.remove('_themeChanging_');
 				console.error(err);
-
-				window.document.documentElement.classList.remove('_themeChanging_');
-				this.updateAttributes();
-				this.emit('themeChanged');
 			}
-		} else {
-			this.updateAttributes();
-			this.emit('themeChanged');
 		}
 
-		if (!this.isPreviewMode) {
-			this.emit('requestUpdateThemeCache', this.currentTheme, this.currentCompiledTheme);
-		}
+		this.updateAttributes();
+		this.emit('themeChanged');
 	}
 
 	private updateAttributes() {
 		if (!this.currentTheme || !this.currentCompiledTheme) return;
 
-		const colorScheme = this.currentTheme.base === 'dark' ? 'dark' : 'light';
-		window.document.documentElement.dataset.colorScheme = colorScheme;
-		window.document.documentElement.toggleAttribute('data-miuno-theme', this.currentTheme.id === defaultLightTheme.id || this.currentTheme.id === defaultDarkTheme.id);
-
-		for (const tag of window.document.head.children) {
-			if (tag.tagName === 'META' && tag.getAttribute('name') === 'theme-color') {
-				tag.setAttribute('content', this.currentCompiledTheme['htmlThemeColor']);
-				break;
-			}
-		}
-
-		for (const key of themeProps) {
-			const value = this.currentCompiledTheme[key];
-			if (value) {
-				window.document.documentElement.style.setProperty(`--MI_THEME-${key}`, value.toString());
-			} else {
-				window.document.documentElement.style.removeProperty(`--MI_THEME-${key}`);
-			}
-		}
-
-		window.document.documentElement.style.setProperty('color-scheme', colorScheme);
+		const scheme = applyThemeVariables(this.currentTheme, this.currentCompiledTheme);
+		window.document.documentElement.style.setProperty('color-scheme', scheme);
 
 		this.emit('themeChanging');
 	}
@@ -176,12 +96,6 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 
 export const themeManager = new ThemeManager();
 export const isPreviewMode = ref(false);
-
-themeManager.on('requestUpdateThemeCache', (theme, props) => {
-	miLocalStorage.setItem('theme', JSON.stringify(props));
-	miLocalStorage.setItem('themeId', theme.id);
-	miLocalStorage.setItem('themeCachedVersion', version);
-});
 
 themeManager.on('previewStateChanged', (preview) => {
 	isPreviewMode.value = preview;
@@ -215,7 +129,6 @@ export async function installTheme(code: string): Promise<void> {
 export function clearAppliedThemeCache() {
 	miLocalStorage.removeItem('theme');
 	miLocalStorage.removeItem('themeId');
-	miLocalStorage.removeItem('themeCachedVersion');
 }
 
 export function handleThemeInstallError(err: unknown) {

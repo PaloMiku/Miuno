@@ -570,7 +570,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api.json", s.serveAPIJSON)
 	s.mux.HandleFunc("GET /api-doc", s.serveAPIDoc)
 	s.nativeMux.HandleFunc("GET "+api.NativeBasePath+"/openapi.json", s.serveNativeAPIJSON)
-	s.mux.HandleFunc("GET /miuno-api-doc", s.serveNativeAPIDoc)
+	s.mux.HandleFunc("GET /misskey-api-doc", s.serveMisskeyAPIDoc)
 
 	// The static files of the instance are served from the address of the
 	// instance, the way the upstream backend serves them.

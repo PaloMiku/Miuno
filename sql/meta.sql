@@ -195,6 +195,20 @@ WHERE id = (SELECT id FROM meta ORDER BY id DESC LIMIT 1);
 -- name: MetaAdmin :one
 SELECT to_jsonb(m) FROM meta m ORDER BY id DESC LIMIT 1;
 
+-- name: MetaRuntimeConfig :one
+SELECT
+    "configVersion",
+    "enableFanoutTimeline",
+    "enableFanoutTimelineDbFallback",
+    "perLocalUserUserTimelineCacheMax",
+    "perRemoteUserUserTimelineCacheMax",
+    "perUserHomeTimelineCacheMax",
+    "perUserListTimelineCacheMax",
+    "enableReactionsBuffering"
+FROM meta
+ORDER BY id DESC
+LIMIT 1;
+
 -- name: MetaProxyAccountName :one
 SELECT u.username
 FROM system_account sa

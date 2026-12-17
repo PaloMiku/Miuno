@@ -121,6 +121,10 @@ type Service struct {
 	// deliverer delivers the activities of the reactions to the instances
 	// of the other networks.
 	deliverer Deliverer
+
+	// bufferingEnabled reports whether counter movements wait in the durable
+	// outbox instead of updating the note row in the reaction transaction.
+	bufferingEnabled func() bool
 }
 
 // NewService returns a Service that reads from the given pool and queries.
@@ -151,6 +155,18 @@ func WithDeliverer(d Deliverer) ServiceOption {
 			s.deliverer = d
 		}
 	}
+}
+
+// WithReactionBufferingEnabled tells the service whether reaction counter
+// movements wait in the durable outbox.
+func WithReactionBufferingEnabled(enabled func() bool) ServiceOption {
+	return func(s *Service) {
+		s.bufferingEnabled = enabled
+	}
+}
+
+func (s *Service) buffersReactions() bool {
+	return s.bufferingEnabled != nil && s.bufferingEnabled()
 }
 
 // Create gives the reaction of a caller to a note.
@@ -190,36 +206,25 @@ func (s *Service) Create(ctx context.Context, me *sqlc.User, n *sqlc.Note, react
 	if err != nil {
 		return err
 	}
-	if existing != nil {
-		if existing.Reaction == resolved {
-			return ErrAlreadyReacted
-		}
-		// A different reaction replaces the old one.
-		if err := s.remove(ctx, existing, n); err != nil {
-			return err
-		}
+	if existing != nil && existing.Reaction == resolved {
+		return ErrAlreadyReacted
 	}
 
 	id := mid.AID(time.Now())
+	buffered := s.buffersReactions()
 
 	// The rows of the reaction and the counts they move are one change of
-	// the note: they are written in one transaction, the way the note and
-	// its counters are. A replacement takes the reaction it had back in
-	// the same transaction, so a note never holds a reaction its counts
-	// do not speak of.
-	//
-	// A deployment that keeps the counts in the buffer of Redis holds no
-	// seat for the buffer in the transaction of the database, so the
-	// movements of the buffer are collected here and applied once the
-	// rows have committed.
-	movements := make([]countChange, 0, 2)
+	// the note: a replacement takes the reaction it had back and writes the
+	// new one in the same transaction, and a buffered movement is persisted
+	// in the outbox in that transaction as well.
 	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		movements := make([]countChange, 0, 2)
 		if existing != nil {
 			if err := q.NoteReactionDelete(ctx, existing.ID); err != nil {
 				return fmt.Errorf("reaction: delete the reaction: %w", err)
 			}
-			if err := countMovement(ctx, q, n, existing.Reaction, existing.UserID, -1, &movements); err != nil {
+			if err := countMovement(ctx, q, n, existing.Reaction, existing.UserID, -1, buffered, &movements); err != nil {
 				return err
 			}
 		}
@@ -240,15 +245,21 @@ func (s *Service) Create(ctx context.Context, me *sqlc.User, n *sqlc.Note, react
 			}
 			return fmt.Errorf("reaction: insert the reaction: %w", err)
 		}
-		return countMovement(ctx, q, n, resolved, me.ID, 1, &movements)
+		if err := countMovement(ctx, q, n, resolved, me.ID, 1, buffered, &movements); err != nil {
+			return err
+		}
+		if !buffered || len(movements) == 0 {
+			return nil
+		}
+		return reactionbuffering.Enqueue(ctx, q, n.ID, movementsOf(movements))
 	})
 	if err != nil {
 		return err
 	}
 
-	// The counts that ride the buffer of Redis are applied after the rows
-	// have committed.
-	applyBuffered(ctx, n, movements)
+	if buffered {
+		reactionbuffering.Notify()
+	}
 
 	// The watchers of the note hear of the reaction it had no more, the
 	// way the taking back of a reaction tells them.
@@ -335,21 +346,28 @@ func (s *Service) Delete(ctx context.Context, me *sqlc.User, n *sqlc.Note) error
 
 // remove deletes a reaction and takes its count back.
 func (s *Service) remove(ctx context.Context, existing *sqlc.NoteReaction, n *sqlc.Note) error {
-	movements := make([]countChange, 0, 1)
+	buffered := s.buffersReactions()
 	err := db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		movements := make([]countChange, 0, 1)
 		if err := q.NoteReactionDelete(ctx, existing.ID); err != nil {
 			return fmt.Errorf("reaction: delete the reaction: %w", err)
 		}
-		return countMovement(ctx, q, n, existing.Reaction, existing.UserID, -1, &movements)
+		if err := countMovement(ctx, q, n, existing.Reaction, existing.UserID, -1, buffered, &movements); err != nil {
+			return err
+		}
+		if !buffered || len(movements) == 0 {
+			return nil
+		}
+		return reactionbuffering.Enqueue(ctx, q, n.ID, movementsOf(movements))
 	})
 	if err != nil {
 		return err
 	}
 
-	// The counts that ride the buffer of Redis are applied after the rows
-	// have committed.
-	applyBuffered(ctx, n, movements)
+	if buffered {
+		reactionbuffering.Notify()
+	}
 
 	s.announceRemoval(ctx, existing, n)
 	return nil
@@ -390,13 +408,11 @@ type countChange struct {
 	delta    int
 }
 
-// countMovement moves the counters of a note inside the transaction of
-// the rows of the reaction. A deployment that keeps the counts in the
-// buffer of Redis collects the movement instead, for the buffer holds no
-// seat in the transaction of the database; the caller hands the
-// movements it collected to applyBuffered once the rows have committed.
-func countMovement(ctx context.Context, q *sqlc.Queries, n *sqlc.Note, reaction, userID string, delta int, movements *[]countChange) error {
-	if reactionbuffering.Enabled() {
+// countMovement moves the counters of a note inside the transaction of the
+// rows of the reaction, or collects the movement for the durable outbox when
+// the buffering path is on.
+func countMovement(ctx context.Context, q *sqlc.Queries, n *sqlc.Note, reaction, userID string, delta int, buffered bool, movements *[]countChange) error {
+	if buffered {
 		*movements = append(*movements, countChange{reaction: reaction, userID: userID, delta: delta})
 		return nil
 	}
@@ -413,22 +429,16 @@ func countMovement(ctx context.Context, q *sqlc.Queries, n *sqlc.Note, reaction,
 	return nil
 }
 
-// applyBuffered hands the movements of the counters that ride the buffer
-// of Redis to the buffer. The rows of the reaction have committed at this
-// point, so a movement the buffer refuses is a notice in the log rather
-// than an answer to the caller, which would react a second time.
-func applyBuffered(ctx context.Context, n *sqlc.Note, movements []countChange) {
-	for _, m := range movements {
-		var err error
-		if m.delta > 0 {
-			err = reactionbuffering.Create(ctx, n.ID, m.userID, m.reaction, n.ReactionAndUserPairCache)
-		} else {
-			err = reactionbuffering.Delete(ctx, n.ID, m.userID, m.reaction)
-		}
-		if err != nil {
-			slog.Default().Warn("a step after the reaction failed", "step", "count the reaction in the buffer", "error", err)
-		}
+func movementsOf(changes []countChange) []reactionbuffering.Movement {
+	out := make([]reactionbuffering.Movement, 0, len(changes))
+	for _, change := range changes {
+		out = append(out, reactionbuffering.Movement{
+			UserID:   change.userID,
+			Reaction: change.reaction,
+			Delta:    change.delta,
+		})
 	}
+	return out
 }
 
 // find returns the reaction of a caller for a note.

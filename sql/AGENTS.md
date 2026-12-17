@@ -10,8 +10,8 @@ Read the [repository guide](../AGENTS.md). Put new business queries in `sql/<dom
 
 ## Migrations and schema
 
-- The [embedded base schema](../schema/schema.sql) is a frozen compatibility snapshot owned by this repository and is applied first. The [migrator](../internal/db/migrate.go) then applies the embedded migration chain in order. The current chain starts with [`0001_initial.sql`](../migrations/0001_initial.sql), which consolidates the pre-release schema changes for fresh installations. Follow it with a unique, higher `NNNN_` migration and preserve existing migration files and numbers.
-- Check data already present on the supported upgrade path, including NULLs, defaults, constraints, and indexes. Keep the generated final schema in sync with the base schema and migrations. Regenerate it with [`tools/schemadump`](../tools/schemadump/) against a disposable PostgreSQL server. `bash scripts/check-schema-final.sh` uses `MIUNO_TEST_DATABASE` and forcibly drops its scratch database `miuno_schema_final`.
+- Follow [the baseline guide](../schema/AGENTS.md) and [the release migration guide](../migrations/AGENTS.md). Until the first formal release, edit `schema/schema.sql` directly and keep `migrations/` free of SQL. Regenerate `schema/final.sql` before running sqlc.
+- Check defaults, NULLs, constraints, indexes and initial data on fresh databases. Once the baseline is frozen, also verify existing rows on supported upgrades.
 - Tie an index to a concrete filter, join, sort, or uniqueness requirement. For material query-performance changes, inspect the plan on representative data and consider write and storage costs as well as read benefit. Use existing database and performance checks where they apply. Keep environment-sensitive timing thresholds out of the general gate.
 
 Run from the repository root when execution is in scope. Use `make sqlc-diff`, `bash scripts/check-sql-audit.sh`, and `bash scripts/check-columns.sh`. For schema changes also use `bash scripts/check-migrations.sh`, `bash scripts/check-generated.sh`, and final-schema verification.

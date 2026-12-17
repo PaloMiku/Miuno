@@ -16,26 +16,40 @@ import (
 
 // apiDocPage is the page that reads the description of the API.
 //
-// The page is the one of the upstream backend: it loads the reference of
-// Scalar from the network and reads the description from the instance. The
-// description is not cached by the page, because the cache of the document is
-// the header of the answer of it.
+// The page loads the reference of Scalar from the network and reads the
+// description from the instance. The description is not cached by the page,
+// because the cache of the document is the header of the answer of it.
 const apiDocPage = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Miuno Misskey-compatible API</title>
+<title>{{title}}</title>
 </head>
 <body>
 <div id="app"></div>
-<script id="api-reference" data-url="/api.json"></script>
+<script id="api-reference" data-url="{{description}}"></script>
 <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.34.4/dist/browser/standalone.js"
 	integrity="sha384-G1SJ/W8ltK2PRyDBPdQ+dNn/Stng93ZbqB8JsV+NkMenqwxiuUIgve0IXIpQHfId"
 	crossorigin="anonymous"></script>
 </body>
 </html>
 `
+
+var (
+	// miunoAPIDocPage is the default API documentation of the instance, and
+	// describes the Miuno v1 API.
+	miunoAPIDocPage = strings.NewReplacer(
+		"{{title}}", "Miuno API",
+		"{{description}}", api.NativeBasePath+"/openapi.json",
+	).Replace(apiDocPage)
+
+	// misskeyAPIDocPage describes the Misskey-compatible API surface.
+	misskeyAPIDocPage = strings.NewReplacer(
+		"{{title}}", "Miuno Misskey-compatible API",
+		"{{description}}", "/api.json",
+	).Replace(apiDocPage)
+)
 
 // apiDocument caches one surface's description for the lifetime of the server.
 type apiDocument struct {
@@ -75,17 +89,12 @@ func (s *Server) serveNativeAPIJSON(w http.ResponseWriter, _ *http.Request) {
 	s.serveAPIDescription(w, &s.nativeAPIDoc, openapi.WriteNative)
 }
 
-var nativeAPIDocPage = strings.NewReplacer(
-	"Miuno Misskey-compatible API", "Miuno API",
-	"/api.json", api.NativeBasePath+"/openapi.json",
-).Replace(apiDocPage)
-
 func (s *Server) serveAPIDoc(w http.ResponseWriter, _ *http.Request) {
-	writeAPIDocPage(w, apiDocPage)
+	writeAPIDocPage(w, miunoAPIDocPage)
 }
 
-func (s *Server) serveNativeAPIDoc(w http.ResponseWriter, _ *http.Request) {
-	writeAPIDocPage(w, nativeAPIDocPage)
+func (s *Server) serveMisskeyAPIDoc(w http.ResponseWriter, _ *http.Request) {
+	writeAPIDocPage(w, misskeyAPIDocPage)
 }
 
 func writeAPIDocPage(w http.ResponseWriter, page string) {

@@ -45,6 +45,8 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
+	"github.com/PaloMiku/miuno/internal/core/perfconfig"
 	"github.com/PaloMiku/miuno/internal/core/poll"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
@@ -95,6 +97,10 @@ type Deps struct {
 	//
 	// A nil value means the logger of the process.
 	Logger *slog.Logger
+	// PerfConfig keeps the applied performance settings of this node.
+	PerfConfig *perfconfig.Manager
+	// Cache holds the rebuildable read caches of this node.
+	Cache *perfcache.Manager
 	// Queue holds the jobs of the queues of the instance.
 	//
 	// The upstream backend keeps the jobs of the queues in the Redis of the

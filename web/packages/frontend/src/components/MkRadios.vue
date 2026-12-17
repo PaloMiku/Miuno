@@ -103,9 +103,13 @@ function toggle(o: MkRadiosOption): void {
 }
 
 .body {
-	display: flex;
-	gap: 10px;
-	flex-wrap: wrap;
+	display: inline-flex;
+	gap: 2px;
+	max-width: 100%;
+	padding: 3px;
+	border-radius: var(--MI-radiusControl);
+	background-color: var(--MI_THEME-panel);
+	box-shadow: inset 0 0 0 1px var(--MI_THEME-divider);
 }
 
 .caption {
@@ -120,22 +124,22 @@ function toggle(o: MkRadiosOption): void {
 
 .vertical > .body {
 	flex-direction: column;
+	border-radius: var(--MI-radius);
 }
 
 .optionRoot {
 	position: relative;
 	display: inline-flex;
+	flex: 1 1 auto;
 	align-items: center;
+	justify-content: center;
 	text-align: left;
 	cursor: pointer;
-	padding: 8px 10px;
-	min-width: 60px;
-	background-color: var(--MI_THEME-panel);
-	background-clip: padding-box !important;
-	border: solid 1px var(--MI_THEME-panel);
-	border-radius: 6px;
+	padding: 6px 12px;
+	min-width: 48px;
+	border-radius: var(--MI-radiusControl);
 	font-size: 90%;
-	transition: all 0.2s;
+	transition: background-color 0.2s, color 0.2s;
 	user-select: none;
 
 	&.disabled {
@@ -144,7 +148,7 @@ function toggle(o: MkRadiosOption): void {
 	}
 
 	&:hover {
-		border-color: var(--MI_THEME-inputBorderHover) !important;
+		background-color: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
 	}
 
 	&:focus-within {
@@ -154,19 +158,8 @@ function toggle(o: MkRadiosOption): void {
 
 	&.checked {
 		background-color: var(--MI_THEME-accentedBg) !important;
-		border-color: var(--MI_THEME-accentedBg) !important;
 		color: var(--MI_THEME-accent);
 		cursor: default !important;
-
-		.optionButton {
-			border-color: var(--MI_THEME-accent);
-
-			&::after {
-				background-color: var(--MI_THEME-accent);
-				transform: scale(1);
-				opacity: 1;
-			}
-		}
 
 		.optionCaption {
 			color: color(from var(--MI_THEME-accent) srgb r g b / 0.75);
@@ -183,35 +176,13 @@ function toggle(o: MkRadiosOption): void {
 }
 
 .optionButton {
-	position: relative;
-	display: inline-block;
-	width: 14px;
-	height: 14px;
-	background: none;
-	border: solid 2px var(--MI_THEME-inputBorder);
-	border-radius: 100%;
-	transition: inherit;
-
-	&::after {
-		content: '';
-		display: block;
-		position: absolute;
-		top: 3px;
-		right: 3px;
-		bottom: 3px;
-		left: 3px;
-		border-radius: 100%;
-		opacity: 0;
-		transform: scale(0);
-		transition: 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
-	}
+	display: none;
 }
 
 .optionContent {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin-left: 8px;
 }
 
 .optionCaption {

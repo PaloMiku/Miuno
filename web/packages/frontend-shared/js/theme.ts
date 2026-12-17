@@ -5,6 +5,7 @@
 
 import tinycolor from 'tinycolor2';
 import JSON5 from 'json5';
+import darkTheme from '@@/themes/_dark.json5';
 import lightTheme from '@@/themes/_light.json5';
 import type { BundledTheme } from 'shiki/themes';
 
@@ -110,8 +111,10 @@ function getColor(theme: Theme, val: string, stack: string[] = [], depth = 0): t
 	return tinycolor(val);
 }
 
-export function compile(theme: Theme): CompiledTheme {
-	const props = {} as CompiledTheme;
+export function compile(source: Theme): CompiledTheme {
+	const base = source.base === 'dark' ? darkTheme : source.base === 'light' ? lightTheme : null;
+	const theme = base ? { ...source, props: { ...base.props, ...source.props } } : source;
+	const props: CompiledTheme = {};
 
 	for (const [k, v] of Object.entries(theme.props)) {
 		if (k.startsWith('$')) continue; // ignore const
@@ -122,6 +125,25 @@ export function compile(theme: Theme): CompiledTheme {
 	return Object.fromEntries(
 		Object.entries(props).filter(([key]) => themeProps.includes(key)),
 	) as CompiledTheme;
+}
+
+export function applyThemeVariables(theme: Theme, compiled: CompiledTheme): 'light' | 'dark' {
+	const root = window.document.documentElement;
+	const scheme = (theme.base ?? theme.kind) === 'dark' ? 'dark' : 'light';
+	root.dataset.colorScheme = scheme;
+
+	const color = compiled.htmlThemeColor;
+	if (color) window.document.head.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+
+	for (const key of themeProps) {
+		const value = compiled[key];
+		if (value) {
+			root.style.setProperty(`--MI_THEME-${key}`, value);
+		} else {
+			root.style.removeProperty(`--MI_THEME-${key}`);
+		}
+	}
+	return scheme;
 }
 
 function genValue(c: tinycolor.Instance): string {

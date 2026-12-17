@@ -314,6 +314,12 @@ type packer struct {
 	votes map[string][]int
 	// reactions holds the reaction the viewer gave, by note.
 	reactions map[string]string
+	// reactionSnapshots holds the reaction counts and pair cache read for
+	// the notes of the batch.
+	reactionSnapshots map[string]reactionbuffering.Snapshot
+	// reactionSnapshotRead tells which notes have been looked up in the
+	// reaction snapshot query.
+	reactionSnapshotRead map[string]bool
 	// channels holds the packed form of the channels.
 	channels map[string]map[string]any
 	// following tells whether the viewer follows an author.
@@ -347,6 +353,8 @@ func (s *Service) newPacker(me *sqlc.User) *packer {
 		lotteryParticipation: map[string]string{},
 		votes:                map[string][]int{},
 		reactions:            map[string]string{},
+		reactionSnapshots:    map[string]reactionbuffering.Snapshot{},
+		reactionSnapshotRead: map[string]bool{},
 		channels:             map[string]map[string]any{},
 		following:            map[string]bool{},
 		emojiURLs:            map[string]string{},
@@ -421,7 +429,10 @@ func (p *packer) prefetch(ctx context.Context, notes []*sqlc.Note) error {
 	if err := p.loadVotes(ctx, noteIDs); err != nil {
 		return err
 	}
-	return p.loadReactions(ctx, noteIDs)
+	if err := p.loadReactions(ctx, noteIDs); err != nil {
+		return err
+	}
+	return p.loadReactionSnapshots(ctx, noteIDs)
 }
 
 func (p *packer) prefetchLotteries(ctx context.Context, notes []*sqlc.Note) error {
@@ -636,6 +647,41 @@ func (p *packer) loadReactions(ctx context.Context, ids []string) error {
 	return nil
 }
 
+// loadReactionSnapshots reads the consistent reaction counts and pair caches
+// of the notes that were not read yet.
+func (p *packer) loadReactionSnapshots(ctx context.Context, ids []string) error {
+	missing := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if p.reactionSnapshotRead[id] {
+			continue
+		}
+		p.reactionSnapshotRead[id] = true
+		missing = append(missing, id)
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+
+	snapshots, err := reactionbuffering.Load(ctx, p.service.queries, missing)
+	if err != nil {
+		return fmt.Errorf("note: read the reaction snapshots: %w", err)
+	}
+	for id, snapshot := range snapshots {
+		p.reactionSnapshots[id] = snapshot
+	}
+	return nil
+}
+
+func (p *packer) reactionSnapshot(ctx context.Context, id string) (reactionbuffering.Snapshot, bool, error) {
+	if !p.reactionSnapshotRead[id] {
+		if err := p.loadReactionSnapshots(ctx, []string{id}); err != nil {
+			return reactionbuffering.Snapshot{}, false, err
+		}
+	}
+	snapshot, ok := p.reactionSnapshots[id]
+	return snapshot, ok, nil
+}
+
 // prefetchEmojis reads the custom emojis of the emojis of the text and of the
 // reactions of the whole batch in one query.
 //
@@ -815,13 +861,22 @@ func (p *packer) pack(ctx context.Context, n *sqlc.Note, opts PackOptions) (map[
 		return nil, err
 	}
 
-	reactions, err := decodeReactions(n.Reactions)
+	snapshot, hasSnapshot, err := p.reactionSnapshot(ctx, n.ID)
 	if err != nil {
 		return nil, err
 	}
-
+	var reactions map[string]int
 	var cachedPairs []string
-	reactions, cachedPairs = reactionbuffering.Merge(ctx, n.ID, reactions, n.ReactionAndUserPairCache)
+	if hasSnapshot {
+		reactions = snapshot.Reactions
+		cachedPairs = snapshot.Pairs
+	} else {
+		reactions, err = decodeReactions(n.Reactions)
+		if err != nil {
+			return nil, err
+		}
+		cachedPairs = n.ReactionAndUserPairCache
+	}
 	reactions = convertReactions(reactions)
 
 	reactionCount := 0

@@ -17,6 +17,9 @@ package app
 
 import (
 	"log/slog"
+	"time"
+
+	"github.com/redis/go-redis/v9"
 
 	"github.com/PaloMiku/miuno/internal/captcha"
 	"github.com/PaloMiku/miuno/internal/config"
@@ -59,6 +62,8 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
+	"github.com/PaloMiku/miuno/internal/core/perfconfig"
 	"github.com/PaloMiku/miuno/internal/core/poll"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
@@ -120,6 +125,10 @@ type App struct {
 	Timelines fanout.TimelineStore
 	// Roles reads the roles of the instance.
 	Roles *role.Service
+	// PerfConfig keeps the applied performance settings of this node.
+	PerfConfig *perfconfig.Manager
+	// Cache holds the rebuildable read caches of this node.
+	Cache *perfcache.Manager
 	// deps holds the services of the endpoints, in the shape the handlers
 	// read them. The queue, the limiter and the registry of the instance are
 	// chosen by the start up after the services are built, so they are left
@@ -160,6 +169,26 @@ func Build(
 	// asks the database reads them out of this one: a domain that built
 	// its own would hold another object than the one beside it.
 	queries := sqlc.New(pool)
+	perfConfig := perfconfig.NewManager(pool, queries, logger)
+
+	var cacheRedis redis.UniversalClient
+	redisOptions := cfg.TimelinesRedis()
+	if redisOptions.Host != "" {
+		cacheRedis = redis.NewClient(&redis.Options{
+			Addr:     redisOptions.Addr(),
+			Password: redisOptions.Password,
+			DB:       redisOptions.DB,
+		})
+	}
+	perfCache := perfcache.New(perfcache.Options{
+		Prefix:      "miuno",
+		RedisPrefix: cfg.TimelinesRedisPrefix(),
+		Redis:       cacheRedis,
+		TTL:         15 * time.Second,
+		Jitter:      perfcache.DefaultJitter,
+		Logger:      logger,
+	})
+	meta.ConfigureCache(perfCache)
 
 	// The charts of the instance are counted in the memory of the process
 	// and written down with the flush, the way the upstream backend counts
@@ -217,7 +246,7 @@ func Build(
 		note.WithFeatured(featuredService),
 		note.WithNotifications(notificationService),
 		note.WithWebhooks(webhookService),
-	)
+	).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() })
 	accounts := users.NewService(pool, queries, cfg)
 	noteLotteries := notelottery.NewService(pool, queries).WithNotifications(notificationService)
 	followingService := following.NewService(pool, queries, cfg,
@@ -242,8 +271,10 @@ func Build(
 		Accounts:      accounts,
 		Emojis:        emojis,
 
-		Timelines: timelines,
-		Roles:     roles,
+		Timelines:  timelines,
+		Roles:      roles,
+		PerfConfig: perfConfig,
+		Cache:      perfCache,
 	}
 
 	// The services of the endpoints are the ones built here, so that a
@@ -251,10 +282,12 @@ func Build(
 	// reach one object. A service built by a handler is a different object
 	// every time, and the state it keeps is the state of that call.
 	app.deps = &api.Deps{
-		Pool:    pool,
-		Queries: queries,
-		Config:  cfg,
-		Logger:  logger,
+		Pool:       pool,
+		Queries:    queries,
+		Config:     cfg,
+		Logger:     logger,
+		PerfConfig: perfConfig,
+		Cache:      perfCache,
 
 		Abuses:             abuse.NewService(pool, queries, cfg, abuse.WithDeliverer(abuseDeliverer), abuse.WithQueue(queueBackend)),
 		AccountMoves:       accountmove.NewService(pool, queries, cfg, accountmove.WithDeliverer(accountmoveDeliverer), accountmove.WithQueue(queueBackend)),
@@ -265,7 +298,7 @@ func Build(
 		Backups:            backup.NewService(pool, queries, cfg, driveRegistry),
 		Blockings:          blockingService,
 		BubbleGames:        bubblegame.NewService(queries),
-		Channels:           channel.NewService(pool, queries, cfg, notes, driveRegistry),
+		Channels:           channel.NewService(pool, queries, cfg, notes, driveRegistry).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() }),
 		Chat:               chatService,
 		Clips:              clip.NewService(pool, queries, cfg),
 		DeleteAccounts:     deleteaccount.NewService(pool, queries, cfg, driveRegistry),
@@ -293,24 +326,29 @@ func Build(
 		OAuth:              oauth.NewService(pool, queries, cfg),
 		Pages:              pages,
 		Polls:              poll.NewService(pool, queries, cfg, notes, poll.WithDeliverer(pollDeliverer)),
-		Reactions:          reaction.NewService(pool, queries, cfg, reaction.WithDeliverer(reactionDeliverer)),
-		RegistrySettings:   registry.NewService(pool, queries),
-		Reversi:            reversi.NewService(queries, userService),
-		Roles:              roles,
-		Searches:           search.NewService(pool, queries, cfg),
-		ServiceWorkers:     swService,
-		SystemAccounts:     systemaccount.NewService(pool, queries, cfg),
-		SystemWebhooks:     systemwebhook.NewService(pool, queries, cfg, systemwebhook.WithQueue(queueBackend)),
-		ThreadMutings:      threadmuting.NewService(queries, cfg),
-		Tickets:            ticket.NewService(pool, queries),
-		Timelines:          timeline.NewService(pool, queries, cfg),
-		UserLists:          userlist.NewService(pool, queries, cfg),
-		UserReactions:      userreaction.NewService(pool, queries, cfg),
-		UserStatuses:       userstatus.NewService(queries),
-		Users:              userService,
-		Accounts:           accounts,
-		WebAuthns:          webauthn.NewService(pool, queries, cfg),
-		Webhooks:           webhookService,
+		Reactions: reaction.NewService(pool, queries, cfg,
+			reaction.WithDeliverer(reactionDeliverer),
+			reaction.WithReactionBufferingEnabled(func() bool {
+				return perfConfig.Current().EnableReactionsBuffering
+			}),
+		),
+		RegistrySettings: registry.NewService(pool, queries),
+		Reversi:          reversi.NewService(queries, userService),
+		Roles:            roles,
+		Searches:         search.NewService(pool, queries, cfg),
+		ServiceWorkers:   swService,
+		SystemAccounts:   systemaccount.NewService(pool, queries, cfg),
+		SystemWebhooks:   systemwebhook.NewService(pool, queries, cfg, systemwebhook.WithQueue(queueBackend)),
+		ThreadMutings:    threadmuting.NewService(queries, cfg),
+		Tickets:          ticket.NewService(pool, queries),
+		Timelines:        timeline.NewService(pool, queries, cfg).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() }),
+		UserLists:        userlist.NewService(pool, queries, cfg),
+		UserReactions:    userreaction.NewService(pool, queries, cfg),
+		UserStatuses:     userstatus.NewService(queries),
+		Users:            userService,
+		Accounts:         accounts,
+		WebAuthns:        webauthn.NewService(pool, queries, cfg),
+		Webhooks:         webhookService,
 	}
 
 	return app

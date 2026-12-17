@@ -7,8 +7,8 @@
  */
 
 :root {
-	--MI-radius: 12px;
-	--MI-radiusControl: 8px;
+	--MI-radius: 16px;
+	--MI-radiusControl: 12px;
 	--MI-radiusOverlay: 20px;
 	--MI-marginFull: 16px;
 	--MI-marginHalf: 10px;
@@ -23,11 +23,14 @@
 	--MI-shellPanelMin: 320px;
 	--MI-shellPanelMax: 560px;
 	--MI-shellReadingWidth: 760px;
-	--MI-shellLine: color-mix(in srgb, var(--MI_THEME-fg) 24%, transparent);
+	--MI-shellLine: var(--MI_THEME-divider);
 	--MI-shellShadow: 0 8px 32px var(--MI_THEME-shadow);
 	--MI-shellGap: 8px;
-	--MI-shellRadius: 14px;
-	--MI-shellBackdrop: linear-gradient(165deg, color-mix(in srgb, var(--MI_THEME-navBg) 94%, var(--MI_THEME-accent)), color-mix(in srgb, var(--MI_THEME-navBg) 88%, var(--MI_THEME-panel)));
+	--MI-shellRadius: 20px;
+	--MI-shellBackdrop:
+		radial-gradient(ellipse at top left, color-mix(in srgb, var(--MI_THEME-love) 10%, transparent), transparent 45%),
+		radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--MI_THEME-link) 14%, transparent), transparent 55%),
+		var(--MI_THEME-navBg);
 	--MI-shellCardShadow: 0 0 0 1px var(--MI_THEME-divider), 0 2px 4px var(--MI_THEME-shadow), 0 12px 32px var(--MI_THEME-shadow);
 
 	// A tint of a semantic hue, a hairline of the same hue, and text of the hue
@@ -56,17 +59,6 @@
 	:root {
 		--MI-shellTopBarHeight: 44px;
 	}
-}
-
-:root[data-miuno-theme] {
-	--MI-radius: 16px;
-	--MI-radiusControl: 12px;
-	--MI-shellRadius: 20px;
-	--MI-shellLine: var(--MI_THEME-divider);
-	--MI-shellBackdrop:
-		radial-gradient(ellipse at top left, color-mix(in srgb, var(--MI_THEME-love) 10%, transparent), transparent 45%),
-		radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--MI_THEME-link) 14%, transparent), transparent 55%),
-		var(--MI_THEME-navBg);
 }
 
 html {

@@ -21,38 +21,21 @@ import (
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
 
-// BakeBufferedReactions writes the reactions that waited in the buffer down.
+// BakeBufferedReactions writes the reactions that waited in the durable
+// outbox down into the rows of the notes.
 //
-// The upstream backend buffers the reactions of a note in the Redis and writes
-// them to the table a day at a time. The job does nothing while the setting of
-// the buffering is off, and it writes every change of the buffer down while the
-// setting is on.
-//
-// Source: packages/backend/src/queue/processors/BakeBufferedReactionsProcessorService.ts
+// The job uses the same drain path as the background worker and the switch
+// change: it does not depend on whether new movements are currently buffered,
+// so a switch-off or a backlog is drained by the same bounded transactions.
 func BakeBufferedReactions(ctx context.Context, pool *db.Pool, queries *sqlc.Queries) (Result, error) {
-	enabled, err := queries.SystemReactionsBuffering(ctx)
+	result, err := reactionbuffering.Drain(ctx, pool, queries)
 	if err != nil {
-		return Result{}, fmt.Errorf("systemqueue: read the setting of the buffering of the reactions: %w", err)
+		return Result{Rows: result.Rows}, err
 	}
-
-	if !enabled {
-		return Result{Note: "the buffering of the reactions is off"}, nil
+	if result.Rows == 0 {
+		return Result{}, nil
 	}
-
-	if !reactionbuffering.Configured() {
-		return Result{Note: "the instance names no Redis, so no reaction waits in a buffer"}, nil
-	}
-
-	rows, err := reactionbuffering.Bake(ctx, queries)
-	if err != nil {
-		return Result{}, err
-	}
-
-	result := Result{Rows: rows}
-	if rows == 0 {
-		result.Note = "no reaction waited in the buffer"
-	}
-	return result, nil
+	return Result{Rows: result.Rows}, nil
 }
 
 // The thresholds of the inactivity of the moderators.

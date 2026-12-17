@@ -163,37 +163,13 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		if (prefer.s.darkTheme == null && instance.defaultDarkTheme != null) prefer.commit('darkTheme', JSON.parse(instance.defaultDarkTheme));
 	}
 
-	// NOTE: この処理は必ずクライアント更新チェック処理より後に来ること(テーマ再構築のため)
-	// NOTE: この処理は必ずダークモード判定処理より後に来ること(初回のテーマ適用のため)
-	// NOTE: この処理は必ずサーバーテーマ適用処理より後に来ること(二重発火を防ぐため)
-	// see: https://github.com/misskey-dev/misskey/issues/16562
-	watch(store.r.darkMode, (darkMode) => {
-		const theme = (() => {
-			if (darkMode) {
-				return isSafeMode ? defaultDarkTheme : (prefer.s.darkTheme ?? defaultDarkTheme);
-			} else {
-				return isSafeMode ? defaultLightTheme : (prefer.s.lightTheme ?? defaultLightTheme);
-			}
-		})();
-
-		themeManager.updateTheme(theme);
-	}, { immediate: true });
-
-	window.document.documentElement.dataset.colorScheme = store.s.darkMode ? 'dark' : 'light';
-
-	if (!isSafeMode) {
-		watch(prefer.r.darkTheme, (theme) => {
-			if (store.s.darkMode) {
-				themeManager.updateTheme(theme ?? defaultDarkTheme);
-			}
-		});
-
-		watch(prefer.r.lightTheme, (theme) => {
-			if (!store.s.darkMode) {
-				themeManager.updateTheme(theme ?? defaultLightTheme);
-			}
-		});
-	}
+	// Resolve the active palette only after device mode and instance defaults are ready.
+	watch(() => {
+		if (store.r.darkMode.value) {
+			return isSafeMode ? defaultDarkTheme : (prefer.r.darkTheme.value ?? defaultDarkTheme);
+		}
+		return isSafeMode ? defaultLightTheme : (prefer.r.lightTheme.value ?? defaultLightTheme);
+	}, theme => themeManager.updateTheme(theme), { immediate: true });
 
 	watch(prefer.r.overridedDeviceKind, (kind) => {
 		updateDeviceKind(kind);

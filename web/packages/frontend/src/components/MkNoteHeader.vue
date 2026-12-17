@@ -92,7 +92,6 @@ const mock = inject(DI.mock, false);
 .info {
 	flex-shrink: 0;
 	margin-left: auto;
-	font-size: 0.9em;
 }
 
 .badgeRoles {
@@ -108,11 +107,9 @@ const mock = inject(DI.mock, false);
 	}
 }
 
-:global(html[data-miuno-theme]) {
-	.username,
-	.info {
-		color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
-		font-size: .88em;
-	}
+.username,
+.info {
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
+	font-size: .88em;
 }
 </style>

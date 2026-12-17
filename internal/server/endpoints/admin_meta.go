@@ -10,10 +10,10 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"log/slog"
+	"math"
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/core/meta"
@@ -21,7 +21,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/reactionbuffering"
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
-	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 	"github.com/PaloMiku/miuno/internal/storage"
@@ -447,6 +446,11 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 	if err := meta.UpdateAdmin(ctx, req.Deps.Queries, sets); err != nil {
 		return nil, err
 	}
+	if req.Deps.PerfConfig != nil {
+		if err := req.Deps.PerfConfig.Refresh(ctx); err != nil {
+			slog.Default().Warn("the performance settings were saved but this node did not refresh them", "error", err)
+		}
+	}
 
 	after, err := meta.LoadAdmin(ctx, req.Deps.Queries)
 	if err != nil {
@@ -461,17 +465,11 @@ func adminUpdateMeta(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 
-	// The buffering of the reactions follows the setting, and the changes that
-	// wait in the buffer are written down when it goes off.
-	//
-	// The upstream backend bakes the buffer when it reads the change of the
-	// setting, without holding the answer of the endpoint for it.
+	// The buffering of the reactions follows the setting. Pending movements
+	// stay in the outbox and are drained by the shared worker, whichever way
+	// the switch moved.
 	if before["enableReactionsBuffering"] != after["enableReactionsBuffering"] {
-		enabled, _ := after["enableReactionsBuffering"].(bool)
-		reactionbuffering.SetEnabled(enabled)
-		if !enabled && reactionbuffering.Configured() {
-			go bakeReactions(req.Deps.Queries)
-		}
+		reactionbuffering.Notify()
 	}
 
 	// The service worker of the client signs the notifications of the browser
@@ -517,22 +515,13 @@ func ensureVAPIDKeys(ctx context.Context, req *api.Request) error {
 	})
 }
 
-// bakeReactions writes the buffered reactions down into the rows of the notes.
-func bakeReactions(queries *sqlc.Queries) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-
-	if _, err := reactionbuffering.Bake(ctx, queries); err != nil {
-		slog.Default().Error("the buffered reactions of the instance were not written down", "error", err)
-	}
-}
-
 // The kinds of the values of the parameters of the admin/update-meta
 // endpoint.
 const (
 	adminMetaBool        = "bool"
 	adminMetaString      = "string"
 	adminMetaInt         = "int"
+	adminMetaBigInt      = "bigint"
 	adminMetaStringArray = "stringArray"
 	adminMetaDocument    = "document"
 	// adminMetaDocumentArray holds a list of the documents.
@@ -702,12 +691,13 @@ var adminMetaParams = []adminMetaParam{
 	{name: "perLocalUserUserTimelineCacheMax", kind: adminMetaInt},
 	{name: "perRemoteUserUserTimelineCacheMax", kind: adminMetaInt},
 	{name: "perUserHomeTimelineCacheMax", kind: adminMetaInt},
+	{name: "perUserListTimelineCacheMax", kind: adminMetaInt},
 	{name: "enableReactionsBuffering", kind: adminMetaBool},
 	{name: "notesPerOneAd", kind: adminMetaInt},
 	{name: "urlPreviewEnabled", kind: adminMetaBool},
 	{name: "urlPreviewAllowRedirect", kind: adminMetaBool},
 	{name: "urlPreviewTimeout", kind: adminMetaInt},
-	{name: "urlPreviewMaximumContentLength", kind: adminMetaInt},
+	{name: "urlPreviewMaximumContentLength", kind: adminMetaBigInt},
 	{name: "urlPreviewRequireContentLength", kind: adminMetaBool},
 	{name: "urlPreviewUserAgent", kind: adminMetaString, empty: true},
 	{name: "urlPreviewSummaryProxyUrl", kind: adminMetaString, empty: true},
@@ -768,12 +758,22 @@ func readAdminMetaParams(ctx context.Context, req *api.Request) (map[string]any,
 			}
 			out[meta.AdminColumnName(param.name)] = value
 
-		case adminMetaInt:
+		case adminMetaInt, adminMetaBigInt:
 			value, ok := raw.(float64)
-			if !ok {
+			if !ok || value != math.Trunc(value) {
 				return nil, apierr.NewInvalidParam()
 			}
-			out[meta.AdminColumnName(param.name)] = int(value)
+			if param.kind == adminMetaBigInt {
+				if value < -9223372036854775808.0 || value >= 9223372036854775808.0 {
+					return nil, apierr.NewInvalidParam()
+				}
+				out[meta.AdminColumnName(param.name)] = int64(value)
+				continue
+			}
+			if value < math.MinInt32 || value > math.MaxInt32 {
+				return nil, apierr.NewInvalidParam()
+			}
+			out[meta.AdminColumnName(param.name)] = int32(value)
 
 		case adminMetaStringArray:
 			if raw == nil {

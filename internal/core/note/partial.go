@@ -48,7 +48,10 @@ func (s *Service) Partial(ctx context.Context, noteIDs []string, me *sqlc.User) 
 		found[notes[i].ID] = &notes[i]
 	}
 
-	buffered := reactionbuffering.Load(ctx, noteIDs)
+	snapshots, err := reactionbuffering.Load(ctx, s.queries, noteIDs)
+	if err != nil {
+		return nil, fmt.Errorf("note: read the reaction snapshots: %w", err)
+	}
 
 	polls, err := s.partialPolls(ctx, noteIDs, me)
 	if err != nil {
@@ -107,11 +110,15 @@ func (s *Service) Partial(ctx context.Context, noteIDs []string, me *sqlc.User) 
 			continue
 		}
 
-		reactions, err := decodeReactions(n.Reactions)
-		if err != nil {
-			return nil, err
+		var reactions map[string]int
+		if snapshot, ok := snapshots[n.ID]; ok {
+			reactions = snapshot.Reactions
+		} else {
+			reactions, err = decodeReactions(n.Reactions)
+			if err != nil {
+				return nil, err
+			}
 		}
-		reactions, _ = buffered[n.ID].Merge(reactions, nil)
 		reactions = convertReactions(reactions)
 
 		// The custom emojis of the reactions of the note are the ones of

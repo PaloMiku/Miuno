@@ -463,11 +463,17 @@ defineExpose({
 
 .notes {
 	container-type: inline-size;
-	background: var(--MI_THEME-panel);
 }
 
 .note:not(:empty) {
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
+	border: 1px solid var(--MI-shellLine);
+	border-radius: var(--MI-radius);
+	background: linear-gradient(125deg, color-mix(in srgb, var(--MI_THEME-accent) 5%, transparent), transparent 55%), var(--MI_THEME-panel);
+}
+
+.notes > :not(:first-child, :empty),
+.date + .note:not(:empty) {
+	margin-top: 12px;
 }
 
 .new {
@@ -573,22 +579,5 @@ defineExpose({
 	box-sizing: border-box;
 	padding: 16px;
 	background: var(--MI_THEME-panel);
-}
-
-:global(html[data-miuno-theme]) {
-	.notes {
-		background: transparent;
-	}
-
-	.note:not(:empty) {
-		border: 1px solid var(--MI-shellLine);
-		border-radius: var(--MI-radius);
-		background: linear-gradient(125deg, color-mix(in srgb, var(--MI_THEME-accent) 5%, transparent), transparent 55%), var(--MI_THEME-panel);
-	}
-
-	.notes > :not(:first-child, :empty),
-	.date + .note:not(:empty) {
-		margin-top: 12px;
-	}
 }
 </style>

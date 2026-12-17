@@ -4607,4 +4607,18 @@ the flag.`},
 	"note_lottery_notification_outbox.delivered_at":    {Table: "note_lottery_notification_outbox", Column: "delivered_at", Doc: "When the notification was successfully delivered."},
 	"note_lottery_notification_outbox.last_error":      {Table: "note_lottery_notification_outbox", Column: "last_error", Doc: "The most recent delivery error, if a retry is pending."},
 	"note_lottery_notification_outbox.created_at":      {Table: "note_lottery_notification_outbox", Column: "created_at", Doc: "When this durable delivery was queued."},
+
+	"meta.configVersion":              {Table: "meta", Column: "configVersion", Doc: "The monotonically increasing version of the instance settings that nodes compare while syncing."},
+
+	"reaction_outbox.id":            {Table: "reaction_outbox", Column: "id", Doc: "The identifier of one durable reaction counter movement."},
+	"reaction_outbox.note_id":       {Table: "reaction_outbox", Column: "note_id", Doc: "The note whose reaction counter the movement changes."},
+	"reaction_outbox.user_id":       {Table: "reaction_outbox", Column: "user_id", Doc: "The account whose reaction created the movement."},
+	"reaction_outbox.reaction":      {Table: "reaction_outbox", Column: "reaction", Doc: "The reaction name whose counter changes."},
+	"reaction_outbox.delta":         {Table: "reaction_outbox", Column: "delta", Doc: "The counter change: +1 for a reaction and -1 for its removal."},
+	"reaction_outbox.attempts":      {Table: "reaction_outbox", Column: "attempts", Doc: "The number of times a worker claimed this movement."},
+	"reaction_outbox.available_at":  {Table: "reaction_outbox", Column: "available_at", Doc: "The earliest time a worker may apply this movement."},
+	"reaction_outbox.claimed_until": {Table: "reaction_outbox", Column: "claimed_until", Doc: "The time when the current worker claim expires."},
+	"reaction_outbox.applied_at":    {Table: "reaction_outbox", Column: "applied_at", Doc: "When the movement was written into the note row, or null while pending."},
+	"reaction_outbox.last_error":    {Table: "reaction_outbox", Column: "last_error", Doc: "The last write-back error that deferred the movement."},
+	"reaction_outbox.created_at":    {Table: "reaction_outbox", Column: "created_at", Doc: "When the reaction transaction queued the movement."},
 }

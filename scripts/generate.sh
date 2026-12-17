@@ -9,10 +9,8 @@
 # The code of the queries and the configuration of their compiler are written
 # out of the tree itself.
 #
-# The parameter table and the base schema are Miuno-owned source captured at
-# the independence cutover; they are not written here. The base schema is
-# frozen, and the final schema is checked by `check-schema-final.sh` against a
-# database.
+# The parameter table and installation baseline are source files.
+# Check the generated final schema against PostgreSQL with check-schema-final.sh.
 #
 # The artifacts are committed, and the checks of `scripts/dev.sh` compare them
 # with the code. A run of this script that changes a file is a change that
@@ -28,4 +26,4 @@ set -eu
 printf '== local artifacts ==\n'
 make -s -C "$MIUNO_BACKEND_DIR" generate
 
-printf 'generate: done; the base schema is frozen, and the final schema needs a database: bash scripts/check-schema-final.sh\n'
+printf 'generate: done; the final schema needs a database: bash scripts/check-schema-final.sh\n'

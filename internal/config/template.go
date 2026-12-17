@@ -421,9 +421,6 @@ func (c *Config) effective() map[string]any {
 	if c.MaxFileSize != 0 {
 		set("maxFileSize", c.MaxFileSize)
 	}
-	if c.ClusterLimit != 0 {
-		set("clusterLimit", c.ClusterLimit)
-	}
 	if c.ThreadPoolSize != 0 {
 		set("threadPoolSize", c.ThreadPoolSize)
 	}
@@ -549,7 +546,7 @@ var settingOrder = []string{
 	"mediaProxy", "videoThumbnailGenerator",
 	"id",
 	"outgoingAddress", "outgoingAddressFamily",
-	"maxFileSize", "clusterLimit", "threadPoolSize",
+	"maxFileSize", "threadPoolSize",
 	"perUserNotificationsMaxCount",
 	"deliverJobConcurrency", "inboxJobConcurrency", "relationshipJobConcurrency",
 	"deliverJobPerSec", "inboxJobPerSec", "relationshipJobPerSec",

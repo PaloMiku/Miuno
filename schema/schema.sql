@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: Miuno
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- Frozen compatibility base schema owned by Miuno.
+-- Miuno baseline for fresh installations. See schema/AGENTS.md.
 
 --
 -- PostgreSQL database dump
@@ -233,12 +233,347 @@ CREATE TYPE public.user_profile_mutingnotificationtypes_enum AS ENUM (
 
 
 --
+-- Name: drive_reference_add(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_add(target_file_id text, reference_owner_kind text, reference_owner_id text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM drive_reference_register_all(
+        reference_owner_kind, reference_owner_id, ARRAY[target_file_id], NULL);
+END;
+$$;
+
+
+--
+-- Name: drive_reference_add_url(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_add_url(target_url text, reference_owner_kind text, reference_owner_id text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM drive_reference_register_all(
+        reference_owner_kind, reference_owner_id, NULL, ARRAY[target_url]);
+END;
+$$;
+
+
+--
+-- Name: drive_reference_lock(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_lock(target_file_id text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM drive_reference_require_read_committed();
+    PERFORM pg_advisory_xact_lock(hashtextextended(target_file_id, 0));
+END;
+$$;
+
+
+--
+-- Name: drive_reference_register(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_register(target_file_id text, reference_owner_kind text, reference_owner_id text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    storage_state text;
+    file_exists boolean := false;
+BEGIN
+    IF target_file_id IS NULL OR target_file_id = '' OR reference_owner_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    PERFORM 1
+    FROM drive_file AS f
+    WHERE f.id = target_file_id
+    FOR UPDATE;
+    file_exists := FOUND;
+
+    SELECT s.state INTO storage_state
+    FROM drive_storage AS s
+    WHERE s.file_id = target_file_id
+    FOR UPDATE;
+    IF FOUND AND storage_state <> 'ready' THEN
+        RAISE EXCEPTION 'drive file % is not available for new references', target_file_id
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF NOT file_exists THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO drive_file_reference (file_id, owner_kind, owner_id)
+    VALUES (target_file_id, reference_owner_kind, reference_owner_id)
+    ON CONFLICT DO NOTHING;
+END;
+$$;
+
+
+--
+-- Name: drive_reference_register_all(text, text, text[], text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_register_all(reference_owner_kind text, reference_owner_id text, reference_ids text[], reference_urls text[]) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    candidates text[] := '{}';
+    locked text[] := '{}';
+    item text;
+    resolved text;
+BEGIN
+    IF reference_owner_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    IF reference_ids IS NOT NULL THEN
+        FOREACH item IN ARRAY reference_ids LOOP
+            IF item IS NOT NULL AND item <> '' THEN
+                candidates := candidates || item;
+            END IF;
+        END LOOP;
+    END IF;
+
+    IF reference_urls IS NOT NULL THEN
+        FOREACH item IN ARRAY reference_urls LOOP
+            FOREACH resolved IN ARRAY drive_reference_resolve_urls(item) LOOP
+                candidates := candidates || resolved;
+            END LOOP;
+        END LOOP;
+    END IF;
+
+    IF cardinality(candidates) = 0 THEN
+        RETURN;
+    END IF;
+
+    -- The state checks and the locked row reads need a fresh snapshot per
+    -- statement. REPEATABLE READ would keep the snapshot of the statement
+    -- that fired the trigger and could publish a reference to a retired row.
+    PERFORM drive_reference_require_read_committed();
+
+    FOR item IN
+        SELECT DISTINCT candidate FROM unnest(candidates) AS candidate ORDER BY candidate
+    LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended(item, 0));
+        locked := locked || item;
+    END LOOP;
+
+    IF reference_ids IS NOT NULL THEN
+        FOREACH item IN ARRAY reference_ids LOOP
+            PERFORM drive_reference_register(item, reference_owner_kind, reference_owner_id);
+        END LOOP;
+    END IF;
+
+    -- The URL is resolved again after the locks. A mapping that changed in
+    -- between is a serialization conflict, not a silent second target.
+    IF reference_urls IS NOT NULL THEN
+        FOREACH item IN ARRAY reference_urls LOOP
+            FOREACH resolved IN ARRAY drive_reference_resolve_urls(item) LOOP
+                IF NOT (resolved = ANY(locked)) THEN
+                    RAISE EXCEPTION 'a Drive URL changed while its reference was written'
+                        USING ERRCODE = '40001';
+                END IF;
+                PERFORM drive_reference_register(resolved, reference_owner_kind, reference_owner_id);
+            END LOOP;
+        END LOOP;
+    END IF;
+END;
+$$;
+
+
+--
+-- Name: drive_reference_require_read_committed(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_require_read_committed() RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'drive references require READ COMMITTED, the transaction is %',
+            current_setting('transaction_isolation')
+            USING ERRCODE = '0A000';
+    END IF;
+END;
+$$;
+
+
+--
+-- Name: drive_reference_resolve_urls(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_resolve_urls(target_url text) RETURNS text[]
+    LANGUAGE plpgsql STABLE
+    AS $$
+DECLARE
+    resolved text[];
+BEGIN
+    IF target_url IS NULL OR target_url = '' THEN
+        RETURN '{}';
+    END IF;
+    SELECT array_agg(DISTINCT f.id) INTO resolved
+    FROM drive_file AS f
+    WHERE f.url = target_url
+       OR f."thumbnailUrl" = target_url
+       OR f."webpublicUrl" = target_url;
+    RETURN coalesce(resolved, '{}');
+END;
+$$;
+
+
+--
+-- Name: drive_reference_sync(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.drive_reference_sync() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    reference_owner_kind text := TG_TABLE_NAME;
+    reference_owner_id text;
+    ids text[];
+    urls text[];
+    item text;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        DELETE FROM drive_file_reference
+        WHERE owner_kind = reference_owner_kind AND owner_id = OLD.id;
+        RETURN OLD;
+    END IF;
+
+    reference_owner_id := NEW.id;
+
+    IF TG_OP = 'UPDATE' THEN
+        DELETE FROM drive_file_reference
+        WHERE owner_kind = reference_owner_kind AND owner_id = reference_owner_id;
+    END IF;
+
+    IF reference_owner_kind = 'note' THEN
+        ids := NEW."fileIds";
+    ELSIF reference_owner_kind = 'note_draft' THEN
+        ids := NEW."fileIds";
+    ELSIF reference_owner_kind = 'gallery_post' THEN
+        ids := NEW."fileIds";
+    ELSIF reference_owner_kind = 'note_edit' THEN
+        ids := NEW."fileIds";
+    ELSIF reference_owner_kind = 'chat_message' THEN
+        ids := ARRAY[NEW."fileId"];
+    ELSIF reference_owner_kind = 'page' THEN
+        ids := ARRAY[NEW."eyeCatchingImageId"];
+    ELSIF reference_owner_kind = 'channel' THEN
+        ids := ARRAY[NEW."bannerId"];
+    ELSIF reference_owner_kind = 'ticket_drive_file' THEN
+        ids := ARRAY[NEW."fileId"];
+    ELSIF reference_owner_kind = 'user' THEN
+        ids := ARRAY[NEW."avatarId", NEW."bannerId"];
+        urls := ARRAY[NEW."avatarUrl", NEW."bannerUrl"];
+    ELSIF reference_owner_kind = 'emoji' THEN
+        urls := ARRAY[NEW."originalUrl", NEW."publicUrl"];
+    ELSIF reference_owner_kind = 'avatar_decoration' THEN
+        urls := ARRAY[NEW.url];
+    ELSIF reference_owner_kind = 'ad' THEN
+        urls := ARRAY[NEW."imageUrl"];
+    ELSIF reference_owner_kind = 'announcement' THEN
+        urls := ARRAY[NEW."imageUrl"];
+    ELSIF reference_owner_kind = 'role' THEN
+        urls := ARRAY[NEW."iconUrl"];
+    ELSIF reference_owner_kind = 'access_token' THEN
+        urls := ARRAY[NEW."iconUrl"];
+    ELSIF reference_owner_kind = 'market_item' THEN
+        urls := ARRAY[NEW."coverUrl"];
+        IF jsonb_typeof(NEW.images) = 'array' THEN
+            FOR item IN SELECT jsonb_array_elements_text(NEW.images) LOOP
+                urls := urls || item;
+            END LOOP;
+        END IF;
+    ELSIF reference_owner_kind = 'meta' THEN
+        urls := ARRAY[
+            NEW."bannerUrl", NEW."backgroundImageUrl", NEW."iconUrl",
+            NEW."logoImageUrl", NEW."serverErrorImageUrl", NEW."notFoundImageUrl",
+            NEW."infoImageUrl", NEW."app192IconUrl", NEW."app512IconUrl"];
+    END IF;
+
+    PERFORM drive_reference_register_all(
+        reference_owner_kind, reference_owner_id, ids, urls);
+    RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: get_birthday_date(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
 CREATE FUNCTION public.get_birthday_date(birthday text) RETURNS smallint
     LANGUAGE plpgsql IMMUTABLE
     AS $$ BEGIN RETURN CAST((SUBSTR(birthday, 6, 2) || SUBSTR(birthday, 9, 2)) AS SMALLINT); END; $$;
+
+
+--
+-- Name: meta_config_version_bump(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.meta_config_version_bump() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    NEW."configVersion" := OLD."configVersion" + 1;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: note_lottery_immutable_row(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.note_lottery_immutable_row() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION '% rows are immutable', TG_TABLE_NAME USING ERRCODE = 'check_violation';
+END;
+$$;
+
+
+--
+-- Name: perfcache_note_touch(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.perfcache_note_touch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM nextval('perfcache_note_revision_seq');
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: perfcache_relation_touch(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.perfcache_relation_touch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    PERFORM nextval('perfcache_relation_revision_seq');
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$$;
 
 
 SET default_tablespace = '';
@@ -1778,7 +2113,9 @@ CREATE TABLE public.channel (
     color character varying(16) DEFAULT '#86b300'::character varying NOT NULL,
     "isArchived" boolean DEFAULT false NOT NULL,
     "isSensitive" boolean DEFAULT false NOT NULL,
-    "allowRenoteToExternal" boolean DEFAULT true NOT NULL
+    "allowRenoteToExternal" boolean DEFAULT true NOT NULL,
+    "postingPermission" character varying(16) DEFAULT 'everyone'::character varying NOT NULL,
+    rules character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL
 );
 
 
@@ -1825,6 +2162,20 @@ COMMENT ON COLUMN public.channel."usersCount" IS 'The count of users.';
 
 
 --
+-- Name: COLUMN channel."postingPermission"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.channel."postingPermission" IS 'Who may write to the channel.';
+
+
+--
+-- Name: COLUMN channel.rules; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.channel.rules IS 'The rules of the channel.';
+
+
+--
 -- Name: channel_favorite; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1842,7 +2193,8 @@ CREATE TABLE public.channel_favorite (
 CREATE TABLE public.channel_following (
     id character varying(32) NOT NULL,
     "followeeId" character varying(32) NOT NULL,
-    "followerId" character varying(32) NOT NULL
+    "followerId" character varying(32) NOT NULL,
+    role character varying(16) DEFAULT 'member'::character varying NOT NULL
 );
 
 
@@ -1861,6 +2213,13 @@ COMMENT ON COLUMN public.channel_following."followerId" IS 'The follower user ID
 
 
 --
+-- Name: COLUMN channel_following.role; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.channel_following.role IS 'The role of the member in the channel: member or moderator. The owner is channel."userId".';
+
+
+--
 -- Name: channel_muting; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1873,22 +2232,22 @@ CREATE TABLE public.channel_muting (
 
 
 --
--- Name: channel_note_pining; Type: TABLE; Schema: public; Owner: -
+-- Name: channel_read; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.channel_note_pining (
+CREATE TABLE public.channel_read (
     id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
+    "userId" character varying(32) NOT NULL,
     "channelId" character varying(32) NOT NULL,
-    "noteId" character varying(32) NOT NULL
+    "lastReadAt" timestamp with time zone NOT NULL
 );
 
 
 --
--- Name: COLUMN channel_note_pining."createdAt"; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE channel_read; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.channel_note_pining."createdAt" IS 'The created date of the ChannelNotePining.';
+COMMENT ON TABLE public.channel_read IS 'The moments an account last read a channel.';
 
 
 --
@@ -2034,7 +2393,6 @@ COMMENT ON COLUMN public.clip_note."clipId" IS 'The clip ID.';
 CREATE TABLE public.drive_file (
     id character varying(32) NOT NULL,
     "userId" character varying(32),
-    "userHost" character varying(128),
     md5 character varying(32) NOT NULL,
     name character varying(256) NOT NULL,
     type character varying(128) NOT NULL,
@@ -2048,8 +2406,6 @@ CREATE TABLE public.drive_file (
     "accessKey" character varying(256),
     "thumbnailAccessKey" character varying(256),
     "webpublicAccessKey" character varying(256),
-    uri character varying(1024),
-    src character varying(1024),
     "folderId" character varying(32),
     "isSensitive" boolean DEFAULT false NOT NULL,
     "isLink" boolean DEFAULT false NOT NULL,
@@ -2058,7 +2414,11 @@ CREATE TABLE public.drive_file (
     "requestHeaders" jsonb DEFAULT '{}'::jsonb,
     "requestIp" character varying(128),
     "maybeSensitive" boolean DEFAULT false NOT NULL,
-    "maybePorn" boolean DEFAULT false NOT NULL
+    "maybePorn" boolean DEFAULT false NOT NULL,
+    "userHost" character varying(128),
+    uri character varying(1024),
+    src character varying(1024),
+    sha256 character varying(64) DEFAULT ''::character varying NOT NULL
 );
 
 
@@ -2067,13 +2427,6 @@ CREATE TABLE public.drive_file (
 --
 
 COMMENT ON COLUMN public.drive_file."userId" IS 'The owner ID.';
-
-
---
--- Name: COLUMN drive_file."userHost"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.drive_file."userHost" IS 'The host of owner. It will be null if the user in local.';
 
 
 --
@@ -2140,13 +2493,6 @@ COMMENT ON COLUMN public.drive_file."webpublicUrl" IS 'The URL of the webpublic 
 
 
 --
--- Name: COLUMN drive_file.uri; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.drive_file.uri IS 'The URI of the DriveFile. it will be null when the DriveFile is local.';
-
-
---
 -- Name: COLUMN drive_file."folderId"; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -2179,6 +2525,39 @@ COMMENT ON COLUMN public.drive_file.blurhash IS 'The BlurHash string.';
 --
 
 COMMENT ON COLUMN public.drive_file."maybeSensitive" IS 'Whether the DriveFile is NSFW. (predict)';
+
+
+--
+-- Name: COLUMN drive_file."userHost"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.drive_file."userHost" IS 'The host of owner. It will be null if the user in local.';
+
+
+--
+-- Name: COLUMN drive_file.uri; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.drive_file.uri IS 'The URI of the DriveFile. it will be null when the DriveFile is local.';
+
+
+--
+-- Name: COLUMN drive_file.sha256; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.drive_file.sha256 IS 'The SHA-256 digest of the DriveFile contents, encoded as lowercase hexadecimal.';
+
+
+--
+-- Name: drive_file_reference; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_file_reference (
+    file_id character varying(32) NOT NULL,
+    owner_kind character varying(64) NOT NULL,
+    owner_id character varying(32) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -2215,6 +2594,81 @@ COMMENT ON COLUMN public.drive_folder."parentId" IS 'The parent folder ID. If nu
 
 
 --
+-- Name: drive_storage; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_storage (
+    file_id character varying(32) NOT NULL,
+    backend_id text,
+    backend_kind text,
+    object_keys text[] NOT NULL,
+    public_urls text[] NOT NULL,
+    state text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
+    last_error text,
+    unpublished_compensation boolean DEFAULT false NOT NULL,
+    CONSTRAINT drive_storage_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT drive_storage_backend_kind_check CHECK (((backend_kind IS NULL) OR (backend_kind = ANY (ARRAY['local'::text, 's3'::text, 'webdav'::text, 'sftp'::text, 'ftps'::text])))),
+    CONSTRAINT drive_storage_check CHECK (((backend_id IS NULL) = (backend_kind IS NULL))),
+    CONSTRAINT drive_storage_check1 CHECK (((state = 'retained'::text) OR (backend_id IS NOT NULL))),
+    CONSTRAINT drive_storage_check2 CHECK ((((cardinality(object_keys) >= 1) AND (cardinality(object_keys) <= 3)) AND (cardinality(object_keys) = cardinality(public_urls)))),
+    CONSTRAINT drive_storage_state_check CHECK ((state = ANY (ARRAY['writing'::text, 'ready'::text, 'pending'::text, 'quarantined'::text, 'deleted'::text, 'failed'::text, 'retained'::text])))
+);
+
+
+--
+-- Name: drive_upload_part; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_upload_part (
+    session_id character varying(32) NOT NULL,
+    part_number integer NOT NULL,
+    size bigint NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    token character varying(64) NOT NULL,
+    state text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT drive_upload_part_part_number_check CHECK ((part_number >= 0)),
+    CONSTRAINT drive_upload_part_sha256_check CHECK (((sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT drive_upload_part_size_check CHECK ((size >= 0)),
+    CONSTRAINT drive_upload_part_state_check CHECK ((state = ANY (ARRAY['writing'::text, 'ready'::text])))
+);
+
+
+--
+-- Name: drive_upload_session; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.drive_upload_session (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    directory text NOT NULL,
+    name character varying(200) DEFAULT ''::character varying NOT NULL,
+    storage_purpose character varying(200) DEFAULT ''::character varying NOT NULL,
+    storage_instance_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    expected_size bigint NOT NULL,
+    part_size integer NOT NULL,
+    total_parts integer NOT NULL,
+    expected_sha256 character varying(64) DEFAULT ''::character varying NOT NULL,
+    folder_id character varying(32),
+    comment character varying(512),
+    is_sensitive boolean DEFAULT false NOT NULL,
+    state text DEFAULT 'uploading'::text NOT NULL,
+    completion_token character varying(64),
+    file_id character varying(32),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT drive_upload_session_expected_sha256_check CHECK ((((expected_sha256)::text = ''::text) OR ((expected_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT drive_upload_session_expected_size_check CHECK (((expected_size >= 0) AND (expected_size <= 2147483647))),
+    CONSTRAINT drive_upload_session_part_size_check CHECK ((part_size > 0)),
+    CONSTRAINT drive_upload_session_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'completing'::text, 'completed'::text, 'canceled'::text, 'expired'::text]))),
+    CONSTRAINT drive_upload_session_total_parts_check CHECK (((total_parts >= 1) AND (total_parts <= 256)))
+);
+
+
+--
 -- Name: emoji; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2222,9 +2676,7 @@ CREATE TABLE public.emoji (
     id character varying(32) NOT NULL,
     "updatedAt" timestamp with time zone,
     name character varying(128) NOT NULL,
-    host character varying(128),
     "originalUrl" character varying(512) CONSTRAINT emoji_url_not_null NOT NULL,
-    uri character varying(512),
     type character varying(64),
     aliases character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
     category character varying(128),
@@ -2232,7 +2684,9 @@ CREATE TABLE public.emoji (
     license character varying(1024),
     "localOnly" boolean DEFAULT false NOT NULL,
     "isSensitive" boolean DEFAULT false NOT NULL,
-    "roleIdsThatCanBeUsedThisEmojiAsReaction" character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL
+    "roleIdsThatCanBeUsedThisEmojiAsReaction" character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
+    host character varying(128),
+    uri character varying(512)
 );
 
 
@@ -2287,13 +2741,13 @@ CREATE TABLE public.follow_request (
     "followeeId" character varying(32) NOT NULL,
     "followerId" character varying(32) NOT NULL,
     "requestId" character varying(128),
+    "withReplies" boolean DEFAULT false NOT NULL,
     "followerHost" character varying(128),
     "followerInbox" character varying(512),
     "followerSharedInbox" character varying(512),
     "followeeHost" character varying(128),
     "followeeInbox" character varying(512),
-    "followeeSharedInbox" character varying(512),
-    "withReplies" boolean DEFAULT false NOT NULL
+    "followeeSharedInbox" character varying(512)
 );
 
 
@@ -2361,6 +2815,16 @@ COMMENT ON COLUMN public.follow_request."followeeSharedInbox" IS '[Denormalized]
 
 
 --
+-- Name: followed_tag; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.followed_tag (
+    "userId" character varying(32) NOT NULL,
+    name character varying(128) NOT NULL
+);
+
+
+--
 -- Name: following; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2368,15 +2832,15 @@ CREATE TABLE public.following (
     id character varying(32) NOT NULL,
     "followeeId" character varying(32) NOT NULL,
     "followerId" character varying(32) NOT NULL,
+    notify character varying(32),
+    "withReplies" boolean DEFAULT false NOT NULL,
+    "isFollowerHibernated" boolean DEFAULT false NOT NULL,
     "followerHost" character varying(128),
     "followerInbox" character varying(512),
     "followerSharedInbox" character varying(512),
     "followeeHost" character varying(128),
     "followeeInbox" character varying(512),
-    "followeeSharedInbox" character varying(512),
-    notify character varying(32),
-    "withReplies" boolean DEFAULT false NOT NULL,
-    "isFollowerHibernated" boolean DEFAULT false NOT NULL
+    "followeeSharedInbox" character varying(512)
 );
 
 
@@ -2496,12 +2960,12 @@ CREATE TABLE public.hashtag (
     "mentionedUsersCount" integer DEFAULT 0 NOT NULL,
     "mentionedLocalUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     "mentionedLocalUsersCount" integer DEFAULT 0 NOT NULL,
-    "mentionedRemoteUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "mentionedRemoteUsersCount" integer DEFAULT 0 NOT NULL,
     "attachedUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     "attachedUsersCount" integer DEFAULT 0 NOT NULL,
     "attachedLocalUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     "attachedLocalUsersCount" integer DEFAULT 0 NOT NULL,
+    "mentionedRemoteUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "mentionedRemoteUsersCount" integer DEFAULT 0 NOT NULL,
     "attachedRemoteUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     "attachedRemoteUsersCount" integer DEFAULT 0 NOT NULL
 );
@@ -2574,49 +3038,122 @@ COMMENT ON COLUMN public.instance."softwareName" IS 'The software of the Instanc
 
 
 --
--- Name: messaging_message; Type: TABLE; Schema: public; Owner: -
+-- Name: market_favorite; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.messaging_message (
+CREATE TABLE public.market_favorite (
     id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
+    "itemId" character varying(32) NOT NULL,
     "userId" character varying(32) NOT NULL,
-    "recipientId" character varying(32),
-    text character varying(4096),
-    "isRead" boolean DEFAULT false NOT NULL,
-    "fileId" character varying(32),
-    "groupId" character varying(32),
-    reads character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
-    uri character varying(512)
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
 --
--- Name: COLUMN messaging_message."createdAt"; Type: COMMENT; Schema: public; Owner: -
+-- Name: market_item; Type: TABLE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.messaging_message."createdAt" IS 'The created date of the MessagingMessage.';
+CREATE TABLE public.market_item (
+    id character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    kind character varying(16) NOT NULL,
+    slug character varying(128) NOT NULL,
+    name character varying(256) NOT NULL,
+    description character varying(1024),
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    state character varying(16) DEFAULT 'review'::character varying NOT NULL,
+    downloads integer DEFAULT 0 NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    size integer NOT NULL,
+    body text NOT NULL,
+    "installCount" integer DEFAULT 0 NOT NULL,
+    css text,
+    "likeCount" integer DEFAULT 0 NOT NULL,
+    "favoriteCount" integer DEFAULT 0 NOT NULL,
+    "sourceUrl" character varying(1024),
+    "coverUrl" character varying(1024),
+    images jsonb DEFAULT '[]'::jsonb NOT NULL,
+    preview jsonb
+);
 
 
 --
--- Name: COLUMN messaging_message."userId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: market_like; Type: TABLE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.messaging_message."userId" IS 'The sender user ID.';
-
-
---
--- Name: COLUMN messaging_message."recipientId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.messaging_message."recipientId" IS 'The recipient user ID.';
+CREATE TABLE public.market_like (
+    id character varying(32) NOT NULL,
+    "itemId" character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
--- Name: COLUMN messaging_message."groupId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: mastodon_filter; Type: TABLE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.messaging_message."groupId" IS 'The recipient group ID.';
+CREATE TABLE public.mastodon_filter (
+    id character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    phrase character varying(256) NOT NULL,
+    context character varying(64) DEFAULT 'home'::character varying NOT NULL,
+    "expiresAt" timestamp with time zone,
+    "wholeWord" boolean DEFAULT false NOT NULL,
+    "groupId" character varying(32) DEFAULT ''::character varying NOT NULL,
+    title character varying(256) DEFAULT ''::character varying NOT NULL,
+    "filterAction" character varying(16) DEFAULT 'warn'::character varying NOT NULL
+);
+
+
+--
+-- Name: TABLE mastodon_filter; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.mastodon_filter IS 'The filters of the accounts of the instance.';
+
+
+--
+-- Name: COLUMN mastodon_filter."groupId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.mastodon_filter."groupId" IS 'The group of the filter of the network that the row belongs to.';
+
+
+--
+-- Name: COLUMN mastodon_filter.title; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.mastodon_filter.title IS 'The name of the filter of the network that the row belongs to.';
+
+
+--
+-- Name: COLUMN mastodon_filter."filterAction"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.mastodon_filter."filterAction" IS 'The rule the filter of the network applies: warn, hide or blur.';
+
+
+--
+-- Name: mastodon_report; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mastodon_report (
+    id character varying(32) NOT NULL,
+    "reportId" character varying(32) NOT NULL,
+    category character varying(32) NOT NULL,
+    "statusIds" text[] DEFAULT '{}'::text[] NOT NULL,
+    "ruleIds" integer[] DEFAULT '{}'::integer[] NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE mastodon_report; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.mastodon_report IS 'The category and the subjects of a report of the network, kept beside the report of the port.';
 
 
 --
@@ -2632,8 +3169,6 @@ CREATE TABLE public.meta (
     "disableRegistration" boolean DEFAULT true NOT NULL,
     langs character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
     "hiddenTags" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "blockedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "mascotImageUrl" character varying(1024),
     "bannerUrl" character varying(1024),
     "iconUrl" character varying(1024),
     "cacheRemoteFiles" boolean DEFAULT false NOT NULL,
@@ -2691,7 +3226,6 @@ CREATE TABLE public.meta (
     policies jsonb DEFAULT '{}'::jsonb CONSTRAINT "meta_defaultRoleOverride_not_null" NOT NULL,
     "sensitiveWords" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
     "enableChartsForRemoteUser" boolean DEFAULT true NOT NULL,
-    "enableChartsForFederatedInstances" boolean DEFAULT true NOT NULL,
     "serverRules" character varying(280)[] DEFAULT '{}'::character varying[] NOT NULL,
     "preservedUsernames" character varying(1024)[] DEFAULT '{admin,administrator,root,system,maintainer,host,mod,moderator,owner,superuser,staff,auth,i,me,everyone,all,mention,mentions,example,user,users,account,accounts,official,help,helps,support,supports,info,information,informations,announce,announces,announcement,announcements,notice,notification,notifications,dev,developer,developers,tech,misskey}'::character varying[] NOT NULL,
     "serverErrorImageUrl" character varying(1024),
@@ -2711,7 +3245,6 @@ CREATE TABLE public.meta (
     "perUserHomeTimelineCacheMax" integer DEFAULT 300 NOT NULL,
     "perUserListTimelineCacheMax" integer DEFAULT 300 NOT NULL,
     "notesPerOneAd" integer DEFAULT 0 NOT NULL,
-    "silencedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
     "enableFanoutTimeline" boolean DEFAULT true NOT NULL,
     "enableFanoutTimelineDbFallback" boolean DEFAULT true NOT NULL,
     "verifymailAuthKey" character varying(1024),
@@ -2730,13 +3263,8 @@ CREATE TABLE public.meta (
     "urlPreviewMaximumContentLength" bigint DEFAULT 10485760 NOT NULL,
     "urlPreviewRequireContentLength" boolean DEFAULT false NOT NULL,
     "urlPreviewUserAgent" character varying(1024),
-    "mediaSilencedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
     "inquiryUrl" character varying(1024),
     "enableReactionsBuffering" boolean DEFAULT false NOT NULL,
-    "enableStatsForFederatedInstances" boolean DEFAULT true NOT NULL,
-    federation character varying(128) DEFAULT 'none'::character varying NOT NULL,
-    "federationHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "enableTestcaptcha" boolean DEFAULT false NOT NULL,
     "prohibitedWordsForNameOfUser" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
     "googleAnalyticsMeasurementId" character varying(64),
     "rootUserId" character varying(32),
@@ -2756,7 +3284,36 @@ CREATE TABLE public.meta (
     "sensitiveMediaDetectionApiKey" character varying(1024),
     "sensitiveMediaDetectionTimeout" integer DEFAULT 60000 NOT NULL,
     "sensitiveMediaDetectionMaxImagesPerRequest" integer DEFAULT 4 NOT NULL,
-    "urlPreviewSensitiveList" character varying(3072)[] DEFAULT '{}'::character varying[] NOT NULL
+    "urlPreviewSensitiveList" character varying(3072)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "blockedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "enableChartsForFederatedInstances" boolean DEFAULT true NOT NULL,
+    "silencedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "mediaSilencedHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "enableStatsForFederatedInstances" boolean DEFAULT true NOT NULL,
+    federation character varying(128) DEFAULT 'none'::character varying NOT NULL,
+    "federationHosts" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "microsoftClarityProjectId" character varying(64),
+    "cloudflareAnalyticsToken" character varying(64),
+    "githubClientId" character varying(191),
+    "githubClientSecret" character varying(191),
+    "googleClientId" character varying(191),
+    "googleClientSecret" character varying(191),
+    "twoFactorPolicy" character varying(16) DEFAULT 'off'::character varying NOT NULL,
+    "approvalRequiredForRegistration" boolean DEFAULT false NOT NULL,
+    "enableCap" boolean DEFAULT false NOT NULL,
+    "capSitekey" character varying(1024),
+    "capSecretKey" character varying(1024),
+    "capInstanceUrl" character varying(1024),
+    "defaultFollowApprovalLocalSeconds" integer DEFAULT 0 NOT NULL,
+    "driveFolder" character varying(2048) DEFAULT './files/'::character varying NOT NULL,
+    "driveBaseUrl" character varying(2048),
+    "driveAllowNonDurableWrites" boolean DEFAULT false NOT NULL,
+    "drivePreviousFolders" character varying(2048)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "drivePreviousS3" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "driveStorageBackend" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "driveStorageConfig" jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "drivePreviousStorage" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "configVersion" bigint DEFAULT 0 NOT NULL
 );
 
 
@@ -2815,28 +3372,31 @@ CREATE TABLE public.note (
     "repliesCount" smallint DEFAULT 0 NOT NULL,
     reactions jsonb DEFAULT '{}'::jsonb NOT NULL,
     visibility public.note_visibility_enum NOT NULL,
-    uri character varying(512),
     "fileIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     "attachedFileTypes" character varying(256)[] DEFAULT '{}'::character varying[] NOT NULL,
     "visibleUserIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
     mentions character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "mentionedRemoteUsers" text DEFAULT '[]'::text NOT NULL,
     emojis character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
     tags character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
     "hasPoll" boolean DEFAULT false NOT NULL,
-    "userHost" character varying(128),
     "replyUserId" character varying(32),
-    "replyUserHost" character varying(128),
     "renoteUserId" character varying(32),
-    "renoteUserHost" character varying(128),
-    url character varying(512),
     "channelId" character varying(32),
     "threadId" character varying(256),
     "reactionAcceptance" character varying(64),
-    "clippedCount" smallint DEFAULT '0'::smallint NOT NULL,
     "reactionAndUserPairCache" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL,
-    "pageCount" smallint DEFAULT '0'::smallint NOT NULL,
-    "renoteChannelId" character varying(32)
+    "renoteChannelId" character varying(32),
+    uri character varying(512),
+    "mentionedRemoteUsers" text DEFAULT '[]'::text NOT NULL,
+    "userHost" character varying(128),
+    "replyUserHost" character varying(128),
+    "renoteUserHost" character varying(128),
+    url character varying(512),
+    "updatedAt" timestamp with time zone,
+    "isClosed" boolean DEFAULT false NOT NULL,
+    "acceptedAnswerId" character varying(32),
+    "clippedCount" smallint DEFAULT '0'::smallint NOT NULL,
+    "pageCount" smallint DEFAULT '0'::smallint NOT NULL
 );
 
 
@@ -2862,6 +3422,34 @@ COMMENT ON COLUMN public.note."userId" IS 'The ID of author.';
 
 
 --
+-- Name: COLUMN note."replyUserId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.note."replyUserId" IS '[Denormalized]';
+
+
+--
+-- Name: COLUMN note."renoteUserId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.note."renoteUserId" IS '[Denormalized]';
+
+
+--
+-- Name: COLUMN note."channelId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.note."channelId" IS 'The ID of source channel.';
+
+
+--
+-- Name: COLUMN note."renoteChannelId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.note."renoteChannelId" IS '[Denormalized]';
+
+
+--
 -- Name: COLUMN note.uri; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -2876,24 +3464,10 @@ COMMENT ON COLUMN public.note."userHost" IS '[Denormalized]';
 
 
 --
--- Name: COLUMN note."replyUserId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.note."replyUserId" IS '[Denormalized]';
-
-
---
 -- Name: COLUMN note."replyUserHost"; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.note."replyUserHost" IS '[Denormalized]';
-
-
---
--- Name: COLUMN note."renoteUserId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.note."renoteUserId" IS '[Denormalized]';
 
 
 --
@@ -2911,17 +3485,17 @@ COMMENT ON COLUMN public.note.url IS 'The human readable url of a note. it will 
 
 
 --
--- Name: COLUMN note."channelId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN note."isClosed"; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.note."channelId" IS 'The ID of source channel.';
+COMMENT ON COLUMN public.note."isClosed" IS 'Whether the thread takes no new reply.';
 
 
 --
--- Name: COLUMN note."renoteChannelId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN note."acceptedAnswerId"; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.note."renoteChannelId" IS '[Denormalized]';
+COMMENT ON COLUMN public.note."acceptedAnswerId" IS 'The reply the author of the question chose as the answer, for a channel thread.';
 
 
 --
@@ -2981,6 +3555,20 @@ COMMENT ON COLUMN public.note_draft."channelId" IS 'The ID of source channel.';
 
 
 --
+-- Name: note_edit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_edit (
+    id character varying(32) NOT NULL,
+    "noteId" character varying(32) NOT NULL,
+    text text,
+    cw character varying(512),
+    "fileIds" character varying(32)[] DEFAULT '{}'::character varying[] NOT NULL,
+    "updatedAt" timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: note_favorite; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2988,6 +3576,144 @@ CREATE TABLE public.note_favorite (
     id character varying(32) NOT NULL,
     "userId" character varying(32) NOT NULL,
     "noteId" character varying(32) NOT NULL
+);
+
+
+--
+-- Name: note_federation_event; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_federation_event (
+    id bigint NOT NULL,
+    "noteId" character varying(32) NOT NULL,
+    payload jsonb NOT NULL,
+    "leaseToken" character varying(32),
+    "leaseUntil" timestamp with time zone
+);
+
+
+--
+-- Name: note_federation_event_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.note_federation_event_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: note_federation_event_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.note_federation_event_id_seq OWNED BY public.note_federation_event.id;
+
+
+--
+-- Name: note_lottery; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery (
+    id character varying(32) NOT NULL,
+    note_id character varying(32),
+    owner_id character varying(32),
+    state text DEFAULT 'open'::text NOT NULL,
+    winner_count integer NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    frozen_at timestamp with time zone,
+    drawn_at timestamp with time zone,
+    cancelled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    source_note_id character varying(32),
+    beacon_round bigint,
+    seed bytea,
+    seed_commit character varying(64),
+    participants_hash character varying(64),
+    proof jsonb,
+    CONSTRAINT note_lottery_beacon_round_check CHECK (((beacon_round IS NULL) OR (beacon_round > 0))),
+    CONSTRAINT note_lottery_draw_proof_check CHECK (((state <> 'drawn'::text) OR (seed IS NULL) OR ((proof IS NOT NULL) AND (participants_hash IS NOT NULL)))),
+    CONSTRAINT note_lottery_participants_hash_check CHECK (((participants_hash IS NULL) OR ((participants_hash)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT note_lottery_seed_commit_check CHECK (((seed_commit IS NULL) OR ((seed_commit)::text ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT note_lottery_seed_size_check CHECK (((seed IS NULL) OR (octet_length(seed) = 32))),
+    CONSTRAINT note_lottery_state_check CHECK ((state = ANY (ARRAY['open'::text, 'frozen'::text, 'drawn'::text, 'cancelled'::text]))),
+    CONSTRAINT note_lottery_state_timestamps_check CHECK ((((state = 'open'::text) AND (frozen_at IS NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NULL)) OR ((state = 'frozen'::text) AND (frozen_at IS NOT NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NULL)) OR ((state = 'drawn'::text) AND (frozen_at IS NOT NULL) AND (drawn_at IS NOT NULL) AND (cancelled_at IS NULL)) OR ((state = 'cancelled'::text) AND (frozen_at IS NULL) AND (drawn_at IS NULL) AND (cancelled_at IS NOT NULL)))),
+    CONSTRAINT note_lottery_winner_count_check CHECK ((winner_count > 0))
+);
+
+
+--
+-- Name: note_lottery_audit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_audit (
+    id character varying(32) NOT NULL,
+    lottery_id character varying(32) NOT NULL,
+    actor_id character varying(32),
+    action text NOT NULL,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: note_lottery_notification_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_notification_outbox (
+    id character varying(32) NOT NULL,
+    lottery_id character varying(32) NOT NULL,
+    recipient_id character varying(32) NOT NULL,
+    event_type text NOT NULL,
+    notification_id character varying(32) NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_until timestamp with time zone,
+    delivered_at timestamp with time zone,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT note_lottery_notification_outbox_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT note_lottery_notification_outbox_event_type_check CHECK ((event_type = ANY (ARRAY['winner'::text, 'cancelled'::text])))
+);
+
+
+--
+-- Name: note_lottery_participant; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_participant (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    state text DEFAULT 'joined'::text NOT NULL,
+    joined_at timestamp with time zone DEFAULT now() NOT NULL,
+    withdrawn_at timestamp with time zone,
+    credential character varying(64) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT note_lottery_participant_state_check CHECK ((((state = 'joined'::text) AND (withdrawn_at IS NULL)) OR ((state = 'withdrawn'::text) AND (withdrawn_at IS NOT NULL))))
+);
+
+
+--
+-- Name: note_lottery_snapshot_entry; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_snapshot_entry (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT note_lottery_snapshot_position_check CHECK (("position" > 0))
+);
+
+
+--
+-- Name: note_lottery_winner; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.note_lottery_winner (
+    lottery_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT note_lottery_winner_position_check CHECK (("position" > 0))
 );
 
 
@@ -3015,73 +3741,51 @@ CREATE TABLE public.note_thread_muting (
 
 
 --
--- Name: note_unread; Type: TABLE; Schema: public; Owner: -
+-- Name: notification_read_state; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.note_unread (
-    id character varying(32) NOT NULL,
+CREATE TABLE public.notification_read_state (
     "userId" character varying(32) NOT NULL,
-    "noteId" character varying(32) NOT NULL,
-    "noteUserId" character varying(32) NOT NULL,
-    "isSpecified" boolean NOT NULL,
-    "isMentioned" boolean NOT NULL,
-    "noteChannelId" character varying(32)
+    "notificationId" character varying(32) NOT NULL
 );
 
 
 --
--- Name: COLUMN note_unread."noteUserId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE notification_read_state; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.note_unread."noteUserId" IS '[Denormalized]';
-
-
---
--- Name: COLUMN note_unread."noteChannelId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.note_unread."noteChannelId" IS '[Denormalized]';
+COMMENT ON TABLE public.notification_read_state IS 'The notification every account read last.';
 
 
 --
--- Name: note_watching; Type: TABLE; Schema: public; Owner: -
+-- Name: notification_timeline; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.note_watching (
+CREATE TABLE public.notification_timeline (
     id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
     "userId" character varying(32) NOT NULL,
-    "noteId" character varying(32) NOT NULL,
-    "noteUserId" character varying(32) NOT NULL
+    data jsonb NOT NULL
 );
 
 
 --
--- Name: COLUMN note_watching."createdAt"; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE notification_timeline; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.note_watching."createdAt" IS 'The created date of the NoteWatching.';
-
-
---
--- Name: COLUMN note_watching."userId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.note_watching."userId" IS 'The watcher ID.';
+COMMENT ON TABLE public.notification_timeline IS 'The notifications of the accounts of the instance.';
 
 
 --
--- Name: COLUMN note_watching."noteId"; Type: COMMENT; Schema: public; Owner: -
+-- Name: oauth_state; Type: TABLE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.note_watching."noteId" IS 'The target Note ID.';
-
-
---
--- Name: COLUMN note_watching."noteUserId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.note_watching."noteUserId" IS '[Denormalized]';
+CREATE TABLE public.oauth_state (
+    id character varying(64) NOT NULL,
+    provider character varying(16) NOT NULL,
+    "userId" character varying(32),
+    binding boolean DEFAULT false NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -3145,6 +3849,30 @@ CREATE TABLE public.password_reset_request (
 
 
 --
+-- Name: perfcache_note_revision_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.perfcache_note_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: perfcache_relation_revision_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.perfcache_relation_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: poll; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3156,8 +3884,8 @@ CREATE TABLE public.poll (
     votes integer[] NOT NULL,
     "noteVisibility" public.poll_notevisibility_enum NOT NULL,
     "userId" character varying(32) NOT NULL,
-    "userHost" character varying(128),
-    "channelId" character varying(32)
+    "channelId" character varying(32),
+    "userHost" character varying(128)
 );
 
 
@@ -3176,17 +3904,17 @@ COMMENT ON COLUMN public.poll."userId" IS '[Denormalized]';
 
 
 --
--- Name: COLUMN poll."userHost"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.poll."userHost" IS '[Denormalized]';
-
-
---
 -- Name: COLUMN poll."channelId"; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.poll."channelId" IS '[Denormalized]';
+
+
+--
+-- Name: COLUMN poll."userHost"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.poll."userHost" IS '[Denormalized]';
 
 
 --
@@ -3227,6 +3955,27 @@ CREATE TABLE public.promo_read (
     id character varying(32) NOT NULL,
     "userId" character varying(32) NOT NULL,
     "noteId" character varying(32) NOT NULL
+);
+
+
+--
+-- Name: reaction_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reaction_outbox (
+    id character varying(32) NOT NULL,
+    note_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    reaction text NOT NULL,
+    delta integer NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_until timestamp with time zone,
+    applied_at timestamp with time zone,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT reaction_outbox_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT reaction_outbox_delta_check CHECK (((delta = 1) OR (delta = '-1'::integer)))
 );
 
 
@@ -3344,13 +4093,6 @@ CREATE TABLE public.retention_aggregation (
 --
 
 COMMENT ON COLUMN public.retention_aggregation."createdAt" IS 'The created date of the Note.';
-
-
---
--- Name: COLUMN retention_aggregation."updatedAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.retention_aggregation."updatedAt" IS 'The updated date of the GalleryPost.';
 
 
 --
@@ -3532,6 +4274,49 @@ CREATE TABLE public.system_webhook (
 
 
 --
+-- Name: ticket; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ticket (
+    id character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    title character varying(256) NOT NULL,
+    category character varying(32) DEFAULT 'other'::character varying NOT NULL,
+    state character varying(16) DEFAULT 'open'::character varying NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+    priority character varying(16) DEFAULT 'medium'::character varying NOT NULL
+);
+
+
+--
+-- Name: ticket_drive_file; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ticket_drive_file (
+    id character varying(32) NOT NULL,
+    "ticketId" character varying(32) NOT NULL,
+    "fileId" character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: ticket_message; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ticket_message (
+    id character varying(32) NOT NULL,
+    "ticketId" character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    "isStaff" boolean DEFAULT false NOT NULL,
+    body text NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: used_username; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3548,7 +4333,6 @@ CREATE TABLE public.used_username (
 CREATE TABLE public."user" (
     id character varying(32) NOT NULL,
     "updatedAt" timestamp with time zone,
-    "lastFetchedAt" timestamp with time zone,
     username character varying(128) NOT NULL,
     "usernameLower" character varying(128) NOT NULL,
     name character varying(128),
@@ -3563,14 +4347,8 @@ CREATE TABLE public."user" (
     "isBot" boolean DEFAULT false NOT NULL,
     "isCat" boolean DEFAULT false NOT NULL,
     emojis character varying(128)[] DEFAULT '{}'::character varying[] NOT NULL,
-    host character varying(128),
-    inbox character varying(512),
-    "sharedInbox" character varying(512),
-    featured character varying(512),
-    uri character varying(512),
     token character(16),
     "isExplorable" boolean DEFAULT true NOT NULL,
-    "followersUri" character varying(512),
     "lastActiveDate" timestamp with time zone,
     "hideOnlineStatus" boolean DEFAULT false NOT NULL,
     "isDeleted" boolean DEFAULT false NOT NULL,
@@ -3587,6 +4365,13 @@ CREATE TABLE public."user" (
     "requireSigninToViewContents" boolean DEFAULT false NOT NULL,
     "makeNotesFollowersOnlyBefore" integer,
     "makeNotesHiddenBefore" integer,
+    "lastFetchedAt" timestamp with time zone,
+    host character varying(128),
+    inbox character varying(512),
+    "sharedInbox" character varying(512),
+    featured character varying(512),
+    uri character varying(512),
+    "followersUri" character varying(512),
     "chatScope" character varying(128) DEFAULT 'mutual'::character varying NOT NULL
 );
 
@@ -3683,6 +4468,48 @@ COMMENT ON COLUMN public."user"."isCat" IS 'Whether the User is a cat.';
 
 
 --
+-- Name: COLUMN "user".token; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user".token IS 'The native access token of the User. It will be null if the origin of the user is local.';
+
+
+--
+-- Name: COLUMN "user"."isExplorable"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user"."isExplorable" IS 'Whether the User is explorable.';
+
+
+--
+-- Name: COLUMN "user"."isDeleted"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user"."isDeleted" IS 'Whether the User is deleted.';
+
+
+--
+-- Name: COLUMN "user"."movedToUri"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user"."movedToUri" IS 'The URI of the new account of the User';
+
+
+--
+-- Name: COLUMN "user"."alsoKnownAs"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user"."alsoKnownAs" IS 'URIs the user is known as too';
+
+
+--
+-- Name: COLUMN "user"."movedAt"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public."user"."movedAt" IS 'When the user moved to another account';
+
+
+--
 -- Name: COLUMN "user".host; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -3718,157 +4545,10 @@ COMMENT ON COLUMN public."user".uri IS 'The URI of the User. It will be null if 
 
 
 --
--- Name: COLUMN "user".token; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user".token IS 'The native access token of the User. It will be null if the origin of the user is local.';
-
-
---
--- Name: COLUMN "user"."isExplorable"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user"."isExplorable" IS 'Whether the User is explorable.';
-
-
---
 -- Name: COLUMN "user"."followersUri"; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public."user"."followersUri" IS 'The URI of the user Follower Collection. It will be null if the origin of the user is local.';
-
-
---
--- Name: COLUMN "user"."isDeleted"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user"."isDeleted" IS 'Whether the User is deleted.';
-
-
---
--- Name: COLUMN "user"."movedToUri"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user"."movedToUri" IS 'The URI of the new account of the User';
-
-
---
--- Name: COLUMN "user"."alsoKnownAs"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user"."alsoKnownAs" IS 'URIs the user is known as too';
-
-
---
--- Name: COLUMN "user"."movedAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public."user"."movedAt" IS 'When the user moved to another account';
-
-
---
--- Name: user_group; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.user_group (
-    id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
-    name character varying(256) NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "isPrivate" boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: COLUMN user_group."createdAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group."createdAt" IS 'The created date of the UserGroup.';
-
-
---
--- Name: COLUMN user_group."userId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group."userId" IS 'The ID of owner.';
-
-
---
--- Name: user_group_invitation; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.user_group_invitation (
-    id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "userGroupId" character varying(32) NOT NULL
-);
-
-
---
--- Name: COLUMN user_group_invitation."createdAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_invitation."createdAt" IS 'The created date of the UserGroupInvitation.';
-
-
---
--- Name: COLUMN user_group_invitation."userId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_invitation."userId" IS 'The user ID.';
-
-
---
--- Name: COLUMN user_group_invitation."userGroupId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_invitation."userGroupId" IS 'The group ID.';
-
-
---
--- Name: user_group_invite; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.user_group_invite (
-    id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "userGroupId" character varying(32) NOT NULL
-);
-
-
---
--- Name: user_group_joining; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.user_group_joining (
-    id character varying(32) NOT NULL,
-    "createdAt" timestamp with time zone NOT NULL,
-    "userId" character varying(32) NOT NULL,
-    "userGroupId" character varying(32) NOT NULL
-);
-
-
---
--- Name: COLUMN user_group_joining."createdAt"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_joining."createdAt" IS 'The created date of the UserGroupJoining.';
-
-
---
--- Name: COLUMN user_group_joining."userId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_joining."userId" IS 'The user ID.';
-
-
---
--- Name: COLUMN user_group_joining."userGroupId"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_group_joining."userGroupId" IS 'The group ID.';
 
 
 --
@@ -4023,6 +4703,20 @@ CREATE TABLE public.user_note_pining (
 
 
 --
+-- Name: user_oauth; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_oauth (
+    id character varying(32) NOT NULL,
+    "userId" character varying(32) NOT NULL,
+    provider character varying(16) NOT NULL,
+    "providerUserId" character varying(191) NOT NULL,
+    "providerUsername" character varying(191),
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: user_pending; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4036,6 +4730,19 @@ CREATE TABLE public.user_pending (
 
 
 --
+-- Name: user_pending_approval; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_pending_approval (
+    id character varying(32) NOT NULL,
+    username character varying(128) NOT NULL,
+    email character varying(128),
+    password character varying(128) NOT NULL,
+    reason character varying(2048)
+);
+
+
+--
 -- Name: user_profile; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4045,7 +4752,6 @@ CREATE TABLE public.user_profile (
     birthday character(10),
     description character varying(2048),
     fields jsonb DEFAULT '[]'::jsonb NOT NULL,
-    url character varying(512),
     email character varying(128),
     "emailVerifyCode" character varying(128),
     "emailVerified" boolean DEFAULT false NOT NULL,
@@ -4057,10 +4763,8 @@ CREATE TABLE public.user_profile (
     "autoAcceptFollowed" boolean DEFAULT false NOT NULL,
     "alwaysMarkNsfw" boolean DEFAULT false NOT NULL,
     "carefulBot" boolean DEFAULT false NOT NULL,
-    "userHost" character varying(128),
     "securityKeysAvailable" boolean DEFAULT false NOT NULL,
     "usePasswordLessLogin" boolean DEFAULT false NOT NULL,
-    "pinnedPageId" character varying(32),
     room jsonb DEFAULT '{}'::jsonb NOT NULL,
     "injectFeaturedNote" boolean DEFAULT true NOT NULL,
     "enableWordMute" boolean DEFAULT false NOT NULL,
@@ -4069,7 +4773,6 @@ CREATE TABLE public.user_profile (
     "receiveAnnouncementEmail" boolean DEFAULT true NOT NULL,
     "emailNotificationTypes" jsonb DEFAULT '["follow", "receiveFollowRequest"]'::jsonb NOT NULL,
     lang character varying(32),
-    "mutedInstances" jsonb DEFAULT '[]'::jsonb NOT NULL,
     "publicReactions" boolean DEFAULT true NOT NULL,
     "autoSensitive" boolean DEFAULT false NOT NULL,
     "moderationNote" character varying(8192) DEFAULT ''::character varying NOT NULL,
@@ -4084,7 +4787,11 @@ CREATE TABLE public.user_profile (
     "followersVisibility" public.user_profile_followersvisibility_enum DEFAULT 'public'::public.user_profile_followersvisibility_enum NOT NULL,
     "followedMessage" character varying(256),
     "followApprovalLocalSeconds" integer,
-    "followApprovalRemoteSeconds" integer
+    "followApprovalRemoteSeconds" integer,
+    url character varying(512),
+    "userHost" character varying(128),
+    "mutedInstances" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "pinnedPageId" character varying(32)
 );
 
 
@@ -4110,13 +4817,6 @@ COMMENT ON COLUMN public.user_profile.description IS 'The description (bio) of t
 
 
 --
--- Name: COLUMN user_profile.url; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_profile.url IS 'Remote URL of the user.';
-
-
---
 -- Name: COLUMN user_profile.email; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -4138,13 +4838,6 @@ COMMENT ON COLUMN public.user_profile."clientData" IS 'The client-specific data 
 
 
 --
--- Name: COLUMN user_profile."userHost"; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.user_profile."userHost" IS '[Denormalized]';
-
-
---
 -- Name: COLUMN user_profile.room; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -4156,6 +4849,20 @@ COMMENT ON COLUMN public.user_profile.room IS 'The room data of the User.';
 --
 
 COMMENT ON COLUMN public.user_profile."noCrawle" IS 'Whether reject index by crawler.';
+
+
+--
+-- Name: COLUMN user_profile.url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.user_profile.url IS 'Remote URL of the user.';
+
+
+--
+-- Name: COLUMN user_profile."userHost"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.user_profile."userHost" IS '[Denormalized]';
 
 
 --
@@ -4247,6 +4954,20 @@ COMMENT ON COLUMN public.user_security_key."credentialBackedUp" IS 'Whether or n
 --
 
 COMMENT ON COLUMN public.user_security_key.transports IS 'The type of the credential returned by the browser';
+
+
+--
+-- Name: user_status; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_status (
+    "userId" character varying(32) NOT NULL,
+    emoji character varying(32),
+    text character varying(64),
+    "expiresAt" timestamp with time zone,
+    presence character varying(16) DEFAULT 'online'::character varying NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -4498,6 +5219,13 @@ ALTER TABLE ONLY public.__chart_day__users ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: note_federation_event id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_federation_event ALTER COLUMN id SET DEFAULT nextval('public.note_federation_event_id_seq'::regclass);
+
+
+--
 -- Name: user_ip id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4566,30 +5294,6 @@ ALTER TABLE ONLY public.__chart__instance
 
 ALTER TABLE ONLY public.__chart_day__hashtag
     ADD CONSTRAINT "PK_13d5a3b089344e5557f8e0980b4" PRIMARY KEY (id);
-
-
---
--- Name: user_group_joining PK_15f2425885253c5507e1599cfe7; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_joining
-    ADD CONSTRAINT "PK_15f2425885253c5507e1599cfe7" PRIMARY KEY (id);
-
-
---
--- Name: user_group_invitation PK_160c63ec02bf23f6a5c5e8140d6; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invitation
-    ADD CONSTRAINT "PK_160c63ec02bf23f6a5c5e8140d6" PRIMARY KEY (id);
-
-
---
--- Name: note_unread PK_1904eda61a784f57e6e51fa9c1f; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_unread
-    ADD CONSTRAINT "PK_1904eda61a784f57e6e51fa9c1f" PRIMARY KEY (id);
 
 
 --
@@ -4673,22 +5377,6 @@ ALTER TABLE ONLY public.__chart__per_user_notes
 
 
 --
--- Name: user_group_invite PK_3893884af0d3a5f4d01e7921a97; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invite
-    ADD CONSTRAINT "PK_3893884af0d3a5f4d01e7921a97" PRIMARY KEY (id);
-
-
---
--- Name: user_group PK_3c29fba6fe013ec8724378ce7c9; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group
-    ADD CONSTRAINT "PK_3c29fba6fe013ec8724378ce7c9" PRIMARY KEY (id);
-
-
---
 -- Name: __chart__per_user_pv PK_3c938a24f0203b5bd13fab51059; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4729,27 +5417,11 @@ ALTER TABLE ONLY public.drive_file
 
 
 --
--- Name: channel_note_pining PK_44f7474496bcf2e4b741681146d; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.channel_note_pining
-    ADD CONSTRAINT "PK_44f7474496bcf2e4b741681146d" PRIMARY KEY (id);
-
-
---
 -- Name: __chart_day__instance PK_479a8ff9d959274981087043023; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.__chart_day__instance
     ADD CONSTRAINT "PK_479a8ff9d959274981087043023" PRIMARY KEY (id);
-
-
---
--- Name: note_watching PK_49286fdb23725945a74aa27d757; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_watching
-    ADD CONSTRAINT "PK_49286fdb23725945a74aa27d757" PRIMARY KEY (id);
 
 
 --
@@ -5185,6 +5857,14 @@ ALTER TABLE ONLY public.hashtag
 
 
 --
+-- Name: channel_read PK_channel_read; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.channel_read
+    ADD CONSTRAINT "PK_channel_read" PRIMARY KEY (id);
+
+
+--
 -- Name: moderation_log PK_d0adca6ecfd068db83e4526cc26; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5230,14 +5910,6 @@ ALTER TABLE ONLY public.__chart_day__users
 
 ALTER TABLE ONLY public.poll
     ADD CONSTRAINT "PK_da851e06d0dfe2ef397d8b1bf1b" PRIMARY KEY ("noteId");
-
-
---
--- Name: messaging_message PK_db398fd79dc95d0eb8c30456eaa; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_message
-    ADD CONSTRAINT "PK_db398fd79dc95d0eb8c30456eaa" PRIMARY KEY (id);
 
 
 --
@@ -5406,6 +6078,30 @@ ALTER TABLE ONLY public.password_reset_request
 
 ALTER TABLE ONLY public.poll_vote
     ADD CONSTRAINT "PK_fd002d371201c472490ba89c6a0" PRIMARY KEY (id);
+
+
+--
+-- Name: mastodon_filter PK_mastodon_filter; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mastodon_filter
+    ADD CONSTRAINT "PK_mastodon_filter" PRIMARY KEY (id);
+
+
+--
+-- Name: notification_read_state PK_notification_read_state; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_read_state
+    ADD CONSTRAINT "PK_notification_read_state" PRIMARY KEY ("userId");
+
+
+--
+-- Name: notification_timeline PK_notification_timeline; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_timeline
+    ADD CONSTRAINT "PK_notification_timeline" PRIMARY KEY (id);
 
 
 --
@@ -5689,11 +6385,251 @@ ALTER TABLE ONLY public.__chart_day__instance
 
 
 --
+-- Name: drive_file_reference drive_file_reference_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_file_reference
+    ADD CONSTRAINT drive_file_reference_pkey PRIMARY KEY (file_id, owner_kind, owner_id);
+
+
+--
+-- Name: drive_storage drive_storage_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_storage
+    ADD CONSTRAINT drive_storage_pkey PRIMARY KEY (file_id);
+
+
+--
+-- Name: drive_upload_part drive_upload_part_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_part
+    ADD CONSTRAINT drive_upload_part_pkey PRIMARY KEY (session_id, part_number);
+
+
+--
+-- Name: drive_upload_session drive_upload_session_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_session
+    ADD CONSTRAINT drive_upload_session_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: followed_tag followed_tag_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followed_tag
+    ADD CONSTRAINT followed_tag_pkey PRIMARY KEY ("userId", name);
+
+
+--
+-- Name: market_favorite market_favorite_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_favorite
+    ADD CONSTRAINT market_favorite_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: market_item market_item_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_item
+    ADD CONSTRAINT market_item_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: market_like market_like_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_like
+    ADD CONSTRAINT market_like_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mastodon_report mastodon_report_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mastodon_report
+    ADD CONSTRAINT mastodon_report_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: note_draft note_draft_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.note_draft
     ADD CONSTRAINT note_draft_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_edit note_edit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_edit
+    ADD CONSTRAINT note_edit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_federation_event note_federation_event_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_federation_event
+    ADD CONSTRAINT note_federation_event_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery note_lottery_note_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_note_id_key UNIQUE (note_id);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_out_lottery_id_recipient_id_event_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_out_lottery_id_recipient_id_event_key UNIQUE (lottery_id, recipient_id, event_type);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_notification_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_notification_id_key UNIQUE (notification_id);
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery note_lottery_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_entry_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_entry_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_position_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_position_unique UNIQUE (lottery_id, "position");
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_pkey PRIMARY KEY (lottery_id, user_id);
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_position_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_position_unique UNIQUE (lottery_id, "position");
+
+
+--
+-- Name: oauth_state oauth_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.oauth_state
+    ADD CONSTRAINT oauth_state_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reaction_outbox reaction_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reaction_outbox
+    ADD CONSTRAINT reaction_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ticket_drive_file ticket_drive_file_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ticket_drive_file
+    ADD CONSTRAINT ticket_drive_file_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ticket_message ticket_message_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ticket_message
+    ADD CONSTRAINT ticket_message_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ticket ticket_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ticket
+    ADD CONSTRAINT ticket_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_oauth user_oauth_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_oauth
+    ADD CONSTRAINT user_oauth_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_pending_approval user_pending_approval_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_pending_approval
+    ADD CONSTRAINT user_pending_approval_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_status user_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_status
+    ADD CONSTRAINT user_status_pkey PRIMARY KEY ("userId");
 
 
 --
@@ -5715,13 +6651,6 @@ CREATE INDEX "IDX_016f613dc4feb807e03e3e7da9" ON public.user_list_favorite USING
 --
 
 CREATE INDEX "IDX_021015e6683570ae9f6b0c62be" ON public.user_list_membership USING btree ("userId");
-
-
---
--- Name: IDX_03e7028ab8388a3f5e3ce2a861; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_03e7028ab8388a3f5e3ce2a861" ON public.note_watching USING btree ("noteId");
 
 
 --
@@ -5900,13 +6829,6 @@ CREATE UNIQUE INDEX "IDX_0ff69e8dfa9fe31bb4a4660f59" ON public.registration_tick
 
 
 --
--- Name: IDX_1039988afa3bf991185b277fe0; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_1039988afa3bf991185b277fe0" ON public.user_group_invite USING btree ("userId");
-
-
---
 -- Name: IDX_12c01c0d1a79f77d9f6c15fadd; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5991,13 +6913,6 @@ CREATE UNIQUE INDEX "IDX_1eb9d9824a630321a29fd3b290" ON public.muting USING btre
 
 
 --
--- Name: IDX_20e30aa35180e317e133d75316; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_20e30aa35180e317e133d75316" ON public.user_group USING btree ("createdAt");
-
-
---
 -- Name: IDX_2133ef8317e4bdb839c0dcbf13; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6040,13 +6955,6 @@ CREATE UNIQUE INDEX "IDX_25a97c02003338124b2b75fdbc" ON public.__chart__hashtag 
 
 
 --
--- Name: IDX_25b1dd384bec391b07b74b861c; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_25b1dd384bec391b07b74b861c" ON public.note_unread USING btree ("isMentioned");
-
-
---
 -- Name: IDX_25e097b51d7622c249452c6f75; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6082,13 +6990,6 @@ CREATE INDEX "IDX_29c11c7deb06615076f8c95b80" ON public.note_thread_muting USING
 
 
 --
--- Name: IDX_29e8c1d579af54d4232939f994; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_29e8c1d579af54d4232939f994" ON public.note_unread USING btree ("noteUserId");
-
-
---
 -- Name: IDX_29ef80c6f13bcea998447fce43; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6114,13 +7015,6 @@ CREATE INDEX "IDX_2b5ec6c574d6802c94c80313fb" ON public.clip USING btree ("userI
 --
 
 CREATE INDEX "IDX_2c308dbdc50d94dc625670055f" ON public.signin USING btree ("userId");
-
-
---
--- Name: IDX_2c4be03b446884f9e9c502135b; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_2c4be03b446884f9e9c502135b" ON public.messaging_message USING btree ("groupId");
 
 
 --
@@ -6163,13 +7057,6 @@ CREATE UNIQUE INDEX "IDX_30bf67687f483ace115c5ca642" ON public.__chart__per_user
 --
 
 CREATE INDEX "IDX_315c779174fe8247ab324f036e" ON public.drive_file USING btree ("isLink");
-
-
---
--- Name: IDX_318cdf42a9cfc11f479bd802bb; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_318cdf42a9cfc11f479bd802bb" ON public.note_watching USING btree ("createdAt");
 
 
 --
@@ -6264,13 +7151,6 @@ CREATE INDEX "IDX_3ca50563facd913c425e7a89ee" ON public.gallery_post USING btree
 
 
 --
--- Name: IDX_3d6b372788ab01be58853003c9; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_3d6b372788ab01be58853003c9" ON public.user_group USING btree ("userId");
-
-
---
 -- Name: IDX_3ede46f507c87ad698051d56a8; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6310,13 +7190,6 @@ CREATE INDEX "IDX_41a3c87a37aea616ee459369e1" ON public.system_account USING btr
 --
 
 CREATE UNIQUE INDEX "IDX_42eb716a37d381cdf566192b2b" ON public.__chart__notes USING btree (date);
-
-
---
--- Name: IDX_44499765eec6b5489d72c4253b; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_44499765eec6b5489d72c4253b" ON public.note_watching USING btree ("noteUserId");
 
 
 --
@@ -6439,13 +7312,6 @@ CREATE INDEX "IDX_530257863e1381a7f2f1d3282f" ON public.chat_approval USING btre
 
 
 --
--- Name: IDX_5377c307783fce2b6d352e1203; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_5377c307783fce2b6d352e1203" ON public.messaging_message USING btree ("userId");
-
-
---
 -- Name: IDX_539b6c08c05067599743bb6389; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6460,13 +7326,6 @@ CREATE INDEX "IDX_55720b33a61a7c806a8215b825" ON public.drive_file USING btree (
 
 
 --
--- Name: IDX_56b0166d34ddae49d8ef7610bb; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_56b0166d34ddae49d8ef7610bb" ON public.note_unread USING btree ("userId");
-
-
---
 -- Name: IDX_5900e907bb46516ddf2871327c; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6478,13 +7337,6 @@ CREATE INDEX "IDX_5900e907bb46516ddf2871327c" ON public.emoji USING btree (host)
 --
 
 CREATE INDEX "IDX_5a056076f76b2efe08216ba655" ON public.webhook USING btree (active);
-
-
---
--- Name: IDX_5cc8c468090e129857e9fecce5; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_5cc8c468090e129857e9fecce5" ON public.user_group_invitation USING btree ("userGroupId");
 
 
 --
@@ -6579,24 +7431,10 @@ CREATE INDEX "IDX_66d2bd2ee31d14bcc23069a89f" ON public.poll_vote USING btree ("
 
 
 --
--- Name: IDX_67dc758bc0566985d1b3d39986; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_67dc758bc0566985d1b3d39986" ON public.user_group_joining USING btree ("userGroupId");
-
-
---
 -- Name: IDX_68881008f7c3588ad7ecae471c; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX "IDX_68881008f7c3588ad7ecae471c" ON public.user_note_pining USING btree ("noteId");
-
-
---
--- Name: IDX_6a57f051d82c6d4036c141e107; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_6a57f051d82c6d4036c141e107" ON public.note_unread USING btree ("noteChannelId");
 
 
 --
@@ -6639,13 +7477,6 @@ CREATE INDEX "IDX_7125a826ab192eb27e11d358a5" ON public.note USING btree ("userH
 --
 
 CREATE INDEX "IDX_75276757070d21fdfaf4c05290" ON public.bubble_game_record USING btree ("userId");
-
-
---
--- Name: IDX_78787741f9010886796f2320a4; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_78787741f9010886796f2320a4" ON public.user_group_invite USING btree ("userId", "userGroupId");
 
 
 --
@@ -6705,13 +7536,6 @@ CREATE INDEX "IDX_80ca6e6ef65fb9ef34ea8c90f4" ON public."user" USING btree ("upd
 
 
 --
--- Name: IDX_8125f950afd3093acb10d2db8a; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_8125f950afd3093acb10d2db8a" ON public.channel_note_pining USING btree ("channelId");
-
-
---
 -- Name: IDX_823bae55bd81b3be6e05cff438; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6758,13 +7582,6 @@ CREATE INDEX "IDX_8552bb38e7ed038c5bdd398a38" ON public.chat_room_invitation USI
 --
 
 CREATE INDEX "IDX_860fa6f6c7df5bb887249fba22" ON public.drive_file USING btree ("userId");
-
-
---
--- Name: IDX_89a29c9237b8c3b6b3cbb4cb30; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_89a29c9237b8c3b6b3cbb4cb30" ON public.note_unread USING btree ("isSpecified");
 
 
 --
@@ -6877,6 +7694,13 @@ CREATE INDEX "IDX_9b88250fc2fd009b8f1b5623ed" ON public.flash USING btree ("user
 --
 
 CREATE INDEX "IDX_EMOJI_CATEGORY" ON public.emoji USING btree (category);
+
+
+--
+-- Name: IDX_EMOJI_LOCAL_NAME; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_EMOJI_LOCAL_NAME" ON public.emoji USING btree (name) WHERE (host IS NULL);
 
 
 --
@@ -7020,13 +7844,6 @@ CREATE INDEX "IDX_a40b8df8c989d7db937ea27cf6" ON public.drive_file USING btree (
 
 
 --
--- Name: IDX_a42c93c69989ce1d09959df4cf; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_a42c93c69989ce1d09959df4cf" ON public.note_watching USING btree ("userId", "noteId");
-
-
---
 -- Name: IDX_a6f649630f55af3888e5a42919; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7132,13 +7949,6 @@ CREATE INDEX "IDX_af639b066dfbca78b01a920f8a" ON public.page USING btree ("updat
 
 
 --
--- Name: IDX_b0134ec406e8d09a540f818288; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_b0134ec406e8d09a540f818288" ON public.note_watching USING btree ("userId");
-
-
---
 -- Name: IDX_b14489029e4b3aaf4bba5fb524; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7237,13 +8047,6 @@ CREATE INDEX "IDX_bf3a053c07d9fb5d87317c56ee" ON public.access_token USING btree
 
 
 --
--- Name: IDX_bfbc6305547539369fe73eb144; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_bfbc6305547539369fe73eb144" ON public.user_group_invitation USING btree ("userId");
-
-
---
 -- Name: IDX_bfbc6f79ba4007b4ce5097f08d; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7314,13 +8117,6 @@ CREATE INDEX "IDX_c8cc87bd0f2f4487d17c651fbf" ON public."user" USING btree ("las
 
 
 --
--- Name: IDX_cac14a4e3944454a5ce7daa514; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_cac14a4e3944454a5ce7daa514" ON public.messaging_message USING btree ("recipientId");
-
-
---
 -- Name: IDX_cad6e07c20037f31cdba8a350c; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7353,6 +8149,20 @@ CREATE INDEX "IDX_ce62b50d882d4e9dee10ad0d2f" ON public.following USING btree ("
 --
 
 CREATE UNIQUE INDEX "IDX_cfbfeeccb0cbedcd660b17eb07" ON public.flash_like USING btree ("userId", "flashId");
+
+
+--
+-- Name: IDX_channel_read_user_channel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_channel_read_user_channel" ON public.channel_read USING btree ("userId", "channelId");
+
+
+--
+-- Name: IDX_channel_read_user_last_read; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_channel_read_user_last_read" ON public.channel_read USING btree ("userId", "lastReadAt");
 
 
 --
@@ -7419,24 +8229,10 @@ CREATE UNIQUE INDEX "IDX_d85a184c2540d2deba33daf642" ON public.drive_file USING 
 
 
 --
--- Name: IDX_d908433a4953cc13216cd9c274; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_d908433a4953cc13216cd9c274" ON public.note_unread USING btree ("userId", "noteId");
-
-
---
 -- Name: IDX_d99c5279460fb77ef58c596ce5; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX "IDX_d99c5279460fb77ef58c596ce5" ON public.chat_room_membership USING btree ("userId");
-
-
---
--- Name: IDX_d9ecaed8c6dc43f3592c229282; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_d9ecaed8c6dc43f3592c229282" ON public.user_group_joining USING btree ("userId", "userGroupId");
 
 
 --
@@ -7482,20 +8278,6 @@ CREATE UNIQUE INDEX "IDX_df1b5f4099e99fb0bc5eae53b6" ON public.gallery_like USIN
 
 
 --
--- Name: IDX_e10924607d058004304611a436; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_e10924607d058004304611a436" ON public.user_group_invite USING btree ("userGroupId");
-
-
---
--- Name: IDX_e21cd3646e52ef9c94aaf17c2e; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_e21cd3646e52ef9c94aaf17c2e" ON public.messaging_message USING btree ("createdAt");
-
-
---
 -- Name: IDX_e247b23a3c9b45f89ec1299d06; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7531,24 +8313,10 @@ CREATE INDEX "IDX_e5848eac4940934e23dbc17581" ON public.drive_file USING btree (
 
 
 --
--- Name: IDX_e637cba4dc4410218c4251260e; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_e637cba4dc4410218c4251260e" ON public.note_unread USING btree ("noteId");
-
-
---
 -- Name: IDX_e74022ce9a074b3866f70e0d27; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX "IDX_e74022ce9a074b3866f70e0d27" ON public.drive_file USING btree ("thumbnailAccessKey");
-
-
---
--- Name: IDX_e9793f65f504e5a31fbaedbf2f; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_e9793f65f504e5a31fbaedbf2f" ON public.user_group_invitation USING btree ("userId", "userGroupId");
 
 
 --
@@ -7619,20 +8387,6 @@ CREATE UNIQUE INDEX "IDX_f2a56da57921ca8439f45c1d95" ON public.__chart__per_user
 --
 
 CREATE INDEX "IDX_f2d744d9a14d0dfb8b96cb7fc5" ON public.gallery_post USING btree ("isSensitive");
-
-
---
--- Name: IDX_f36fed37d6d4cdcc68c803cd9c; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX "IDX_f36fed37d6d4cdcc68c803cd9c" ON public.channel_note_pining USING btree ("channelId", "noteId");
-
-
---
--- Name: IDX_f3a1b4bd0c7cabba958a0c0b23; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_f3a1b4bd0c7cabba958a0c0b23" ON public.user_group_joining USING btree ("userId");
 
 
 --
@@ -7727,6 +8481,118 @@ CREATE INDEX "IDX_ff9ca3b5f3ee3d0681367a9b44" ON public.user_security_key USING 
 
 
 --
+-- Name: IDX_market_favorite_item_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_market_favorite_item_user" ON public.market_favorite USING btree ("itemId", "userId");
+
+
+--
+-- Name: IDX_market_favorite_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_favorite_user" ON public.market_favorite USING btree ("userId");
+
+
+--
+-- Name: IDX_market_item_kind_state; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_item_kind_state" ON public.market_item USING btree (kind, state);
+
+
+--
+-- Name: IDX_market_item_kind_state_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_item_kind_state_id" ON public.market_item USING btree (kind, state, id DESC);
+
+
+--
+-- Name: IDX_market_item_ranking; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_item_ranking" ON public.market_item USING btree (state, "likeCount", "favoriteCount", downloads);
+
+
+--
+-- Name: IDX_market_item_slug; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_market_item_slug" ON public.market_item USING btree (slug);
+
+
+--
+-- Name: IDX_market_item_userId; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_item_userId" ON public.market_item USING btree ("userId");
+
+
+--
+-- Name: IDX_market_like_item_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_market_like_item_user" ON public.market_like USING btree ("itemId", "userId");
+
+
+--
+-- Name: IDX_market_like_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_market_like_user" ON public.market_like USING btree ("userId");
+
+
+--
+-- Name: IDX_mastodon_filter_groupId; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_mastodon_filter_groupId" ON public.mastodon_filter USING btree ("userId", "groupId");
+
+
+--
+-- Name: IDX_mastodon_filter_userId; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_mastodon_filter_userId" ON public.mastodon_filter USING btree ("userId", id);
+
+
+--
+-- Name: IDX_mastodon_report_reportId; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_mastodon_report_reportId" ON public.mastodon_report USING btree ("reportId");
+
+
+--
+-- Name: IDX_note_edit_noteId_updatedAt; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_note_edit_noteId_updatedAt" ON public.note_edit USING btree ("noteId", "updatedAt" DESC);
+
+
+--
+-- Name: IDX_notification_timeline_userId; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_notification_timeline_userId" ON public.notification_timeline USING btree ("userId", id);
+
+
+--
+-- Name: IDX_oauth_state_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_oauth_state_created_at" ON public.oauth_state USING btree ("createdAt");
+
+
+--
+-- Name: IDX_pending_approval_username; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_pending_approval_username" ON public.user_pending_approval USING btree (lower((username)::text));
+
+
+--
 -- Name: IDX_system_webhook_isActive; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7738,6 +8604,433 @@ CREATE INDEX "IDX_system_webhook_isActive" ON public.system_webhook USING btree 
 --
 
 CREATE INDEX "IDX_system_webhook_on" ON public.system_webhook USING gin ("on");
+
+
+--
+-- Name: IDX_ticket_drive_file_file; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_drive_file_file" ON public.ticket_drive_file USING btree ("fileId");
+
+
+--
+-- Name: IDX_ticket_drive_file_ticket; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_drive_file_ticket" ON public.ticket_drive_file USING btree ("ticketId", id);
+
+
+--
+-- Name: IDX_ticket_drive_file_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_ticket_drive_file_unique" ON public.ticket_drive_file USING btree ("ticketId", "fileId");
+
+
+--
+-- Name: IDX_ticket_message_ticket; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_message_ticket" ON public.ticket_message USING btree ("ticketId", id);
+
+
+--
+-- Name: IDX_ticket_priority_updated; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_priority_updated" ON public.ticket USING btree (priority, "updatedAt");
+
+
+--
+-- Name: IDX_ticket_state_updated; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_state_updated" ON public.ticket USING btree (state, "updatedAt");
+
+
+--
+-- Name: IDX_ticket_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_ticket_user" ON public.ticket USING btree ("userId");
+
+
+--
+-- Name: IDX_user_oauth_provider_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_user_oauth_provider_user" ON public.user_oauth USING btree (provider, "providerUserId");
+
+
+--
+-- Name: IDX_user_oauth_user_provider; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_user_oauth_user_provider" ON public.user_oauth USING btree ("userId", provider);
+
+
+--
+-- Name: drive_file_md5_user_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX drive_file_md5_user_unique ON public.drive_file USING btree (md5, "userId") WHERE (("userId" IS NOT NULL) AND ((md5)::text <> ''::text));
+
+
+--
+-- Name: drive_file_reference_file_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_file_reference_file_idx ON public.drive_file_reference USING btree (file_id);
+
+
+--
+-- Name: drive_file_reference_owner_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_file_reference_owner_idx ON public.drive_file_reference USING btree (owner_kind, owner_id);
+
+
+--
+-- Name: drive_file_sha256_user_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX drive_file_sha256_user_unique ON public.drive_file USING btree (sha256, "userId") WHERE (("userId" IS NOT NULL) AND ((sha256)::text <> ''::text) AND ("isLink" = false));
+
+
+--
+-- Name: drive_file_uri_user_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX drive_file_uri_user_unique ON public.drive_file USING btree (uri, "userId") WHERE ((uri IS NOT NULL) AND ("userId" IS NOT NULL));
+
+
+--
+-- Name: drive_storage_namespace_original_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX drive_storage_namespace_original_idx ON public.drive_storage USING btree (backend_id, (object_keys[1])) WHERE (backend_id IS NOT NULL);
+
+
+--
+-- Name: drive_storage_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_storage_pending_idx ON public.drive_storage USING btree (next_attempt, file_id) WHERE (state = 'pending'::text);
+
+
+--
+-- Name: drive_storage_read_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_storage_read_idx ON public.drive_storage USING btree (file_id) INCLUDE (backend_id, backend_kind, object_keys, state);
+
+
+--
+-- Name: drive_storage_state_file_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_storage_state_file_idx ON public.drive_storage USING btree (state, file_id);
+
+
+--
+-- Name: drive_upload_session_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_expiry_idx ON public.drive_upload_session USING btree (expires_at, id);
+
+
+--
+-- Name: drive_upload_session_storage_instance_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_storage_instance_idx ON public.drive_upload_session USING btree (storage_instance_id, state, expires_at) WHERE ((storage_instance_id)::text <> ''::text);
+
+
+--
+-- Name: drive_upload_session_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX drive_upload_session_user_idx ON public.drive_upload_session USING btree (user_id, state, expires_at);
+
+
+--
+-- Name: note_federation_event_note_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_federation_event_note_idx ON public.note_federation_event USING btree ("noteId", id);
+
+
+--
+-- Name: note_local_timeline_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_local_timeline_idx ON public.note USING btree (id DESC) WHERE ((visibility = 'public'::public.note_visibility_enum) AND ("userHost" IS NULL) AND ("channelId" IS NULL));
+
+
+--
+-- Name: note_lottery_audit_lottery_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_audit_lottery_idx ON public.note_lottery_audit USING btree (lottery_id, id);
+
+
+--
+-- Name: note_lottery_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_due_idx ON public.note_lottery USING btree (ends_at, id) WHERE (state = 'open'::text);
+
+
+--
+-- Name: note_lottery_frozen_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_frozen_due_idx ON public.note_lottery USING btree (ends_at, id) WHERE (state = 'frozen'::text);
+
+
+--
+-- Name: note_lottery_notification_outbox_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX note_lottery_notification_outbox_due_idx ON public.note_lottery_notification_outbox USING btree (available_at, created_at, id) WHERE (delivered_at IS NULL);
+
+
+--
+-- Name: reaction_outbox_applied_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reaction_outbox_applied_idx ON public.reaction_outbox USING btree (applied_at) WHERE (applied_at IS NOT NULL);
+
+
+--
+-- Name: reaction_outbox_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reaction_outbox_due_idx ON public.reaction_outbox USING btree (available_at, created_at, id) WHERE (applied_at IS NULL);
+
+
+--
+-- Name: reaction_outbox_pending_note_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reaction_outbox_pending_note_idx ON public.reaction_outbox USING btree (note_id, id) WHERE (applied_at IS NULL);
+
+
+--
+-- Name: access_token drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.access_token FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: ad drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.ad FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: announcement drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.announcement FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: avatar_decoration drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.avatar_decoration FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: channel drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.channel FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: chat_message drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.chat_message FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: emoji drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.emoji FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: gallery_post drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.gallery_post FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: market_item drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.market_item FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: meta drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.meta FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: note drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.note FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: note_draft drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.note_draft FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: note_edit drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.note_edit FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: page drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.page FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: role drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.role FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: ticket_drive_file drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.ticket_drive_file FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: user drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public."user" FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
+
+
+--
+-- Name: meta meta_config_version_bump; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER meta_config_version_bump BEFORE UPDATE ON public.meta FOR EACH ROW EXECUTE FUNCTION public.meta_config_version_bump();
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_audit_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_audit FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_snapshot_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_snapshot_entry FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER note_lottery_winner_immutable BEFORE DELETE OR UPDATE ON public.note_lottery_winner FOR EACH ROW EXECUTE FUNCTION public.note_lottery_immutable_row();
+
+
+--
+-- Name: blocking perfcache_blocking_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_blocking_revision AFTER INSERT OR DELETE OR UPDATE ON public.blocking FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: channel_following perfcache_channel_following_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_channel_following_revision AFTER INSERT OR DELETE OR UPDATE ON public.channel_following FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: channel_muting perfcache_channel_muting_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_channel_muting_revision AFTER INSERT OR DELETE OR UPDATE ON public.channel_muting FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: following perfcache_following_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_following_revision AFTER INSERT OR DELETE OR UPDATE ON public.following FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: muting perfcache_muting_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_muting_revision AFTER INSERT OR DELETE OR UPDATE ON public.muting FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: note perfcache_note_delete_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_note_delete_revision AFTER DELETE ON public.note FOR EACH ROW EXECUTE FUNCTION public.perfcache_note_touch();
+
+
+--
+-- Name: note perfcache_note_edit_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_note_edit_revision AFTER UPDATE OF text, cw, visibility, "visibleUserIds", mentions, tags, "channelId", "userHost", "replyId", "replyUserId", "renoteId", "renoteUserId", "renoteChannelId", "fileIds", "hasPoll", "localOnly" ON public.note FOR EACH ROW EXECUTE FUNCTION public.perfcache_note_touch();
+
+
+--
+-- Name: renote_muting perfcache_renote_muting_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_renote_muting_revision AFTER INSERT OR DELETE OR UPDATE ON public.renote_muting FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: user_list_membership perfcache_user_list_membership_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_user_list_membership_revision AFTER INSERT OR DELETE OR UPDATE ON public.user_list_membership FOR EACH ROW EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: user perfcache_user_suspension_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER perfcache_user_suspension_revision AFTER UPDATE OF "isSuspended" ON public."user" FOR EACH ROW WHEN ((old."isSuspended" IS DISTINCT FROM new."isSuspended")) EXECUTE FUNCTION public.perfcache_relation_touch();
 
 
 --
@@ -7762,14 +9055,6 @@ ALTER TABLE ONLY public.user_list_favorite
 
 ALTER TABLE ONLY public.user_list_membership
     ADD CONSTRAINT "FK_021015e6683570ae9f6b0c62bee" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: note_watching FK_03e7028ab8388a3f5e3ce2a8619; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_watching
-    ADD CONSTRAINT "FK_03e7028ab8388a3f5e3ce2a8619" FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
 
 
 --
@@ -7818,22 +9103,6 @@ ALTER TABLE ONLY public.channel_following
 
 ALTER TABLE ONLY public.page_like
     ADD CONSTRAINT "FK_0e61efab7f88dbb79c9166dbb48" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: user_group_invite FK_1039988afa3bf991185b277fe03; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invite
-    ADD CONSTRAINT "FK_1039988afa3bf991185b277fe03" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: channel_note_pining FK_10b19ef67d297ea9de325cd4502; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.channel_note_pining
-    ADD CONSTRAINT "FK_10b19ef67d297ea9de325cd4502" FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
 
 
 --
@@ -7909,14 +9178,6 @@ ALTER TABLE ONLY public.signin
 
 
 --
--- Name: messaging_message FK_2c4be03b446884f9e9c502135be; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_message
-    ADD CONSTRAINT "FK_2c4be03b446884f9e9c502135be" FOREIGN KEY ("groupId") REFERENCES public.user_group(id) ON DELETE CASCADE;
-
-
---
 -- Name: blocking FK_2cd4a2743a99671308f5417759e; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7938,14 +9199,6 @@ ALTER TABLE ONLY public.channel_muting
 
 ALTER TABLE ONLY public.reversi_matching
     ADD CONSTRAINT "FK_3b25402709dd9882048c2bbade0" FOREIGN KEY ("parentId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: user_group FK_3d6b372788ab01be58853003c93; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group
-    ADD CONSTRAINT "FK_3d6b372788ab01be58853003c93" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --
@@ -8021,30 +9274,6 @@ ALTER TABLE ONLY public.chat_approval
 
 
 --
--- Name: messaging_message FK_535def119223ac05ad3fa9ef64b; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_message
-    ADD CONSTRAINT "FK_535def119223ac05ad3fa9ef64b" FOREIGN KEY ("fileId") REFERENCES public.drive_file(id) ON DELETE CASCADE;
-
-
---
--- Name: messaging_message FK_5377c307783fce2b6d352e1203b; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_message
-    ADD CONSTRAINT "FK_5377c307783fce2b6d352e1203b" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: note_unread FK_56b0166d34ddae49d8ef7610bb9; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_unread
-    ADD CONSTRAINT "FK_56b0166d34ddae49d8ef7610bb9" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
 -- Name: user FK_58f5c71eaab331645112cf8cfa5; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8058,14 +9287,6 @@ ALTER TABLE ONLY public."user"
 
 ALTER TABLE ONLY public.note
     ADD CONSTRAINT "FK_5b87d9d19127bd5d92026017a7b" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: user_group_invitation FK_5cc8c468090e129857e9fecce5a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invitation
-    ADD CONSTRAINT "FK_5cc8c468090e129857e9fecce5a" FOREIGN KEY ("userGroupId") REFERENCES public.user_group(id) ON DELETE CASCADE;
 
 
 --
@@ -8141,14 +9362,6 @@ ALTER TABLE ONLY public.poll_vote
 
 
 --
--- Name: user_group_joining FK_67dc758bc0566985d1b3d399865; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_joining
-    ADD CONSTRAINT "FK_67dc758bc0566985d1b3d399865" FOREIGN KEY ("userGroupId") REFERENCES public.user_group(id) ON DELETE CASCADE;
-
-
---
 -- Name: user_note_pining FK_68881008f7c3588ad7ecae471cf; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8218,14 +9431,6 @@ ALTER TABLE ONLY public.renote_muting
 
 ALTER TABLE ONLY public.renote_muting
     ADD CONSTRAINT "FK_7eac97594bcac5ffcf2068089b6" FOREIGN KEY ("muteeId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: channel_note_pining FK_8125f950afd3093acb10d2db8a8; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.channel_note_pining
-    ADD CONSTRAINT "FK_8125f950afd3093acb10d2db8a8" FOREIGN KEY ("channelId") REFERENCES public.channel(id) ON DELETE CASCADE;
 
 
 --
@@ -8437,14 +9642,6 @@ ALTER TABLE ONLY public."user"
 
 
 --
--- Name: note_watching FK_b0134ec406e8d09a540f8182888; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_watching
-    ADD CONSTRAINT "FK_b0134ec406e8d09a540f8182888" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
 -- Name: gallery_like FK_b1cb568bfe569e47b7051699fc8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8493,14 +9690,6 @@ ALTER TABLE ONLY public.registration_ticket
 
 
 --
--- Name: user_group_invitation FK_bfbc6305547539369fe73eb144a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invitation
-    ADD CONSTRAINT "FK_bfbc6305547539369fe73eb144a" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
 -- Name: user_note_pining FK_bfbc6f79ba4007b4ce5097f08d6; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8530,14 +9719,6 @@ ALTER TABLE ONLY public.chat_room_membership
 
 ALTER TABLE ONLY public.meta
     ADD CONSTRAINT "FK_c80e4079d632f95eac06a9d28cc" FOREIGN KEY ("rootUserId") REFERENCES public."user"(id) ON DELETE SET NULL;
-
-
---
--- Name: messaging_message FK_cac14a4e3944454a5ce7daa5142; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_message
-    ADD CONSTRAINT "FK_cac14a4e3944454a5ce7daa5142" FOREIGN KEY ("recipientId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --
@@ -8597,14 +9778,6 @@ ALTER TABLE ONLY public.auth_session
 
 
 --
--- Name: user_group_invite FK_e10924607d058004304611a436a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_invite
-    ADD CONSTRAINT "FK_e10924607d058004304611a436a" FOREIGN KEY ("userGroupId") REFERENCES public.user_group(id) ON DELETE CASCADE;
-
-
---
 -- Name: reversi_matching FK_e247b23a3c9b45f89ec1299d066; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8626,14 +9799,6 @@ ALTER TABLE ONLY public.promo_note
 
 ALTER TABLE ONLY public.note_draft
     ADD CONSTRAINT "FK_e4983f28b4b18b03491536052f5" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: note_unread FK_e637cba4dc4410218c4251260e4; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.note_unread
-    ADD CONSTRAINT "FK_e637cba4dc4410218c4251260e4" FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
 
 
 --
@@ -8690,14 +9855,6 @@ ALTER TABLE ONLY public.note
 
 ALTER TABLE ONLY public.webhook
     ADD CONSTRAINT "FK_f272c8c8805969e6a6449c77b3c" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
--- Name: user_group_joining FK_f3a1b4bd0c7cabba958a0c0b231; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_group_joining
-    ADD CONSTRAINT "FK_f3a1b4bd0c7cabba958a0c0b231" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --
@@ -8762,6 +9919,126 @@ ALTER TABLE ONLY public.announcement
 
 ALTER TABLE ONLY public.user_security_key
     ADD CONSTRAINT "FK_ff9ca3b5f3ee3d0681367a9b447" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: drive_upload_part drive_upload_part_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.drive_upload_part
+    ADD CONSTRAINT drive_upload_part_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.drive_upload_session(id) ON DELETE CASCADE;
+
+
+--
+-- Name: followed_tag followed_tag_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followed_tag
+    ADD CONSTRAINT "followed_tag_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mastodon_report mastodon_report_reportId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mastodon_report
+    ADD CONSTRAINT "mastodon_report_reportId_fkey" FOREIGN KEY ("reportId") REFERENCES public.abuse_user_report(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_edit note_edit_note_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_edit
+    ADD CONSTRAINT note_edit_note_fkey FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public."user"(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_audit note_lottery_audit_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_audit
+    ADD CONSTRAINT note_lottery_audit_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: note_lottery note_lottery_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.note(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: note_lottery_notification_outbox note_lottery_notification_outbox_recipient_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_notification_outbox
+    ADD CONSTRAINT note_lottery_notification_outbox_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery note_lottery_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery
+    ADD CONSTRAINT note_lottery_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public."user"(id) ON DELETE SET NULL;
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_participant note_lottery_participant_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_participant
+    ADD CONSTRAINT note_lottery_participant_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_snapshot_entry note_lottery_snapshot_entry_lottery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_snapshot_entry
+    ADD CONSTRAINT note_lottery_snapshot_entry_lottery_id_fkey FOREIGN KEY (lottery_id) REFERENCES public.note_lottery(id) ON DELETE CASCADE;
+
+
+--
+-- Name: note_lottery_winner note_lottery_winner_lottery_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.note_lottery_winner
+    ADD CONSTRAINT note_lottery_winner_lottery_id_user_id_fkey FOREIGN KEY (lottery_id, user_id) REFERENCES public.note_lottery_snapshot_entry(lottery_id, user_id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reaction_outbox reaction_outbox_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reaction_outbox
+    ADD CONSTRAINT reaction_outbox_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.note(id) ON DELETE CASCADE;
 
 
 --

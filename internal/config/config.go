@@ -438,7 +438,6 @@ type Config struct {
 	OutgoingAddressFamily string `yaml:"outgoingAddressFamily"`
 
 	MaxFileSize    int64 `yaml:"maxFileSize"`
-	ClusterLimit   int   `yaml:"clusterLimit"`
 	ThreadPoolSize int   `yaml:"threadPoolSize"`
 
 	// PerUserNotificationsMaxCount is the number of the notifications a user
@@ -538,9 +537,6 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Redis.Port == 0 {
 		c.Redis.Port = 6379
-	}
-	if c.ClusterLimit == 0 {
-		c.ClusterLimit = 1
 	}
 	if c.ThreadPoolSize == 0 {
 		c.ThreadPoolSize = 4
@@ -881,6 +877,55 @@ func (c *Config) JobQueueRedisPrefix() string {
 		return c.Redis.Prefix
 	}
 	return c.RedisForJobQueue.Prefix
+}
+
+// PubsubRedis returns the choices of the connection to the Redis of the
+// publish and subscribe channel of the instance.
+//
+// The rules are the ones of the upstream config: the channel uses the Redis
+// of the setting `redisForPubsub`, and it falls back to the Redis of the
+// setting `redis` when the configuration names none.
+func (c *Config) PubsubRedis() RedisOptions {
+	if c.RedisForPubsub == nil {
+		return c.RedisOptions()
+	}
+	return RedisOptions{
+		Host:     c.RedisForPubsub.Host,
+		Port:     c.RedisForPubsub.Port,
+		DB:       c.RedisForPubsub.DB,
+		Password: c.RedisForPubsub.Pass,
+	}
+}
+
+// TimelinesRedis returns the choices of the connection to the Redis that
+// caches the timelines of the instance.
+//
+// The rules are the ones of the upstream config
+// (packages/backend/src/config.ts): the cache uses the Redis of the setting
+// `redisForTimelines`, and it falls back to the Redis of the setting `redis`
+// when the configuration names none.
+func (c *Config) TimelinesRedis() RedisOptions {
+	if c.RedisForTimelines == nil {
+		return c.RedisOptions()
+	}
+	return RedisOptions{
+		Host:     c.RedisForTimelines.Host,
+		Port:     c.RedisForTimelines.Port,
+		DB:       c.RedisForTimelines.DB,
+		Password: c.RedisForTimelines.Pass,
+	}
+}
+
+// TimelinesRedisPrefix returns the prefix of the keys of the timeline cache.
+//
+// The rules are the ones of the upstream convertRedisOptions: the prefix of
+// the setting `redisForTimelines`, and the prefix of the setting `redis` when
+// the configuration names no Redis for the timelines.
+func (c *Config) TimelinesRedisPrefix() string {
+	if c.RedisForTimelines == nil {
+		return c.Redis.Prefix
+	}
+	return c.RedisForTimelines.Prefix
 }
 
 // ReactionsRedis returns the choices of the connection to the Redis that keeps

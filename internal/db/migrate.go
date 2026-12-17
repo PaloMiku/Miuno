@@ -26,9 +26,6 @@ import (
 // The table is always referenced with an explicit schema, because the base
 // schema is a pg_dump script that resets the search path of the session.
 //
-// The name of the table and the base migration identifier keep their existing
-// values so installations recognize the schema they already applied.
-//
 //go:embed migration_sql/create.sql
 var createMigrationsSQL string
 
@@ -47,27 +44,19 @@ var recordMigrationSQL string
 //go:embed migration_sql/reset.sql
 var resetSearchPathSQL string
 
-// baseSchemaVersion is the stable identifier of the frozen base schema.
-const baseSchemaVersion = "0000_upstream_schema"
-
-// Migrator applies the schema of the backend to a database.
-//
-// The base schema is the frozen compatibility snapshot in schema/schema.sql.
-// The migrations of the migrations package are applied on top of it, in
-// version order.
+// Migrator applies the installation baseline and subsequent releases in order.
 type Migrator struct {
 	pool       *Pool
-	baseSchema string
 	migrations []Migration
 }
 
 // NewMigrator returns a Migrator that carries the embedded schema and
 // migrations.
 func NewMigrator(pool *Pool) *Migrator {
-	m := &Migrator{pool: pool, baseSchema: schema.SQL}
+	m := &Migrator{pool: pool}
 	m.migrations = append(m.migrations, Migration{
-		Version: baseSchemaVersion,
-		Name:    "upstream schema",
+		Version: schema.Version,
+		Name:    "Miuno baseline",
 		SQL:     schema.SQL,
 	})
 
@@ -121,6 +110,10 @@ func (m *Migrator) Up(ctx context.Context) error {
 	applied, err := m.appliedVersions(ctx)
 	if err != nil {
 		return err
+	}
+
+	if len(applied) > 0 && !applied[schema.Version] {
+		return errors.New("db: database was initialized with a different Miuno baseline; use a fresh database or migrate existing data separately")
 	}
 
 	for _, migration := range m.migrations {

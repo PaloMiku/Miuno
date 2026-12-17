@@ -340,6 +340,15 @@ func Add(name, help string, labels ...Label) *typed[*Counter] {
 	})
 }
 
+// DeclareCounterFunc declares a counter series whose cumulative value is read
+// from the object that keeps it at every scrape.
+func DeclareCounterFunc(name, help string, read func() float64, labels ...Label) *typed[*Counter] {
+	c := &Counter{read: read, readable: true}
+	return declare(typeCounter, name, help, labels, c, func(buf *buffer, labels []Label, c *Counter) {
+		buf.sample(name, labels, c.Value())
+	})
+}
+
 // DeclareGaugeFunc declares a gauge series whose value is asked for at every
 // scrape.
 func DeclareGaugeFunc(name, help string, read func() float64, labels ...Label) *typed[*Gauge] {

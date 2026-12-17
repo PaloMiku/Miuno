@@ -393,6 +393,7 @@ const keymap = {
 
 <style lang="scss" module>
 .root {
+	--note-padding: clamp(14px, 3cqi, 20px);
 	position: relative;
 	font-size: 1.05em;
 	overflow: clip;
@@ -436,7 +437,6 @@ const keymap = {
 			top: 12px;
 			right: 12px;
 			padding: 0 4px;
-			margin-bottom: 0 !important;
 			background: var(--MI_THEME-popup);
 			border-radius: 8px;
 			box-shadow: 0px 4px 32px var(--MI_THEME-shadow);
@@ -444,10 +444,6 @@ const keymap = {
 
 		.footerButton {
 			font-size: 90%;
-
-			&:not(:last-child) {
-				margin-right: 0;
-			}
 		}
 	}
 
@@ -468,7 +464,7 @@ const keymap = {
 .tip {
 	display: flex;
 	align-items: center;
-	padding: 16px 32px 8px 32px;
+	padding: 16px var(--note-padding) 8px;
 	line-height: 24px;
 	font-size: 90%;
 	white-space: pre;
@@ -488,7 +484,7 @@ const keymap = {
 	position: relative;
 	display: flex;
 	align-items: center;
-	padding: 16px 32px 8px 32px;
+	padding: 16px var(--note-padding) 8px;
 	line-height: 28px;
 	white-space: pre;
 	color: var(--MI_THEME-renote);
@@ -540,7 +536,7 @@ const keymap = {
 	align-items: center;
 	line-height: 28px;
 	white-space: pre;
-	padding: 0 32px 18px;
+	padding: 0 var(--note-padding) 18px;
 }
 
 .collapsedRenoteTargetAvatar {
@@ -568,7 +564,7 @@ const keymap = {
 .article {
 	position: relative;
 	display: flex;
-	padding: 28px 32px;
+	padding: var(--note-padding);
 }
 
 .colorBar {
@@ -584,9 +580,11 @@ const keymap = {
 .avatar {
 	flex-shrink: 0;
 	display: block !important;
-	margin: 0 14px 0 0;
-	width: 58px;
-	height: 58px;
+	margin: 0 12px 0 0;
+	width: clamp(38px, 8cqi, 46px);
+	height: auto;
+	aspect-ratio: 1;
+	align-self: flex-start;
 
 	&.useSticky {
 		position: sticky !important;
@@ -694,18 +692,26 @@ const keymap = {
 	font-size: 80%;
 }
 
-.footer {
-	margin-bottom: -14px;
+.root:not(.showActionsOnlyHover) .footer {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 clamp(4px, 4cqi, 24px);
+	margin: 10px 0 -10px;
+
+	.footerButton {
+		border-radius: var(--MI-radiusControl);
+
+		&:hover:not(:disabled) {
+			background: var(--MI-softAccentBg);
+			color: var(--MI_THEME-accent);
+		}
+	}
 }
 
 .footerButton {
 	margin: 0;
 	padding: 8px;
 	color: color-mix(in srgb, var(--MI_THEME-panel), var(--MI_THEME-fg) 70%); // opacityなど不透明度で表現するとレンダリングパフォーマンスに影響するので通常の色の混合で代用
-
-	&:not(:last-child) {
-		margin-right: 28px;
-	}
 
 	&:hover {
 		color: var(--MI_THEME-fgHighlighted);
@@ -723,16 +729,7 @@ const keymap = {
 	}
 
 	.renote {
-		padding: 12px 26px 0 26px;
-	}
-
-	.article {
-		padding: 24px 26px;
-	}
-
-	.avatar {
-		width: 50px;
-		height: 50px;
+		padding: 12px var(--note-padding) 0;
 	}
 }
 
@@ -742,88 +739,34 @@ const keymap = {
 	}
 
 	.renote {
-		padding: 10px 22px 0 22px;
-	}
-
-	.article {
-		padding: 20px 22px;
-	}
-
-	.footer {
-		margin-bottom: -8px;
+		padding: 10px var(--note-padding) 0;
 	}
 }
 
 @container (max-width: 480px) {
-	.renote {
-		padding: 8px 16px 0 16px;
-	}
-
+	.renote,
 	.tip {
-		padding: 8px 16px 0 16px;
+		padding: 8px var(--note-padding) 0;
 	}
 
 	.collapsedRenoteTarget {
-		padding: 0 16px 9px;
+		padding: 0 var(--note-padding) 9px;
 		margin-top: 4px;
-	}
-
-	.article {
-		padding: 14px 16px;
 	}
 }
 
 @container (max-width: 450px) {
-	.avatar {
-		margin: 0 10px 0 0;
-		width: 46px;
-		height: 46px;
-
-		&.useSticky {
-			top: calc(14px + var(--MI-stickyTop, 0px));
-		}
-	}
-}
-
-@container (max-width: 400px) {
-	.root:not(.showActionsOnlyHover) {
-		.footerButton {
-			&:not(:last-child) {
-				margin-right: 18px;
-			}
-		}
+	.avatar.useSticky {
+		top: calc(14px + var(--MI-stickyTop, 0px));
 	}
 }
 
 @container (max-width: 350px) {
-	.root:not(.showActionsOnlyHover) {
-		.footerButton {
-			&:not(:last-child) {
-				margin-right: 12px;
-			}
-		}
-	}
-
 	.colorBar {
 		top: 6px;
 		left: 6px;
 		width: 4px;
 		height: calc(100% - 12px);
-	}
-}
-
-@container (max-width: 300px) {
-	.avatar {
-		width: 44px;
-		height: 44px;
-	}
-
-	.root:not(.showActionsOnlyHover) {
-		.footerButton {
-			&:not(:last-child) {
-				margin-right: 8px;
-			}
-		}
 	}
 }
 
@@ -854,46 +797,5 @@ const keymap = {
 	background-size: auto auto;
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
-}
-
-:global(html[data-miuno-theme]) {
-	.root {
-		--note-padding: clamp(14px, 3cqi, 20px);
-	}
-
-	.tip,
-	.renote,
-	.collapsedRenoteTarget {
-		padding-inline: var(--note-padding);
-	}
-
-	.article {
-		padding: var(--note-padding);
-	}
-
-	.avatar {
-		width: clamp(38px, 8cqi, 46px);
-		height: auto;
-		aspect-ratio: 1;
-		align-self: flex-start;
-		margin-right: 12px;
-	}
-
-	.root:not(.showActionsOnlyHover) .footer {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 clamp(4px, 4cqi, 24px);
-		margin: 10px 0 -10px;
-
-		.footerButton {
-			margin: 0;
-			border-radius: var(--MI-radiusControl);
-
-			&:hover:not(:disabled) {
-				background: var(--MI-softAccentBg);
-				color: var(--MI_THEME-accent);
-			}
-		}
-	}
 }
 </style>

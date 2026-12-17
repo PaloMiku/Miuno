@@ -362,14 +362,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/fanout/redis.go",
-   "key": "453dddd921347d83",
-   "line": 91,
-   "count": 2,
-   "disposition": "redis-exec",
-   "note": "Redis pipeline flush"
-  },
-  {
    "file": "internal/core/featured/redis.go",
    "key": "453dddd921347d83",
    "line": 60,
@@ -554,6 +546,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/perfconfig/perfconfig.go",
+   "key": "774981e35f5d6c62",
+   "line": 13,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+  },
+  {
    "file": "internal/core/poll/poll.go",
    "key": "774981e35f5d6c62",
    "line": 12,
@@ -579,11 +579,11 @@
   },
   {
    "file": "internal/core/reactionbuffering/reactionbuffering.go",
-   "key": "453dddd921347d83",
-   "line": 167,
-   "count": 4,
-   "disposition": "redis-exec",
-   "note": "Redis pipeline flush"
+   "key": "774981e35f5d6c62",
+   "line": 16,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
    "file": "internal/core/registry/registry.go",
@@ -1410,6 +1410,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/server/endpoints/admin_performance.go",
+   "key": "774981e35f5d6c62",
+   "line": 14,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+  },
+  {
    "file": "internal/server/endpoints/admin_queue.go",
    "key": "27fe48793904d3f2",
    "line": 66,
@@ -1506,7 +1514,7 @@
    "note": "URL query parsing"
   },
   {
-   "file": "internal/server/federation/inbox_actions.go",
+   "file": "internal/server/federation/inbox.go",
    "key": "774981e35f5d6c62",
    "line": 6,
    "count": 1,
@@ -1514,7 +1522,7 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/server/federation/inbox.go",
+   "file": "internal/server/federation/inbox_actions.go",
    "key": "774981e35f5d6c62",
    "line": 6,
    "count": 1,
@@ -1739,22 +1747,6 @@
   },
   {
    "file": "tools/perfseed/main.go",
-   "key": "295aa4dbb3f2edf2",
-   "line": 390,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "a9fe08fc49a5ce76",
-   "line": 390,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
    "key": "38a307e65805a954",
    "line": 504,
    "count": 1,
@@ -1832,6 +1824,22 @@
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "00a01cab72f52b0b",
+   "line": 623,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "b5a9b8f964d160e9",
+   "line": 623,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
   },
   {
    "file": "tools/perfseed/main.go",

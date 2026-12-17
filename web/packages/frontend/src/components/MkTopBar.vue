@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <style lang="scss" module>
 .root {
 	--height: var(--MI-shellTopBarHeight);
-	--tab-padding: clamp(4px, 5cqi - 22px, 10px);
+	--tab-padding: clamp(8px, 5cqi - 30px, 10px);
 
 	flex-shrink: 0;
 	min-width: 0;

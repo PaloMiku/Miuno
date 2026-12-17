@@ -65,6 +65,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// configVersion is bumped by the meta trigger on every update; it is not
+	// a setting that the administration writes directly.
+	filtered := columns[:0]
+	for _, column := range columns {
+		if column.Name == "configVersion" {
+			continue
+		}
+		filtered = append(filtered, column)
+	}
+	columns = filtered
 
 	var b strings.Builder
 	b.WriteString(`-- name: MetaAdminUpdate :exec
@@ -80,6 +90,19 @@ UPDATE meta SET
 		sep := ","
 		if i == len(columns)-1 {
 			sep = ""
+		}
+		if c.Name == "policies" {
+			b.WriteString(`  "policies" = CASE
+    WHEN sqlc.arg('given_enable_note_lottery')::boolean AND sqlc.arg('given_Policies')::boolean
+      THEN jsonb_set(COALESCE(sqlc.narg('Policies')::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
+    WHEN sqlc.arg('given_enable_note_lottery')::boolean
+      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
+    WHEN sqlc.arg('given_Policies')::boolean THEN sqlc.narg('Policies')::jsonb
+    ELSE "policies"
+  END`)
+			b.WriteString(sep)
+			b.WriteString("\n")
+			continue
 		}
 		cast := c.Kind
 		if c.Enum != "" {

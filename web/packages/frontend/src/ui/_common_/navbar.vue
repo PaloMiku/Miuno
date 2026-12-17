@@ -7,11 +7,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="[$style.root, { [$style.iconOnly]: iconOnly, [$style.drawer]: props.asDrawer }]">
 	<div :class="$style.body">
 		<div :class="$style.top">
-			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" @click="openInstanceMenu">
+			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" :aria-label="instance.name ?? i18n.ts.instance" @click="openInstanceMenu">
 				<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" :class="$style.instanceIcon" style="view-transition-name: navbar-serverIcon;"/>
 			</button>
 			<div :class="$style.tools">
-				<button v-tooltip.noDelay.right="i18n.ts.realtimeMode" class="_button" :class="[$style.toolButton, store.r.realtimeMode.value ? $style.on : null]" :aria-label="i18n.ts.realtimeMode" @click="toggleRealtimeMode">
+				<button v-tooltip.noDelay.right="i18n.ts.realtimeMode" class="_button" :class="[$style.toolButton, store.r.realtimeMode.value ? $style.on : null]" :aria-label="i18n.ts.realtimeMode" :aria-pressed="store.r.realtimeMode.value" @click="toggleRealtimeMode">
 					<i v-if="store.r.realtimeMode.value" class="ti ti-bolt ti-fw"></i>
 					<i v-else class="ti ti-bolt-off ti-fw"></i>
 				</button>
@@ -251,8 +251,9 @@ function menuEdit() {
 	align-items: center;
 	justify-content: center;
 	width: 28px;
-	height: 26px;
+	height: 28px;
 	border-radius: 6px;
+	font-size: 14px;
 	color: var(--MI_THEME-navFg);
 
 	&:hover {
@@ -266,6 +267,7 @@ function menuEdit() {
 
 	&.on {
 		color: var(--MI_THEME-accent);
+		background: color-mix(in srgb, currentColor 9%, transparent);
 	}
 }
 
@@ -344,20 +346,26 @@ function menuEdit() {
 	}
 
 	.instance {
-		position: relative;
-		width: 32px;
-		height: 32px;
+		display: flex;
+		align-items: center;
+		padding: 0 5px;
+		height: 30px;
+		border-radius: 6px;
+
+		&:hover {
+			background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
+		}
 	}
 
-	:global(html[data-miuno-theme]) & .instance::after {
+	.instance::after {
 		content: "";
-		position: absolute;
-		top: -6px;
-		left: 100%;
-		width: 76px;
-		height: 44px;
+		width: 52px;
+		height: 28px;
 		background: url('./miuno-cat.svg') center / contain no-repeat;
-		pointer-events: none;
+	}
+
+	.tools {
+		gap: 4px;
 	}
 
 	.instanceIcon {

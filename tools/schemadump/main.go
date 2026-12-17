@@ -5,7 +5,7 @@
  * Command schemadump writes the schema made by Miuno's committed base schema
  * and migrations.
  *
- * The base schema is a frozen compatibility snapshot. This command applies
+ * This command starts from the Miuno baseline, applies
  * only the migrations in this repository and writes schema/final.sql.
  *
  * Usage:

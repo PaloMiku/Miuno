@@ -7,17 +7,18 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const noteApplyReactionDeltas = `-- name: NoteApplyReactionDeltas :execrows
-
 UPDATE note SET
   reactions = reactions || (
     SELECT jsonb_object_agg(e.key, to_jsonb(COALESCE((reactions->>e.key)::int, 0) + (e.value)::int))
     FROM jsonb_each_text($1::jsonb) AS e(key, value)
   ),
   "reactionAndUserPairCache" = $2::text[]
-WHERE id = $3
+WHERE id = $3::text
 `
 
 type NoteApplyReactionDeltasParams struct {
@@ -26,20 +27,7 @@ type NoteApplyReactionDeltasParams struct {
 	ID     string
 }
 
-// SPDX-FileCopyrightText: Miuno
-// SPDX-License-Identifier: AGPL-3.0-only
-//
-// The writing down of the buffered changes of the reactions of the notes.
-//
-// The upstream implementation lives in
-// packages/backend/src/core/ReactionsBufferingService.ts. The upstream
-// backend writes each reaction of a note in a query of its own; the port
-// writes them all in one query, for the buffer of a note holds the change
-// of every reaction of it.
-//
-// The change of a reaction is the number the note holds plus the change
-// the buffer holds, and the reaction that the note does not hold yet
-// counts from nothing.
+// NoteApplyReactionDeltas
 //
 //	UPDATE note SET
 //	  reactions = reactions || (
@@ -47,11 +35,509 @@ type NoteApplyReactionDeltasParams struct {
 //	    FROM jsonb_each_text($1::jsonb) AS e(key, value)
 //	  ),
 //	  "reactionAndUserPairCache" = $2::text[]
-//	WHERE id = $3
+//	WHERE id = $3::text
 func (q *Queries) NoteApplyReactionDeltas(ctx context.Context, arg NoteApplyReactionDeltasParams) (int64, error) {
 	result, err := q.db.Exec(ctx, noteApplyReactionDeltas, arg.Deltas, arg.Pairs, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const noteReactionLock = `-- name: NoteReactionLock :one
+SELECT id, reactions, "reactionAndUserPairCache"
+FROM note
+WHERE id = $1::text
+FOR UPDATE
+`
+
+type NoteReactionLockRow struct {
+	ID                       string
+	Reactions                []byte
+	ReactionAndUserPairCache []string
+}
+
+// NoteReactionLock
+//
+//	SELECT id, reactions, "reactionAndUserPairCache"
+//	FROM note
+//	WHERE id = $1::text
+//	FOR UPDATE
+func (q *Queries) NoteReactionLock(ctx context.Context, id string) (NoteReactionLockRow, error) {
+	row := q.db.QueryRow(ctx, noteReactionLock, id)
+	var i NoteReactionLockRow
+	err := row.Scan(&i.ID, &i.Reactions, &i.ReactionAndUserPairCache)
+	return i, err
+}
+
+const noteReactionPairCacheUpdate = `-- name: NoteReactionPairCacheUpdate :exec
+UPDATE note
+SET "reactionAndUserPairCache" = $1::text[]
+WHERE id = $2::text
+`
+
+type NoteReactionPairCacheUpdateParams struct {
+	Pairs []string
+	ID    string
+}
+
+// NoteReactionPairCacheUpdate
+//
+//	UPDATE note
+//	SET "reactionAndUserPairCache" = $1::text[]
+//	WHERE id = $2::text
+func (q *Queries) NoteReactionPairCacheUpdate(ctx context.Context, arg NoteReactionPairCacheUpdateParams) error {
+	_, err := q.db.Exec(ctx, noteReactionPairCacheUpdate, arg.Pairs, arg.ID)
+	return err
+}
+
+const noteReactionPairs = `-- name: NoteReactionPairs :many
+SELECT ("userId" || '/' || reaction)::text AS pair
+FROM note_reaction
+WHERE "noteId" = $1::text
+ORDER BY id
+`
+
+// NoteReactionPairs
+//
+//	SELECT ("userId" || '/' || reaction)::text AS pair
+//	FROM note_reaction
+//	WHERE "noteId" = $1::text
+//	ORDER BY id
+func (q *Queries) NoteReactionPairs(ctx context.Context, noteID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, noteReactionPairs, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var pair string
+		if err := rows.Scan(&pair); err != nil {
+			return nil, err
+		}
+		items = append(items, pair)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reactionOutboxClaimNotes = `-- name: ReactionOutboxClaimNotes :many
+WITH candidates(note_id, due_at) AS (
+    SELECT o.note_id, MIN(o.available_at) AS due_at
+    FROM reaction_outbox o
+    WHERE o.applied_at IS NULL
+      AND o.available_at <= $1::timestamptz
+      AND (o.claimed_until IS NULL OR o.claimed_until <= $1::timestamptz)
+    GROUP BY o.note_id
+    ORDER BY MIN(o.available_at), o.note_id
+    LIMIT $2::int
+),
+claimed(note_id, attempts) AS (
+    UPDATE reaction_outbox o
+    SET claimed_until = $3::timestamptz,
+        attempts = o.attempts + 1
+    FROM candidates c
+    WHERE o.note_id = c.note_id
+      AND o.applied_at IS NULL
+      AND o.available_at <= $1::timestamptz
+      AND (o.claimed_until IS NULL OR o.claimed_until <= $1::timestamptz)
+    RETURNING o.note_id, o.attempts
+)
+SELECT note_id, MAX(attempts)::int AS attempts
+FROM claimed
+GROUP BY note_id
+ORDER BY note_id
+`
+
+type ReactionOutboxClaimNotesParams struct {
+	Now          pgtype.Timestamptz
+	Limit        int32
+	ClaimedUntil pgtype.Timestamptz
+}
+
+type ReactionOutboxClaimNotesRow struct {
+	NoteID   string
+	Attempts int32
+}
+
+// ReactionOutboxClaimNotes
+//
+//	WITH candidates(note_id, due_at) AS (
+//	    SELECT o.note_id, MIN(o.available_at) AS due_at
+//	    FROM reaction_outbox o
+//	    WHERE o.applied_at IS NULL
+//	      AND o.available_at <= $1::timestamptz
+//	      AND (o.claimed_until IS NULL OR o.claimed_until <= $1::timestamptz)
+//	    GROUP BY o.note_id
+//	    ORDER BY MIN(o.available_at), o.note_id
+//	    LIMIT $2::int
+//	),
+//	claimed(note_id, attempts) AS (
+//	    UPDATE reaction_outbox o
+//	    SET claimed_until = $3::timestamptz,
+//	        attempts = o.attempts + 1
+//	    FROM candidates c
+//	    WHERE o.note_id = c.note_id
+//	      AND o.applied_at IS NULL
+//	      AND o.available_at <= $1::timestamptz
+//	      AND (o.claimed_until IS NULL OR o.claimed_until <= $1::timestamptz)
+//	    RETURNING o.note_id, o.attempts
+//	)
+//	SELECT note_id, MAX(attempts)::int AS attempts
+//	FROM claimed
+//	GROUP BY note_id
+//	ORDER BY note_id
+func (q *Queries) ReactionOutboxClaimNotes(ctx context.Context, arg ReactionOutboxClaimNotesParams) ([]ReactionOutboxClaimNotesRow, error) {
+	rows, err := q.db.Query(ctx, reactionOutboxClaimNotes, arg.Now, arg.Limit, arg.ClaimedUntil)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReactionOutboxClaimNotesRow{}
+	for rows.Next() {
+		var i ReactionOutboxClaimNotesRow
+		if err := rows.Scan(&i.NoteID, &i.Attempts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reactionOutboxDefer = `-- name: ReactionOutboxDefer :execrows
+UPDATE reaction_outbox
+SET available_at = $1::timestamptz,
+    claimed_until = NULL,
+    last_error = $2::text
+WHERE note_id = $3::text
+  AND applied_at IS NULL
+`
+
+type ReactionOutboxDeferParams struct {
+	AvailableAt pgtype.Timestamptz
+	LastError   string
+	NoteID      string
+}
+
+// ReactionOutboxDefer
+//
+//	UPDATE reaction_outbox
+//	SET available_at = $1::timestamptz,
+//	    claimed_until = NULL,
+//	    last_error = $2::text
+//	WHERE note_id = $3::text
+//	  AND applied_at IS NULL
+func (q *Queries) ReactionOutboxDefer(ctx context.Context, arg ReactionOutboxDeferParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reactionOutboxDefer, arg.AvailableAt, arg.LastError, arg.NoteID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reactionOutboxInsert = `-- name: ReactionOutboxInsert :exec
+
+INSERT INTO reaction_outbox (id, note_id, user_id, reaction, delta)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type ReactionOutboxInsertParams struct {
+	ID       string
+	NoteID   string
+	UserID   string
+	Reaction string
+	Delta    int32
+}
+
+// SPDX-FileCopyrightText: Miuno
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// The durable deltas of the reactions of the notes and their write-back.
+//
+// The upstream implementation lives in
+// packages/backend/src/core/ReactionsBufferingService.ts. The port keeps the
+// unapplied delta of every counter movement in PostgreSQL so that a committed
+// reaction can always be recovered, and writes the aggregated deltas into the
+// row of the note in a bounded transaction per note.
+//
+//	INSERT INTO reaction_outbox (id, note_id, user_id, reaction, delta)
+//	VALUES ($1, $2, $3, $4, $5)
+func (q *Queries) ReactionOutboxInsert(ctx context.Context, arg ReactionOutboxInsertParams) error {
+	_, err := q.db.Exec(ctx, reactionOutboxInsert,
+		arg.ID,
+		arg.NoteID,
+		arg.UserID,
+		arg.Reaction,
+		arg.Delta,
+	)
+	return err
+}
+
+const reactionOutboxMarkApplied = `-- name: ReactionOutboxMarkApplied :execrows
+UPDATE reaction_outbox
+SET applied_at = $1::timestamptz,
+    claimed_until = NULL,
+    last_error = NULL
+WHERE note_id = $2::text
+  AND applied_at IS NULL
+  AND id = ANY($3::text[])
+`
+
+type ReactionOutboxMarkAppliedParams struct {
+	AppliedAt pgtype.Timestamptz
+	NoteID    string
+	IDs       []string
+}
+
+// ReactionOutboxMarkApplied
+//
+//	UPDATE reaction_outbox
+//	SET applied_at = $1::timestamptz,
+//	    claimed_until = NULL,
+//	    last_error = NULL
+//	WHERE note_id = $2::text
+//	  AND applied_at IS NULL
+//	  AND id = ANY($3::text[])
+func (q *Queries) ReactionOutboxMarkApplied(ctx context.Context, arg ReactionOutboxMarkAppliedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reactionOutboxMarkApplied, arg.AppliedAt, arg.NoteID, arg.IDs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reactionOutboxPendingForNote = `-- name: ReactionOutboxPendingForNote :many
+SELECT id, note_id, user_id, reaction, delta
+FROM reaction_outbox
+WHERE note_id = $1::text
+  AND applied_at IS NULL
+ORDER BY id
+FOR UPDATE
+`
+
+type ReactionOutboxPendingForNoteRow struct {
+	ID       string
+	NoteID   string
+	UserID   string
+	Reaction string
+	Delta    int32
+}
+
+// ReactionOutboxPendingForNote
+//
+//	SELECT id, note_id, user_id, reaction, delta
+//	FROM reaction_outbox
+//	WHERE note_id = $1::text
+//	  AND applied_at IS NULL
+//	ORDER BY id
+//	FOR UPDATE
+func (q *Queries) ReactionOutboxPendingForNote(ctx context.Context, noteID string) ([]ReactionOutboxPendingForNoteRow, error) {
+	rows, err := q.db.Query(ctx, reactionOutboxPendingForNote, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReactionOutboxPendingForNoteRow{}
+	for rows.Next() {
+		var i ReactionOutboxPendingForNoteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NoteID,
+			&i.UserID,
+			&i.Reaction,
+			&i.Delta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reactionOutboxPurgeApplied = `-- name: ReactionOutboxPurgeApplied :execrows
+DELETE FROM reaction_outbox
+WHERE applied_at IS NOT NULL
+  AND applied_at < $1::timestamptz
+`
+
+// ReactionOutboxPurgeApplied
+//
+//	DELETE FROM reaction_outbox
+//	WHERE applied_at IS NOT NULL
+//	  AND applied_at < $1::timestamptz
+func (q *Queries) ReactionOutboxPurgeApplied(ctx context.Context, before pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, reactionOutboxPurgeApplied, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reactionOutboxStatus = `-- name: ReactionOutboxStatus :one
+SELECT
+    COUNT(*) FILTER (WHERE applied_at IS NULL)::bigint AS pending_count,
+    COUNT(*) FILTER (WHERE applied_at IS NULL AND last_error IS NOT NULL)::bigint AS failed_count,
+    (MIN(created_at) FILTER (WHERE applied_at IS NULL))::timestamptz AS oldest_pending_at,
+    (MAX(applied_at) FILTER (WHERE applied_at IS NOT NULL))::timestamptz AS last_applied_at
+FROM reaction_outbox
+`
+
+type ReactionOutboxStatusRow struct {
+	PendingCount    int64
+	FailedCount     int64
+	OldestPendingAt pgtype.Timestamptz
+	LastAppliedAt   pgtype.Timestamptz
+}
+
+// ReactionOutboxStatus
+//
+//	SELECT
+//	    COUNT(*) FILTER (WHERE applied_at IS NULL)::bigint AS pending_count,
+//	    COUNT(*) FILTER (WHERE applied_at IS NULL AND last_error IS NOT NULL)::bigint AS failed_count,
+//	    (MIN(created_at) FILTER (WHERE applied_at IS NULL))::timestamptz AS oldest_pending_at,
+//	    (MAX(applied_at) FILTER (WHERE applied_at IS NOT NULL))::timestamptz AS last_applied_at
+//	FROM reaction_outbox
+func (q *Queries) ReactionOutboxStatus(ctx context.Context) (ReactionOutboxStatusRow, error) {
+	row := q.db.QueryRow(ctx, reactionOutboxStatus)
+	var i ReactionOutboxStatusRow
+	err := row.Scan(
+		&i.PendingCount,
+		&i.FailedCount,
+		&i.OldestPendingAt,
+		&i.LastAppliedAt,
+	)
+	return i, err
+}
+
+const reactionSnapshots = `-- name: ReactionSnapshots :many
+WITH pending AS (
+    SELECT o.note_id, o.reaction, SUM(o.delta)::int AS delta
+    FROM reaction_outbox o
+    WHERE o.applied_at IS NULL
+      AND o.note_id = ANY($2::text[])
+    GROUP BY o.note_id, o.reaction
+),
+pending_by_note AS (
+    SELECT note_id, jsonb_object_agg(reaction, delta) AS deltas
+    FROM pending
+    GROUP BY note_id
+)
+SELECT
+    n.id AS note_id,
+    COALESCE((
+        SELECT jsonb_object_agg(
+            e.key,
+            to_jsonb(COALESCE((n.reactions->>e.key)::int, 0) + COALESCE((p.deltas->>e.key)::int, 0))
+        )
+        FROM jsonb_object_keys(COALESCE(n.reactions, '{}'::jsonb) || COALESCE(p.deltas, '{}'::jsonb)) AS e(key)
+    ), '{}'::jsonb)::jsonb AS reactions,
+    CASE
+        WHEN p.note_id IS NULL THEN n."reactionAndUserPairCache"
+        ELSE COALESCE((
+            SELECT array_agg(cache.pair)
+            FROM (
+                SELECT r."userId" || '/' || r.reaction AS pair
+                FROM note_reaction r
+                WHERE r."noteId" = n.id
+                ORDER BY
+                    CASE WHEN array_position(COALESCE(n."reactionAndUserPairCache", ARRAY[]::text[]), r."userId" || '/' || r.reaction) IS NULL THEN 1 ELSE 0 END,
+                    array_position(COALESCE(n."reactionAndUserPairCache", ARRAY[]::text[]), r."userId" || '/' || r.reaction),
+                    r.id
+                LIMIT $1::int
+            ) cache
+        ), ARRAY[]::text[])::text[]
+    END AS pairs,
+    (p.note_id IS NOT NULL)::boolean AS has_pending
+FROM note n
+LEFT JOIN pending_by_note p ON p.note_id = n.id
+WHERE n.id = ANY($2::text[])
+`
+
+type ReactionSnapshotsParams struct {
+	PairCacheMax int32
+	NoteIDs      []string
+}
+
+type ReactionSnapshotsRow struct {
+	NoteID     string
+	Reactions  []byte
+	Pairs      []string
+	HasPending bool
+}
+
+// ReactionSnapshots
+//
+//	WITH pending AS (
+//	    SELECT o.note_id, o.reaction, SUM(o.delta)::int AS delta
+//	    FROM reaction_outbox o
+//	    WHERE o.applied_at IS NULL
+//	      AND o.note_id = ANY($2::text[])
+//	    GROUP BY o.note_id, o.reaction
+//	),
+//	pending_by_note AS (
+//	    SELECT note_id, jsonb_object_agg(reaction, delta) AS deltas
+//	    FROM pending
+//	    GROUP BY note_id
+//	)
+//	SELECT
+//	    n.id AS note_id,
+//	    COALESCE((
+//	        SELECT jsonb_object_agg(
+//	            e.key,
+//	            to_jsonb(COALESCE((n.reactions->>e.key)::int, 0) + COALESCE((p.deltas->>e.key)::int, 0))
+//	        )
+//	        FROM jsonb_object_keys(COALESCE(n.reactions, '{}'::jsonb) || COALESCE(p.deltas, '{}'::jsonb)) AS e(key)
+//	    ), '{}'::jsonb)::jsonb AS reactions,
+//	    CASE
+//	        WHEN p.note_id IS NULL THEN n."reactionAndUserPairCache"
+//	        ELSE COALESCE((
+//	            SELECT array_agg(cache.pair)
+//	            FROM (
+//	                SELECT r."userId" || '/' || r.reaction AS pair
+//	                FROM note_reaction r
+//	                WHERE r."noteId" = n.id
+//	                ORDER BY
+//	                    CASE WHEN array_position(COALESCE(n."reactionAndUserPairCache", ARRAY[]::text[]), r."userId" || '/' || r.reaction) IS NULL THEN 1 ELSE 0 END,
+//	                    array_position(COALESCE(n."reactionAndUserPairCache", ARRAY[]::text[]), r."userId" || '/' || r.reaction),
+//	                    r.id
+//	                LIMIT $1::int
+//	            ) cache
+//	        ), ARRAY[]::text[])::text[]
+//	    END AS pairs,
+//	    (p.note_id IS NOT NULL)::boolean AS has_pending
+//	FROM note n
+//	LEFT JOIN pending_by_note p ON p.note_id = n.id
+//	WHERE n.id = ANY($2::text[])
+func (q *Queries) ReactionSnapshots(ctx context.Context, arg ReactionSnapshotsParams) ([]ReactionSnapshotsRow, error) {
+	rows, err := q.db.Query(ctx, reactionSnapshots, arg.PairCacheMax, arg.NoteIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReactionSnapshotsRow{}
+	for rows.Next() {
+		var i ReactionSnapshotsRow
+		if err := rows.Scan(
+			&i.NoteID,
+			&i.Reactions,
+			&i.Pairs,
+			&i.HasPending,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

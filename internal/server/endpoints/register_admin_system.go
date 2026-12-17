@@ -81,6 +81,15 @@ func registerAdminSystem(r *api.Registry) {
 		Handler:           adminUpdateMeta,
 	})
 	r.Register(api.Spec{
+		Name:              "admin/performance",
+		Tags:              []string{"admin", "performance"},
+		AppPermission:     "read:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Description:       "Show the runtime performance state of the node.",
+		Handler:           adminPerformance,
+	})
+	r.Register(api.Spec{
 		Name:              "admin/queue/jobs",
 		Tags:              []string{"admin"},
 		AppPermission:     "read:admin:queue",

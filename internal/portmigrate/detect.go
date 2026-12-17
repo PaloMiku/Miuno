@@ -13,6 +13,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/migrations"
+	"github.com/PaloMiku/miuno/schema"
 )
 
 // upstreamTipTimestamp is the timestamp of the last migration of the upstream
@@ -48,7 +49,7 @@ func latestSchemaVersion() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("portmigrate: read the embedded migrations: %w", err)
 	}
-	latest := "0000_upstream_schema"
+	latest := schema.Version
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
 			continue

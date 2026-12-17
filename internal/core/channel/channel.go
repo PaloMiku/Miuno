@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,8 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/core/pagination"
+	"github.com/PaloMiku/miuno/internal/core/perfcache"
+	"github.com/PaloMiku/miuno/internal/core/perfconfig"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
@@ -85,11 +88,19 @@ const (
 
 // Service holds the channels of the instance.
 type Service struct {
-	queries *sqlc.Queries
-	pool    *db.Pool
-	cfg     *config.Config
-	notes   note.Reader
-	storage *drive.StorageRegistry
+	queries  *sqlc.Queries
+	pool     *db.Pool
+	cfg      *config.Config
+	notes    note.Reader
+	storage  *drive.StorageRegistry
+	cache    *perfcache.Manager
+	settings func() perfconfig.Settings
+
+	revMu       sync.Mutex
+	revAt       time.Time
+	revNote     int64
+	revRelation int64
+	revOK       bool
 }
 
 // NewService returns a Service that works on the given pool and queries.
@@ -1177,7 +1188,7 @@ func (s *Service) Timeline(ctx context.Context, c *sqlc.Channel, me *sqlc.User, 
 
 	since, until, ascending := notequery.Page(opts.SinceID, opts.UntilID, opts.SinceDate, opts.UntilDate)
 
-	rows, err := s.queries.ChannelNotes(ctx, sqlc.ChannelNotesParams{
+	params := sqlc.ChannelNotesParams{
 		ChannelID:     c.ID,
 		MeID:          notequery.MeID(me),
 		VisitorNone:   none,
@@ -1189,7 +1200,9 @@ func (s *Service) Timeline(ctx context.Context, c *sqlc.Channel, me *sqlc.User, 
 		WithFiles:     opts.WithFiles,
 		Ascending:     ascending,
 		Limit:         notequery.Limit(opts.Limit),
-	})
+	}
+	rows, err := s.cachedTimeline(ctx, until != nil, since, until, ascending, params,
+		notequery.MeID(me), none, local, opts.Hashtag, muted, opts.Limit)
 	if err != nil {
 		return nil, err
 	}

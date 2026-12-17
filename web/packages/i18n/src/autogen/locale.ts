@@ -14633,4 +14633,182 @@ export interface Locale extends ILocale {
          */
         "winnerCountTooMany": string;
     };
+    "_performance": {
+        /**
+         * 状態を更新
+         */
+        "refreshStatus": string;
+        /**
+         * 設定の読み込みに失敗しました
+         */
+        "metaLoadFailed": string;
+        /**
+         * 設定を再読み込み
+         */
+        "reloadMeta": string;
+        /**
+         * 保存済み、実行状態は確認待ち
+         */
+        "savedRuntimePending": string;
+        /**
+         * 保存済み、実行状態を更新済み
+         */
+        "savedRuntimeConfirmed": string;
+        /**
+         * 保存に失敗しました。再試行してください。
+         */
+        "saveFailedRetry": string;
+        /**
+         * 保存結果を確認できませんでした。再試行してください。
+         */
+        "saveUnknownFailed": string;
+        /**
+         * 他の管理者が設定を変更しました
+         */
+        "conflictTitle": string;
+        /**
+         * 次の項目はサーバー側で変更されています: {fields}。再読み込みするか、現在の下書きを保持するかを選択してください。
+         */
+        "conflictDescription": ParameterizedString<"fields">;
+        /**
+         * 再読み込み
+         */
+        "conflictReload": string;
+        /**
+         * 下書きを保持
+         */
+        "conflictKeepDraft": string;
+        /**
+         * 整数を入力してください
+         */
+        "fieldErrorInteger": string;
+        /**
+         * {min} から {max} の整数を入力してください
+         */
+        "fieldErrorRange": ParameterizedString<"min" | "max">;
+        /**
+         * 現在非表示の項目に未保存の変更があります: {fields}
+         */
+        "hiddenModified": ParameterizedString<"fields">;
+        /**
+         * 保存されていない変更があります。ページを離れますか？
+         */
+        "leaveConfirm": string;
+        /**
+         * タイムライン高速化（FTT）
+         */
+        "fttTitle": string;
+        /**
+         * タイムライン読み取りのページキャッシュと容量を設定します。実際の読み取り方式は上記の実行状態で別途確認します。
+         */
+        "fttDescription": string;
+        /**
+         * タイムライン高速化を有効にする
+         */
+        "enableFanoutTimelineLabel": string;
+        /**
+         * 有効にすると、カーソル付きの過去タイムラインページで候補ノート ID をキャッシュし、返却前に可視性を DB で再確認します。未ヒット、候補不足、キャッシュ障害、バージョン読み取り失敗時は元の DB クエリを実行します。カーソルのない最新ページはキャッシュしません。
+         */
+        "enableFanoutTimelineDescription": string;
+        /**
+         * 現在の実装では、このスイッチの値に関係なく、未ヒット・候補不足・再確認不可の場合は元のデータベースクエリを実行します。この設定はまだ実行経路を変更していません。
+         */
+        "fttDbFallbackCurrent": string;
+        /**
+         * タイムラインキャッシュ容量
+         */
+        "capacityTitle": string;
+        /**
+         * ローカルユーザーのタイムライン
+         */
+        "capacityLocalUser": string;
+        /**
+         * リモートユーザーのタイムライン
+         */
+        "capacityRemoteUser": string;
+        /**
+         * ホームタイムライン
+         */
+        "capacityHome": string;
+        /**
+         * リストのタイムライン
+         */
+        "capacityList": string;
+        /**
+         * 各タイムラインで保持する最大ノート数です。容量を増やすとメモリ使用量が増加します。
+         */
+        "capacityCaption": string;
+        /**
+         * リアクションバッファリング（RBT）
+         */
+        "rbtTitle": string;
+        /**
+         * 新しいリアクションを永続バッファに書き込んでまとめて書き戻すかを制御します。無効にすると新しいリアクションはデータベースに直接書き込まれ、待機中の変更は引き続き処理されます。
+         */
+        "rbtDescription": string;
+        /**
+         * リアクションバッファリングを有効にする
+         */
+        "rbtEnableLabel": string;
+        /**
+         * リアクションバッファリングを無効にしますか？
+         */
+        "rbtDisableWarningTitle": string;
+        /**
+         * 無効にすると新しいリアクションはデータベースへ直接書き込まれます。待機中の {count} 件の変更は引き続き処理されます。
+         */
+        "rbtDisableWarning": ParameterizedString<"count">;
+        /**
+         * 無効にすると新しいリアクションはデータベースへ直接書き込まれます。処理中の変更があれば引き続き書き戻されます。
+         */
+        "rbtDisableWarningNoPending": string;
+        /**
+         * その他のパフォーマンス設定
+         */
+        "otherSettings": string;
+        /**
+         * 統計と公開情報
+         */
+        "groupPublicStats": string;
+        /**
+         * チャート生成
+         */
+        "groupCharts": string;
+        /**
+         * アイコンとプロフィール表示
+         */
+        "groupProfileDisplay": string;
+        /**
+         * インスタンス情報やストリームでサーバーのマシン情報を提供するかを制御します。
+         */
+        "enableServerMachineStatsCaption": string;
+        /**
+         * リモートインスタンスの統計やノード情報を受け取って保存するかを制御します。
+         */
+        "enableStatsForFederatedInstancesCaption": string;
+        /**
+         * リモートユーザーのチャートデータを記録するかを制御します。
+         */
+        "enableChartsForRemoteUserCaption": string;
+        /**
+         * リモートインスタンスのチャートデータを記録するかを制御します。
+         */
+        "enableChartsForFederatedInstancesCaption": string;
+        /**
+         * ユーザーの Identicon を必要時に生成するかを制御します。
+         */
+        "enableIdenticonGenerationCaption": string;
+        /**
+         * リモートユーザーの情報にロールバッジを含めるかを制御します。
+         */
+        "showRoleBadgesOfRemoteUsersCaption": string;
+        /**
+         * 変更するとすぐに保存されます。
+         */
+        "instantSaveHint": string;
+        /**
+         * リモート投稿の自動整理を有効にする
+         */
+        "remoteNotesCleaningEnableLabel": string;
+    };
 }

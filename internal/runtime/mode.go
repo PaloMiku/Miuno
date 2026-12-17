@@ -101,9 +101,6 @@ type Capabilities struct {
 	SharedRateLimit bool
 	// SharedFeatured says whether the rankings live outside of the process.
 	SharedFeatured bool
-	// MultiNode says whether the events of the instance reach the other
-	// nodes of it.
-	MultiNode bool
 }
 
 // Of reads the capabilities of a mode out of the configuration.
@@ -125,7 +122,6 @@ func Of(cfg *config.Config, mode Mode) Capabilities {
 		c.StreamReplay = true
 		c.SharedRateLimit = true
 		c.SharedFeatured = true
-		c.MultiNode = true
 	}
 
 	return c
@@ -142,6 +138,5 @@ func (c Capabilities) LogValue() []any {
 		"streamReplay", c.StreamReplay,
 		"sharedRateLimit", c.SharedRateLimit,
 		"sharedFeatured", c.SharedFeatured,
-		"multiNode", c.MultiNode,
 	}
 }

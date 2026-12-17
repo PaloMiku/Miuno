@@ -7,13 +7,18 @@ package fanout
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/mid"
 	"github.com/redis/go-redis/v9"
 )
+
+// redisTimeout bounds one Redis operation of the timeline store.
+const redisTimeout = time.Second
 
 // RedisStore keeps the timelines of the instance in a Redis, so that the
 // nodes of it share them.
@@ -31,6 +36,9 @@ type RedisStore struct {
 	// that is never read again is of no use to anybody, and the Redis of the
 	// instance holds the keys of many timelines.
 	ttl time.Duration
+	// logger records the failures that the store answers by leaving the
+	// timeline out of the cache.
+	logger *slog.Logger
 }
 
 // NewRedisStore returns a store that keeps its timelines in the given Redis.
@@ -41,7 +49,21 @@ func NewRedisStore(client redis.UniversalClient, prefix string) *RedisStore {
 	if prefix == "" {
 		prefix = "miuno"
 	}
-	return &RedisStore{client: client, prefix: prefix, ttl: 24 * time.Hour}
+	return &RedisStore{
+		client: client,
+		prefix: prefix,
+		ttl:    24 * time.Hour,
+		logger: slog.Default(),
+	}
+}
+
+// WithLogger returns the store that records its failures with the given
+// logger.
+func (s *RedisStore) WithLogger(logger *slog.Logger) *RedisStore {
+	if logger != nil {
+		s.logger = logger
+	}
+	return s
 }
 
 // key answers the key of a timeline.
@@ -49,46 +71,73 @@ func (s *RedisStore) key(name string) string {
 	return fmt.Sprintf("%s:fanout:%s", s.prefix, name)
 }
 
+func (s *RedisStore) context() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), redisTimeout)
+}
+
+// pushScript pushes a note at the front of a timeline.
+//
+// The late rule is checked inside the script so that two nodes that push to
+// the same timeline never overwrite the list of the other. An empty late
+// prefix pushes the note unconditionally.
+var pushScript = redis.NewScript(`
+local key = KEYS[1]
+local id = ARGV[1]
+local maxlen = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[3])
+local latePrefix = ARGV[4]
+if latePrefix ~= '' then
+  local count = redis.call('LLEN', key)
+  if count > 0 then
+    local oldest = redis.call('LINDEX', key, -1)
+    if string.len(oldest) < 8 then
+      return 0
+    end
+    if string.sub(oldest, 1, 8) >= latePrefix then
+      return 0
+    end
+  end
+end
+redis.call('LPUSH', key, id)
+if maxlen > 0 then
+  redis.call('LTRIM', key, 0, maxlen - 1)
+end
+redis.call('EXPIRE', key, ttl)
+return 1
+`)
+
+var removeScript = redis.NewScript(`
+local key = KEYS[1]
+redis.call('LREM', key, 0, ARGV[1])
+redis.call('EXPIRE', key, tonumber(ARGV[2]))
+return 1
+`)
+
 // Push puts a note at the front of a timeline.
 //
 // The rules are the ones of the upstream FanoutTimelineService.push: a note
 // that is late is only pushed when it is newer than the oldest note of the
 // timeline, and the timeline never grows past its size.
 func (s *RedisStore) Push(name, id string, maxlen int) {
-	ctx := context.Background()
-	key := s.key(name)
-
-	list, err := s.client.LRange(ctx, key, 0, -1).Result()
-	if err != nil {
+	if s == nil || s.client == nil {
 		return
 	}
+	ctx, cancel := s.context()
+	defer cancel()
 
+	latePrefix := ""
 	created, err := mid.ParseAID(id)
 	if err == nil && created.Before(time.Now().Add(-lateThreshold)) {
-		// The note is late, so it only belongs in the timeline when it is
-		// newer than the oldest note of it.
-		if len(list) > 0 {
-			oldest, err := mid.ParseAID(list[len(list)-1])
-			if err != nil || !created.After(oldest) {
-				return
-			}
-		}
+		latePrefix = mid.AIDTimePrefix(created)
 	}
 
-	list = append([]string{id}, list...)
-	if maxlen > 0 && len(list) > maxlen {
-		list = list[:maxlen]
+	ttl := int64(s.ttl.Seconds())
+	if ttl <= 0 {
+		ttl = 1
 	}
-
-	pipe := s.client.TxPipeline()
-	pipe.Del(ctx, key)
-	values := make([]any, 0, len(list))
-	for _, id := range list {
-		values = append(values, id)
+	if err := pushScript.Run(ctx, s.client, []string{s.key(name)}, id, maxlen, ttl, latePrefix).Err(); err != nil {
+		s.logger.Warn("the note was not pushed into the Redis timeline", "name", name, "error", err)
 	}
-	pipe.RPush(ctx, key, values...)
-	pipe.Expire(ctx, key, s.ttl)
-	_, _ = pipe.Exec(ctx)
 }
 
 // Get returns the identifiers of the notes of a timeline.
@@ -97,8 +146,17 @@ func (s *RedisStore) Push(name, id string, maxlen int) {
 // timeline is read from the newest note to the oldest one, unless the caller
 // asks for the notes that are newer than a moment.
 func (s *RedisStore) Get(name string, untilID, sinceID *string) []string {
-	list, err := s.client.LRange(context.Background(), s.key(name), 0, -1).Result()
+	if s == nil || s.client == nil {
+		return nil
+	}
+	ctx, cancel := s.context()
+	defer cancel()
+
+	list, err := s.client.LRange(ctx, s.key(name), 0, -1).Result()
 	if err != nil {
+		if !errors.Is(err, redis.Nil) {
+			s.logger.Warn("the Redis timeline was not read", "name", name, "error", err)
+		}
 		return nil
 	}
 
@@ -126,18 +184,31 @@ func (s *RedisStore) Get(name string, untilID, sinceID *string) []string {
 //
 // The rules are the ones of the upstream FanoutTimelineService.remove.
 func (s *RedisStore) Remove(name, id string) {
-	ctx := context.Background()
-	key := s.key(name)
+	if s == nil || s.client == nil {
+		return
+	}
+	ctx, cancel := s.context()
+	defer cancel()
 
-	pipe := s.client.TxPipeline()
-	pipe.LRem(ctx, key, 0, id)
-	pipe.Expire(ctx, key, s.ttl)
-	_, _ = pipe.Exec(ctx)
+	ttl := int64(s.ttl.Seconds())
+	if ttl <= 0 {
+		ttl = 1
+	}
+	if err := removeScript.Run(ctx, s.client, []string{s.key(name)}, id, ttl).Err(); err != nil {
+		s.logger.Warn("the note was not removed from the Redis timeline", "name", name, "error", err)
+	}
 }
 
 // Purge throws a timeline away.
 //
 // The rules are the ones of the upstream FanoutTimelineService.purge.
 func (s *RedisStore) Purge(name string) {
-	_ = s.client.Del(context.Background(), s.key(name)).Err()
+	if s == nil || s.client == nil {
+		return
+	}
+	ctx, cancel := s.context()
+	defer cancel()
+	if err := s.client.Del(ctx, s.key(name)).Err(); err != nil {
+		s.logger.Warn("the Redis timeline was not purged", "name", name, "error", err)
+	}
 }

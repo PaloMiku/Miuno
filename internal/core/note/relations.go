@@ -228,7 +228,7 @@ func (s *Service) UserNotes(ctx context.Context, userID string, me *sqlc.User, o
 
 	isSelf := me != nil && me.ID == userID
 
-	rows, err := s.queries.NoteUserNotes(ctx, sqlc.NoteUserNotesParams{
+	params := sqlc.NoteUserNotesParams{
 		UserID:           userID,
 		WithChannelNotes: opts.WithChannelNotes,
 		MutedChannels:    nonNil(mutedChannels),
@@ -242,6 +242,9 @@ func (s *Service) UserNotes(ctx context.Context, userID string, me *sqlc.User, o
 		UntilID:          until,
 		Ascending:        ascending,
 		Limit:            notequery.Limit(opts.Limit),
+	}
+	rows, err := s.readCachedUserNotes(ctx, userID, params, func() ([]sqlc.Note, error) {
+		return s.queries.NoteUserNotes(ctx, params)
 	})
 	if err != nil {
 		return nil, err

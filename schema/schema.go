@@ -3,21 +3,19 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Package schema holds the database schema of the backend.
-//
-// The schema is a frozen compatibility snapshot owned by this repository.
-// It is embedded into the binary so an installation does not need any file
-// beside it or any external source checkout.
-//
-// It is the base rather than the schema of a running instance: the migrator
-// applies it first under the stable migration identifier
-// `0000_upstream_schema`, then applies the migrations in this repository.
-// The identifier is retained because installations already record it.
+// Package schema embeds the Miuno installation baseline.
 package schema
 
-import _ "embed"
+import (
+	"crypto/sha256"
+	_ "embed"
+	"fmt"
+)
 
-// SQL is the base schema of the backend.
+// SQL is the baseline applied before any release migrations.
 //
 //go:embed schema.sql
 var SQL string
+
+// Version distinguishes databases created from different development baselines.
+var Version = fmt.Sprintf("0000_%x", sha256.Sum256([]byte(SQL)))
