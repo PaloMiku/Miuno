@@ -91,7 +91,6 @@ SELECT (
  OR EXISTS (SELECT 1 FROM chat_message WHERE "fileId" = sqlc.arg('file_id')::varchar)
  OR EXISTS (SELECT 1 FROM page WHERE "eyeCatchingImageId" = sqlc.arg('file_id')::varchar)
  OR EXISTS (SELECT 1 FROM channel WHERE "bannerId" = sqlc.arg('file_id')::varchar)
- OR EXISTS (SELECT 1 FROM ticket_drive_file WHERE "fileId" = sqlc.arg('file_id')::varchar)
  OR EXISTS (SELECT 1 FROM "user" WHERE "avatarId" = sqlc.arg('file_id')::varchar OR "bannerId" = sqlc.arg('file_id')::varchar
              OR "avatarUrl" = ANY(sqlc.arg('public_urls')::varchar[]) OR "bannerUrl" = ANY(sqlc.arg('public_urls')::varchar[]))
  OR EXISTS (SELECT 1 FROM emoji WHERE "originalUrl" = ANY(sqlc.arg('public_urls')::varchar[])

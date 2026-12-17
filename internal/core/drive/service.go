@@ -156,7 +156,7 @@ func (s *Service) localStore(ctx context.Context) (*storage.Local, error) {
 	if s.pool == nil {
 		return localStoreOf(&meta.Meta{DriveFolder: defaultDriveFolder}, s.instanceURL()), nil
 	}
-	instance, err := meta.Load(ctx, s.pool)
+	instance, err := s.loadMeta(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +262,7 @@ func (s *Service) create(ctx context.Context, opts CreateOptions, knownDigests *
 		return nil, fmt.Errorf("drive: the file has no owner")
 	}
 
-	instance, err := meta.Load(ctx, s.pool)
+	instance, err := s.loadMeta(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +404,7 @@ type SystemCreateOptions struct {
 // for example the images of the custom emojis that an import brings in. Such a
 // file holds no account, and no account may change it.
 func (s *Service) CreateSystem(ctx context.Context, opts SystemCreateOptions) (*sqlc.DriveFile, error) {
-	instance, err := meta.Load(ctx, s.pool)
+	instance, err := s.loadMeta(ctx)
 	if err != nil {
 		return nil, err
 	}

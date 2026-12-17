@@ -28,22 +28,27 @@ func (s *Service) storeAt(ctx context.Context, location sqlc.DriveStorage) (stor
 	if err != nil {
 		return nil, err
 	}
+	metas := s.metaSnapshots(instance)
 	backendID := deref(location.BackendID)
-	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
-	if err != nil {
-		return nil, err
-	}
-	if hasInstances {
-		for _, item := range configured.Instances {
-			if item.ID != backendID || item.Kind != deref(location.BackendKind) {
-				continue
+	for _, snapshot := range metas {
+		_, configured, hasInstances, err := readConfiguredStorage(snapshot.DriveStorageConfig)
+		if err != nil {
+			return nil, err
+		}
+		if hasInstances {
+			for _, item := range configured.Instances {
+				if item.ID != backendID || item.Kind != deref(location.BackendKind) {
+					continue
+				}
+				return s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
 			}
-			return s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
 		}
 	}
-	for _, store := range s.storage.StoresOfKind(instance, s.instanceURL(), deref(location.BackendKind)) {
-		if store.ID() == backendID {
-			return store, nil
+	for _, snapshot := range metas {
+		for _, store := range s.storage.StoresOfKind(snapshot, s.instanceURL(), deref(location.BackendKind)) {
+			if store.ID() == backendID {
+				return store, nil
+			}
 		}
 	}
 	return nil, ErrStorageLocationUnknown

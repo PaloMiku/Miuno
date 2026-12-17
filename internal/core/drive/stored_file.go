@@ -42,7 +42,7 @@ func (s *Service) createStoredFile(ctx context.Context, opts CreateOptions, info
 	var store storage.Store
 	var err error
 	if opts.StorageInstanceID != "" {
-		backend, store, err = s.storageInstanceByID(instance, opts.StorageInstanceID)
+		backend, store, err = s.storageInstanceByID(ctx, instance, opts.StorageInstanceID)
 	} else {
 		backend, store, err = s.storageForPurpose(instance, opts.StoragePurpose)
 	}
@@ -164,29 +164,46 @@ func (s *Service) reserveStorage(ctx context.Context, store storage.Store, param
 			if err := json.Unmarshal(encoded, &settings); err != nil {
 				return err
 			}
-			_, configured, hasInstances, err := readConfiguredStorage(settings.DriveStorageConfig)
-			if err != nil {
-				return err
+			rawConfigs := []json.RawMessage{s.configuredStorageConfig(settings.DriveStorageConfig)}
+			if !jsonEqual(rawConfigs[0], settings.DriveStorageConfig) {
+				rawConfigs = append(rawConfigs, settings.DriveStorageConfig)
 			}
 			valid := false
-			if hasInstances {
-				for _, item := range configured.Instances {
-					if item.ID == deref(params.BackendID) && item.Kind == deref(params.BackendKind) {
-						if !jsonEqual(item.Config, configuredStore.InstanceConfig()) {
-							return ErrStorageInstanceChanged
-						}
-						valid = item.Enabled
-						if !valid {
-							// A session pins its selected instance. Disabling it blocks new
-							// sessions but lets an already active session finish there.
-							valid, err = q.DriveUploadSessionBackendReferenced(ctx, item.ID)
-							if err != nil {
-								return err
-							}
-						}
-						break
-					}
+			var validationErr error
+			for _, rawConfig := range rawConfigs {
+				_, configured, hasInstances, err := readConfiguredStorage(rawConfig)
+				if err != nil {
+					validationErr = err
+					continue
 				}
+				if !hasInstances {
+					continue
+				}
+				for _, item := range configured.Instances {
+					if item.ID != deref(params.BackendID) || item.Kind != deref(params.BackendKind) {
+						continue
+					}
+					if !jsonEqual(item.Config, configuredStore.InstanceConfig()) {
+						validationErr = ErrStorageInstanceChanged
+						continue
+					}
+					valid = item.Enabled
+					if !valid {
+						// A session pins its selected instance. Disabling it blocks new
+						// sessions but lets an already active session finish there.
+						valid, err = q.DriveUploadSessionBackendReferenced(ctx, item.ID)
+						if err != nil {
+							return err
+						}
+					}
+					break
+				}
+				if valid {
+					break
+				}
+			}
+			if validationErr != nil && !valid {
+				return validationErr
 			}
 			if !valid {
 				return ErrStorageInstanceNotFound
@@ -242,6 +259,9 @@ func (s *Service) storageForPurpose(instance *meta.Meta, purpose string) (Storag
 	var selected *configuredStorageInstance
 	if purpose != "" {
 		if !hasInstances {
+			if s.configuresStorageProvider() {
+				return s.storage.Current(instance, s.instanceURL())
+			}
 			return nil, nil, ErrStoragePurposeNotFound
 		}
 		for _, item := range configured.Instances {
@@ -281,27 +301,35 @@ func (s *Service) storageForPurpose(instance *meta.Meta, purpose string) (Storag
 	return s.storage.Current(instance, s.instanceURL())
 }
 
-func (s *Service) storageInstanceByID(instance *meta.Meta, id string) (StorageBackend, storage.Store, error) {
+func (s *Service) storageInstanceByID(ctx context.Context, instance *meta.Meta, id string) (StorageBackend, storage.Store, error) {
 	if instance == nil || id == "" {
 		return nil, nil, ErrStorageInstanceNotFound
 	}
-	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
-	if err != nil {
-		return nil, nil, err
+	snapshots := []*meta.Meta{instance}
+	if s.pool != nil {
+		if database, err := meta.Load(ctx, s.pool); err == nil && database != instance {
+			snapshots = append(snapshots, database)
+		}
 	}
-	if !hasInstances {
-		return nil, nil, ErrStorageInstanceNotFound
-	}
-	for _, item := range configured.Instances {
-		if item.ID != id {
+	for _, snapshot := range snapshots {
+		_, configured, hasInstances, err := readConfiguredStorage(snapshot.DriveStorageConfig)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !hasInstances {
 			continue
 		}
-		backend, ok := s.storage.ByKind(item.Kind)
-		if !ok {
-			return nil, nil, ErrStorageBackendNotConfigured
+		for _, item := range configured.Instances {
+			if item.ID != id {
+				continue
+			}
+			backend, ok := s.storage.ByKind(item.Kind)
+			if !ok {
+				return nil, nil, ErrStorageBackendNotConfigured
+			}
+			store, err := s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
+			return backend, store, err
 		}
-		store, err := s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
-		return backend, store, err
 	}
 	return nil, nil, ErrStorageInstanceNotFound
 }

@@ -31,7 +31,7 @@ type StorageCheck struct {
 func (s *Service) CheckStorage(ctx context.Context, kind string) StorageCheck {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	instance, err := meta.Load(ctx, s.pool)
+	instance, err := s.loadMeta(ctx)
 	if err != nil {
 		return StorageCheck{Kind: kind, Status: storageStatus(err)}
 	}
@@ -157,7 +157,18 @@ func (s *Service) legacyStores(ctx context.Context, internal bool) []storage.Sto
 	if err != nil {
 		return nil
 	}
-	return s.storage.StoresForLegacy(instance, s.instanceURL(), internal)
+	var stores []storage.Store
+	seen := make(map[string]bool)
+	for _, snapshot := range s.metaSnapshots(instance) {
+		for _, store := range s.storage.StoresForLegacy(snapshot, s.instanceURL(), internal) {
+			if store == nil || seen[store.ID()] {
+				continue
+			}
+			seen[store.ID()] = true
+			stores = append(stores, store)
+		}
+	}
+	return stores
 }
 
 // verifyStoredFile checks the original and the derivatives against the row.

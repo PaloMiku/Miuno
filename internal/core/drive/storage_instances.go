@@ -309,19 +309,21 @@ func (s *Service) CheckStorageInstance(ctx context.Context, id string) StorageCh
 	if err != nil {
 		return StorageCheck{BackendID: id, Status: storageStatus(err)}
 	}
-	_, configured, hasInstances, err := readConfiguredStorage(instance.DriveStorageConfig)
-	if err != nil || !hasInstances {
-		return StorageCheck{BackendID: id, Status: storageStatus(ErrStorageLocationUnknown)}
-	}
-	for _, item := range configured.Instances {
-		if item.ID != id {
+	for _, snapshot := range s.metaSnapshots(instance) {
+		_, configured, hasInstances, err := readConfiguredStorage(snapshot.DriveStorageConfig)
+		if err != nil || !hasInstances {
 			continue
 		}
-		store, err := s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
-		if err != nil {
-			return StorageCheck{BackendID: id, Kind: item.Kind, Status: storageStatus(err), Capabilities: s.instanceCapabilities(item)}
+		for _, item := range configured.Instances {
+			if item.ID != id {
+				continue
+			}
+			store, err := s.storage.Instance(item.Kind, instanceSettings(item.Config), s.instanceURL(), item.ID)
+			if err != nil {
+				return StorageCheck{BackendID: id, Kind: item.Kind, Status: storageStatus(err), Capabilities: s.instanceCapabilities(item)}
+			}
+			return StorageCheck{BackendID: id, Kind: item.Kind, Status: storageStatus(store.Health(ctx)), Capabilities: store.(publicstorage.CapabilityReporter).Capabilities()}
 		}
-		return StorageCheck{BackendID: id, Kind: item.Kind, Status: storageStatus(store.Health(ctx)), Capabilities: store.(publicstorage.CapabilityReporter).Capabilities()}
 	}
 	return StorageCheck{BackendID: id, Status: storageStatus(ErrStorageLocationUnknown)}
 }

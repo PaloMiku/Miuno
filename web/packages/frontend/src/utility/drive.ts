@@ -8,7 +8,7 @@ import { url } from '@@/js/config.js';
 import { MIUNO_API_BASE, operations } from '../../../../../sdk/typescript/src/miuno.js';
 import type { UploaderFeatures } from '@/composables/use-uploader.js';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
 import { useStream } from '@/stream.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
@@ -26,6 +26,237 @@ type UploadReturnType = {
 export class UploadAbortedError extends Error {
 	constructor() {
 		super('Upload aborted');
+	}
+}
+
+type UploadApiError = {
+	code?: string;
+	message?: string;
+	id?: string;
+	status?: number;
+};
+
+const CHUNKED_UPLOAD_MIN_SIZE = 8 * 1024 * 1024;
+const UPLOAD_PART_ATTEMPTS = 3;
+
+function apiUrl(path: string): string {
+	return `${url.replace(/\/+$/, '')}${MIUNO_API_BASE}${path}`;
+}
+
+function showUploadError(error: UploadApiError): void {
+	if (error.status === 413) {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: i18n.ts.cannotUploadBecauseExceedsFileSizeLimit,
+		});
+	} else if (error.id === 'bec5bd69-fba3-43c9-b4fb-2894b66ad5d2') {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: i18n.ts.cannotUploadBecauseInappropriate,
+		});
+	} else if (error.id === 'd08dbc37-a6a9-463a-8c47-96c32ab5f064') {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: i18n.ts.cannotUploadBecauseNoFreeSpace,
+		});
+	} else if (error.id === '4becd248-7f2c-48c4-a9f0-75edc4f9a1ea') {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: i18n.ts.cannotUploadBecauseUnallowedFileType,
+		});
+	} else {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: `${error.message}\n${error.code}\n${error.id}`,
+		});
+	}
+}
+
+function parseUploadError(xhr: XMLHttpRequest): UploadApiError {
+	let answer: unknown;
+	try {
+		answer = xhr.responseText === '' ? undefined : JSON.parse(xhr.responseText);
+	} catch {
+		answer = undefined;
+	}
+	const rawError = typeof answer === 'object' && answer != null && 'error' in answer
+		? (answer as { error?: unknown }).error
+		: undefined;
+	if (typeof rawError === 'object' && rawError != null) {
+		const error = rawError as Record<string, unknown>;
+		return {
+			code: typeof error.code === 'string' ? error.code : undefined,
+			message: typeof error.message === 'string' ? error.message : undefined,
+			id: typeof error.id === 'string' ? error.id : undefined,
+			status: xhr.status,
+		};
+	}
+	return {
+		message: xhr.status === 0 ? 'Network error' : `Upload request failed with HTTP ${xhr.status}`,
+		status: xhr.status,
+	};
+}
+
+function isRetryableUploadError(error: unknown): boolean {
+	if (typeof error !== 'object' || error == null || !('status' in error)) return false;
+	const status = (error as { status?: unknown }).status;
+	return typeof status === 'number' && (status === 0 || status === 429 || status >= 500);
+}
+
+function waitForUploadRetry(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal.aborted) {
+			reject(new UploadAbortedError());
+			return;
+		}
+		const onAbort = () => {
+			window.clearTimeout(timer);
+			reject(new UploadAbortedError());
+		};
+		const timer = window.setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve();
+		}, ms);
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
+}
+
+function uploadDrivePart(
+	uploadId: string,
+	partNumber: number,
+	part: Blob,
+	signal: AbortSignal,
+	onProgress: (loaded: number) => void,
+): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal.aborted) {
+			reject(new UploadAbortedError());
+			return;
+		}
+		const xhr = new XMLHttpRequest();
+		let settled = false;
+		const finish = (callback: () => void) => {
+			if (settled) return;
+			settled = true;
+			signal.removeEventListener('abort', abort);
+			callback();
+		};
+		const abort = () => {
+			xhr.abort();
+			finish(() => reject(new UploadAbortedError()));
+		};
+		signal.addEventListener('abort', abort, { once: true });
+		const operation = operations['drive/uploads/part'];
+		const path = operation.path
+			.replace('{uploadId}', encodeURIComponent(uploadId))
+			.replace('{partNumber}', String(partNumber));
+		xhr.open(operation.method, apiUrl(path), true);
+		xhr.setRequestHeader('Authorization', `Bearer ${$i?.token}`);
+		xhr.onload = () => {
+			if (xhr.status >= 200 && xhr.status < 300) {
+				finish(resolve);
+				return;
+			}
+			const error = parseUploadError(xhr);
+			finish(() => reject(error));
+		};
+		xhr.onerror = () => finish(() => reject({ message: 'Network error', status: 0 }));
+		xhr.onabort = () => finish(() => reject(new UploadAbortedError()));
+		xhr.upload.onprogress = ev => {
+			if (ev.lengthComputable) onProgress(ev.loaded);
+		};
+		const formData = new FormData();
+		formData.append('file', part);
+		xhr.send(formData);
+	});
+}
+
+async function uploadDrivePartWithRetry(
+	uploadId: string,
+	partNumber: number,
+	part: Blob,
+	signal: AbortSignal,
+	onProgress: (loaded: number) => void,
+): Promise<void> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			await uploadDrivePart(uploadId, partNumber, part, signal, onProgress);
+			return;
+		} catch (error) {
+			if (signal.aborted || error instanceof UploadAbortedError || attempt >= UPLOAD_PART_ATTEMPTS || !isRetryableUploadError(error)) {
+				throw error;
+			}
+			await waitForUploadRetry(attempt * 500, signal);
+		}
+	}
+}
+
+async function uploadFileInParts(
+	file: File | Blob,
+	options: {
+		name?: string;
+		folderId?: string | null;
+		isSensitive?: boolean;
+		caption?: string | null;
+		onProgress?: (ctx: { total: number; loaded: number; }) => void;
+	},
+	signal: AbortSignal,
+): Promise<Misskey.entities.DriveFile> {
+	let uploadId: string | undefined;
+	let completed = false;
+	try {
+		const created = await miunoApi('drive/uploads/create', {
+			size: file.size,
+			name: options.name ?? (file instanceof File ? file.name : 'untitled'),
+			isSensitive: options.isSensitive ?? false,
+			...(options.folderId ? { folderId: options.folderId } : {}),
+			...(options.caption != null ? { comment: options.caption } : {}),
+		}, undefined, signal);
+		uploadId = created.uploadId;
+		if (uploadId == null) throw new Error('the upload session has no id');
+		const partSize = created.partSize;
+		const totalParts = created.totalParts;
+		if (partSize == null || partSize <= 0 || totalParts == null || totalParts <= 0) {
+			throw new Error('the upload session has invalid part information');
+		}
+		const uploadedParts = new Set<number>();
+		for (const part of created.parts ?? []) {
+			if (part.number != null) uploadedParts.add(part.number);
+		}
+		let uploadedBytes = 0;
+		options.onProgress?.({ total: file.size, loaded: 0 });
+		for (let partNumber = 0; partNumber < totalParts; partNumber++) {
+			if (signal.aborted) throw new UploadAbortedError();
+			const start = partNumber * partSize;
+			const end = Math.min(file.size, start + partSize);
+			const partLength = end - start;
+			if (uploadedParts.has(partNumber)) {
+				uploadedBytes += partLength;
+			} else {
+				await uploadDrivePartWithRetry(uploadId, partNumber, file.slice(start, end), signal, loaded => {
+					options.onProgress?.({
+						total: file.size,
+						loaded: uploadedBytes + Math.min(loaded, partLength),
+					});
+				});
+				uploadedBytes += partLength;
+			}
+			options.onProgress?.({ total: file.size, loaded: uploadedBytes });
+		}
+		const driveFile = await miunoApi('drive/uploads/complete', { uploadId }, undefined, signal) as Misskey.entities.DriveFile;
+		completed = true;
+		globalEvents.emit('driveFileCreated', driveFile);
+		return driveFile;
+	} catch (error) {
+		if (uploadId != null && !completed) {
+			void miunoApi('drive/uploads/cancel', { uploadId }).catch(() => {});
+		}
+		throw error;
 	}
 }
 
@@ -73,44 +304,31 @@ export function uploadFile(file: File | Blob, options: {
 			reject(new UploadAbortedError());
 		}, { once: true });
 
+		if (file.size > CHUNKED_UPLOAD_MIN_SIZE) {
+			uploadFileInParts(file, options, signal).then(resolve, error => {
+				if (error instanceof UploadAbortedError || signal.aborted) {
+					reject(new UploadAbortedError());
+					return;
+				}
+				showUploadError(error as UploadApiError);
+				reject(error);
+			});
+			return;
+		}
+
+		signal.addEventListener('abort', () => {
+			xhr.abort();
+		}, { once: true });
+
 		const operation = operations['drive/files/create'];
-		xhr.open(operation.method, `${url.replace(/\/+$/, '')}${MIUNO_API_BASE}${operation.path}`, true);
+		xhr.open(operation.method, apiUrl(operation.path), true);
 		xhr.setRequestHeader('Authorization', `Bearer ${$i.token}`);
 		xhr.onload = ((ev: ProgressEvent<XMLHttpRequest>) => {
 			if (xhr.status !== 200 || ev.target == null || ev.target.response == null) {
 				if (xhr.status === 413) {
-					os.alert({
-						type: 'error',
-						title: i18n.ts.failedToUpload,
-						text: i18n.ts.cannotUploadBecauseExceedsFileSizeLimit,
-					});
+					showUploadError({ status: 413 });
 				} else if (ev.target?.response) {
-					const res = JSON.parse(ev.target.response);
-					if (res.error?.id === 'bec5bd69-fba3-43c9-b4fb-2894b66ad5d2') {
-						os.alert({
-							type: 'error',
-							title: i18n.ts.failedToUpload,
-							text: i18n.ts.cannotUploadBecauseInappropriate,
-						});
-					} else if (res.error?.id === 'd08dbc37-a6a9-463a-8c47-96c32ab5f064') {
-						os.alert({
-							type: 'error',
-							title: i18n.ts.failedToUpload,
-							text: i18n.ts.cannotUploadBecauseNoFreeSpace,
-						});
-					} else if (res.error?.id === '4becd248-7f2c-48c4-a9f0-75edc4f9a1ea') {
-						os.alert({
-							type: 'error',
-							title: i18n.ts.failedToUpload,
-							text: i18n.ts.cannotUploadBecauseUnallowedFileType,
-						});
-					} else {
-						os.alert({
-							type: 'error',
-							title: i18n.ts.failedToUpload,
-							text: `${res.error?.message}\n${res.error?.code}\n${res.error?.id}`,
-						});
-					}
+					showUploadError(parseUploadError(xhr));
 				} else {
 					os.alert({
 						type: 'error',
@@ -151,7 +369,6 @@ export function uploadFile(file: File | Blob, options: {
 	});
 
 	const abort = () => {
-		xhr.abort();
 		abortController.abort();
 	};
 

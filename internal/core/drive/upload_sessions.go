@@ -193,7 +193,7 @@ func (s *Service) StartUploadSession(ctx context.Context, opts StartUploadSessio
 		}
 	}
 
-	instance, err := meta.Load(ctx, s.pool)
+	instance, err := s.loadMeta(ctx)
 	if err != nil {
 		return UploadSessionStatus{}, err
 	}

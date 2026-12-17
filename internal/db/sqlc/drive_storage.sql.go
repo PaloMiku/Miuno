@@ -384,7 +384,6 @@ SELECT (
  OR EXISTS (SELECT 1 FROM chat_message WHERE "fileId" = $1::varchar)
  OR EXISTS (SELECT 1 FROM page WHERE "eyeCatchingImageId" = $1::varchar)
  OR EXISTS (SELECT 1 FROM channel WHERE "bannerId" = $1::varchar)
- OR EXISTS (SELECT 1 FROM ticket_drive_file WHERE "fileId" = $1::varchar)
  OR EXISTS (SELECT 1 FROM "user" WHERE "avatarId" = $1::varchar OR "bannerId" = $1::varchar
              OR "avatarUrl" = ANY($3::varchar[]) OR "bannerUrl" = ANY($3::varchar[]))
  OR EXISTS (SELECT 1 FROM emoji WHERE "originalUrl" = ANY($3::varchar[])
@@ -437,7 +436,6 @@ type DriveStorageHasReferencesParams struct {
 //	 OR EXISTS (SELECT 1 FROM chat_message WHERE "fileId" = $1::varchar)
 //	 OR EXISTS (SELECT 1 FROM page WHERE "eyeCatchingImageId" = $1::varchar)
 //	 OR EXISTS (SELECT 1 FROM channel WHERE "bannerId" = $1::varchar)
-//	 OR EXISTS (SELECT 1 FROM ticket_drive_file WHERE "fileId" = $1::varchar)
 //	 OR EXISTS (SELECT 1 FROM "user" WHERE "avatarId" = $1::varchar OR "bannerId" = $1::varchar
 //	             OR "avatarUrl" = ANY($3::varchar[]) OR "bannerUrl" = ANY($3::varchar[]))
 //	 OR EXISTS (SELECT 1 FROM emoji WHERE "originalUrl" = ANY($3::varchar[])
