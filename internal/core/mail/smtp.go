@@ -55,6 +55,17 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message, settings Settings) e
 	if settings.From == "" {
 		return fmt.Errorf("mail: the instance has no address to send from")
 	}
+	for _, header := range []struct{ name, value string }{
+		{"From", settings.From},
+		{"From name", settings.Name},
+		{"To", msg.To},
+		{"Subject", msg.Subject},
+		{"Message ID", msg.ID},
+	} {
+		if err := validateHeader(header.name, header.value); err != nil {
+			return err
+		}
+	}
 
 	port := settings.Port
 	if port == 0 {
@@ -75,7 +86,7 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message, settings Settings) e
 	if settings.Secure {
 		// The upstream backend asks the server for an encrypted connection
 		// from the start when the instance turned that on.
-		secure := tls.Client(conn, &tls.Config{ServerName: settings.Host})
+		secure := tls.Client(conn, tlsConfigOf(settings.Host))
 		if err := secure.HandshakeContext(ctx); err != nil {
 			return fmt.Errorf("mail: encrypt the connection: %w", err)
 		}
@@ -93,7 +104,7 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message, settings Settings) e
 		// offers it, and it only signs in when the instance has the name of
 		// an account for the server.
 		if ok, _ := client.Extension("STARTTLS"); ok && !settings.Secure {
-			if err := client.StartTLS(&tls.Config{ServerName: settings.Host}); err != nil {
+			if err := client.StartTLS(tlsConfigOf(settings.Host)); err != nil {
 				return fmt.Errorf("mail: encrypt the connection: %w", err)
 			}
 		}
@@ -130,6 +141,14 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message, settings Settings) e
 	}
 
 	return nil
+}
+
+// tlsConfigOf answers the TLS settings of the mail server.
+func tlsConfigOf(host string) *tls.Config {
+	return &tls.Config{
+		ServerName: host,
+		MinVersion: tls.VersionTLS12,
+	}
 }
 
 // raw renders the mail as the text that the mail server takes.
