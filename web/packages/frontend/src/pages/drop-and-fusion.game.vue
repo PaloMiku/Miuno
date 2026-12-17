@@ -4,15 +4,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="_spacer" style="--MI_SPACER-w: 800px;">
+<div :class="$style.shell">
 	<div :class="$style.root">
 		<div v-if="!gameLoaded" :class="$style.loadingScreen">
 			<div>{{ i18n.ts.loading }}<MkEllipsis/></div>
 		</div>
 		<!-- ↓に対してTransitionコンポーネントを使うと何故かkeyを指定していてもキャッシュが効かず様々なコンポーネントが都度再評価されてパフォーマンスが低下する -->
-		<div v-show="gameLoaded" class="_gaps_s">
-			<div v-if="readyGo === 'ready'" :class="$style.readyGo_bg">
-			</div>
+		<div v-show="gameLoaded" :class="$style.board">
+			<div v-if="readyGo === 'ready'" :class="$style.readyGo_bg"></div>
 			<Transition
 				:enterActiveClass="$style.transition_zoom_enterActive"
 				:leaveActiveClass="$style.transition_zoom_leaveActive"
@@ -29,162 +28,149 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</Transition>
 
-			<div :class="$style.header">
-				<div class="_woodenFrame" :class="[$style.headerTitle]">
-					<div class="_woodenFrameInner">
-						<b>{{ i18n.ts.bubbleGame }}</b>
-						<div>- {{ gameMode.toUpperCase() }} -</div>
-					</div>
-				</div>
-				<div class="_woodenFrame _woodenFrameH">
-					<div class="_woodenFrameInner">
-						<MkButton inline small @click="hold">{{ i18n.ts._bubbleGame.hold }}</MkButton>
-						<img v-if="holdingStock" :src="getTextureImageUrl(holdingStock.mono)" style="width: 32px; margin-left: 8px; vertical-align: bottom;"/>
-					</div>
-					<div class="_woodenFrameInner" :class="$style.stock" style="text-align: center;">
-						<TransitionGroup
-							:enterActiveClass="$style.transition_stock_enterActive"
-							:leaveActiveClass="$style.transition_stock_leaveActive"
-							:enterFromClass="$style.transition_stock_enterFrom"
-							:leaveToClass="$style.transition_stock_leaveTo"
-							:moveClass="$style.transition_stock_move"
-						>
-							<img v-for="x in stock" :key="x.id" :src="getTextureImageUrl(x.mono)" style="width: 32px; vertical-align: bottom;"/>
-						</TransitionGroup>
-					</div>
-				</div>
+			<div :class="$style.title">
+				<i class="ti ti-device-gamepad"></i>
+				<b>{{ i18n.ts.bubbleGame }}</b>
+				<span :class="$style.tag">{{ gameMode.toUpperCase() }}</span>
 			</div>
 
-			<div ref="containerEl" :class="[$style.gameContainer, { [$style.gameOver]: isGameOver && !replaying }]" @contextmenu.stop.prevent @click.stop.prevent="onClick" @touchmove.stop.prevent="onTouchmove" @touchend="onTouchend" @mousemove="onMousemove">
-				<img v-if="store.s.darkMode" src="/client-assets/drop-and-fusion/frame-dark.svg" :class="$style.mainFrameImg"/>
-				<img v-else src="/client-assets/drop-and-fusion/frame-light.svg" :class="$style.mainFrameImg"/>
-				<canvas ref="canvasEl" :class="$style.canvas"></canvas>
-				<Transition
-					:enterActiveClass="$style.transition_combo_enterActive"
-					:leaveActiveClass="$style.transition_combo_leaveActive"
-					:enterFromClass="$style.transition_combo_enterFrom"
-					:leaveToClass="$style.transition_combo_leaveTo"
-					:moveClass="$style.transition_combo_move"
-				>
-					<div v-show="combo > 1" :class="$style.combo" :style="{ fontSize: `${100 + ((comboPrev - 2) * 15)}%` }">{{ comboPrev }} Chain!</div>
-				</Transition>
-				<div v-if="!isGameOver && !replaying && readyGo !== 'ready'" :class="$style.dropperContainer" :style="{ left: dropperX + 'px' }">
-					<!--<img v-if="currentPick" src="/client-assets/drop-and-fusion/dropper.png" :class="$style.dropper" :style="{ left: dropperX + 'px' }"/>-->
+			<section :class="$style.stage">
+				<div :class="$style.dashboard">
+					<div :class="$style.meter">
+						<span>{{ i18n.ts._bubbleGame._score.score }}</span>
+						<b><MkNumber :value="score"/>{{ getScoreUnit(gameMode) }}</b>
+						<span v-if="gameMode === 'yen'">
+							{{ i18n.ts._bubbleGame._score.scoreYen }}:
+							<I18n :src="i18n.ts._bubbleGame._score.yen" tag="b">
+								<template #yen><MkNumber :value="yenTotal ?? score"/></template>
+							</I18n>
+						</span>
+					</div>
+					<div :class="$style.stockBox">
+						<img :class="$style.miu" :src="'/client-assets/arcade/miu-' + (isGameOver && !replaying ? 'lost' : combo > 1 ? 'won' : 'bubble') + '.webp'" alt=""/>
+						<div :class="$style.stock">
+							<TransitionGroup
+								:enterActiveClass="$style.transition_stock_enterActive"
+								:leaveActiveClass="$style.transition_stock_leaveActive"
+								:enterFromClass="$style.transition_stock_enterFrom"
+								:leaveToClass="$style.transition_stock_leaveTo"
+								:moveClass="$style.transition_stock_move"
+							>
+								<img v-for="x in stock" :key="x.id" :src="getTextureImageUrl(x.mono)"/>
+							</TransitionGroup>
+						</div>
+					</div>
+					<div :class="$style.meter">
+						<span><i class="ti ti-trophy"></i> {{ i18n.ts._bubbleGame._score.highScore }}</span>
+						<b v-if="highScore"><MkNumber :value="highScore"/>{{ getScoreUnit(gameMode) }}</b>
+						<b v-else>-</b>
+					</div>
+				</div>
+
+				<div :class="[$style.gameContainer, { [$style.gameOver]: isGameOver && !replaying }]" @contextmenu.stop.prevent @click.stop.prevent="drop($event.clientX)" @touchmove.stop.prevent="moveDropper($event.touches[0].clientX)" @touchend.prevent="drop($event.changedTouches[0].clientX)" @mousemove="moveDropper($event.clientX)">
+					<img src="/client-assets/drop-and-fusion/frame-miuno.svg" :class="$style.mainFrameImg" alt=""/>
+					<canvas ref="canvasEl" :class="$style.canvas"></canvas>
 					<Transition
-						:enterActiveClass="$style.transition_picked_enterActive"
-						:leaveActiveClass="$style.transition_picked_leaveActive"
-						:enterFromClass="$style.transition_picked_enterFrom"
-						:leaveToClass="$style.transition_picked_leaveTo"
-						:moveClass="$style.transition_picked_move"
-						mode="out-in"
+						:enterActiveClass="$style.transition_combo_enterActive"
+						:leaveActiveClass="$style.transition_combo_leaveActive"
+						:enterFromClass="$style.transition_combo_enterFrom"
+						:leaveToClass="$style.transition_combo_leaveTo"
+						:moveClass="$style.transition_combo_move"
 					>
-						<img v-if="currentPick" :key="currentPick.id" :src="getTextureImageUrl(currentPick.mono)" :class="$style.currentMono" :style="{ marginBottom: -((currentPick?.mono.sizeY * viewScale) / 2) + 'px', left: -((currentPick?.mono.sizeX * viewScale) / 2) + 'px', width: `${currentPick?.mono.sizeX * viewScale}px` }"/>
+						<div v-show="combo > 1" :class="$style.combo" :style="{ fontSize: `${100 + ((comboPrev - 2) * 15)}%` }">{{ comboPrev }} Chain!</div>
 					</Transition>
-					<template v-if="dropReady && currentPick">
-						<img src="/client-assets/drop-and-fusion/drop-arrow.svg" :class="$style.currentMonoArrow"/>
-						<div :class="$style.dropGuide"></div>
-					</template>
-				</div>
-				<div v-if="isGameOver && !replaying" :class="$style.gameOverLabel">
-					<div class="_gaps_s">
-						<img src="/client-assets/drop-and-fusion/gameover.png" style="width: 200px; max-width: 100%; display: block; margin: auto; margin-bottom: -5px;"/>
-						<div>{{ i18n.ts._bubbleGame._score.score }}: <MkNumber :value="score"/>{{ getScoreUnit(gameMode) }}</div>
-						<div>{{ i18n.ts._bubbleGame._score.maxChain }}: <MkNumber :value="maxCombo"/></div>
-						<div v-if="gameMode === 'yen'">
-							{{ i18n.ts._bubbleGame._score.scoreYen }}:
-							<I18n :src="i18n.ts._bubbleGame._score.yen" tag="b">
-								<template #yen><MkNumber :value="yenTotal ?? score"/></template>
-							</I18n>
-						</div>
-						<I18n v-if="gameMode === 'sweets'" :src="i18n.ts._bubbleGame._score.scoreSweets" tag="div">
-							<template #onigiriQtyWithUnit>
-								<I18n :src="i18n.ts._bubbleGame._score.estimatedQty" tag="b">
-									<template #qty><MkNumber :value="score / 130"/></template>
+					<div v-if="!isGameOver && !replaying && readyGo !== 'ready'" :class="$style.dropperContainer" :style="{ left: `${dropperX / game.GAME_WIDTH * 100}%` }">
+						<Transition
+							:enterActiveClass="$style.transition_picked_enterActive"
+							:leaveActiveClass="$style.transition_picked_leaveActive"
+							:enterFromClass="$style.transition_picked_enterFrom"
+							:leaveToClass="$style.transition_picked_leaveTo"
+							:moveClass="$style.transition_picked_move"
+							mode="out-in"
+						>
+							<img v-if="currentPick" :key="currentPick.id" :src="getTextureImageUrl(currentPick.mono)" :class="$style.currentMono" :style="{ width: `${currentPick.mono.sizeX / game.GAME_WIDTH * 100}%` }"/>
+						</Transition>
+						<template v-if="dropReady && currentPick">
+							<img src="/client-assets/drop-and-fusion/drop-arrow.svg" :class="$style.currentMonoArrow"/>
+							<div :class="$style.dropGuide"></div>
+						</template>
+					</div>
+					<div v-if="isGameOver && !replaying" :class="$style.gameOverLabel">
+						<div :class="$style.gameOverInner">
+							<img src="/client-assets/drop-and-fusion/gameover.png" :class="$style.gameOverImg"/>
+							<div>{{ i18n.ts._bubbleGame._score.score }}: <MkNumber :value="score"/>{{ getScoreUnit(gameMode) }}</div>
+							<div>{{ i18n.ts._bubbleGame._score.maxChain }}: <MkNumber :value="maxCombo"/></div>
+							<div v-if="gameMode === 'yen'">
+								{{ i18n.ts._bubbleGame._score.scoreYen }}:
+								<I18n :src="i18n.ts._bubbleGame._score.yen" tag="b">
+									<template #yen><MkNumber :value="yenTotal ?? score"/></template>
 								</I18n>
-							</template>
-						</I18n>
-					</div>
-				</div>
-				<div v-if="replaying" :class="$style.replayIndicator"><span :class="$style.replayIndicatorText"><i class="ti ti-player-play"></i> {{ i18n.ts.replaying }}</span></div>
-			</div>
-
-			<div v-if="replaying" class="_woodenFrame">
-				<div class="_woodenFrameInner">
-					<div style="background: #0004;">
-						<div style="height: 10px; background: var(--MI_THEME-accent); will-change: width;" :style="{ width: `${(currentFrame / endedAtFrame) * 100}%` }"></div>
-					</div>
-				</div>
-				<div class="_woodenFrameInner">
-					<div class="_buttonsCenter">
-						<MkButton @click="endReplay"><i class="ti ti-player-stop"></i> {{ i18n.ts.endReplay }}</MkButton>
-						<MkButton :primary="replayPlaybackRate === 4" @click="replayPlaybackRate = replayPlaybackRate === 4 ? 1 : 4"><i class="ti ti-player-track-next"></i> x4</MkButton>
-						<MkButton :primary="replayPlaybackRate === 16" @click="replayPlaybackRate = replayPlaybackRate === 16 ? 1 : 16"><i class="ti ti-player-track-next"></i> x16</MkButton>
-					</div>
-				</div>
-			</div>
-
-			<div v-if="isGameOver" class="_woodenFrame">
-				<div class="_woodenFrameInner">
-					<div class="_buttonsCenter">
-						<MkButton primary rounded @click="backToTitle">{{ i18n.ts.backToTitle }}</MkButton>
-						<MkButton primary rounded @click="replay">{{ i18n.ts.showReplay }}</MkButton>
-						<MkButton primary rounded @click="share">{{ i18n.ts.share }}</MkButton>
-						<MkButton rounded @click="exportLog">{{ i18n.ts.copyReplayData }}</MkButton>
-					</div>
-				</div>
-			</div>
-
-			<div style="display: flex;">
-				<div class="_woodenFrame" style="flex: 1; margin-right: 10px;">
-					<div class="_woodenFrameInner">
-						<div>{{ i18n.ts._bubbleGame._score.score }}: <MkNumber :value="score"/>{{ getScoreUnit(gameMode) }}</div>
-						<div>{{ i18n.ts._bubbleGame._score.highScore }}: <b v-if="highScore"><MkNumber :value="highScore"/>{{ getScoreUnit(gameMode) }}</b><b v-else>-</b></div>
-						<div v-if="gameMode === 'yen'">
-							{{ i18n.ts._bubbleGame._score.scoreYen }}:
-							<I18n :src="i18n.ts._bubbleGame._score.yen" tag="b">
-								<template #yen><MkNumber :value="yenTotal ?? score"/></template>
+							</div>
+							<I18n v-if="gameMode === 'sweets'" :src="i18n.ts._bubbleGame._score.scoreSweets" tag="div">
+								<template #onigiriQtyWithUnit>
+									<I18n :src="i18n.ts._bubbleGame._score.estimatedQty" tag="b">
+										<template #qty><MkNumber :value="score / 130"/></template>
+									</I18n>
+								</template>
 							</I18n>
 						</div>
 					</div>
+					<div v-if="replaying" :class="$style.replayIndicator"><span :class="$style.replayIndicatorText"><i class="ti ti-player-play"></i> {{ i18n.ts.replaying }}</span></div>
 				</div>
-				<div class="_woodenFrame" style="margin-left: auto;">
-					<div class="_woodenFrameInner" style="text-align: center;">
-						<div @click="showConfig = !showConfig"><i class="ti ti-settings"></i></div>
-					</div>
+				<div :class="$style.recipe">
+					<img v-for="mono in recipe" :key="mono.id" :src="getTextureImageUrl(mono)" alt=""/>
+				</div>
+				<div :class="$style.controls">
+					<button type="button" class="_button" :class="$style.tool" :aria-label="i18n.ts.settings" :title="i18n.ts.settings" :aria-expanded="showConfig" @click="showConfig = !showConfig">
+						<i class="ti ti-settings"></i>
+					</button>
+					<button v-if="!isGameOver && !replaying" type="button" class="_button" :class="[$style.action, $style.hold]" @click="hold">
+						<img v-if="holdingStock" :src="getTextureImageUrl(holdingStock.mono)" alt=""/>
+						<i v-else class="ti ti-hand-grab"></i>
+						{{ i18n.ts._bubbleGame.hold }}
+					</button>
+					<button v-if="!isGameOver && !replaying" type="button" class="_button" :class="[$style.action, $style.danger]" @click="surrender">{{ i18n.ts.surrender }}</button>
+					<button v-else type="button" class="_button" :class="$style.action" @click="restart"><i class="ti ti-refresh"></i> {{ i18n.ts.gameRetry }}</button>
+				</div>
+			</section>
+
+			<div v-if="replaying" :class="$style.panel">
+				<div :class="$style.progress">
+					<div :style="{ width: `${(currentFrame / endedAtFrame) * 100}%` }"></div>
+				</div>
+				<div :class="$style.actions">
+					<button type="button" class="_button" :class="$style.action" @click="endReplay"><i class="ti ti-player-stop"></i> {{ i18n.ts.endReplay }}</button>
+					<button type="button" class="_button" :class="[$style.action, replayPlaybackRate === 4 && $style.on]" @click="replayPlaybackRate = replayPlaybackRate === 4 ? 1 : 4"><i class="ti ti-player-track-next"></i> x4</button>
+					<button type="button" class="_button" :class="[$style.action, replayPlaybackRate === 16 && $style.on]" @click="replayPlaybackRate = replayPlaybackRate === 16 ? 1 : 16"><i class="ti ti-player-track-next"></i> x16</button>
 				</div>
 			</div>
 
-			<div v-if="showConfig" class="_woodenFrame">
-				<div class="_woodenFrameInner">
-					<div class="_gaps">
-						<MkRange v-model="bgmVolume" :min="0" :max="1" :step="0.01" :textConverter="(v) => `${Math.floor(v * 100)}%`" :continuousUpdate="true" @dragEnded="(v) => updateSettings('bgmVolume', v)">
-							<template #label>BGM {{ i18n.ts.volume }}</template>
-						</MkRange>
-						<MkRange v-model="sfxVolume" :min="0" :max="1" :step="0.01" :textConverter="(v) => `${Math.floor(v * 100)}%`" :continuousUpdate="true" @dragEnded="(v) => updateSettings('sfxVolume', v)">
-							<template #label>{{ i18n.ts.sfx }} {{ i18n.ts.volume }}</template>
-						</MkRange>
-					</div>
+			<section v-if="isGameOver" :class="$style.panel">
+				<div :class="$style.actions">
+					<button type="button" class="_button" :class="$style.action" @click="backToTitle">{{ i18n.ts.backToTitle }}</button>
+					<button type="button" class="_button" :class="[$style.action, $style.primary]" @click="replay">{{ i18n.ts.showReplay }}</button>
+					<button type="button" class="_button" :class="[$style.action, $style.primary]" @click="share">{{ i18n.ts.share }}</button>
+					<button type="button" class="_button" :class="$style.action" @click="exportLog">{{ i18n.ts.copyReplayData }}</button>
 				</div>
-			</div>
+			</section>
 
-			<div class="_woodenFrame">
-				<div class="_woodenFrameInner">
-					<div>FUSION RECIPE</div>
-					<div>
-						<div v-for="(mono, i) in game.monoDefinitions.sort((a, b) => a.level - b.level)" :key="mono.id" style="display: inline-block;">
-							<img :src="getTextureImageUrl(mono)" style="width: 32px; vertical-align: bottom;"/>
-							<div v-if="i < game.monoDefinitions.length - 1" style="display: inline-block; margin-left: 4px; vertical-align: bottom;"><i class="ti ti-arrow-big-right"></i></div>
-						</div>
-					</div>
+			<section v-if="showConfig" :class="$style.panel">
+				<div :class="$style.heading"><i class="ti ti-settings"></i><b>{{ i18n.ts.settings }}</b></div>
+				<div :class="$style.settings">
+					<MkRange v-model="bgmVolume" :min="0" :max="1" :step="0.01" :textConverter="(v) => `${Math.floor(v * 100)}%`" :continuousUpdate="true" @dragEnded="(v) => updateSettings('bgmVolume', v)">
+						<template #label>BGM {{ i18n.ts.volume }}</template>
+					</MkRange>
+					<MkRange v-model="sfxVolume" :min="0" :max="1" :step="0.01" :textConverter="(v) => `${Math.floor(v * 100)}%`" :continuousUpdate="true" @dragEnded="(v) => updateSettings('sfxVolume', v)">
+						<template #label>{{ i18n.ts.sfx }} {{ i18n.ts.volume }}</template>
+					</MkRange>
 				</div>
-			</div>
-
-			<div class="_woodenFrame">
-				<div class="_woodenFrameInner">
-					<MkButton v-if="!isGameOver && !replaying" full danger @click="surrender">{{ i18n.ts.surrender }}</MkButton>
-					<MkButton v-else full @click="restart">{{ i18n.ts.gameRetry }}</MkButton>
-				</div>
-			</div>
+			</section>
+			<footer :class="$style.credits">
+				<div>Misskey Bubble Game © syuilo and misskey-project</div>
+				<div>AGPL-3.0-only</div>
+				<div>Ai-chan illustration: @poteriri@misskey.io</div>
+				<div>BGM: @ys@misskey.design</div>
+			</footer>
 		</div>
 	</div>
 </div>
@@ -195,7 +181,6 @@ import { computed, onDeactivated, onMounted, onUnmounted, ref, shallowRef, watch
 import * as Matter from 'matter-js';
 import * as Misskey from 'misskey-js';
 import { DropAndFusionGame } from 'misskey-bubble-game';
-import { useInterval } from '@@/js/use-interval.js';
 import { url } from '@@/js/config.js';
 import { MIUNO_API_BASE, operations } from '../../../../../sdk/typescript/src/miuno.js';
 import type { Mono } from 'misskey-bubble-game';
@@ -204,9 +189,7 @@ import MkRippleEffect from '@/components/MkRippleEffect.vue';
 import * as os from '@/os.js';
 import MkNumber from '@/components/MkNumber.vue';
 import MkPlusOneEffect from '@/components/MkPlusOneEffect.vue';
-import MkButton from '@/components/MkButton.vue';
 import { claimAchievement } from '@/utility/achievements.js';
-import { store } from '@/store.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
@@ -551,9 +534,7 @@ function getMonoRenderOptions(mono: Mono) {
 	};
 }
 
-let viewScale = 1;
 let seed: string = Date.now().toString();
-let containerElRect: DOMRect | null = null;
 let logs: ReturnType<DropAndFusionGame['getLogs']> | null = null;
 let endedAtFrame = 0;
 let bgmNodes: ReturnType<typeof sound.createSourceNode> | null = null;
@@ -567,11 +548,15 @@ let game = new DropAndFusionGame({
 	getMonoRenderOptions,
 });
 attachGameEvents();
+const recipe = [...game.monoDefinitions].sort((a, b) => a.level - b.level);
 
-const containerEl = useTemplateRef('containerEl');
 const canvasEl = useTemplateRef('canvasEl');
-const dropperX = ref(0);
+const aimX = ref(game.GAME_WIDTH / 2);
 const currentPick = shallowRef<{ id: string; mono: Mono } | null>(null);
+const dropperX = computed(() => {
+	const inset = game.PLAYAREA_MARGIN + (currentPick.value?.mono.sizeX ?? 0) / 2;
+	return Math.min(game.GAME_WIDTH - inset, Math.max(inset, aimX.value));
+});
 const stock = shallowRef<{ id: string; mono: Mono }[]>([]);
 const holdingStock = shallowRef<{ id: string; mono: Mono } | null>(null);
 const score = ref(0);
@@ -730,34 +715,16 @@ async function start() {
 	}, 1500);
 }
 
-function onClick(ev: PointerEvent) {
-	if (!containerElRect) return;
-	if (replaying.value) return;
-	const x = (ev.clientX - containerElRect.left) / viewScale;
-	game.drop(x);
+function moveDropper(clientX: number) {
+	const rect = canvasEl.value?.getBoundingClientRect();
+	if (!rect?.width || replaying.value || isGameOver.value) return;
+	aimX.value = Math.round((clientX - rect.left) * game.GAME_WIDTH / rect.width);
 }
 
-function onTouchend(ev: TouchEvent) {
-	if (!containerElRect) return;
-	if (replaying.value) return;
-	const x = (ev.changedTouches[0].clientX - containerElRect.left) / viewScale;
-	game.drop(x);
-}
-
-function onMousemove(ev: MouseEvent) {
-	if (!containerElRect) return;
-	const x = (ev.clientX - containerElRect.left);
-	moveDropper(containerElRect, x);
-}
-
-function onTouchmove(ev: TouchEvent) {
-	if (!containerElRect) return;
-	const x = (ev.touches[0].clientX - containerElRect.left);
-	moveDropper(containerElRect, x);
-}
-
-function moveDropper(rect: DOMRect, x: number) {
-	dropperX.value = Math.min(rect.width * ((game.GAME_WIDTH - game.PLAYAREA_MARGIN) / game.GAME_WIDTH), Math.max(rect.width * (game.PLAYAREA_MARGIN / game.GAME_WIDTH), x));
+function drop(clientX: number) {
+	if (replaying.value || isGameOver.value || readyGo.value === 'ready') return;
+	moveDropper(clientX);
+	game.drop(aimX.value);
 }
 
 function hold() {
@@ -882,7 +849,7 @@ function getGameImageDriveFile() {
 		const ctx = dcanvas.getContext('2d');
 		if (!ctx || !canvasEl.value) return res(null);
 		Promise.all([
-			loadImage('/client-assets/drop-and-fusion/frame-light.svg'),
+			loadImage('/client-assets/drop-and-fusion/frame-miuno.svg'),
 			loadImage('/client-assets/drop-and-fusion/logo.png'),
 		]).then((images) => {
 			const [frame, logo] = images;
@@ -1011,8 +978,8 @@ function attachGameEvents() {
 		if (!canvasEl.value) return;
 
 		const rect = canvasEl.value.getBoundingClientRect();
-		const domX = rect.left + (x * viewScale);
-		const domY = rect.top + (y * viewScale);
+		const domX = rect.left + x * rect.width / game.GAME_WIDTH;
+		const domY = rect.top + y * rect.height / game.GAME_HEIGHT;
 		const scoreUnit = getScoreUnit(props.gameMode);
 
 		{
@@ -1154,14 +1121,6 @@ function attachGameEvents() {
 	});
 }
 
-useInterval(() => {
-	if (!canvasEl.value) return;
-	const actualCanvasWidth = canvasEl.value.getBoundingClientRect().width;
-	if (actualCanvasWidth === 0) return;
-	viewScale = actualCanvasWidth / game.GAME_WIDTH;
-	containerElRect = containerEl.value?.getBoundingClientRect() ?? null;
-}, 1000, { immediate: false, afterMounted: true });
-
 onMounted(async () => {
 	try {
 		highScore.value = await misskeyApi('i/registry/get', {
@@ -1298,14 +1257,46 @@ definePage(() => ({
 	position: absolute;
 }
 
+.shell {
+	--paper: #e8f5ff;
+	--ink: #204a6b;
+	--trim: #4b9bc9;
+	--rim: #2f6e98;
+	--light: #f7fcff;
+	--pattern: radial-gradient(circle, #ffffff80 29%, #79c6ec33 30% 33%, transparent 34%) 0 0 / 46px 46px,
+		radial-gradient(circle, #8fd2f04d 15%, transparent 16%) 18px 20px / 46px 46px;
+	container-type: inline-size;
+}
+
 .root {
+	// The 3:4 canvas shares the page height with the score, title and controls.
+	width: min(100% - 16px, clamp(280px, 75cqh - 164px, 600px));
+	padding: 10px 0;
+	container-type: inline-size;
 	margin: 0 auto;
-	max-width: 600px;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
 	user-select: none;
 
 	* {
 		user-select: none;
 	}
+}
+
+.board {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+
+.credits {
+	margin: 8px 0;
+	color: var(--MI_THEME-fg);
+	font-size: 0.8em;
+	line-height: 1.6;
+	text-align: center;
+	overflow-wrap: anywhere;
+	opacity: 0.8;
 }
 
 .loadingScreen {
@@ -1316,9 +1307,9 @@ definePage(() => ({
 .readyGo_bg {
 	position: absolute;
 	top: 0;
-	left: 0;
 	right: 0;
 	bottom: 0;
+	left: 0;
 	z-index: 100;
 	backdrop-filter: blur(4px);
 }
@@ -1327,9 +1318,9 @@ definePage(() => ({
 .readyGo_go {
 	position: absolute;
 	top: 0;
-	left: 0;
 	right: 0;
 	bottom: 0;
+	left: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1343,37 +1334,82 @@ definePage(() => ({
 	max-width: 100%;
 }
 
-.header {
-	position: relative;
-	z-index: 10;
-	display: grid;
-	grid-template-columns: 1fr;
-	grid-template-rows: auto auto;
+.title {
+	color: var(--MI_THEME-fg);
+	display: flex;
+	align-items: center;
 	gap: 8px;
-
-	> .headerTitle {
-		text-align: center;
-	}
-
-	@media (min-width: 500px) {
-		grid-template-columns: 1fr auto;
-		grid-template-rows: auto;
-
-		> .headerTitle {
-			text-align: start;
-		}
-	}
+	font-size: 1.05em;
+	i { color: var(--trim); font-size: 1.3em; }
 }
 
-.mainFrameImg {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	// なんかiOSでちらつく
-	//filter: drop-shadow(0 6px 16px #0007);
+.tag {
+	margin-left: auto;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: var(--trim);
+	color: white;
+	font-size: 0.75em;
+	font-weight: bold;
+}
+
+.stage {
+	container-type: inline-size;
+	padding: clamp(9px, 2cqi, 16px);
+	border-radius: 28px;
+	background: var(--pattern), var(--paper);
+	border: 2px solid var(--trim);
+	box-shadow: inset 0 0 0 4px #ffffff35, 0 4px var(--rim);
+}
+
+.dashboard {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 1fr 26% 1fr;
+	gap: 2%;
+}
+
+.meter {
+	display: grid;
+	text-align: center;
+	background: var(--light);
+	border-radius: 16px;
+	padding: 1.8cqi 0;
+	box-shadow: 0 2px var(--trim);
+	font-size: clamp(11px, 3.3cqi, 14px);
+	font-weight: bold;
+	line-height: 1.35;
+
+	b { font-size: clamp(15px, 5.4cqi, 22px); overflow-wrap: anywhere; }
+}
+
+.stockBox {
+	display: grid;
+	justify-items: center;
+}
+
+.miu {
+	display: block;
+	width: 70%;
+	filter: drop-shadow(0 2px 1px #37203930);
+}
+
+.hold img {
+	width: 6cqi;
+	height: 6cqi;
+	object-fit: contain;
+}
+
+.stock {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 1cqi;
+	min-height: 7cqi;
 	pointer-events: none;
-	user-select: none;
+
+	img { display: block; width: min(7cqi, 28px); height: auto; }
 }
 
 .canvas {
@@ -1382,18 +1418,26 @@ definePage(() => ({
 	z-index: 1;
 	width: 100% !important;
 	height: auto !important;
+	border-radius: 16px;
+	pointer-events: none;
+	user-select: none;
+}
+
+.mainFrameImg {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
 	pointer-events: none;
 	user-select: none;
 }
 
 .gameContainer {
 	position: relative;
-	margin-top: -20px;
-}
-
-.stock {
-	pointer-events: none;
-	user-select: none;
+	margin-top: -4cqi;
+	overflow: hidden;
 }
 
 .combo {
@@ -1412,6 +1456,7 @@ definePage(() => ({
 }
 
 .dropperContainer {
+	width: 100%;
 	position: absolute;
 	top: 0;
 	height: 100%;
@@ -1424,56 +1469,60 @@ definePage(() => ({
 .currentMono {
 	position: absolute;
 	display: block;
-	bottom: 88%;
-	z-index: 2;
-	filter: drop-shadow(0 6px 16px #0007);
-}
-
-.dropper {
-	position: relative;
-	top: 0;
-	width: 70px;
-	margin-top: -10px;
-	margin-left: -30px;
+	top: 12%;
+	translate: -50% -50%;
 	z-index: 2;
 	filter: drop-shadow(0 6px 16px #0007);
 }
 
 .currentMonoArrow {
 	position: absolute;
-	width: 20px;
 	bottom: 80%;
 	left: -10px;
 	z-index: 3;
+	width: 20px;
 	animation: currentMonoArrow 2s ease infinite;
 }
 
 .dropGuide {
 	position: absolute;
 	z-index: 3;
-	bottom: 0;
-	width: 3px;
-	margin-left: -2px;
-	height: 85%;
+	top: 15%;
+	bottom: calc(100% * 25 / 600);
+	width: 2px;
+	margin-left: -1px;
 	background: #f002;
 }
 
 .gameOverLabel {
+	translate: 0 -50%;
 	position: absolute;
 	z-index: 10;
 	top: 50%;
 	left: 0;
 	right: 0;
-	margin: auto;
 	width: calc(100% - 50px);
 	max-width: 320px;
+	margin: auto;
 	padding: 16px;
 	box-sizing: border-box;
-	background: #0007;
 	border-radius: 16px;
+	background: #0007;
 	color: #fff;
 	text-align: center;
 	font-weight: bold;
+}
+
+.gameOverInner {
+	display: grid;
+	gap: 4px;
+}
+
+.gameOverImg {
+	display: block;
+	width: 200px;
+	max-width: 100%;
+	margin: 0 auto -5px;
 }
 
 .gameOver {
@@ -1485,18 +1534,115 @@ definePage(() => ({
 .replayIndicator {
 	position: absolute;
 	z-index: 10;
-	left: 10px;
 	bottom: 10px;
+	left: 10px;
 	padding: 6px 8px;
+	border-radius: 6px;
+	background: #0008;
 	color: #f00;
 	font-weight: bold;
-	background: #0008;
-	border-radius: 6px;
 	pointer-events: none;
 }
 
 .replayIndicatorText {
 	animation: replayIndicator-blink 2s infinite;
+}
+
+.panel {
+	padding: 14px 16px;
+	border-radius: 20px;
+	border: 2px solid color-mix(in srgb, var(--trim) 62%, var(--paper));
+	background: var(--pattern), var(--paper);
+	box-shadow: inset 0 0 0 3px #ffffff66;
+}
+
+.heading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 10px;
+	font-size: 1.05em;
+	i { color: var(--trim); font-size: 1.3em; }
+}
+
+.recipe {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 0 1cqi 3cqi;
+
+	img { width: 6.5cqi; height: 6.5cqi; object-fit: contain; }
+}
+
+.settings {
+	display: grid;
+	gap: 10px;
+}
+
+.controls, .actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.controls { justify-content: space-between; }
+
+.tool, .action {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	gap: 6px;
+	min-height: max(36px, 10cqi);
+	border-radius: 999px;
+	background: var(--light);
+	color: var(--ink);
+	font-weight: bold;
+	box-shadow: 0 3px var(--trim);
+	&:active { transform: translateY(2px); box-shadow: none; }
+}
+
+.tool {
+	width: max(36px, 10cqi);
+	border-radius: 50%;
+	font-size: max(18px, 5cqi);
+}
+
+.action {
+	padding: 0 4cqi;
+	font-size: clamp(12px, 4cqi, 16px);
+	i { font-size: 1.1em; }
+}
+
+.primary {
+	background: var(--trim);
+	color: white;
+	box-shadow: 0 3px var(--rim);
+}
+
+.danger {
+	background: #d96b6b;
+	color: white;
+	box-shadow: 0 3px #a74343;
+}
+
+.on {
+	background: var(--rim);
+	color: white;
+	box-shadow: 0 3px #1f4d6d;
+}
+
+.progress {
+	height: 10px;
+	margin-bottom: 10px;
+	border-radius: 999px;
+	background: #0002;
+	overflow: hidden;
+	div {
+		height: 100%;
+		background: var(--trim);
+		will-change: width;
+	}
 }
 
 @keyframes replayIndicator-blink {
@@ -1511,5 +1657,18 @@ definePage(() => ({
 	50% { transform: translateY(0); }
 	75% { transform: translateY(-8px); }
 	100% { transform: translateY(0); }
+}
+
+@media (hover: hover) {
+	.action:hover, .tool:hover, .hold:hover { filter: brightness(1.06); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.combo { animation: appear 210ms ease-out; }
+}
+
+@keyframes appear {
+	from { transform: scale(0.78); }
+	65% { transform: scale(1.06); }
 }
 </style>
