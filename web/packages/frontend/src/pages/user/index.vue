@@ -125,7 +125,7 @@ const headerTabs = computed(() => user.value ? [{
 }] : [], {
 	key: 'clips',
 	title: i18n.ts.clips,
-	icon: 'ti ti-paperclip',
+	icon: 'ti ti-folder',
 }, {
 	key: 'lists',
 	title: i18n.ts.lists,

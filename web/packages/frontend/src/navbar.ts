@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { computed, reactive } from 'vue';
+import { computed, reactive, unref } from 'vue';
 import { ui } from '@@/js/config.js';
 import { clearCache } from './utility/clear-cache.js';
 import type { ComputedRef } from 'vue';
@@ -14,22 +14,28 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 
-export const navbarItemDef = reactive<{
-	[key: string]: {
-		title: string;
-		icon: string;
-		show?: ComputedRef<boolean>;
-		indicated?: ComputedRef<boolean>;
-		indicateValue?: ComputedRef<string>;
-		to?: string;
-		action?: (ev: PointerEvent) => void;
-	};
-}>({
+type NavbarItemDef = {
+	title: string;
+	icon: string;
+	show?: ComputedRef<boolean>;
+	indicated?: ComputedRef<boolean>;
+	indicateValue?: ComputedRef<string>;
+	to?: string;
+	action?: (ev: PointerEvent) => void;
+	hiddenFromMore?: boolean;
+};
+
+export const navbarItemDef = reactive<Record<string, NavbarItemDef>>({
+	explore: {
+		title: i18n.ts.explore,
+		icon: 'ti ti-compass',
+		to: '/explore',
+	},
 	notifications: {
 		title: i18n.ts.notifications,
 		icon: 'ti ti-bell',
 		show: computed(() => $i != null),
-		indicated: computed(() => $i != null && $i.hasUnreadNotification),
+		indicated: computed(() => $i != null && ($i.hasUnreadNotification || $i.hasUnreadAnnouncement)),
 		indicateValue: computed(() => {
 			if (!$i || $i.unreadNotificationsCount === 0) return '';
 
@@ -41,57 +47,29 @@ export const navbarItemDef = reactive<{
 		}),
 		to: '/my/notifications',
 	},
-	drive: {
-		title: i18n.ts.drive,
-		icon: 'ti ti-cloud',
-		show: computed(() => $i != null),
-		to: '/my/drive',
+	chat: {
+		title: i18n.ts.directMessage_short,
+		icon: 'ti ti-messages',
+		to: '/chat',
+		show: computed(() => $i != null && $i.policies.chatAvailability !== 'unavailable'),
+		indicated: computed(() => $i != null && $i.hasUnreadChatMessages),
 	},
-	followRequests: {
-		title: i18n.ts.followRequests,
-		icon: 'ti ti-user-plus',
-		indicated: computed(() => $i != null && $i.hasPendingReceivedFollowRequest),
-		to: '/my/follow-requests',
-	},
-	explore: {
-		title: i18n.ts.explore,
-		icon: 'ti ti-hash',
-		to: '/explore',
-	},
-	announcements: {
-		title: i18n.ts.announcements,
-		icon: 'ti ti-speakerphone',
-		indicated: computed(() => $i != null && $i.hasUnreadAnnouncement),
-		to: '/announcements',
-	},
-	search: {
-		title: i18n.ts.search,
-		icon: 'ti ti-search',
-		to: '/search',
-	},
-	qr: {
-		title: i18n.ts.qr,
-		icon: 'ti ti-qrcode',
-		show: computed(() => $i != null),
-		to: '/qr',
-	},
-	lists: {
-		title: i18n.ts.lists,
-		icon: 'ti ti-list',
-		show: computed(() => $i != null),
-		to: '/my/lists',
-	},
-	antennas: {
-		title: i18n.ts.antennas,
-		icon: 'ti ti-antenna',
-		show: computed(() => $i != null),
-		to: '/my/antennas',
+	channels: {
+		title: i18n.ts.channel,
+		icon: 'ti ti-device-tv',
+		to: '/channels',
 	},
 	favorites: {
 		title: i18n.ts.favorites,
 		icon: 'ti ti-star',
 		show: computed(() => $i != null),
 		to: '/my/favorites',
+	},
+	drive: {
+		title: i18n.ts.drive,
+		icon: 'ti ti-cloud',
+		show: computed(() => $i != null),
+		to: '/my/drive',
 	},
 	pages: {
 		title: i18n.ts.pages,
@@ -108,38 +86,81 @@ export const navbarItemDef = reactive<{
 		icon: 'ti ti-icons',
 		to: '/gallery',
 	},
+	games: {
+		title: 'Miuno Games',
+		icon: 'ti ti-device-gamepad',
+		to: '/games',
+	},
+	instance: {
+		title: i18n.ts.instance,
+		icon: 'ti ti-info-circle',
+		action: (ev) => {
+			openInstanceMenu(ev);
+		},
+	},
+
+	// Existing preferences may still pin these items, so keep them renderable.
+	followRequests: {
+		title: i18n.ts.followRequests,
+		icon: 'ti ti-user-plus',
+		show: computed(() => $i != null),
+		indicated: computed(() => $i != null && $i.hasPendingReceivedFollowRequest),
+		to: '/my/follow-requests',
+		hiddenFromMore: true,
+	},
+	announcements: {
+		title: i18n.ts.announcements,
+		icon: 'ti ti-speakerphone',
+		show: computed(() => $i != null),
+		indicated: computed(() => $i != null && $i.hasUnreadAnnouncement),
+		to: '/announcements',
+		hiddenFromMore: true,
+	},
+	search: {
+		title: i18n.ts.search,
+		icon: 'ti ti-search',
+		to: '/search',
+		hiddenFromMore: true,
+	},
+	qr: {
+		title: i18n.ts.qr,
+		icon: 'ti ti-qrcode',
+		show: computed(() => $i != null),
+		to: '/qr',
+		hiddenFromMore: true,
+	},
+	lists: {
+		title: i18n.ts.lists,
+		icon: 'ti ti-list',
+		show: computed(() => $i != null),
+		to: '/my/lists',
+		hiddenFromMore: true,
+	},
+	antennas: {
+		title: i18n.ts.antennas,
+		icon: 'ti ti-antenna',
+		show: computed(() => $i != null),
+		to: '/my/antennas',
+		hiddenFromMore: true,
+	},
 	clips: {
 		title: i18n.ts.clip,
-		icon: 'ti ti-paperclip',
+		icon: 'ti ti-folder',
 		show: computed(() => $i != null),
 		to: '/my/clips',
-	},
-	channels: {
-		title: i18n.ts.channel,
-		icon: 'ti ti-device-tv',
-		to: '/channels',
-	},
-	chat: {
-		title: i18n.ts.directMessage_short,
-		icon: 'ti ti-messages',
-		to: '/chat',
-		show: computed(() => $i != null && $i.policies.chatAvailability !== 'unavailable'),
-		indicated: computed(() => $i != null && $i.hasUnreadChatMessages),
+		hiddenFromMore: true,
 	},
 	achievements: {
 		title: i18n.ts.achievements,
 		icon: 'ti ti-medal',
 		show: computed(() => $i != null),
 		to: '/my/achievements',
-	},
-	games: {
-		title: 'Miuno Games',
-		icon: 'ti ti-device-gamepad',
-		to: '/games',
+		hiddenFromMore: true,
 	},
 	ui: {
 		title: i18n.ts.switchUi,
 		icon: 'ti ti-devices',
+		hiddenFromMore: true,
 		action: (ev) => {
 			os.popupMenu([{
 				text: i18n.ts.default,
@@ -161,6 +182,7 @@ export const navbarItemDef = reactive<{
 	about: {
 		title: i18n.ts.about,
 		icon: 'ti ti-info-circle',
+		hiddenFromMore: true,
 		action: (ev) => {
 			openInstanceMenu(ev);
 		},
@@ -168,6 +190,7 @@ export const navbarItemDef = reactive<{
 	tools: {
 		title: i18n.ts.tools,
 		icon: 'ti ti-tool',
+		hiddenFromMore: true,
 		action: (ev) => {
 			openToolsMenu(ev);
 		},
@@ -175,7 +198,8 @@ export const navbarItemDef = reactive<{
 	reload: {
 		title: i18n.ts.reload,
 		icon: 'ti ti-refresh',
-		action: (ev) => {
+		hiddenFromMore: true,
+		action: () => {
 			window.location.reload();
 		},
 	},
@@ -184,12 +208,23 @@ export const navbarItemDef = reactive<{
 		icon: 'ti ti-user',
 		show: computed(() => $i != null),
 		to: `/@${$i?.username}`,
+		hiddenFromMore: true,
 	},
 	cacheClear: {
 		title: i18n.ts.clearCache,
 		icon: 'ti ti-trash',
-		action: (ev) => {
+		hiddenFromMore: true,
+		action: () => {
 			clearCache();
 		},
 	},
 });
+
+export function isNavbarItemVisible(key: string): boolean {
+	const item = navbarItemDef[key];
+	return Boolean(item) && unref(item.show) !== false;
+}
+
+export function isMoreMenuItem(key: string): boolean {
+	return isNavbarItemVisible(key) && !navbarItemDef[key].hiddenFromMore;
+}

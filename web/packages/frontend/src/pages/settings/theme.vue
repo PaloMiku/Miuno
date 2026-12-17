@@ -10,6 +10,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 		@dragover.prevent.stop="onDragover"
 		@drop.prevent.stop="onDrop"
 	>
+		<FormSection first>
+			<template #label>{{ i18n.ts.switchUi }}</template>
+			<MkRadios
+				v-model="uiModel"
+				:options="[
+					{ value: 'default', label: i18n.ts.default },
+					{ value: 'deck', label: i18n.ts.deck },
+				]"
+			/>
+		</FormSection>
+
 		<div v-adaptive-border class="rfqxtzch _panel">
 			<div class="toggle">
 				<div class="toggleWrapper">
@@ -209,10 +220,11 @@ import { computed, ref, watch } from 'vue';
 import JSON5 from 'json5';
 import defaultLightTheme from '@@/themes/l-miuno.json5';
 import defaultDarkTheme from '@@/themes/d-miuno.json5';
-import { isSafeMode } from '@@/js/config.js';
+import { isSafeMode, ui } from '@@/js/config.js';
 import type { Theme } from '@@/js/theme.js';
 import * as os from '@/os.js';
 import MkSwitch from '@/components/MkSwitch.vue';
+import MkRadios from '@/components/MkRadios.vue';
 import FormSection from '@/components/form/section.vue';
 import FormLink from '@/components/form/link.vue';
 import MkFolder from '@/components/MkFolder.vue';
@@ -229,6 +241,16 @@ import { definePage } from '@/page.js';
 import { prefer } from '@/preferences.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { getPlainDragData, setPlainDragData } from '@/drag-and-drop.js';
+import { miLocalStorage } from '@/local-storage.js';
+import { unisonReload } from '@/utility/unison-reload.js';
+
+const uiModel = computed<'default' | 'deck'>({
+	get: () => ui === 'deck' ? 'deck' : 'default',
+	set: (value) => {
+		miLocalStorage.setItem('ui', value);
+		unisonReload();
+	},
+});
 
 const installedThemes = prefer.r.themes;
 const builtinThemes = ref<Theme[]>([]);
@@ -367,7 +389,7 @@ const headerActions = computed(() => []);
 const headerTabs = computed(() => []);
 
 definePage(() => ({
-	title: i18n.ts.theme,
+	title: i18n.ts.appearance,
 	icon: 'ti ti-palette',
 }));
 </script>

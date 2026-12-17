@@ -31,108 +31,19 @@ const isInBrowserTranslationAvailable = (
 	'Translator' in window
 );
 
-export async function getNoteClipMenu(props: {
-	note: Misskey.entities.Note;
-	currentClip?: Misskey.entities.Clip | null;
-}) {
-	function getClipName(clip: Misskey.entities.Clip) {
-		if ($i && clip.userId === $i.id && clip.notesCount != null) {
-			return `${clip.name} (${clip.notesCount}/${$i.policies.noteEachClipsLimit})`;
-		} else {
-			return clip.name;
-		}
-	}
+export async function setNoteFavorite(noteId: string, add: boolean) {
+	await misskeyApi(add ? 'notes/favorites/create' : 'notes/favorites/delete', { noteId });
+	globalEvents.emit('favoriteChanged', noteId, add);
+	if (add) claimAchievement('noteFavorited1');
+}
 
-	const appearNote = getAppearNote(props.note) ?? props.note;
-
-	const clips = await clipsCache.fetch();
-	const menu: MenuItem[] = [...clips.map(clip => ({
-		text: getClipName(clip),
-		action: () => {
-			claimAchievement('noteClipped1');
-			os.promiseDialog(
-				misskeyApi('clips/add-note', { clipId: clip.id, noteId: appearNote.id }),
-				null,
-				async (err) => {
-					if (err.id === '734806c4-542c-463a-9311-15c512803965') {
-						const confirm = await os.confirm({
-							type: 'warning',
-							text: i18n.tsx.confirmToUnclipAlreadyClippedNote({ name: clip.name }),
-						});
-						if (!confirm.canceled) {
-							os.apiWithDialog('clips/remove-note', { clipId: clip.id, noteId: appearNote.id }).then(() => {
-								clipsCache.set(clips.map(c => {
-									if (c.id === clip.id) {
-										return {
-											...c,
-											notesCount: Math.max(0, ((c.notesCount ?? 0) - 1)),
-										};
-									} else {
-										return c;
-									}
-								}));
-							});
-						}
-					} else if (err.id === 'f0dba960-ff73-4615-8df4-d6ac5d9dc118') {
-						os.alert({
-							type: 'error',
-							text: i18n.ts.clipNoteLimitExceeded,
-						});
-					} else {
-						os.alert({
-							type: 'error',
-							text: err.message + '\n' + err.id,
-						});
-					}
-				},
-			).then(() => {
-				clipsCache.set(clips.map(c => {
-					if (c.id === clip.id) {
-						return {
-							...c,
-							notesCount: (c.notesCount ?? 0) + 1,
-						};
-					} else {
-						return c;
-					}
-				}));
-			});
+export async function openNoteFolderPicker(noteId: string, onClosed?: () => void) {
+	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkNoteFolderPicker.vue').then(x => x.default), { noteId }, {
+		closed: () => {
+			dispose();
+			onClosed?.();
 		},
-	})), { type: 'divider' }, {
-		icon: 'ti ti-plus',
-		text: i18n.ts.createNew,
-		action: async () => {
-			const { canceled, result } = await os.form(i18n.ts.createNewClip, {
-				name: {
-					type: 'string',
-					default: null as string | null,
-					label: i18n.ts.name,
-				},
-				description: {
-					type: 'string',
-					required: false,
-					default: null,
-					multiline: true,
-					label: i18n.ts.description,
-				},
-				isPublic: {
-					type: 'boolean',
-					label: i18n.ts.public,
-					default: false,
-				},
-			});
-			if (canceled) return;
-
-			const clip = await os.apiWithDialog('clips/create', result);
-
-			clipsCache.delete();
-
-			claimAchievement('noteClipped1');
-			os.apiWithDialog('clips/add-note', { clipId: clip.id, noteId: appearNote.id });
-		},
-	}];
-
-	return menu;
+	});
 }
 
 export function getAbuseNoteMenu(note: Misskey.entities.Note, text: string): MenuItem {
@@ -231,13 +142,6 @@ export function getNoteMenu(props: {
 		});
 	}
 
-	function toggleFavorite(favorite: boolean): void {
-		claimAchievement('noteFavorited1');
-		os.apiWithDialog(favorite ? 'notes/favorites/create' : 'notes/favorites/delete', {
-			noteId: appearNote.id,
-		});
-	}
-
 	function toggleThreadMute(mute: boolean): void {
 		os.apiWithDialog(mute ? 'notes/thread-muting/create' : 'notes/thread-muting/delete', {
 			noteId: appearNote.id,
@@ -260,7 +164,9 @@ export function getNoteMenu(props: {
 
 	async function unclip(): Promise<void> {
 		if (!props.currentClip) return;
-		os.apiWithDialog('clips/remove-note', { clipId: props.currentClip.id, noteId: appearNote.id });
+		await os.apiWithDialog('clips/remove-note', { clipId: props.currentClip.id, noteId: appearNote.id });
+		clipsCache.delete();
+		globalEvents.emit('noteRemovedFromClip', props.currentClip.id, appearNote.id);
 	}
 
 	async function removeFromAntenna(): Promise<void> {
@@ -418,21 +324,18 @@ export function getNoteMenu(props: {
 
 		menuItems.push({ type: 'divider' });
 
-		menuItems.push(statePromise.then(state => state.isFavorited ? {
-			icon: 'ti ti-star-off',
-			text: i18n.ts.unfavorite,
-			action: () => toggleFavorite(false),
-		} : {
-			icon: 'ti ti-star',
-			text: i18n.ts.favorite,
-			action: () => toggleFavorite(true),
-		}));
+		if (!prefer.s.showClipButtonInNoteFooter) {
+			menuItems.push(statePromise.then(state => ({
+				icon: state.isFavorited ? 'ti ti-star-off' : 'ti ti-star',
+				text: state.isFavorited ? i18n.ts.unfavorite : i18n.ts.favorite,
+				action: () => setNoteFavorite(appearNote.id, !state.isFavorited).catch(() => { os.alert({ type: 'error', text: i18n.ts.somethingHappened }); }),
+			})));
+		}
 
 		menuItems.push({
-			type: 'parent',
-			icon: 'ti ti-paperclip',
-			text: i18n.ts.clip,
-			children: () => getNoteClipMenu(props),
+			icon: 'ti ti-folder-plus',
+			text: i18n.ts.addToClip,
+			action: () => openNoteFolderPicker(appearNote.id),
 		});
 
 		menuItems.push(statePromise.then(state => state.isMutedThread ? {

@@ -20,8 +20,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button :class="$style.item" class="_button" @click="mainRouter.push('/my/notifications')">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-bell"></i>
-			<span v-if="$i?.hasUnreadNotification" :class="$style.itemIndicator" class="_blink">
-				<span class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ $i.unreadNotificationsCount > 99 ? '99+' : $i.unreadNotificationsCount }}</span>
+			<span v-if="navbarItemDef.notifications.indicated" :class="$style.itemIndicator" class="_blink">
+				<span v-if="navbarItemDef.notifications.indicateValue" class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ navbarItemDef.notifications.indicateValue }}</span>
+				<i v-else class="_indicatorCircle"></i>
 			</span>
 		</div>
 	</button>
@@ -42,10 +43,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, inject, ref, useTemplateRef, watch } from 'vue';
-import { $i } from '@/i.js';
 import * as os from '@/os.js';
 import { mainRouter } from '@/router.js';
-import { navbarItemDef } from '@/navbar.js';
+import { isNavbarItemVisible, navbarItemDef } from '@/navbar.js';
 import { DI } from '@/di.js';
 
 const drawerMenuShowing = defineModel<boolean>('drawerMenuShowing');
@@ -65,7 +65,7 @@ const rootEl = useTemplateRef('rootEl');
 
 const menuIndicated = computed(() => {
 	for (const def in navbarItemDef) {
-		if (def === 'notifications') continue; // 通知は下にボタンとして表示されてるから
+		if (def === 'notifications' || def === 'announcements' || !isNavbarItemVisible(def)) continue;
 		if (navbarItemDef[def].indicated) return true;
 	}
 	return false;

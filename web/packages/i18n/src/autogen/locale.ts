@@ -181,6 +181,18 @@ export interface Locale extends ILocale {
      */
     "favorites": string;
     /**
+     * フォルダーに追加
+     */
+    "addToClip": string;
+    /**
+     * 開発者ツール
+     */
+    "developerTools": string;
+    /**
+     * デバッグ
+     */
+    "debug": string;
+    /**
      * お気に入り解除
      */
     "unfavorite": string;
@@ -661,7 +673,7 @@ export interface Locale extends ILocale {
      */
     "selectAntenna": string;
     /**
-     * クリップを選択
+     * フォルダーを選択
      */
     "selectClip": string;
     /**
@@ -1629,7 +1641,7 @@ export interface Locale extends ILocale {
      */
     "pinnedPagesDescription": string;
     /**
-     * ピン留めするクリップのID
+     * ピン留めするフォルダーのID
      */
     "pinnedClipId": string;
     /**
@@ -3149,7 +3161,7 @@ export interface Locale extends ILocale {
      */
     "desktop": string;
     /**
-     * クリップ
+     * フォルダー
      */
     "clip": string;
     /**
@@ -3161,17 +3173,13 @@ export interface Locale extends ILocale {
      */
     "optional": string;
     /**
-     * 新しいクリップを作成
+     * フォルダーを作成
      */
     "createNewClip": string;
     /**
-     * クリップ解除
+     * このフォルダーから削除
      */
     "unclip": string;
-    /**
-     * このノートはすでにクリップ「{name}」に含まれています。ノートをこのクリップから除外しますか？
-     */
-    "confirmToUnclipAlreadyClippedNote": ParameterizedString<"name">;
     /**
      * このアンテナから削除
      */
@@ -3321,7 +3329,7 @@ export interface Locale extends ILocale {
      */
     "useSystemFont": string;
     /**
-     * クリップ
+     * フォルダー
      */
     "clips": string;
     /**
@@ -4617,7 +4625,11 @@ export interface Locale extends ILocale {
      */
     "unfavoriteConfirm": string;
     /**
-     * 自分のクリップ
+     * 保存したもの
+     */
+    "favoriteClips": string;
+    /**
+     * 作成したもの
      */
     "myClips": string;
     /**
@@ -4649,7 +4661,7 @@ export interface Locale extends ILocale {
      */
     "enableStatsForFederatedInstances": string;
     /**
-     * ノートのアクションにクリップを追加
+     * ノートの下にお気に入りボタンを表示
      */
     "showClipButtonInNoteFooter": string;
     /**
@@ -5418,7 +5430,7 @@ export interface Locale extends ILocale {
      */
     "noteOfThisUser": string;
     /**
-     * これ以上このクリップにノートを追加できません。
+     * これ以上このフォルダーにノートを追加できません。
      */
     "clipNoteLimitExceeded": string;
     /**
@@ -7698,11 +7710,11 @@ export interface Locale extends ILocale {
             };
             "_noteClipped1": {
                 /**
-                 * クリップせずにはいられないな
+                 * フォルダーに保存したい
                  */
                 "title": string;
                 /**
-                 * 初めてノートをクリップした
+                 * 初めてノートをフォルダーに保存した
                  */
                 "description": string;
             };
@@ -8431,11 +8443,11 @@ export interface Locale extends ILocale {
              */
             "webhookMax": string;
             /**
-             * クリップの作成可能数
+             * フォルダーの作成可能数
              */
             "clipMax": string;
             /**
-             * クリップ内のノートの最大数
+             * フォルダー内のノートの最大数
              */
             "noteEachClipsMax": string;
             /**
@@ -9972,11 +9984,11 @@ export interface Locale extends ILocale {
          */
         "read:invite-codes": string;
         /**
-         * クリップのいいねを操作する
+         * フォルダーのいいねを操作する
          */
         "write:clip-favorite": string;
         /**
-         * クリップのいいねを見る
+         * フォルダーのいいねを見る
          */
         "read:clip-favorite": string;
         /**
@@ -10696,7 +10708,7 @@ export interface Locale extends ILocale {
          */
         "favoritedNotes": string;
         /**
-         * クリップ
+         * フォルダー
          */
         "clips": string;
         /**
@@ -11491,7 +11503,7 @@ export interface Locale extends ILocale {
              */
             "channel": string;
             /**
-             * クリップ
+             * フォルダー
              */
             "clip": string;
             /**
@@ -13789,7 +13801,7 @@ export interface Locale extends ILocale {
     };
     "_clip": {
         /**
-         * クリップは、ノートをまとめることができる機能です。
+         * 既定のお気に入りは自分だけに見えます。ノートは複数のフォルダーに保存できます。フォルダーは初期設定では非公開で、公開して共有することもできます。
          */
         "tip": string;
     };

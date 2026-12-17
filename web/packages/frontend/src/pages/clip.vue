@@ -12,7 +12,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="clip.description">
 						<Mfm :text="clip.description" :isNote="false"/>
 					</div>
-					<div v-else>({{ i18n.ts.noDescription }})</div>
+					<small>
+						{{ clip.isPublic ? i18n.ts.public : i18n.ts.private }}
+						<template v-if="isOwned && clip.notesCount != null && $i"> · {{ i18n.ts.notesCount }} {{ clip.notesCount }} / {{ $i.policies.noteEachClipsLimit }}</template>
+					</small>
 					<div>
 						<MkButton v-if="favorited" v-tooltip="i18n.ts.unfavorite" asLike rounded primary @click="unfavorite()"><i class="ti ti-heart"></i><span v-if="clip.favoritedCount > 0" style="margin-left: 6px;">{{ clip.favoritedCount }}</span></MkButton>
 						<MkButton v-else v-tooltip="i18n.ts.favorite" asLike rounded @click="favorite()"><i class="ti ti-heart"></i><span v-if="clip.favoritedCount > 0" style="margin-left: 6px;">{{ clip.favoritedCount }}</span></MkButton>
@@ -42,11 +45,12 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import MkButton from '@/components/MkButton.vue';
-import { clipsCache } from '@/cache.js';
+import { clipsCache, favoritedClipsCache } from '@/cache.js';
 import { isSupportShare } from '@/utility/navigator.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { genEmbedCode } from '@/utility/get-embed-code.js';
 import { assertServerContext, serverContext } from '@/server-context.js';
+import { useGlobalEvent } from '@/events.js';
 import { Paginator } from '@/utility/paginator.js';
 
 // contextは非ログイン状態の情報しかないためログイン時は利用できない
@@ -65,6 +69,12 @@ const paginator = markRaw(new Paginator('clips/notes', {
 		clipId: props.clipId,
 	})),
 }));
+
+useGlobalEvent('noteRemovedFromClip', (clipId, noteId) => {
+	if (clipId !== props.clipId) return;
+	paginator.removeItem(noteId);
+	if (clip.value?.notesCount != null) clip.value.notesCount = Math.max(0, clip.value.notesCount - 1);
+});
 
 const isOwned = computed<boolean | null>(() => $i && clip.value && ($i.id === clip.value.userId));
 
@@ -89,6 +99,7 @@ function favorite() {
 	os.apiWithDialog('clips/favorite', {
 		clipId: props.clipId,
 	}).then(() => {
+		favoritedClipsCache.delete();
 		favorited.value = true;
 	});
 }
@@ -102,6 +113,7 @@ async function unfavorite() {
 	os.apiWithDialog('clips/unfavorite', {
 		clipId: props.clipId,
 	}).then(() => {
+		favoritedClipsCache.delete();
 		favorited.value = false;
 	});
 }
@@ -201,7 +213,7 @@ const headerActions = computed<PageHeaderItem[] | null>(() => clip.value && isOw
 
 definePage(() => ({
 	title: clip.value ? clip.value.name : i18n.ts.clip,
-	icon: 'ti ti-paperclip',
+	icon: 'ti ti-folder',
 }));
 </script>
 

@@ -187,18 +187,12 @@ export const PREF_DEF = definePreferences({
 	},
 	menu: {
 		default: [
-			'notifications',
-			'clips',
-			'drive',
-			'followRequests',
-			'chat',
-			'-',
 			'explore',
-			'announcements',
+			'notifications',
+			'chat',
 			'channels',
-			'search',
-			'-',
-			'ui',
+			'favorites',
+			'drive',
 		],
 	},
 	statusbars: {
@@ -301,7 +295,7 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	showClipButtonInNoteFooter: {
-		default: false,
+		default: true,
 	},
 	reactionsDisplaySize: {
 		default: 'medium' as 'small' | 'medium' | 'large',

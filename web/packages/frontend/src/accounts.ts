@@ -331,6 +331,29 @@ export async function getAccountMenu(opts: {
 			icon: 'ti ti-users',
 			text: i18n.ts.manageAccounts,
 			to: '/settings/accounts',
+		}, {
+			type: 'divider',
+		}, {
+			type: 'link',
+			icon: 'ti ti-user-plus',
+			text: i18n.ts.followRequests,
+			to: '/my/follow-requests',
+			indicate: $i.hasPendingReceivedFollowRequest,
+		}, {
+			type: 'link',
+			icon: 'ti ti-medal',
+			text: i18n.ts.achievements,
+			to: '/my/achievements',
+		}, {
+			type: 'link',
+			icon: 'ti ti-qrcode',
+			text: i18n.ts.qr,
+			to: '/qr',
+		}, {
+			type: 'link',
+			icon: 'ti ti-star',
+			text: i18n.ts.favorites,
+			to: '/my/favorites',
 		});
 	} else {
 		if (opts.includeCurrentAccount) {

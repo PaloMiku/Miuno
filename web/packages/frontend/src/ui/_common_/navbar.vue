@@ -31,7 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="item === '-'" :class="$style.divider"></div>
 				<component
 					:is="navbarItemDef[item].to ? 'MkA' : 'button'"
-					v-else-if="navbarItemDef[item] && (navbarItemDef[item].show == null || navbarItemDef[item].show.value !== false)"
+					v-else-if="isNavbarItemVisible(item)"
 					v-tooltip.noDelay.right="navbarItemDef[item].title"
 					class="_button"
 					:class="[$style.item]"
@@ -64,6 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 			<button v-if="$i != null" v-tooltip.noDelay.right="`${i18n.ts.account}: @${$i.username}`" class="_button" :class="[$style.account]" @click="openAccountMenu">
 				<MkAvatar :user="$i" :class="$style.avatar" style="view-transition-name: navbar-avatar;"/><MkAcct class="_nowrap" :class="$style.acct" :user="$i"/>
+				<span v-if="$i.hasPendingReceivedFollowRequest" :class="$style.itemIndicator" class="_blink"><i class="_indicatorCircle"></i></span>
 			</button>
 		</div>
 	</div>
@@ -75,7 +76,7 @@ import { computed, ref, watch } from 'vue';
 import { openInstanceMenu } from './common.js';
 import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
-import { navbarItemDef } from '@/navbar.js';
+import { isNavbarItemVisible, navbarItemDef, isMoreMenuItem } from '@/navbar.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
@@ -98,6 +99,7 @@ const iconOnly = computed(() => {
 
 const otherMenuItemIndicated = computed(() => {
 	for (const def in navbarItemDef) {
+		if (!isMoreMenuItem(def)) continue;
 		if (prefer.r.menu.value.includes(def)) continue;
 		if (navbarItemDef[def].indicated) return true;
 	}
@@ -638,6 +640,7 @@ function menuEdit() {
 	}
 
 	.account {
+		position: relative;
 		display: block;
 		text-align: center;
 		padding: 8px 0;

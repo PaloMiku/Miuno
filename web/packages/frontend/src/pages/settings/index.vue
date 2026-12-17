@@ -42,7 +42,6 @@ import { i18n } from '@/i18n.js';
 import MkInfo from '@/components/MkInfo.vue';
 import MkSuperMenu from '@/components/MkSuperMenu.vue';
 import { $i } from '@/i.js';
-import { clearCache } from '@/utility/clear-cache.js';
 import { instance } from '@/instance.js';
 import { definePage, provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import * as os from '@/os.js';
@@ -117,7 +116,7 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		active: currentPage.value?.route.name === 'preferences',
 	}, {
 		icon: 'ti ti-palette',
-		text: i18n.ts.theme,
+		text: i18n.ts.appearance,
 		to: '/settings/theme',
 		active: currentPage.value?.route.name === 'theme',
 	}, {
@@ -162,6 +161,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.other,
 		to: '/settings/other',
 		active: currentPage.value?.route.name === 'other',
+	}, {
+		icon: 'ti ti-adjustments',
+		text: i18n.ts.advancedSettings,
+		to: '/settings/advanced',
+		active: currentPage.value?.route.name === 'advanced',
 	}],
 }, {
 	items: [{
@@ -170,13 +174,6 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.preferencesProfile,
 		action: async (ev) => {
 			os.popupMenu(getPreferencesProfileMenu(), ev.currentTarget ?? ev.target);
-		},
-	}, {
-		type: 'button',
-		icon: 'ti ti-trash',
-		text: i18n.ts.clearCache,
-		action: async () => {
-			await clearCache();
 		},
 	}, {
 		type: 'button',

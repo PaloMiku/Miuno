@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkA>
 			<template v-for="item in menu">
 				<div v-if="item === '-'" :class="$style.divider"></div>
-				<component :is="navbarItemDef[item].to ? 'MkA' : 'button'" v-else-if="navbarItemDef[item] && (navbarItemDef[item].show == null || navbarItemDef[item].show.value !== false)" v-click-anime v-tooltip="navbarItemDef[item].title" class="_button" :class="$style.item" :activeClass="$style.active" :to="navbarItemDef[item].to" v-on="navbarItemDef[item].action ? { click: navbarItemDef[item].action } : {}">
+				<component :is="navbarItemDef[item].to ? 'MkA' : 'button'" v-else-if="isNavbarItemVisible(item)" v-click-anime v-tooltip="navbarItemDef[item].title" class="_button" :class="$style.item" :activeClass="$style.active" :to="navbarItemDef[item].to" v-on="navbarItemDef[item].action ? { click: navbarItemDef[item].action } : {}">
 					<i :class="[$style.itemIcon, navbarItemDef[item].icon]" class="ti-fw"></i>
 					<span v-if="navbarItemDef[item].indicated" :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
 				</component>
@@ -30,11 +30,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 		<div :class="$style.right">
+			<XGlobalSearch :class="$style.search"/>
 			<MkA v-click-anime v-tooltip="i18n.ts.settings" :class="$style.item" :activeClass="$style.active" to="/settings" :behavior="settingsWindowed ? 'window' : null">
 				<i :class="$style.itemIcon" class="ti ti-settings ti-fw"></i>
 			</MkA>
 			<button v-if="$i" v-click-anime :class="[$style.item, $style.account]" class="_button" @click="openAccountMenu">
 				<MkAvatar :user="$i" :class="$style.avatar"/><MkAcct :class="$style.acct" :user="$i"/>
+				<span v-if="$i.hasPendingReceivedFollowRequest" :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
 			</button>
 			<div :class="$style.post" @click="os.post()">
 				<MkButton :class="$style.postButton" gradate rounded>
@@ -52,7 +54,8 @@ import { computed, onMounted, ref } from 'vue';
 import { openInstanceMenu } from './common.js';
 import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
-import { navbarItemDef } from '@/navbar.js';
+import { isNavbarItemVisible, navbarItemDef, isMoreMenuItem } from '@/navbar.js';
+import XGlobalSearch from '@/components/MkGlobalSearch.vue';
 import MkButton from '@/components/MkButton.vue';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
@@ -72,6 +75,7 @@ const menu = ref(prefer.s.menu);
 // const menuDisplay = store.model('menuDisplay');
 const otherNavItemIndicated = computed<boolean>(() => {
 	for (const def in navbarItemDef) {
+		if (!isMoreMenuItem(def)) continue;
 		if (menu.value.includes(def)) continue;
 		if (navbarItemDef[def].indicated) return true;
 	}
@@ -210,6 +214,7 @@ onMounted(() => {
 .right {
 	display: flex;
 	align-items: center;
+	gap: 8px;
 	margin-left: auto;
 	position: sticky;
 	top: 0;
@@ -218,6 +223,10 @@ onMounted(() => {
 	contain: content;
 	background: var(--MI_THEME-navBg);
 }
+.search {
+	width: 180px;
+}
+
 .acrylic .right {
 	background: transparent;
 }
@@ -239,5 +248,11 @@ onMounted(() => {
 	align-items: center;
 	vertical-align: top;
 	margin-right: 8px;
+}
+
+@media (max-width: 900px) {
+	.search {
+		display: none;
+	}
 }
 </style>

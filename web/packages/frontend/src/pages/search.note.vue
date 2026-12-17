@@ -7,6 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="_gaps">
 	<div class="_gaps">
 		<MkInput
+			v-if="!embedded"
 			v-model="searchQuery"
 			large
 			autofocus
@@ -15,8 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<template #prefix><i class="ti ti-search"></i></template>
 		</MkInput>
-		<MkFoldableSection expanded>
-			<template #header>{{ i18n.ts.options }}</template>
+		<MkFoldableSection :expanded="!embedded">
+			<template #header>{{ embedded ? i18n.ts.filter : i18n.ts.options }}</template>
 
 			<div class="_gaps_m">
 				<div style="display: flex; gap: 8px;">
@@ -93,9 +94,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 				</div>
+				<MkButton v-if="embedded" primary :disabled="searchParams == null" @click="search">{{ i18n.ts.apply }}</MkButton>
 			</div>
 		</MkFoldableSection>
-		<div>
+		<div v-if="!embedded">
 			<MkButton
 				large
 				primary
@@ -118,7 +120,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, markRaw, ref, shallowRef, toRef } from 'vue';
+import { computed, markRaw, onMounted, ref, shallowRef, toRef } from 'vue';
 import { host as localHost } from '@@/js/config.js';
 import type * as Misskey from 'misskey-js';
 import { $i } from '@/i.js';
@@ -138,6 +140,7 @@ import { Paginator } from '@/utility/paginator.js';
 import type { MkRadiosOption } from '@/components/MkRadios.vue';
 
 const props = withDefaults(defineProps<{
+	embedded?: boolean;
 	query?: string;
 	userId?: string;
 	username?: string;
@@ -361,6 +364,10 @@ async function search() {
 
 	key.value++;
 }
+
+onMounted(() => {
+	if (props.embedded && props.query.trim()) search();
+});
 </script>
 <style lang="scss" module>
 .subOptionRoot {

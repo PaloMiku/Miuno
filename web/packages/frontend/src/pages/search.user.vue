@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="_gaps">
-	<div class="_gaps">
-		<MkInput v-model="searchQuery" :large="true" :autofocus="true" type="search" @enter.prevent="search">
+	<div v-if="!embedded || instance.federation !== 'none'" class="_gaps">
+		<MkInput v-if="!embedded" v-model="searchQuery" :large="true" :autofocus="true" type="search" @enter.prevent="search">
 			<template #prefix><i class="ti ti-search"></i></template>
 		</MkInput>
 		<MkRadios
@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@update:modelValue="search()"
 		>
 		</MkRadios>
-		<MkButton large primary gradate rounded @click="search">{{ i18n.ts.search }}</MkButton>
+		<MkButton v-if="!embedded" large primary gradate rounded @click="search">{{ i18n.ts.search }}</MkButton>
 	</div>
 
 	<MkFoldableSection v-if="paginator">
@@ -31,7 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { markRaw, ref, shallowRef, toRef } from 'vue';
+import { markRaw, onMounted, ref, shallowRef, toRef } from 'vue';
 import type { Endpoints } from 'misskey-js';
 import MkUserList from '@/components/MkUserList.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -46,6 +46,7 @@ import { useRouter } from '@/router.js';
 import { Paginator } from '@/utility/paginator.js';
 
 const props = withDefaults(defineProps<{
+	embedded?: boolean,
 	query?: string,
 	origin?: Endpoints['users/search']['req']['origin'],
 }>(), {
@@ -141,4 +142,8 @@ async function search() {
 
 	key.value++;
 }
+
+onMounted(() => {
+	if (props.embedded && props.query.trim()) search();
+});
 </script>

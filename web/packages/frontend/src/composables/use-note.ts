@@ -18,7 +18,7 @@ import * as sound from '@/utility/sound.js';
 import * as os from '@/os.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
 import { extractUrlFromMfm } from '@/utility/extract-url-from-mfm.js';
-import { getNoteClipMenu, getNoteMenu, getRenoteMenu, getAbuseNoteMenu, getCopyNoteLinkMenu } from '@/utility/get-note-menu.js';
+import { openNoteFolderPicker, setNoteFavorite, getNoteMenu, getRenoteMenu, getAbuseNoteMenu, getCopyNoteLinkMenu } from '@/utility/get-note-menu.js';
 import { noteEvents, useNoteCapture } from '@/composables/use-note-capture.js';
 import { deepClone } from '@/utility/clone.js';
 import { useTooltip } from '@/composables/use-tooltip.js';
@@ -42,6 +42,7 @@ import type { WordMuteResult } from '@/utility/check-word-mute.js';
 export interface UseNoteProps {
 	note: Misskey.entities.Note;
 	pinned?: boolean;
+	favorited?: boolean;
 	mock?: boolean;
 	withHardMute?: boolean;
 }
@@ -52,7 +53,6 @@ export interface UseNoteElements {
 	renoteButton?: Ref<HTMLElement | null>;
 	renoteTime?: Ref<HTMLElement | null>;
 	reactButton?: Ref<HTMLElement | null>;
-	clipButton?: Ref<HTMLElement | null>;
 }
 
 export interface UseNoteOptions {
@@ -367,12 +367,47 @@ export function useNote(
 		os.popupMenu(menu, els.menuButton.value).then(focus).finally(cleanup);
 	}
 
+	const favorited = ref<boolean | undefined>(props.favorited || undefined);
+	const savingFavorite = ref(false);
+	let favoriteRequest: Promise<void> | undefined;
+
+	useGlobalEvent('favoriteChanged', (noteId, value) => {
+		if (appearNote.id === noteId) favorited.value = value;
+	});
+
+	// Timeline notes omit viewer favorite state. Fetch only on interaction.
+	function loadFavorite() {
+		if (props.mock || !$i || favorited.value != null) return;
+		favoriteRequest ??= misskeyApi('notes/state', { noteId: appearNote.id }).then(state => {
+			favorited.value ??= state.isFavorited;
+		}).finally(() => {
+			favoriteRequest = undefined;
+		});
+		return favoriteRequest;
+	}
+
+	function previewFavorite() {
+		loadFavorite()?.catch(() => {});
+	}
+
+	async function toggleFavorite() {
+		if (props.mock || savingFavorite.value) return;
+		if (!await pleaseLogin({ openOnRemote: pleaseLoginContext })) return;
+		savingFavorite.value = true;
+		try {
+			await loadFavorite();
+			if (favorited.value != null) await setNoteFavorite(appearNote.id, !favorited.value);
+		} catch {
+			os.alert({ type: 'error', text: i18n.ts.somethingHappened });
+		} finally {
+			savingFavorite.value = false;
+		}
+	}
+
 	async function clip(): Promise<void> {
 		if (props.mock) return;
-		os.popupMenu(await getNoteClipMenu({
-			note: rawNote,
-			currentClip: currentClip?.value,
-		}), els.clipButton?.value).then(focus);
+		if (!await pleaseLogin({ openOnRemote: pleaseLoginContext })) return;
+		await openNoteFolderPicker(appearNote.id, focus);
 	}
 
 	async function showRenoteMenu() {
@@ -458,6 +493,10 @@ export function useNote(
 		toggleReact,
 		onContextmenu,
 		showMenu,
+		favorited,
+		savingFavorite,
+		previewFavorite,
+		toggleFavorite,
 		clip,
 		showRenoteMenu,
 		focus,

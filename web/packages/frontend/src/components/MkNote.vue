@@ -152,9 +152,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<i v-else class="ti ti-plus"></i>
 					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number($appearNote.reactionCount) }}</p>
 				</button>
-				<button v-if="prefer.s.showClipButtonInNoteFooter" ref="clipButton" :class="$style.footerButton" class="_button" @mousedown.prevent="clip()">
-					<i class="ti ti-paperclip"></i>
-				</button>
+				<MkNoteFavoriteButton
+					v-if="prefer.s.showClipButtonInNoteFooter"
+					:class="$style.footerButton"
+					:favorited="favorited"
+					:disabled="savingFavorite"
+					@preview="previewFavorite"
+					@toggle="toggleFavorite"
+					@clip="clip"
+				/>
 				<button ref="menuButton" :class="$style.footerButton" class="_button" @mousedown.prevent="showMenu()">
 					<i class="ti ti-dots"></i>
 				</button>
@@ -213,6 +219,7 @@ import { DI } from '@/di.js';
 import type { Keymap } from '@/utility/hotkey.js';
 
 // コンポーネント外部の依存関係
+import MkNoteFavoriteButton from '@/components/MkNoteFavoriteButton.vue';
 import MkNoteSub from '@/components/MkNoteSub.vue';
 import MkNoteHeader from '@/components/MkNoteHeader.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
@@ -227,6 +234,7 @@ import MkNoteLottery from '@/components/MkNoteLottery.vue';
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note;
 	pinned?: boolean;
+	favorited?: boolean;
 	mock?: boolean;
 	withHardMute?: boolean;
 }>(), {
@@ -253,7 +261,6 @@ const menuButton = useTemplateRef('menuButton');
 const renoteButton = useTemplateRef('renoteButton');
 const renoteTime = useTemplateRef('renoteTime');
 const reactButton = useTemplateRef('reactButton');
-const clipButton = useTemplateRef('clipButton');
 const galleryEl = useTemplateRef('galleryEl');
 
 // コンポーサブルの呼び出し
@@ -283,6 +290,10 @@ const {
 	toggleReact,
 	onContextmenu,
 	showMenu,
+	favorited,
+	savingFavorite,
+	previewFavorite,
+	toggleFavorite,
 	clip,
 	showRenoteMenu,
 	blur,
@@ -292,7 +303,6 @@ const {
 	renoteButton,
 	renoteTime,
 	reactButton,
-	clipButton,
 }, {
 	inTimeline,
 	tl_withSensitive,

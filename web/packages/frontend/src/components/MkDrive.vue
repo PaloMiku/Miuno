@@ -159,8 +159,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<template #footer>
-		<div v-if="isEditMode" :class="$style.footer">
-			<MkButton primary rounded @click="moveFilesBulk()"><i class="ti ti-folder-symlink"></i> {{ i18n.ts.move }}...</MkButton>
+		<div v-if="driveCapacity != null && driveUsage != null" :class="$style.footer">
+			<div :class="$style.usage">
+				<div :class="$style.usageHeader">
+					<span :class="$style.summary">
+						<span :class="$style.stat"><span :class="$style.statLabel">{{ i18n.ts.capacity }}</span> {{ bytes(driveCapacity, 1) }}</span>
+						<span :class="$style.stat">{{ i18n.tsx.remainingN({ n: bytes(Math.max(0, driveCapacity - driveUsage), 1) }) }}</span>
+					</span>
+					<div :class="$style.legend">
+						<span v-for="cat in visibleCategories" :key="cat.key" :class="$style.legendItem">
+							<i :class="$style.legendDot" :style="{ background: cat.color }"></i>{{ cat.label }} {{ bytes(cat.bytes, 1) }}
+						</span>
+					</div>
+				</div>
+				<div :class="$style.usageMeter">
+					<div v-for="cat in visibleCategories" :key="cat.key" :class="$style.usageMeterSegment" :style="{ width: cat.width, background: cat.color }"></div>
+				</div>
+			</div>
+			<MkButton v-if="isEditMode" primary rounded @click="moveFilesBulk()"><i class="ti ti-folder-symlink"></i> {{ i18n.ts.move }}...</MkButton>
 		</div>
 	</template>
 </MkStickyContainer>
@@ -188,6 +204,7 @@ import { globalEvents, useGlobalEvent } from '@/events.js';
 import { checkDragDataType, getDragData, setDragData } from '@/drag-and-drop.js';
 import { getDriveFileMenu } from '@/utility/get-drive-file-menu.js';
 import { Paginator } from '@/utility/paginator.js';
+import bytes from '@/filters/bytes.js';
 
 const props = withDefaults(defineProps<{
 	initialFolder?: Misskey.entities.DriveFolder | Misskey.entities.DriveFolder['id'] | null;
@@ -239,6 +256,74 @@ watch([selectedFolders, isRootSelected], () => {
 });
 
 const fetching = ref(true);
+
+const driveCapacity = ref<number | null>(null);
+const driveUsage = ref<number | null>(null);
+const driveUsageByCategory = ref<Record<string, number>>({});
+
+const usageCategoryDefs = computed(() => [
+	{ key: 'image', label: i18n.ts.image, color: '#5b8def' },
+	{ key: 'video', label: i18n.ts.video, color: '#9b7bea' },
+	{ key: 'audio', label: i18n.ts.audio, color: '#48b884' },
+	{ key: 'file', label: i18n.ts.file, color: '#d9a441' },
+	{ key: 'other', label: i18n.ts.other, color: '#9aa4b2' },
+]);
+
+const categories = computed(() => {
+	const capacity = driveCapacity.value ?? 0;
+	const usage = driveUsage.value ?? 0;
+	const raw = usageCategoryDefs.value.map(def => ({
+		...def,
+		bytes: driveUsageByCategory.value[def.key] ?? 0,
+	}));
+	const summed = raw.reduce((sum, cat) => sum + cat.bytes, 0);
+	if (summed === 0 && usage > 0) {
+		raw[raw.length - 1].bytes = usage;
+	}
+	const total = summed || usage;
+	return raw.map(cat => ({
+		...cat,
+		width: capacity > 0 ? `${Math.min(100, (cat.bytes / capacity) * 100)}%` : '0%',
+		share: total > 0 ? cat.bytes / total : 0,
+	}));
+});
+
+const visibleCategories = computed(() => categories.value.filter(cat => cat.bytes > 0));
+
+function driveFileCategory(type: string | null | undefined): string {
+	if (type == null) return 'other';
+	if (type.startsWith('image/')) return 'image';
+	if (type.startsWith('video/')) return 'video';
+	if (type.startsWith('audio/')) return 'audio';
+	if (type.startsWith('text/') || type.startsWith('application/')) return 'file';
+	return 'other';
+}
+
+async function fetchDriveUsage() {
+	const info = await misskeyApi('drive');
+	driveCapacity.value = info.capacity;
+	driveUsage.value = info.usage;
+
+	const byCategory: Record<string, number> = {};
+	let untilId: string | undefined;
+	try {
+		while (true) {
+			const files = await misskeyApi('drive/stream', {
+				limit: 100,
+				...(untilId != null ? { untilId } : {}),
+			});
+			for (const file of files) {
+				const key = driveFileCategory(file.type);
+				byCategory[key] = (byCategory[key] ?? 0) + file.size;
+			}
+			if (files.length < 100) break;
+			untilId = files[files.length - 1].id;
+		}
+		driveUsageByCategory.value = byCategory;
+	} catch (err) {
+		console.error('Failed to load drive usage by type', err);
+	}
+}
 
 const sortModeSelect = ref<NonNullable<Misskey.entities.DriveFilesRequest['sort']>>('+createdAt');
 
@@ -767,6 +852,8 @@ onMounted(() => {
 		connection.on('fileCreated', onStreamDriveFileCreated);
 	}
 
+	fetchDriveUsage();
+
 	if (props.initialFolder) {
 		cd(props.initialFolder);
 	} else {
@@ -888,11 +975,88 @@ onBeforeUnmount(() => {
 }
 
 .footer {
-	padding: 8px 16px;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 10px 16px;
 	font-size: 90%;
-	-webkit-backdrop-filter: var(--MI-blur, blur(8px));
-	backdrop-filter: var(--MI-blur, blur(8px));
-	background-color: color(from var(--MI_THEME-bg) srgb r g b / 0.85);
+	border-top: 1px solid color-mix(in srgb, var(--MI_THEME-divider) 65%, transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(12px));
+	backdrop-filter: var(--MI-blur, blur(12px));
+	background-color: color-mix(in srgb, var(--MI_THEME-bg) 90%, transparent);
+}
+
+.usage {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+}
+
+.usageHeader {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	line-height: 1.4;
+}
+
+.summary {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	white-space: nowrap;
+}
+
+.stat {
+	font-weight: 500;
+}
+
+.statLabel {
+	opacity: 0.65;
+	font-weight: 400;
+}
+
+.legend {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+	opacity: 0.7;
+}
+
+.legendItem {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.legendDot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+}
+
+.usageMeter {
+	display: flex;
+	width: 100%;
+	height: 8px;
+	border-radius: 999px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--MI_THEME-divider) 55%, transparent);
+}
+
+.usageMeterSegment {
+	height: 100%;
+	flex-shrink: 0;
+	opacity: 0.85;
+	transition: width 0.2s ease;
 }
 
 .empty {

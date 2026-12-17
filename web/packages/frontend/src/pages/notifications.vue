@@ -15,6 +15,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else-if="tab === 'directNotes'">
 			<MkNotesTimeline :paginator="directNotesPaginator"/>
 		</div>
+		<div v-else-if="tab === 'announcements'" class="_spacer" style="--MI_SPACER-w: 800px;">
+			<MkA class="_link" to="/announcements#past">{{ i18n.ts.pastAnnouncements }}</MkA>
+			<XAnnouncementsList/>
+		</div>
 	</div>
 </PageWithHeader>
 </template>
@@ -25,6 +29,7 @@ import { notificationTypes } from 'misskey-js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkStreamingNotificationsTimeline from '@/components/MkStreamingNotificationsTimeline.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
+import XAnnouncementsList from '@/components/MkAnnouncementsList.vue';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
@@ -88,6 +93,10 @@ const headerTabs = computed(() => [{
 	key: 'directNotes',
 	title: i18n.ts.directNotes,
 	icon: 'ti ti-mail',
+}, {
+	key: 'announcements',
+	title: i18n.ts.announcements,
+	icon: 'ti ti-speakerphone',
 }]);
 
 definePage(() => ({

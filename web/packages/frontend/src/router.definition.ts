@@ -196,6 +196,10 @@ export const ROUTE_DEF = [{
 		name: 'other',
 		component: page(() => import('@/pages/settings/other.vue')),
 	}, {
+		path: '/advanced',
+		name: 'advanced',
+		component: page(() => import('@/pages/settings/advanced.vue')),
+	}, {
 		path: '/',
 		component: page(() => import('@/pages/_empty_.vue')),
 	}],
@@ -210,6 +214,7 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/verify-email.vue')),
 }, {
 	path: '/announcements',
+	hash: 'initialTab',
 	component: page(() => import('@/pages/announcements.vue')),
 }, {
 	path: '/announcements/:announcementId',
@@ -245,6 +250,9 @@ export const ROUTE_DEF = [{
 	path: '/explore',
 	component: page(() => import('@/pages/explore.vue')),
 	hash: 'initialTab',
+	query: {
+		q: 'query',
+	},
 }, {
 	path: '/search',
 	component: page(() => import('@/pages/search.vue')),
@@ -519,6 +527,10 @@ export const ROUTE_DEF = [{
 	loginRequired: true,
 }, {
 	path: '/my/favorites',
+	component: page(() => import('@/pages/favorites.vue')),
+	loginRequired: true,
+}, {
+	path: '/my/collection',
 	component: page(() => import('@/pages/favorites.vue')),
 	loginRequired: true,
 }, {
