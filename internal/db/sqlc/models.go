@@ -904,6 +904,14 @@ type App struct {
 	CallbackURL *string
 }
 
+type ArcadeGame struct {
+	UserID   string
+	Game     string
+	Revision int32
+	Board    []byte
+	Best     int32
+}
+
 type AuthSession struct {
 	ID     string
 	Token  string
@@ -1625,34 +1633,6 @@ type SystemWebhook struct {
 	On           []string
 	URL          string
 	Secret       string
-}
-
-type Ticket struct {
-	ID        string
-	UserID    string
-	Title     string
-	Category  string
-	State     string
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	Priority  string
-}
-
-type TicketDriveFile struct {
-	ID        string
-	TicketID  string
-	FileID    string
-	UserID    string
-	CreatedAt pgtype.Timestamptz
-}
-
-type TicketMessage struct {
-	ID        string
-	TicketID  string
-	UserID    string
-	IsStaff   bool
-	Body      string
-	CreatedAt pgtype.Timestamptz
 }
 
 type User struct {

@@ -15,8 +15,50 @@ redis:
   host: redis.example
   port: 6379
 
+# Settings under drive take precedence over the storage settings saved from the
+# admin panel. Omit the storage fields to keep using the admin panel setting.
 drive:
   folder: ./files/
+  # storageBackend: s3
+  # useObjectStorage: true
+  # objectStorage:
+  #   bucket: miuno
+  #   endpoint: s3.example.com
+  #   region: us-east-1
+  #   accessKey: CHANGE_ME
+  #   secretKey: CHANGE_ME
 
 frontend:
   dir: /opt/miuno/frontend
+
+# External sign in providers. github and google keep their built-in endpoint
+# templates; credentials left out fall back to the admin panel meta settings.
+# oidc reads endpoints from the issuer's discovery document, and oauth2 uses the
+# endpoints listed here.
+# oauth:
+#   providers:
+#     - id: github
+#       type: github
+#       clientId: ""
+#       clientSecret: ""
+#     - id: google
+#       type: google
+#       clientId: ""
+#       clientSecret: ""
+#     - id: corp-oidc
+#       type: oidc
+#       name: Corporate SSO
+#       issuer: https://sso.example.com
+#       clientId: ""
+#       clientSecret: ""
+#     - id: corp-oauth2
+#       type: oauth2
+#       name: Corporate OAuth2
+#       authorizationUrl: https://sso.example.com/oauth/authorize
+#       tokenUrl: https://sso.example.com/oauth/token
+#       userinfoUrl: https://sso.example.com/api/me
+#       clientId: ""
+#       clientSecret: ""
+#       userIdClaim: id
+#       usernameClaim: name
+#       tokenAuthMethod: client_secret_post

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -263,6 +264,29 @@ func isWebSocketUpgrade(r *http.Request) bool {
 	return r.Header.Get("Sec-WebSocket-Version") == "13"
 }
 
+// originPatternsOf answers the origin patterns that the handshake accepts
+// besides the host of the request.
+func originPatternsOf(cfg *config.Config) []string {
+	if cfg == nil {
+		return nil
+	}
+	parsed, err := url.Parse(strings.TrimSpace(cfg.URL))
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil
+	}
+
+	origin := strings.ToLower(parsed.Scheme + "://" + parsed.Host)
+	var pattern strings.Builder
+	for _, r := range origin {
+		switch r {
+		case '*', '?', '[', ']', '\\':
+			pattern.WriteByte('\\')
+		}
+		pattern.WriteRune(r)
+	}
+	return []string{pattern.String()}
+}
+
 // headerHasToken reports whether the header holds the token.
 //
 // The tokens of a header are separated by commas, and the name of a token is
@@ -330,8 +354,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	defer s.connections.release(key)
 
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// The upstream backend does not check the origin of the request.
-		InsecureSkipVerify: true,
+		// The stream accepts the browser origin of the configured instance in
+		// addition to the host of the request. The upstream backend checks no
+		// origin at all; this port refuses a cross-origin handshake from a
+		// page the instance does not own, because the bearer token of a
+		// browser client must not be usable from another site.
+		OriginPatterns: originPatternsOf(s.cfg),
 
 		// The frames of the stream are JSON, and JSON is text that
 		// repeats itself: the names of the fields of a note are the

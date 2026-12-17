@@ -10,9 +10,9 @@ import "github.com/PaloMiku/miuno/internal/server/api"
 // registerPortComponents adds the shapes of the entities that only this port
 // has.
 //
-// The upstream backend has no market, no ticket and no status of an account,
-// so their names are the names of the port and the shapes are written here
-// rather than read from the upstream contract.
+// The upstream backend has no market and no status of an account, so their
+// names are the names of the port and the shapes are written here rather than
+// read from the upstream contract.
 func registerPortComponents(r *api.Registry) {
 	r.RegisterComponent("NoteLotteryProof", api.Object(map[string]api.Schema{
 		"protocolVersion":  api.String(),
@@ -77,42 +77,6 @@ func registerPortComponents(r *api.Registry) {
 		"updatedAt", "state", "downloads", "sha256", "size", "likeCount",
 		"favoriteCount", "sourceUrl", "coverUrl", "images", "preview", "hasCSS"))
 
-	r.RegisterComponent("Ticket", api.Object(map[string]api.Schema{
-		"id":        api.String(),
-		"userId":    api.String(),
-		"title":     api.String(),
-		"category":  api.String(),
-		"priority":  api.String(),
-		"state":     api.String(),
-		"createdAt": api.String().WithFormat("date-time"),
-		"updatedAt": api.String().WithFormat("date-time"),
-	}, "id", "userId", "title", "category", "priority", "state", "createdAt", "updatedAt"))
-
-	r.RegisterComponent("TicketUser", api.Object(map[string]api.Schema{
-		"id":        api.String(),
-		"username":  api.String(),
-		"name":      api.String().WithNullable(),
-		"avatarUrl": api.String().WithNullable(),
-	}, "id", "username", "name", "avatarUrl"))
-
-	r.RegisterComponent("TicketMessage", api.Object(map[string]api.Schema{
-		"id":        api.String(),
-		"ticketId":  api.String(),
-		"userId":    api.String(),
-		"isStaff":   api.Boolean(),
-		"body":      api.String(),
-		"createdAt": api.String().WithFormat("date-time"),
-		"user":      api.Ref("TicketUser").WithNullable(),
-	}, "id", "ticketId", "userId", "isStaff", "body", "createdAt", "user"))
-
-	r.RegisterComponent("TicketAttachment", api.Object(map[string]api.Schema{
-		"id":        api.String(),
-		"ticketId":  api.String(),
-		"fileId":    api.String(),
-		"userId":    api.String(),
-		"createdAt": api.String().WithFormat("date-time"),
-	}, "id", "ticketId", "fileId", "userId", "createdAt"))
-
 	r.RegisterComponent("UserStatus", api.Object(map[string]api.Schema{
 		"emoji":     api.String().WithNullable(),
 		"text":      api.String().WithNullable(),
@@ -143,8 +107,6 @@ func portResponses() map[string]*api.Response {
 	noBody := api.NoBody()
 
 	return map[string]*api.Response{
-		"miuno/discovery/notes": api.JSON(api.ArrayOf(api.Ref("Note"))),
-
 		"miuno/market/publish": api.JSON(api.Ref("MarketItem")),
 		"miuno/market/list": api.JSON(api.Object(map[string]api.Schema{
 			"items": api.ArrayOf(api.Ref("MarketItem")),
@@ -196,6 +158,11 @@ func portResponses() map[string]*api.Response {
 			}, "fileName", "name", "reason")),
 		}, "fileId", "url", "name", "exported", "missing", "failures")),
 
+		"miuno/oauth/providers": api.JSON(api.ArrayOf(api.Object(map[string]api.Schema{
+			"id":   api.String(),
+			"name": api.String(),
+			"type": api.String(),
+		}, "id", "name", "type"))),
 		"miuno/oauth/url": api.JSON(api.Object(map[string]api.Schema{
 			"url": api.String(),
 		}, "url")),
@@ -206,34 +173,6 @@ func portResponses() map[string]*api.Response {
 			"createdAt": api.String().WithFormat("date-time"),
 		}, "id", "provider", "username", "createdAt"))),
 		"miuno/oauth/unbind": api.JSON(api.Object(nil)),
-
-		"miuno/ticket/create": api.JSON(api.Object(map[string]api.Schema{
-			"ticket": api.Ref("Ticket"),
-		}, "ticket")),
-		"miuno/ticket/list": api.JSON(api.Object(map[string]api.Schema{
-			"tickets": api.ArrayOf(api.Ref("Ticket")),
-		}, "tickets")),
-		"miuno/ticket/show": api.JSON(api.Object(map[string]api.Schema{
-			"ticket":      api.Ref("Ticket"),
-			"messages":    api.ArrayOf(api.Ref("TicketMessage")),
-			"attachments": api.ArrayOf(api.Ref("TicketAttachment")),
-		}, "ticket", "messages", "attachments")),
-		"miuno/ticket/reply": api.JSON(api.Object(map[string]api.Schema{
-			"messages": api.ArrayOf(api.Ref("TicketMessage")),
-		}, "messages")),
-		"miuno/ticket/close": api.JSON(api.Object(map[string]api.Schema{
-			"ticket": api.Ref("Ticket"),
-		}, "ticket")),
-		"miuno/ticket/priority": api.JSON(api.Object(map[string]api.Schema{
-			"ticket": api.Ref("Ticket"),
-		}, "ticket")),
-		"miuno/ticket/attach": api.JSON(api.Object(map[string]api.Schema{
-			"attachments": api.ArrayOf(api.Ref("TicketAttachment")),
-		}, "attachments")),
-		"miuno/ticket/detach": api.JSON(api.Object(map[string]api.Schema{
-			"attachments": api.ArrayOf(api.Ref("TicketAttachment")),
-		}, "attachments")),
-		"miuno/ticket/delete": noBody,
 
 		"miuno/i/update-status": api.JSON(api.Object(map[string]api.Schema{
 			"status":  api.Ref("UserStatus"),

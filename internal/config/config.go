@@ -11,9 +11,12 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,6 +97,43 @@ type MeilisearchConfig struct {
 	Scope  string `yaml:"scope"`
 }
 
+// DriveConfig describes the settings of the drive.
+//
+// The storage fields override the settings the administration writes into the
+// instance table. A field left out falls back to the table, so an instance
+// that names no storage provider keeps using the one of the administration.
+type DriveConfig struct {
+	Folder                string                    `yaml:"folder"`
+	BaseURL               string                    `yaml:"baseUrl"`
+	AllowNonDurableWrites *bool                     `yaml:"allowNonDurableWrites"`
+	StorageBackend        *string                   `yaml:"storageBackend"`
+	StorageConfig         map[string]any            `yaml:"storageConfig"`
+	UseObjectStorage      *bool                     `yaml:"useObjectStorage"`
+	ObjectStorage         *DriveObjectStorageConfig `yaml:"objectStorage"`
+}
+
+// DriveObjectStorageConfig describes the S3-compatible object storage.
+type DriveObjectStorageConfig struct {
+	Bucket           *string `yaml:"bucket"`
+	Prefix           *string `yaml:"prefix"`
+	BaseURL          *string `yaml:"baseUrl"`
+	Endpoint         *string `yaml:"endpoint"`
+	Region           *string `yaml:"region"`
+	AccessKey        *string `yaml:"accessKey"`
+	SecretKey        *string `yaml:"secretKey"`
+	Port             *int    `yaml:"port"`
+	UseSSL           *bool   `yaml:"useSSL"`
+	UseProxy         *bool   `yaml:"useProxy"`
+	SetPublicRead    *bool   `yaml:"setPublicRead"`
+	S3ForcePathStyle *bool   `yaml:"s3ForcePathStyle"`
+}
+
+// ConfiguresStorageProvider reports whether the configuration names a storage
+// provider and therefore takes precedence over the administration settings.
+func (d DriveConfig) ConfiguresStorageProvider() bool {
+	return d.StorageBackend != nil || d.StorageConfig != nil || d.UseObjectStorage != nil || d.ObjectStorage != nil
+}
+
 // FulltextSearchConfig describes the backend that searches the text of the
 // notes.
 type FulltextSearchConfig struct {
@@ -153,8 +193,8 @@ const (
 type TranslateConfig struct {
 	// Provider is the name of the translator.
 	//
-	// The default is bing, which asks the free web endpoint of Bing
-	// Translator.
+	// The default is google, which asks the free web endpoint of Google
+	// Translate.
 	Provider string `yaml:"provider"`
 
 	// LibreTranslate names the server of LibreTranslate.
@@ -198,9 +238,6 @@ type AITranslateConfig struct {
 
 // The translators that the port supports.
 const (
-	// TranslateBing translates the notes with the free web endpoint of Bing
-	// Translator, which asks for no key.
-	TranslateBing = "bing"
 	// TranslateGoogle translates the notes with the free web endpoint of
 	// Google Translate, which asks for no key.
 	TranslateGoogle = "google"
@@ -217,6 +254,49 @@ const (
 // The number is the one the guard was designed with: ten translations of a note
 // in an hour is more than a reader needs and far less than a script wants.
 const DefaultAITranslateLimitPerHour = 10
+
+// The types of the external services an account may sign in with.
+const (
+	OAuthTypeGithub = "github"
+	OAuthTypeGoogle = "google"
+	OAuthTypeOIDC   = "oidc"
+	OAuthTypeOAuth2 = "oauth2"
+)
+
+// The methods the token endpoint accepts the credentials of the instance by.
+const (
+	OAuthTokenAuthClientSecretPost  = "client_secret_post"
+	OAuthTokenAuthClientSecretBasic = "client_secret_basic"
+)
+
+// OAuthConfig names the external services an account may sign in with or bind
+// itself to.
+type OAuthConfig struct {
+	Providers []OAuthProviderConfig `yaml:"providers"`
+}
+
+// OAuthProviderConfig describes one external service.
+//
+// The type selects the defaults of the service: github and google use the
+// built-in endpoints of them, oidc reads the endpoints from the discovery
+// document of the issuer, and oauth2 uses the endpoints named here. Every
+// endpoint, scope and claim may be overridden for a service of another host.
+type OAuthProviderConfig struct {
+	ID               string   `yaml:"id"`
+	Type             string   `yaml:"type"`
+	Name             string   `yaml:"name"`
+	ClientID         string   `yaml:"clientId"`
+	ClientSecret     string   `yaml:"clientSecret"`
+	Scopes           []string `yaml:"scopes"`
+	Issuer           string   `yaml:"issuer"`
+	DiscoveryURL     string   `yaml:"discoveryUrl"`
+	AuthorizationURL string   `yaml:"authorizationUrl"`
+	TokenURL         string   `yaml:"tokenUrl"`
+	UserinfoURL      string   `yaml:"userinfoUrl"`
+	UserIDClaim      string   `yaml:"userIdClaim"`
+	UsernameClaim    string   `yaml:"usernameClaim"`
+	TokenAuthMethod  string   `yaml:"tokenAuthMethod"`
+}
 
 // FrontendConfig says where the build of the frontend is.
 //
@@ -368,6 +448,12 @@ type Config struct {
 
 	// Translate says which service translates the notes.
 	Translate TranslateConfig `yaml:"translate"`
+
+	// OAuth names the external services an account may sign in with.
+	OAuth OAuthConfig `yaml:"oauth"`
+
+	// Drive says where the files of the drive are stored.
+	Drive DriveConfig `yaml:"drive"`
 
 	// Frontend says where the build of the frontend is.
 	Frontend FrontendConfig `yaml:"frontend"`
@@ -550,10 +636,10 @@ func (c *Config) applyDefaults() {
 		c.FulltextSearch.Provider = FulltextSearchSQLLike
 	}
 
-	// Bing is the translator of the port, so an instance that names no
-	// translator translates with the free web endpoint of Bing Translator.
+	// Google is the translator of the port, so an instance that names no
+	// translator translates with the free web endpoint of Google Translate.
 	if c.Translate.Provider == "" {
-		c.Translate.Provider = TranslateBing
+		c.Translate.Provider = TranslateGoogle
 	}
 	if c.Translate.AI.LimitPerHour == 0 {
 		c.Translate.AI.LimitPerHour = DefaultAITranslateLimitPerHour
@@ -588,7 +674,176 @@ func (c *Config) Validate() error {
 			c.FulltextSearch.Provider, FulltextSearchSQLLike, FulltextSearchSQLPgroonga, FulltextSearchMeilisearch)
 	}
 
-	return c.validateTranslate()
+	if err := c.validateTranslate(); err != nil {
+		return err
+	}
+	if err := c.validateOAuth(); err != nil {
+		return err
+	}
+	return c.validateDrive()
+}
+
+// validateOAuth reports whether the configuration of the external sign in
+// services is usable.
+func (c *Config) validateOAuth() error {
+	seen := map[string]bool{}
+	for i := range c.OAuth.Providers {
+		p := &c.OAuth.Providers[i]
+		p.ID = strings.TrimSpace(p.ID)
+		if !validOAuthProviderID(p.ID) {
+			return fmt.Errorf("config: oauth.providers[%d].id %q: name lowercase letters, digits, '-' and '_'", i, p.ID)
+		}
+		if seen[p.ID] {
+			return fmt.Errorf("config: oauth.providers: duplicate id %q", p.ID)
+		}
+		seen[p.ID] = true
+
+		p.Type = strings.ToLower(strings.TrimSpace(p.Type))
+		if p.Type == "" {
+			if p.ID == OAuthTypeGithub || p.ID == OAuthTypeGoogle {
+				p.Type = p.ID
+			} else {
+				return fmt.Errorf("config: oauth.providers.%s.type is required", p.ID)
+			}
+		}
+		switch p.Type {
+		case OAuthTypeGithub, OAuthTypeGoogle, OAuthTypeOIDC, OAuthTypeOAuth2:
+		default:
+			return fmt.Errorf("config: oauth.providers.%s.type %q: name %s, %s, %s or %s",
+				p.ID, p.Type, OAuthTypeGithub, OAuthTypeGoogle, OAuthTypeOIDC, OAuthTypeOAuth2)
+		}
+
+		p.Name = strings.TrimSpace(p.Name)
+		p.ClientID = strings.TrimSpace(p.ClientID)
+		if (p.ClientID == "") != (p.ClientSecret == "") {
+			return fmt.Errorf("config: oauth.providers.%s: name both clientId and clientSecret", p.ID)
+		}
+		if p.Type != OAuthTypeGithub && p.Type != OAuthTypeGoogle &&
+			(p.ClientID == "" || p.ClientSecret == "") {
+			return fmt.Errorf("config: oauth.providers.%s: clientId and clientSecret are required", p.ID)
+		}
+
+		scopes := make([]string, 0, len(p.Scopes))
+		for _, scope := range p.Scopes {
+			if scope = strings.TrimSpace(scope); scope != "" {
+				scopes = append(scopes, scope)
+			}
+		}
+		p.Scopes = scopes
+
+		p.Issuer = strings.TrimSpace(p.Issuer)
+		p.DiscoveryURL = strings.TrimSpace(p.DiscoveryURL)
+		p.AuthorizationURL = strings.TrimSpace(p.AuthorizationURL)
+		p.TokenURL = strings.TrimSpace(p.TokenURL)
+		p.UserinfoURL = strings.TrimSpace(p.UserinfoURL)
+		p.UserIDClaim = strings.TrimSpace(p.UserIDClaim)
+		p.UsernameClaim = strings.TrimSpace(p.UsernameClaim)
+		p.TokenAuthMethod = strings.ToLower(strings.TrimSpace(p.TokenAuthMethod))
+		if p.TokenAuthMethod == "" {
+			p.TokenAuthMethod = OAuthTokenAuthClientSecretPost
+		}
+		switch p.TokenAuthMethod {
+		case OAuthTokenAuthClientSecretPost, OAuthTokenAuthClientSecretBasic:
+		default:
+			return fmt.Errorf("config: oauth.providers.%s.tokenAuthMethod %q: name %s or %s",
+				p.ID, p.TokenAuthMethod, OAuthTokenAuthClientSecretPost, OAuthTokenAuthClientSecretBasic)
+		}
+
+		for name, value := range map[string]string{
+			"issuer":           p.Issuer,
+			"discoveryUrl":     p.DiscoveryURL,
+			"authorizationUrl": p.AuthorizationURL,
+			"tokenUrl":         p.TokenURL,
+			"userinfoUrl":      p.UserinfoURL,
+		} {
+			if value != "" && !ValidOAuthURL(value) {
+				return fmt.Errorf("config: oauth.providers.%s.%s %q: name an absolute https address (http is only allowed for a loopback host)", p.ID, name, value)
+			}
+		}
+
+		switch p.Type {
+		case OAuthTypeOIDC:
+			if p.Issuer == "" && p.DiscoveryURL == "" {
+				return fmt.Errorf("config: oauth.providers.%s: issuer or discoveryUrl is required", p.ID)
+			}
+		case OAuthTypeOAuth2:
+			if p.AuthorizationURL == "" {
+				return fmt.Errorf("config: oauth.providers.%s.authorizationUrl is required", p.ID)
+			}
+			if p.TokenURL == "" {
+				return fmt.Errorf("config: oauth.providers.%s.tokenUrl is required", p.ID)
+			}
+			if p.UserinfoURL == "" {
+				return fmt.Errorf("config: oauth.providers.%s.userinfoUrl is required", p.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// validOAuthProviderID reports whether the identifier is usable in a path and
+// a parameter.
+func validOAuthProviderID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for i, r := range id {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case i > 0 && (r == '-' || r == '_'):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// ValidOAuthURL reports whether the value is an absolute address of the OAuth
+// provider that may carry the credentials of the instance. HTTP is accepted
+// only for a loopback host, so the authorization code and the client secret
+// never cross the network in the clear.
+func ValidOAuthURL(value string) bool {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "https":
+		return true
+	case "http":
+		host := parsed.Hostname()
+		if strings.EqualFold(host, "localhost") {
+			return true
+		}
+		ip := net.ParseIP(host)
+		return ip != nil && ip.IsLoopback()
+	default:
+		return false
+	}
+}
+
+// validateDrive reports whether the configuration of the drive is usable.
+func (c *Config) validateDrive() error {
+	if c.Drive.StorageBackend != nil {
+		*c.Drive.StorageBackend = strings.TrimSpace(*c.Drive.StorageBackend)
+		switch *c.Drive.StorageBackend {
+		case "", "local", "s3", "webdav", "sftp", "ftps":
+		default:
+			return fmt.Errorf("config: drive.storageBackend %q: name local, s3, webdav, sftp or ftps",
+				*c.Drive.StorageBackend)
+		}
+	}
+	if c.Drive.ObjectStorage != nil && c.Drive.ObjectStorage.Port != nil &&
+		(*c.Drive.ObjectStorage.Port < 0 || *c.Drive.ObjectStorage.Port > 65535) {
+		return fmt.Errorf("config: drive.objectStorage.port %d is out of range",
+			*c.Drive.ObjectStorage.Port)
+	}
+	if c.Drive.StorageConfig != nil {
+		if _, err := json.Marshal(c.Drive.StorageConfig); err != nil {
+			return fmt.Errorf("config: drive.storageConfig: %w", err)
+		}
+	}
+	return nil
 }
 
 // validateTranslate reports whether the configuration of the translator is
@@ -600,11 +855,11 @@ func (c *Config) Validate() error {
 // that translated the notes with a service it did not name would translate
 // nothing.
 //
-// Bing and Google are the exceptions: their endpoints ask for no key, so this
-// file says nothing about them.
+// Google is the exception: its endpoint asks for no key, so this file says
+// nothing about it.
 func (c *Config) validateTranslate() error {
 	switch c.Translate.Provider {
-	case TranslateBing, TranslateGoogle:
+	case TranslateGoogle:
 	case TranslateLibreTranslate:
 		if c.Translate.LibreTranslate.URL == "" {
 			return errors.New("config: translate.provider libreTranslate: translate.libreTranslate.url is required")
@@ -620,8 +875,8 @@ func (c *Config) validateTranslate() error {
 			return errors.New("config: translate.provider ai: translate.ai.apiKey is required")
 		}
 	default:
-		return fmt.Errorf("config: translate.provider %q: name %s, %s, %s or %s",
-			c.Translate.Provider, TranslateBing, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
+		return fmt.Errorf("config: translate.provider %q: name %s, %s or %s",
+			c.Translate.Provider, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
 	}
 
 	if c.Translate.AI.LimitPerHour < 0 {

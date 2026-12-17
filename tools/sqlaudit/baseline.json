@@ -90,6 +90,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/ai/service.go",
+   "key": "774981e35f5d6c62",
+   "line": 13,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+  },
+  {
    "file": "internal/core/announcement/admin.go",
    "key": "774981e35f5d6c62",
    "line": 6,
@@ -683,14 +691,6 @@
   },
   {
    "file": "internal/core/systemwebhook/systemwebhook.go",
-   "key": "774981e35f5d6c62",
-   "line": 12,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
-   "file": "internal/core/ticket/ticket.go",
    "key": "774981e35f5d6c62",
    "line": 12,
    "count": 1,

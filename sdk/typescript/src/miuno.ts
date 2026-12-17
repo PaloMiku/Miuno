@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 504 operations, 80 components.
+// 505 operations, 76 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -36,6 +36,13 @@ export type OperationName =
   | "admin/ad/delete"
   | "admin/ad/list"
   | "admin/ad/update"
+  | "admin/ai/features"
+  | "admin/ai/features/update"
+  | "admin/ai/providers"
+  | "admin/ai/providers/create"
+  | "admin/ai/providers/delete"
+  | "admin/ai/providers/test"
+  | "admin/ai/providers/update"
   | "admin/announcements/create"
   | "admin/announcements/delete"
   | "admin/announcements/list"
@@ -378,7 +385,8 @@ export type OperationName =
   | "invite/list"
   | "meta"
   | "miauth/gen-token"
-  | "miuno/discovery/notes"
+  | "miuno/arcade/play"
+  | "miuno/arcade/ranking"
   | "miuno/emoji/export"
   | "miuno/emoji/import-zip"
   | "miuno/i/update-status"
@@ -390,17 +398,9 @@ export type OperationName =
   | "miuno/market/publish"
   | "miuno/market/remove"
   | "miuno/oauth/bindings"
+  | "miuno/oauth/providers"
   | "miuno/oauth/unbind"
   | "miuno/oauth/url"
-  | "miuno/ticket/attach"
-  | "miuno/ticket/close"
-  | "miuno/ticket/create"
-  | "miuno/ticket/delete"
-  | "miuno/ticket/detach"
-  | "miuno/ticket/list"
-  | "miuno/ticket/priority"
-  | "miuno/ticket/reply"
-  | "miuno/ticket/show"
   | "mute/create"
   | "mute/delete"
   | "mute/list"
@@ -442,6 +442,7 @@ export type OperationName =
   | "notes/show"
   | "notes/show-partial-bulk"
   | "notes/state"
+  | "notes/summary"
   | "notes/thread-muting/create"
   | "notes/thread-muting/delete"
   | "notes/timeline"
@@ -542,6 +543,13 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/ad/delete": { method: "DELETE", path: "/admin/ads/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
   "admin/ad/list": { method: "GET", path: "/admin/ads", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "publishing"], bodyParams: [], multipart: false },
   "admin/ad/update": { method: "PATCH", path: "/admin/ads/{id}", pathParams: ["id"], queryParams: [], bodyParams: ["dayOfWeek", "expiresAt", "imageUrl", "isSensitive", "memo", "place", "priority", "ratio", "startsAt", "url"], multipart: false },
+  "admin/ai/features": { method: "GET", path: "/admin/ai/features", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "admin/ai/features/update": { method: "PUT", path: "/admin/ai/features/{feature}", pathParams: ["feature"], queryParams: [], bodyParams: ["enabled", "limitPerHour", "maxInputChars", "routes"], multipart: false },
+  "admin/ai/providers": { method: "GET", path: "/admin/ai/providers", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "admin/ai/providers/create": { method: "POST", path: "/admin/ai/providers", pathParams: [], queryParams: [], bodyParams: ["apiKey", "baseUrl", "name"], multipart: false },
+  "admin/ai/providers/delete": { method: "DELETE", path: "/admin/ai/providers/{providerId}", pathParams: ["providerId"], queryParams: [], bodyParams: [], multipart: false },
+  "admin/ai/providers/test": { method: "POST", path: "/admin/ai/providers/{providerId}/test", pathParams: ["providerId"], queryParams: [], bodyParams: [], multipart: false },
+  "admin/ai/providers/update": { method: "PATCH", path: "/admin/ai/providers/{providerId}", pathParams: ["providerId"], queryParams: [], bodyParams: ["apiKey", "baseUrl", "name"], multipart: false },
   "admin/announcements/create": { method: "POST", path: "/admin/announcements", pathParams: [], queryParams: [], bodyParams: ["autoArchiveAt", "display", "forExistingUsers", "icon", "imageUrl", "needConfirmationToRead", "silence", "text", "title", "userId"], multipart: false },
   "admin/announcements/delete": { method: "DELETE", path: "/admin/announcements/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
   "admin/announcements/list": { method: "POST", path: "/admin/announcements/search", pathParams: [], queryParams: [], bodyParams: ["limit", "sinceDate", "sinceId", "status", "untilDate", "untilId", "userId"], multipart: false },
@@ -649,7 +657,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/unset-user-banner": { method: "POST", path: "/admin/unset-user-banner", pathParams: [], queryParams: [], bodyParams: ["userId"], multipart: false },
   "admin/unsuspend-user": { method: "POST", path: "/admin/users/by-id/{userId}/unsuspend", pathParams: ["userId"], queryParams: [], bodyParams: [], multipart: false },
   "admin/update-abuse-user-report": { method: "POST", path: "/admin/abuse-reports/update", pathParams: [], queryParams: [], bodyParams: ["moderationNote", "reportId"], multipart: false },
-  "admin/update-meta": { method: "PATCH", path: "/admin/instance", pathParams: [], queryParams: [], bodyParams: ["allowExternalApRedirect", "app192IconUrl", "app512IconUrl", "approvalRequiredForRegistration", "backgroundImageUrl", "bannedEmailDomains", "bannerUrl", "blockedHosts", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "clientOptions", "cloudflareAnalyticsToken", "deeplAuthKey", "deeplIsPro", "defaultDarkTheme", "defaultFollowApprovalLocalSeconds", "defaultLightTheme", "deliverSuspendedSoftware", "description", "disableRegistration", "driveStorageBackend", "driveStorageConfig", "email", "emailRequiredForSignup", "enableActiveEmailValidation", "enableChartsForFederatedInstances", "enableChartsForRemoteUser", "enableEmail", "enableFanoutTimeline", "enableFanoutTimelineDbFallback", "enableHcaptcha", "enableIdenticonGeneration", "enableIpLogging", "enableMcaptcha", "enableNoteLottery", "enableReactionsBuffering", "enableRecaptcha", "enableRemoteNotesCleaning", "enableSensitiveMediaDetectionForVideos", "enableServerMachineStats", "enableServiceWorker", "enableStatsForFederatedInstances", "enableTruemailApi", "enableTurnstile", "enableVerifymailApi", "federation", "federationHosts", "feedbackUrl", "githubClientId", "githubClientSecret", "googleAnalyticsMeasurementId", "googleClientId", "googleClientSecret", "hcaptchaSecretKey", "hcaptchaSiteKey", "hiddenTags", "iconUrl", "impressumUrl", "infoImageUrl", "inquiryUrl", "langs", "logoImageUrl", "maintainerEmail", "maintainerName", "manifestJsonOverride", "mcaptchaInstanceUrl", "mcaptchaSecretKey", "mcaptchaSiteKey", "mediaSilencedHosts", "microsoftClarityProjectId", "name", "notFoundImageUrl", "notesPerOneAd", "objectStorageAccessKey", "objectStorageBaseUrl", "objectStorageBucket", "objectStorageEndpoint", "objectStoragePort", "objectStoragePrefix", "objectStorageRegion", "objectStorageS3ForcePathStyle", "objectStorageSecretKey", "objectStorageSetPublicRead", "objectStorageUseProxy", "objectStorageUseSSL", "perLocalUserUserTimelineCacheMax", "perRemoteUserUserTimelineCacheMax", "perUserHomeTimelineCacheMax", "perUserListTimelineCacheMax", "pinnedUsers", "preservedUsernames", "privacyPolicyUrl", "prohibitedWords", "prohibitedWordsForNameOfUser", "proxyRemoteFiles", "recaptchaSecretKey", "recaptchaSiteKey", "remoteNotesCleaningExpiryDaysForEachNotes", "remoteNotesCleaningMaxProcessingDurationInMinutes", "repositoryUrl", "sensitiveMediaDetection", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionMaxImagesPerRequest", "sensitiveMediaDetectionSensitivity", "sensitiveMediaDetectionTimeout", "sensitiveWords", "serverErrorImageUrl", "serverRules", "setSensitiveFlagAutomatically", "shortName", "showRoleBadgesOfRemoteUsers", "signToActivityPubGet", "silencedHosts", "singleUserMode", "smtpHost", "smtpPass", "smtpPort", "smtpSecure", "smtpUser", "summalyProxy", "swPrivateKey", "swPublicKey", "themeColor", "tosUrl", "truemailAuthKey", "truemailInstance", "turnstileSecretKey", "turnstileSiteKey", "twoFactorPolicy", "ugcVisibilityForVisitor", "urlPreviewAllowRedirect", "urlPreviewEnabled", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewSensitiveList", "urlPreviewSummaryProxyUrl", "urlPreviewTimeout", "urlPreviewUserAgent", "useObjectStorage", "verifymailAuthKey"], multipart: false },
+  "admin/update-meta": { method: "PATCH", path: "/admin/instance", pathParams: [], queryParams: [], bodyParams: ["allowExternalApRedirect", "app192IconUrl", "app512IconUrl", "approvalRequiredForRegistration", "backgroundImageUrl", "bannedEmailDomains", "bannerUrl", "blockedHosts", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "clientOptions", "cloudflareAnalyticsToken", "deeplAuthKey", "deeplIsPro", "defaultDarkTheme", "defaultFollowApprovalLocalSeconds", "defaultLightTheme", "deliverSuspendedSoftware", "description", "disableRegistration", "driveStorageBackend", "driveStorageConfig", "email", "emailProvider", "emailRequiredForSignup", "enableActiveEmailValidation", "enableChartsForFederatedInstances", "enableChartsForRemoteUser", "enableEmail", "enableFanoutTimeline", "enableFanoutTimelineDbFallback", "enableHcaptcha", "enableIdenticonGeneration", "enableIpLogging", "enableMcaptcha", "enableNoteLottery", "enableReactionsBuffering", "enableRecaptcha", "enableRemoteNotesCleaning", "enableSensitiveMediaDetectionForVideos", "enableServerMachineStats", "enableServiceWorker", "enableStatsForFederatedInstances", "enableTruemailApi", "enableTurnstile", "enableVerifymailApi", "federation", "federationHosts", "feedbackUrl", "githubClientId", "githubClientSecret", "googleAnalyticsMeasurementId", "googleClientId", "googleClientSecret", "hcaptchaSecretKey", "hcaptchaSiteKey", "hiddenTags", "iconUrl", "impressumUrl", "infoImageUrl", "inquiryUrl", "langs", "logoImageUrl", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "maintainerEmail", "maintainerName", "manifestJsonOverride", "mcaptchaInstanceUrl", "mcaptchaSecretKey", "mcaptchaSiteKey", "mediaSilencedHosts", "microsoftClarityProjectId", "name", "notFoundImageUrl", "notesPerOneAd", "objectStorageAccessKey", "objectStorageBaseUrl", "objectStorageBucket", "objectStorageEndpoint", "objectStoragePort", "objectStoragePrefix", "objectStorageRegion", "objectStorageS3ForcePathStyle", "objectStorageSecretKey", "objectStorageSetPublicRead", "objectStorageUseProxy", "objectStorageUseSSL", "perLocalUserUserTimelineCacheMax", "perRemoteUserUserTimelineCacheMax", "perUserHomeTimelineCacheMax", "perUserListTimelineCacheMax", "pinnedUsers", "preservedUsernames", "privacyPolicyUrl", "prohibitedWords", "prohibitedWordsForNameOfUser", "proxyRemoteFiles", "recaptchaSecretKey", "recaptchaSiteKey", "remoteNotesCleaningExpiryDaysForEachNotes", "remoteNotesCleaningMaxProcessingDurationInMinutes", "repositoryUrl", "resendApiKey", "sendgridApiKey", "sensitiveMediaDetection", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionMaxImagesPerRequest", "sensitiveMediaDetectionSensitivity", "sensitiveMediaDetectionTimeout", "sensitiveWords", "serverErrorImageUrl", "serverRules", "sesAccessKeyId", "sesRegion", "sesSecretAccessKey", "setSensitiveFlagAutomatically", "shortName", "showRoleBadgesOfRemoteUsers", "signToActivityPubGet", "silencedHosts", "singleUserMode", "smtpHost", "smtpPass", "smtpPort", "smtpSecure", "smtpUser", "summalyProxy", "swPrivateKey", "swPublicKey", "themeColor", "tosUrl", "truemailAuthKey", "truemailInstance", "turnstileSecretKey", "turnstileSiteKey", "twoFactorPolicy", "ugcVisibilityForVisitor", "urlPreviewAllowRedirect", "urlPreviewEnabled", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewSensitiveList", "urlPreviewSummaryProxyUrl", "urlPreviewTimeout", "urlPreviewUserAgent", "useObjectStorage", "verifymailAuthKey"], multipart: false },
   "admin/update-proxy-account": { method: "POST", path: "/admin/update-proxy-account", pathParams: [], queryParams: [], bodyParams: ["description"], multipart: false },
   "admin/update-user-note": { method: "PATCH", path: "/admin/users/by-id/{userId}/moderator-note", pathParams: ["userId"], queryParams: [], bodyParams: ["text"], multipart: false },
   "announcements": { method: "GET", path: "/announcements", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "isActive"], bodyParams: [], multipart: false },
@@ -884,7 +892,8 @@ export const operations: Record<OperationName, OperationSpec> = {
   "invite/list": { method: "GET", path: "/me/invitations", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "meta": { method: "GET", path: "/instance", pathParams: [], queryParams: ["detail"], bodyParams: [], multipart: false },
   "miauth/gen-token": { method: "POST", path: "/miauth/tokens", pathParams: [], queryParams: [], bodyParams: ["description", "iconUrl", "name", "permission", "session"], multipart: false },
-  "miuno/discovery/notes": { method: "GET", path: "/discovery/notes", pathParams: [], queryParams: ["view", "origin", "limit", "offset", "sinceId", "untilId", "tag"], bodyParams: [], multipart: false },
+  "miuno/arcade/play": { method: "POST", path: "/me/arcade/actions", pathParams: [], queryParams: [], bodyParams: ["action", "command", "game", "revision"], multipart: false },
+  "miuno/arcade/ranking": { method: "GET", path: "/arcade/ranking", pathParams: [], queryParams: ["game"], bodyParams: [], multipart: false },
   "miuno/emoji/export": { method: "POST", path: "/me/exports/emojis/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/emoji/import-zip": { method: "POST", path: "/admin/emojis/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
   "miuno/i/update-status": { method: "PATCH", path: "/me/status", pathParams: [], queryParams: [], bodyParams: ["emoji", "expiresAt", "presence", "text"], multipart: false },
@@ -896,17 +905,9 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miuno/market/publish": { method: "POST", path: "/market/items", pathParams: [], queryParams: [], bodyParams: ["body", "coverUrl", "css", "description", "images", "kind", "name", "preview", "slug", "sourceUrl"], multipart: false },
   "miuno/market/remove": { method: "DELETE", path: "/market/items/{itemId}", pathParams: ["itemId"], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/bindings": { method: "GET", path: "/me/oauth/bindings", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/oauth/providers": { method: "GET", path: "/oauth/providers", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/unbind": { method: "DELETE", path: "/me/oauth/bindings/{provider}", pathParams: ["provider"], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/url": { method: "POST", path: "/oauth/authorizations", pathParams: [], queryParams: [], bodyParams: ["binding", "provider"], multipart: false },
-  "miuno/ticket/attach": { method: "POST", path: "/tickets/{ticketId}/attachments", pathParams: ["ticketId"], queryParams: [], bodyParams: ["fileIds"], multipart: false },
-  "miuno/ticket/close": { method: "PATCH", path: "/tickets/{ticketId}/state", pathParams: ["ticketId"], queryParams: [], bodyParams: ["state"], multipart: false },
-  "miuno/ticket/create": { method: "POST", path: "/tickets", pathParams: [], queryParams: [], bodyParams: ["body", "category", "fileIds", "priority", "title"], multipart: false },
-  "miuno/ticket/delete": { method: "DELETE", path: "/tickets/{ticketId}", pathParams: ["ticketId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/ticket/detach": { method: "DELETE", path: "/tickets/{ticketId}/attachments/{fileId}", pathParams: ["ticketId", "fileId"], queryParams: [], bodyParams: [], multipart: false },
-  "miuno/ticket/list": { method: "GET", path: "/tickets", pathParams: [], queryParams: ["state", "all"], bodyParams: [], multipart: false },
-  "miuno/ticket/priority": { method: "PATCH", path: "/tickets/{ticketId}/priority", pathParams: ["ticketId"], queryParams: [], bodyParams: ["priority"], multipart: false },
-  "miuno/ticket/reply": { method: "POST", path: "/tickets/{ticketId}/messages", pathParams: ["ticketId"], queryParams: [], bodyParams: ["body"], multipart: false },
-  "miuno/ticket/show": { method: "GET", path: "/tickets/{ticketId}", pathParams: ["ticketId"], queryParams: [], bodyParams: [], multipart: false },
   "mute/create": { method: "POST", path: "/me/mutes", pathParams: [], queryParams: [], bodyParams: ["expiresAt", "userId"], multipart: false },
   "mute/delete": { method: "DELETE", path: "/me/mutes/{userId}", pathParams: ["userId"], queryParams: [], bodyParams: [], multipart: false },
   "mute/list": { method: "GET", path: "/me/mutes", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
@@ -948,6 +949,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "notes/show": { method: "GET", path: "/notes/{noteId}", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/show-partial-bulk": { method: "POST", path: "/notes/lookup/bulk", pathParams: [], queryParams: [], bodyParams: ["noteIds"], multipart: false },
   "notes/state": { method: "GET", path: "/notes/{noteId}/viewer-state", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
+  "notes/summary": { method: "POST", path: "/notes/{noteId}/summaries", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/thread-muting/create": { method: "POST", path: "/notes/{noteId}/thread-mute", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/thread-muting/delete": { method: "DELETE", path: "/notes/{noteId}/thread-mute", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/timeline": { method: "GET", path: "/timelines/home", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "allowPartial", "includeMyRenotes", "includeRenotedMyNotes", "includeLocalRenotes", "withFiles", "withRenotes"], bodyParams: [], multipart: false },
@@ -1049,6 +1051,13 @@ export interface OperationInputs {
   "admin/ad/delete": { "id": string; };
   "admin/ad/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "publishing"?: boolean | null; };
   "admin/ad/update": { "id": string; "dayOfWeek"?: number; "expiresAt"?: number; "imageUrl"?: string; "isSensitive"?: boolean; "memo"?: string; "place"?: string; "priority"?: string; "ratio"?: number; "startsAt"?: number; "url"?: string; };
+  "admin/ai/features": Record<string, never>;
+  "admin/ai/features/update": { "feature": "summary" | "translate"; "enabled": boolean; "limitPerHour": number; "maxInputChars": number; "routes": Array<unknown>; };
+  "admin/ai/providers": Record<string, never>;
+  "admin/ai/providers/create": { "apiKey"?: string; "baseUrl": string; "name": string; };
+  "admin/ai/providers/delete": { "providerId": string; };
+  "admin/ai/providers/test": { "providerId": string; };
+  "admin/ai/providers/update": { "providerId": string; "apiKey"?: string; "baseUrl"?: string; "name"?: string; };
   "admin/announcements/create": { "autoArchiveAt"?: number | null; "display"?: "banner" | "dialog" | "normal"; "forExistingUsers"?: boolean; "icon"?: "error" | "info" | "success" | "warning"; "imageUrl": string | null; "needConfirmationToRead"?: boolean; "silence"?: boolean; "text": string; "title": string; "userId"?: string | null; };
   "admin/announcements/delete": { "id": string; };
   "admin/announcements/list": { "limit"?: number; "sinceDate"?: number; "sinceId"?: string; "status"?: "active" | "all" | "archived"; "untilDate"?: number; "untilId"?: string; "userId"?: string | null; };
@@ -1156,7 +1165,7 @@ export interface OperationInputs {
   "admin/unset-user-banner": { "userId": string; };
   "admin/unsuspend-user": { "userId": string; };
   "admin/update-abuse-user-report": { "moderationNote"?: string; "reportId": string; };
-  "admin/update-meta": { "allowExternalApRedirect"?: boolean; "app192IconUrl"?: string | null; "app512IconUrl"?: string | null; "approvalRequiredForRegistration"?: boolean | null; "backgroundImageUrl"?: string | null; "bannedEmailDomains"?: Array<unknown>; "bannerUrl"?: string | null; "blockedHosts"?: Array<unknown> | null; "cacheRemoteFiles"?: boolean; "cacheRemoteSensitiveFiles"?: boolean; "clientOptions"?: Record<string, unknown>; "cloudflareAnalyticsToken"?: string | null; "deeplAuthKey"?: string | null; "deeplIsPro"?: boolean; "defaultDarkTheme"?: string | null; "defaultFollowApprovalLocalSeconds"?: number | null; "defaultLightTheme"?: string | null; "deliverSuspendedSoftware"?: Array<unknown>; "description"?: string | null; "disableRegistration"?: boolean | null; "driveStorageBackend"?: string; "driveStorageConfig"?: Record<string, unknown>; "email"?: string | null; "emailRequiredForSignup"?: boolean; "enableActiveEmailValidation"?: boolean; "enableChartsForFederatedInstances"?: boolean; "enableChartsForRemoteUser"?: boolean; "enableEmail"?: boolean; "enableFanoutTimeline"?: boolean; "enableFanoutTimelineDbFallback"?: boolean; "enableHcaptcha"?: boolean; "enableIdenticonGeneration"?: boolean; "enableIpLogging"?: boolean; "enableMcaptcha"?: boolean; "enableNoteLottery"?: boolean; "enableReactionsBuffering"?: boolean; "enableRecaptcha"?: boolean; "enableRemoteNotesCleaning"?: boolean; "enableSensitiveMediaDetectionForVideos"?: boolean; "enableServerMachineStats"?: boolean; "enableServiceWorker"?: boolean; "enableStatsForFederatedInstances"?: boolean; "enableTruemailApi"?: boolean; "enableTurnstile"?: boolean; "enableVerifymailApi"?: boolean; "federation"?: "all" | "none" | "specified"; "federationHosts"?: Array<unknown>; "feedbackUrl"?: string | null; "githubClientId"?: string | null; "githubClientSecret"?: string | null; "googleAnalyticsMeasurementId"?: string | null; "googleClientId"?: string | null; "googleClientSecret"?: string | null; "hcaptchaSecretKey"?: string | null; "hcaptchaSiteKey"?: string | null; "hiddenTags"?: Array<unknown> | null; "iconUrl"?: string | null; "impressumUrl"?: string | null; "infoImageUrl"?: string | null; "inquiryUrl"?: string | null; "langs"?: Array<unknown>; "logoImageUrl"?: string | null; "maintainerEmail"?: string | null; "maintainerName"?: string | null; "manifestJsonOverride"?: string; "mcaptchaInstanceUrl"?: string | null; "mcaptchaSecretKey"?: string | null; "mcaptchaSiteKey"?: string | null; "mediaSilencedHosts"?: Array<unknown> | null; "microsoftClarityProjectId"?: string | null; "name"?: string | null; "notFoundImageUrl"?: string | null; "notesPerOneAd"?: number; "objectStorageAccessKey"?: string | null; "objectStorageBaseUrl"?: string | null; "objectStorageBucket"?: string | null; "objectStorageEndpoint"?: string | null; "objectStoragePort"?: number | null; "objectStoragePrefix"?: string | null; "objectStorageRegion"?: string | null; "objectStorageS3ForcePathStyle"?: boolean; "objectStorageSecretKey"?: string | null; "objectStorageSetPublicRead"?: boolean; "objectStorageUseProxy"?: boolean; "objectStorageUseSSL"?: boolean; "perLocalUserUserTimelineCacheMax"?: number; "perRemoteUserUserTimelineCacheMax"?: number; "perUserHomeTimelineCacheMax"?: number; "perUserListTimelineCacheMax"?: number; "pinnedUsers"?: Array<unknown> | null; "preservedUsernames"?: Array<unknown>; "privacyPolicyUrl"?: string | null; "prohibitedWords"?: Array<unknown> | null; "prohibitedWordsForNameOfUser"?: Array<unknown> | null; "proxyRemoteFiles"?: boolean; "recaptchaSecretKey"?: string | null; "recaptchaSiteKey"?: string | null; "remoteNotesCleaningExpiryDaysForEachNotes"?: number; "remoteNotesCleaningMaxProcessingDurationInMinutes"?: number; "repositoryUrl"?: string | null; "sensitiveMediaDetection"?: "all" | "local" | "none" | "remote"; "sensitiveMediaDetectionApiKey"?: string | null; "sensitiveMediaDetectionApiUrl"?: string | null; "sensitiveMediaDetectionMaxImagesPerRequest"?: number; "sensitiveMediaDetectionSensitivity"?: "high" | "low" | "medium" | "veryHigh" | "veryLow"; "sensitiveMediaDetectionTimeout"?: number; "sensitiveWords"?: Array<unknown> | null; "serverErrorImageUrl"?: string | null; "serverRules"?: Array<unknown>; "setSensitiveFlagAutomatically"?: boolean; "shortName"?: string | null; "showRoleBadgesOfRemoteUsers"?: boolean; "signToActivityPubGet"?: boolean; "silencedHosts"?: Array<unknown> | null; "singleUserMode"?: boolean; "smtpHost"?: string | null; "smtpPass"?: string | null; "smtpPort"?: number | null; "smtpSecure"?: boolean; "smtpUser"?: string | null; "summalyProxy"?: string | null; "swPrivateKey"?: string | null; "swPublicKey"?: string | null; "themeColor"?: string | null; "tosUrl"?: string | null; "truemailAuthKey"?: string | null; "truemailInstance"?: string | null; "turnstileSecretKey"?: string | null; "turnstileSiteKey"?: string | null; "twoFactorPolicy"?: string | null; "ugcVisibilityForVisitor"?: "all" | "local" | "none"; "urlPreviewAllowRedirect"?: boolean; "urlPreviewEnabled"?: boolean; "urlPreviewMaximumContentLength"?: number; "urlPreviewRequireContentLength"?: boolean; "urlPreviewSensitiveList"?: Array<unknown> | null; "urlPreviewSummaryProxyUrl"?: string | null; "urlPreviewTimeout"?: number; "urlPreviewUserAgent"?: string | null; "useObjectStorage"?: boolean; "verifymailAuthKey"?: string | null; };
+  "admin/update-meta": { "allowExternalApRedirect"?: boolean; "app192IconUrl"?: string | null; "app512IconUrl"?: string | null; "approvalRequiredForRegistration"?: boolean | null; "backgroundImageUrl"?: string | null; "bannedEmailDomains"?: Array<unknown>; "bannerUrl"?: string | null; "blockedHosts"?: Array<unknown> | null; "cacheRemoteFiles"?: boolean; "cacheRemoteSensitiveFiles"?: boolean; "clientOptions"?: Record<string, unknown>; "cloudflareAnalyticsToken"?: string | null; "deeplAuthKey"?: string | null; "deeplIsPro"?: boolean; "defaultDarkTheme"?: string | null; "defaultFollowApprovalLocalSeconds"?: number | null; "defaultLightTheme"?: string | null; "deliverSuspendedSoftware"?: Array<unknown>; "description"?: string | null; "disableRegistration"?: boolean | null; "driveStorageBackend"?: string; "driveStorageConfig"?: Record<string, unknown>; "email"?: string | null; "emailProvider"?: "mailgun" | "resend" | "sendgrid" | "ses" | "smtp"; "emailRequiredForSignup"?: boolean; "enableActiveEmailValidation"?: boolean; "enableChartsForFederatedInstances"?: boolean; "enableChartsForRemoteUser"?: boolean; "enableEmail"?: boolean; "enableFanoutTimeline"?: boolean; "enableFanoutTimelineDbFallback"?: boolean; "enableHcaptcha"?: boolean; "enableIdenticonGeneration"?: boolean; "enableIpLogging"?: boolean; "enableMcaptcha"?: boolean; "enableNoteLottery"?: boolean; "enableReactionsBuffering"?: boolean; "enableRecaptcha"?: boolean; "enableRemoteNotesCleaning"?: boolean; "enableSensitiveMediaDetectionForVideos"?: boolean; "enableServerMachineStats"?: boolean; "enableServiceWorker"?: boolean; "enableStatsForFederatedInstances"?: boolean; "enableTruemailApi"?: boolean; "enableTurnstile"?: boolean; "enableVerifymailApi"?: boolean; "federation"?: "all" | "none" | "specified"; "federationHosts"?: Array<unknown>; "feedbackUrl"?: string | null; "githubClientId"?: string | null; "githubClientSecret"?: string | null; "googleAnalyticsMeasurementId"?: string | null; "googleClientId"?: string | null; "googleClientSecret"?: string | null; "hcaptchaSecretKey"?: string | null; "hcaptchaSiteKey"?: string | null; "hiddenTags"?: Array<unknown> | null; "iconUrl"?: string | null; "impressumUrl"?: string | null; "infoImageUrl"?: string | null; "inquiryUrl"?: string | null; "langs"?: Array<unknown>; "logoImageUrl"?: string | null; "mailgunApiKey"?: string | null; "mailgunDomain"?: string | null; "mailgunRegion"?: "eu" | "us"; "maintainerEmail"?: string | null; "maintainerName"?: string | null; "manifestJsonOverride"?: string; "mcaptchaInstanceUrl"?: string | null; "mcaptchaSecretKey"?: string | null; "mcaptchaSiteKey"?: string | null; "mediaSilencedHosts"?: Array<unknown> | null; "microsoftClarityProjectId"?: string | null; "name"?: string | null; "notFoundImageUrl"?: string | null; "notesPerOneAd"?: number; "objectStorageAccessKey"?: string | null; "objectStorageBaseUrl"?: string | null; "objectStorageBucket"?: string | null; "objectStorageEndpoint"?: string | null; "objectStoragePort"?: number | null; "objectStoragePrefix"?: string | null; "objectStorageRegion"?: string | null; "objectStorageS3ForcePathStyle"?: boolean; "objectStorageSecretKey"?: string | null; "objectStorageSetPublicRead"?: boolean; "objectStorageUseProxy"?: boolean; "objectStorageUseSSL"?: boolean; "perLocalUserUserTimelineCacheMax"?: number; "perRemoteUserUserTimelineCacheMax"?: number; "perUserHomeTimelineCacheMax"?: number; "perUserListTimelineCacheMax"?: number; "pinnedUsers"?: Array<unknown> | null; "preservedUsernames"?: Array<unknown>; "privacyPolicyUrl"?: string | null; "prohibitedWords"?: Array<unknown> | null; "prohibitedWordsForNameOfUser"?: Array<unknown> | null; "proxyRemoteFiles"?: boolean; "recaptchaSecretKey"?: string | null; "recaptchaSiteKey"?: string | null; "remoteNotesCleaningExpiryDaysForEachNotes"?: number; "remoteNotesCleaningMaxProcessingDurationInMinutes"?: number; "repositoryUrl"?: string | null; "resendApiKey"?: string | null; "sendgridApiKey"?: string | null; "sensitiveMediaDetection"?: "all" | "local" | "none" | "remote"; "sensitiveMediaDetectionApiKey"?: string | null; "sensitiveMediaDetectionApiUrl"?: string | null; "sensitiveMediaDetectionMaxImagesPerRequest"?: number; "sensitiveMediaDetectionSensitivity"?: "high" | "low" | "medium" | "veryHigh" | "veryLow"; "sensitiveMediaDetectionTimeout"?: number; "sensitiveWords"?: Array<unknown> | null; "serverErrorImageUrl"?: string | null; "serverRules"?: Array<unknown>; "sesAccessKeyId"?: string | null; "sesRegion"?: string | null; "sesSecretAccessKey"?: string | null; "setSensitiveFlagAutomatically"?: boolean; "shortName"?: string | null; "showRoleBadgesOfRemoteUsers"?: boolean; "signToActivityPubGet"?: boolean; "silencedHosts"?: Array<unknown> | null; "singleUserMode"?: boolean; "smtpHost"?: string | null; "smtpPass"?: string | null; "smtpPort"?: number | null; "smtpSecure"?: boolean; "smtpUser"?: string | null; "summalyProxy"?: string | null; "swPrivateKey"?: string | null; "swPublicKey"?: string | null; "themeColor"?: string | null; "tosUrl"?: string | null; "truemailAuthKey"?: string | null; "truemailInstance"?: string | null; "turnstileSecretKey"?: string | null; "turnstileSiteKey"?: string | null; "twoFactorPolicy"?: string | null; "ugcVisibilityForVisitor"?: "all" | "local" | "none"; "urlPreviewAllowRedirect"?: boolean; "urlPreviewEnabled"?: boolean; "urlPreviewMaximumContentLength"?: number; "urlPreviewRequireContentLength"?: boolean; "urlPreviewSensitiveList"?: Array<unknown> | null; "urlPreviewSummaryProxyUrl"?: string | null; "urlPreviewTimeout"?: number; "urlPreviewUserAgent"?: string | null; "useObjectStorage"?: boolean; "verifymailAuthKey"?: string | null; };
   "admin/update-proxy-account": { "description"?: string | null; };
   "admin/update-user-note": { "userId": string; "text": string; };
   "announcements": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "isActive"?: boolean; };
@@ -1391,7 +1400,8 @@ export interface OperationInputs {
   "invite/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "meta": { "detail"?: boolean; };
   "miauth/gen-token": { "description"?: string | null; "iconUrl"?: string | null; "name"?: string | null; "permission": Array<unknown>; "session": string | null; };
-  "miuno/discovery/notes": { "view"?: "featured" | "hot" | "latest" | null; "origin"?: "combined" | "local" | "remote" | null; "limit"?: number | null; "offset"?: number | null; "sinceId"?: string | null; "untilId"?: string | null; "tag"?: string | null; };
+  "miuno/arcade/play": { "action"?: number; "command": "move" | "resume" | "start"; "game": "2048" | "memory" | "mines"; "revision"?: number; };
+  "miuno/arcade/ranking": { "game": "2048" | "memory" | "mines"; };
   "miuno/emoji/export": Record<string, never>;
   "miuno/emoji/import-zip": { "fileId": string; };
   "miuno/i/update-status": { "emoji"?: string; "expiresAt"?: string; "presence"?: string; "text"?: string; };
@@ -1403,17 +1413,9 @@ export interface OperationInputs {
   "miuno/market/publish": { "body"?: string; "coverUrl"?: string; "css"?: string; "description"?: string; "images"?: Array<unknown>; "kind"?: string; "name"?: string; "preview"?: Record<string, unknown>; "slug"?: string; "sourceUrl"?: string; };
   "miuno/market/remove": { "itemId": string; };
   "miuno/oauth/bindings": Record<string, never>;
+  "miuno/oauth/providers": Record<string, never>;
   "miuno/oauth/unbind": { "provider": string; };
   "miuno/oauth/url": { "binding"?: boolean; "provider"?: string; };
-  "miuno/ticket/attach": { "ticketId": string; "fileIds"?: Array<unknown>; };
-  "miuno/ticket/close": { "ticketId": string; "state"?: string; };
-  "miuno/ticket/create": { "body"?: string; "category"?: string; "fileIds"?: Array<unknown>; "priority"?: string; "title"?: string; };
-  "miuno/ticket/delete": { "ticketId": string; };
-  "miuno/ticket/detach": { "ticketId": string; "fileId": string; };
-  "miuno/ticket/list": { "state"?: string; "all"?: boolean; };
-  "miuno/ticket/priority": { "ticketId": string; "priority"?: string; };
-  "miuno/ticket/reply": { "ticketId": string; "body"?: string; };
-  "miuno/ticket/show": { "ticketId": string; };
   "mute/create": { "expiresAt"?: number | null; "userId": string; };
   "mute/delete": { "userId": string; };
   "mute/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
@@ -1455,6 +1457,7 @@ export interface OperationInputs {
   "notes/show": { "noteId": string; };
   "notes/show-partial-bulk": { "noteIds": Array<unknown>; };
   "notes/state": { "noteId": string; };
+  "notes/summary": { "noteId": string; };
   "notes/thread-muting/create": { "noteId": string; };
   "notes/thread-muting/delete": { "noteId": string; };
   "notes/timeline": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "allowPartial"?: boolean; "includeMyRenotes"?: boolean; "includeRenotedMyNotes"?: boolean; "includeLocalRenotes"?: boolean; "withFiles"?: boolean; "withRenotes"?: boolean; };
@@ -1556,6 +1559,13 @@ export interface OperationOutputs {
   "admin/ad/delete": void;
   "admin/ad/list": Array<Ad>;
   "admin/ad/update": void;
+  "admin/ai/features": Array<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>;
+  "admin/ai/features/update": { "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; };
+  "admin/ai/providers": Array<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
+  "admin/ai/providers/create": { "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; };
+  "admin/ai/providers/delete": { "deleted": boolean; };
+  "admin/ai/providers/test": { "error"?: string; "ok": boolean; };
+  "admin/ai/providers/update": { "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; };
   "admin/announcements/create": { "createdAt": string; "id": string; "imageUrl": string | null; "text": string; "title": string; "updatedAt": string | null; };
   "admin/announcements/delete": void;
   "admin/announcements/list": Array<{ "autoArchiveAt": string | null; "createdAt": string; "display": "banner" | "dialog" | "normal"; "forExistingUsers": boolean; "icon": "error" | "info" | "success" | "warning"; "id": string; "imageUrl": string | null; "isActive": boolean; "needConfirmationToRead": boolean; "reads": number; "silence": boolean; "text": string; "title": string; "updatedAt": string | null; "userId": string | null; }>;
@@ -1898,7 +1908,8 @@ export interface OperationOutputs {
   "invite/list": Array<InviteCode>;
   "meta": MetaLite | MetaDetailed;
   "miauth/gen-token": { "token": string; };
-  "miuno/discovery/notes": Array<Note>;
+  "miuno/arcade/play": { "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; };
+  "miuno/arcade/ranking": Array<{ "best": number; "username": string; }>;
   "miuno/emoji/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/i/update-status": { "cleared"?: boolean; "status"?: UserStatus; };
@@ -1910,17 +1921,9 @@ export interface OperationOutputs {
   "miuno/market/publish": MarketItem;
   "miuno/market/remove": void;
   "miuno/oauth/bindings": Array<{ "createdAt": string; "id": string; "provider": string; "username": string; }>;
+  "miuno/oauth/providers": Array<{ "id": string; "name": string; "type": string; }>;
   "miuno/oauth/unbind": Record<string, unknown>;
   "miuno/oauth/url": { "url": string; };
-  "miuno/ticket/attach": { "attachments": Array<TicketAttachment>; };
-  "miuno/ticket/close": { "ticket": Ticket; };
-  "miuno/ticket/create": { "ticket": Ticket; };
-  "miuno/ticket/delete": void;
-  "miuno/ticket/detach": { "attachments": Array<TicketAttachment>; };
-  "miuno/ticket/list": { "tickets": Array<Ticket>; };
-  "miuno/ticket/priority": { "ticket": Ticket; };
-  "miuno/ticket/reply": { "messages": Array<TicketMessage>; };
-  "miuno/ticket/show": { "attachments": Array<TicketAttachment>; "messages": Array<TicketMessage>; "ticket": Ticket; };
   "mute/create": void;
   "mute/delete": void;
   "mute/list": Array<Muting>;
@@ -1962,6 +1965,7 @@ export interface OperationOutputs {
   "notes/show": Note;
   "notes/show-partial-bulk": Array<{ "id": string; "poll"?: { "choices": Array<{ "isVoted": boolean; "text": string; "votes": number; }>; "expiresAt"?: string | null; "multiple": boolean; }; "reactionEmojis": Record<string, string>; "reactions": Record<string, number>; }>;
   "notes/state": { "isFavorited": boolean; "isMutedThread": boolean; };
+  "notes/summary": { "summary": string; };
   "notes/thread-muting/create": void;
   "notes/thread-muting/delete": void;
   "notes/timeline": Array<Note>;
@@ -2139,7 +2143,7 @@ export type NoteReactionWithNote = { "createdAt": string; "id": string; "note": 
 
 export type NoteRevision = { "cw": string | null; "fileIds": Array<string>; "files": Array<DriveFile>; "id": string; "text": string | null; "updatedAt": string; };
 
-export type Notification = { "createdAt": string; "id": string; "note": Note; "type": "note"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "mention"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "reply"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "renote"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "quote"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "reaction": string; "type": "reaction"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "pollEnded"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "scheduledNotePosted"; } | { "createdAt": string; "id": string; "noteDraft": NoteDraft; "type": "scheduledNotePostFailed"; } | { "createdAt": string; "id": string; "type": "follow"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "type": "receiveFollowRequest"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "message": string | null; "type": "followRequestAccepted"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "invitation": ChatRoomInvitation; "type": "chatRoomInvitationReceived"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "role": Role; "type": "roleAssigned"; } | { "achievement": AchievementName; "createdAt": string; "id": string; "type": "achievementEarned"; } | { "createdAt": string; "exportedEntity": string; "fileId": string; "id": string; "type": "exportCompleted"; } | { "createdAt": string; "id": string; "type": "login"; } | { "createdAt": string; "id": string; "type": "createToken"; } | { "body": string; "createdAt": string; "header": string | null; "icon": string | null; "id": string; "type": "app"; } | { "createdAt": string; "id": string; "note": Note; "reactions": Array<{ "reaction": string; "user": UserLite; }>; "type": "reaction:grouped"; } | { "createdAt": string; "id": string; "note": Note; "type": "renote:grouped"; "users": Array<UserLite>; } | { "createdAt": string; "id": string; "type": "test"; } | { "createdAt": string; "id": string; "ticketId": string; "type": "ticket"; "user": UserLite; "userId": string; };
+export type Notification = { "createdAt": string; "id": string; "note": Note; "type": "note"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "mention"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "reply"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "renote"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "quote"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "reaction": string; "type": "reaction"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "pollEnded"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "note": Note; "type": "scheduledNotePosted"; } | { "createdAt": string; "id": string; "noteDraft": NoteDraft; "type": "scheduledNotePostFailed"; } | { "createdAt": string; "id": string; "type": "follow"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "type": "receiveFollowRequest"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "message": string | null; "type": "followRequestAccepted"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "invitation": ChatRoomInvitation; "type": "chatRoomInvitationReceived"; "user": UserLite; "userId": string; } | { "createdAt": string; "id": string; "role": Role; "type": "roleAssigned"; } | { "achievement": AchievementName; "createdAt": string; "id": string; "type": "achievementEarned"; } | { "createdAt": string; "exportedEntity": string; "fileId": string; "id": string; "type": "exportCompleted"; } | { "createdAt": string; "id": string; "type": "login"; } | { "createdAt": string; "id": string; "type": "createToken"; } | { "body": string; "createdAt": string; "header": string | null; "icon": string | null; "id": string; "type": "app"; } | { "createdAt": string; "id": string; "note": Note; "reactions": Array<{ "reaction": string; "user": UserLite; }>; "type": "reaction:grouped"; } | { "createdAt": string; "id": string; "note": Note; "type": "renote:grouped"; "users": Array<UserLite>; } | { "createdAt": string; "id": string; "type": "test"; };
 
 export type Page = { "alignCenter": boolean; "attachedFiles": Array<DriveFile>; "content": Array<PageBlock>; "createdAt": string; "eyeCatchingImage": DriveFile | unknown | null; "eyeCatchingImageId": string | null; "font": "sans-serif" | "serif"; "hideTitleWhenPinned": boolean; "id": string; "isLiked"?: boolean; "likedCount": number; "name": string; "script": string; "summary": string | null; "title": string; "updatedAt": string; "user": UserLite; "userId": string; "variables": Array<Record<string, unknown>>; };
 
@@ -2177,21 +2181,13 @@ export type RoleCondFormulaValueUserSettingBooleanSchema = { "id": string; "type
 
 export type RoleLite = { "color": string | null; "description": string; "displayOrder": number; "iconUrl": string | null; "id": string; "isAdministrator": boolean; "isModerator": boolean; "name": string; };
 
-export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "canCreateChannel": boolean; "canCreateNoteLottery": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "noteLotteryLimit": number; "noteLotteryMaxDuration": number; "noteLotteryMaxWinners": number; "noteLotteryMinAccountAge": number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
+export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "canCreateChannel": boolean; "canCreateNoteLottery": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseAiSummary": boolean; "canUseAiTranslate": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "noteLotteryLimit": number; "noteLotteryMaxDuration": number; "noteLotteryMaxWinners": number; "noteLotteryMinAccountAge": number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
 
 export type Signin = { "createdAt": string; "headers": Record<string, unknown>; "id": string; "ip": string; "success": boolean; };
 
 export type SignupApproval = { "createdAt": string; "email": string; "id": string; "reason": string; "username": string; };
 
 export type SystemWebhook = { "id": string; "isActive": boolean; "latestSentAt": string | null; "latestStatus": number | null; "name": string; "on": Array<"abuseReport" | "abuseReportResolved" | "inactiveModeratorsInvitationOnlyChanged" | "inactiveModeratorsWarning" | "userCreated">; "secret": string; "updatedAt": string; "url": string; };
-
-export type Ticket = { "category": string; "createdAt": string; "id": string; "priority": string; "state": string; "title": string; "updatedAt": string; "userId": string; };
-
-export type TicketAttachment = { "createdAt": string; "fileId": string; "id": string; "ticketId": string; "userId": string; };
-
-export type TicketMessage = { "body": string; "createdAt": string; "id": string; "isStaff": boolean; "ticketId": string; "user": TicketUser | unknown | null; "userId": string; };
-
-export type TicketUser = { "avatarUrl": string | null; "id": string; "name": string | null; "username": string; };
 
 export type User = UserLite | UserDetailed;
 
@@ -2236,6 +2232,20 @@ export interface AdminOperations {
   adList(input?: OperationInputs["admin/ad/list"]): Promise<Array<Ad>>;
   /** Update an advertisement. */
   adUpdate(input: OperationInputs["admin/ad/update"]): Promise<void>;
+  /** Show the AI features with their settings and fallback routes. */
+  aiFeatures(): Promise<Array<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>>;
+  /** Change the settings and the fallback routes of an AI feature. */
+  aiFeaturesUpdate(input: OperationInputs["admin/ai/features/update"]): Promise<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>;
+  /** List the configured AI providers without exposing their keys. */
+  aiProviders(): Promise<Array<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>>;
+  /** Add an OpenAI-compatible AI provider. */
+  aiProvidersCreate(input: OperationInputs["admin/ai/providers/create"]): Promise<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
+  /** Remove an AI provider and the routes that name it. */
+  aiProvidersDelete(input: OperationInputs["admin/ai/providers/delete"]): Promise<{ "deleted": boolean; }>;
+  /** Ask the models endpoint of an AI provider. */
+  aiProvidersTest(input: OperationInputs["admin/ai/providers/test"]): Promise<{ "error"?: string; "ok": boolean; }>;
+  /** Change the name, address or key of an AI provider. */
+  aiProvidersUpdate(input: OperationInputs["admin/ai/providers/update"]): Promise<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
   /** Make an announcement. */
   announcementsCreate(input: OperationInputs["admin/announcements/create"]): Promise<{ "createdAt": string; "id": string; "imageUrl": string | null; "text": string; "title": string; "updatedAt": string | null; }>;
   /** Delete an announcement. */
@@ -3016,8 +3026,10 @@ export interface MiauthOperations {
 }
 
 export interface MiunoOperations {
-  /** Show the notes of the feed of the discovery of the instance. */
-  discoveryNotes(input?: OperationInputs["miuno/discovery/notes"]): Promise<Array<Note>>;
+  /** Resume, start or move. Use directions left/up/right/down (0–3), or zero-based cell indices. Add 81 to toggle a flag. */
+  arcadePlay(input: OperationInputs["miuno/arcade/play"]): Promise<{ "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; }>;
+  /** Top ten players by points, completion milliseconds or pair attempts. */
+  arcadeRanking(input: OperationInputs["miuno/arcade/ranking"]): Promise<Array<{ "best": number; "username": string; }>>;
   /** Export the custom emojis into the drive of the caller and name the archive. */
   emojiExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import custom emojis from a zip archive and report what the import did. */
@@ -3040,28 +3052,12 @@ export interface MiunoOperations {
   marketRemove(input: OperationInputs["miuno/market/remove"]): Promise<void>;
   /** Show the marks of the services the caller holds. */
   oauthBindings(): Promise<Array<{ "createdAt": string; "id": string; "provider": string; "username": string; }>>;
+  /** Show the external services an account may sign in with. */
+  oauthProviders(): Promise<Array<{ "id": string; "name": string; "type": string; }>>;
   /** Take a mark of a service away from the caller. */
   oauthUnbind(input: OperationInputs["miuno/oauth/unbind"]): Promise<Record<string, unknown>>;
   /** Write the address of the service an account signs in with or binds itself to. */
   oauthUrl(input?: OperationInputs["miuno/oauth/url"]): Promise<{ "url": string; }>;
-  /** Hang files of the caller on a ticket. */
-  ticketAttach(input: OperationInputs["miuno/ticket/attach"]): Promise<{ "attachments": Array<TicketAttachment>; }>;
-  /** Mark a ticket closed or open. */
-  ticketClose(input: OperationInputs["miuno/ticket/close"]): Promise<{ "ticket": Ticket; }>;
-  /** Open a ticket with the staff of the instance. */
-  ticketCreate(input?: OperationInputs["miuno/ticket/create"]): Promise<{ "ticket": Ticket; }>;
-  /** Delete a ticket that is closed. The creator of the ticket or the staff may delete it. */
-  ticketDelete(input: OperationInputs["miuno/ticket/delete"]): Promise<void>;
-  /** Take a file off a ticket. */
-  ticketDetach(input: OperationInputs["miuno/ticket/detach"]): Promise<{ "attachments": Array<TicketAttachment>; }>;
-  /** Show the tickets of the caller, or of every account when the caller is of the staff. */
-  ticketList(input?: OperationInputs["miuno/ticket/list"]): Promise<{ "tickets": Array<Ticket>; }>;
-  /** Mark how loud a ticket is. Only the staff changes it. */
-  ticketPriority(input: OperationInputs["miuno/ticket/priority"]): Promise<{ "ticket": Ticket; }>;
-  /** Write a word on a ticket. */
-  ticketReply(input: OperationInputs["miuno/ticket/reply"]): Promise<{ "messages": Array<TicketMessage>; }>;
-  /** Show a ticket and the words of it. */
-  ticketShow(input: OperationInputs["miuno/ticket/show"]): Promise<{ "attachments": Array<TicketAttachment>; "messages": Array<TicketMessage>; "ticket": Ticket; }>;
 }
 
 export interface MuteOperations {
@@ -3153,6 +3149,8 @@ export interface NotesOperations {
   showPartialBulk(input: OperationInputs["notes/show-partial-bulk"]): Promise<Array<{ "id": string; "poll"?: { "choices": Array<{ "isVoted": boolean; "text": string; "votes": number; }>; "expiresAt"?: string | null; "multiple": boolean; }; "reactionEmojis": Record<string, string>; "reactions": Record<string, number>; }>>;
   /** Show the state of a note for the authenticated user. */
   state(input: OperationInputs["notes/state"]): Promise<{ "isFavorited": boolean; "isMutedThread": boolean; }>;
+  /** Summarize a note. */
+  summary(input: OperationInputs["notes/summary"]): Promise<{ "summary": string; }>;
   /** Mute a thread for the account. */
   threadMutingCreate(input: OperationInputs["notes/thread-muting/create"]): Promise<void>;
   /** Unmute a thread for the account. */
@@ -3470,6 +3468,13 @@ export class MiunoClient {
     adDelete: (input) => this.request("admin/ad/delete", input),
     adList: (input) => this.request("admin/ad/list", input),
     adUpdate: (input) => this.request("admin/ad/update", input),
+    aiFeatures: () => this.request("admin/ai/features"),
+    aiFeaturesUpdate: (input) => this.request("admin/ai/features/update", input),
+    aiProviders: () => this.request("admin/ai/providers"),
+    aiProvidersCreate: (input) => this.request("admin/ai/providers/create", input),
+    aiProvidersDelete: (input) => this.request("admin/ai/providers/delete", input),
+    aiProvidersTest: (input) => this.request("admin/ai/providers/test", input),
+    aiProvidersUpdate: (input) => this.request("admin/ai/providers/update", input),
     announcementsCreate: (input) => this.request("admin/announcements/create", input),
     announcementsDelete: (input) => this.request("admin/announcements/delete", input),
     announcementsList: (input) => this.request("admin/announcements/list", input),
@@ -3908,7 +3913,8 @@ export class MiunoClient {
   };
 
   readonly miuno: MiunoOperations = {
-    discoveryNotes: (input) => this.request("miuno/discovery/notes", input),
+    arcadePlay: (input) => this.request("miuno/arcade/play", input),
+    arcadeRanking: (input) => this.request("miuno/arcade/ranking", input),
     emojiExport: () => this.request("miuno/emoji/export"),
     emojiImportZip: (input) => this.request("miuno/emoji/import-zip", input),
     iUpdateStatus: (input) => this.request("miuno/i/update-status", input),
@@ -3920,17 +3926,9 @@ export class MiunoClient {
     marketPublish: (input) => this.request("miuno/market/publish", input),
     marketRemove: (input) => this.request("miuno/market/remove", input),
     oauthBindings: () => this.request("miuno/oauth/bindings"),
+    oauthProviders: () => this.request("miuno/oauth/providers"),
     oauthUnbind: (input) => this.request("miuno/oauth/unbind", input),
     oauthUrl: (input) => this.request("miuno/oauth/url", input),
-    ticketAttach: (input) => this.request("miuno/ticket/attach", input),
-    ticketClose: (input) => this.request("miuno/ticket/close", input),
-    ticketCreate: (input) => this.request("miuno/ticket/create", input),
-    ticketDelete: (input) => this.request("miuno/ticket/delete", input),
-    ticketDetach: (input) => this.request("miuno/ticket/detach", input),
-    ticketList: (input) => this.request("miuno/ticket/list", input),
-    ticketPriority: (input) => this.request("miuno/ticket/priority", input),
-    ticketReply: (input) => this.request("miuno/ticket/reply", input),
-    ticketShow: (input) => this.request("miuno/ticket/show", input),
   };
 
   readonly mute: MuteOperations = {
@@ -3981,6 +3979,7 @@ export class MiunoClient {
     show: (input) => this.request("notes/show", input),
     showPartialBulk: (input) => this.request("notes/show-partial-bulk", input),
     state: (input) => this.request("notes/state", input),
+    summary: (input) => this.request("notes/summary", input),
     threadMutingCreate: (input) => this.request("notes/thread-muting/create", input),
     threadMutingDelete: (input) => this.request("notes/thread-muting/delete", input),
     timeline: (input) => this.request("notes/timeline", input),

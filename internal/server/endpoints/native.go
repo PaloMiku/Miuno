@@ -15,16 +15,6 @@ func registerNativeRoutes(r *api.Registry) {
 	for _, route := range []struct {
 		name, method, path string
 	}{
-		{"miuno/ticket/list", http.MethodGet, "/tickets"},
-		{"miuno/ticket/create", http.MethodPost, "/tickets"},
-		{"miuno/ticket/show", http.MethodGet, "/tickets/{ticketId}"},
-		{"miuno/ticket/delete", http.MethodDelete, "/tickets/{ticketId}"},
-		{"miuno/ticket/reply", http.MethodPost, "/tickets/{ticketId}/messages"},
-		{"miuno/ticket/close", http.MethodPatch, "/tickets/{ticketId}/state"},
-		{"miuno/ticket/priority", http.MethodPatch, "/tickets/{ticketId}/priority"},
-		{"miuno/ticket/attach", http.MethodPost, "/tickets/{ticketId}/attachments"},
-		{"miuno/ticket/detach", http.MethodDelete, "/tickets/{ticketId}/attachments/{fileId}"},
-
 		{"miuno/market/list", http.MethodGet, "/market/items"},
 		{"miuno/market/publish", http.MethodPost, "/market/items"},
 		{"miuno/market/download", http.MethodPost, "/market/items/{itemId}/downloads"},
@@ -33,8 +23,8 @@ func registerNativeRoutes(r *api.Registry) {
 		{"miuno/market/like", http.MethodPut, "/market/items/{itemId}/like"},
 		{"miuno/market/favorite", http.MethodPut, "/market/items/{itemId}/favorite"},
 
-		{"miuno/discovery/notes", http.MethodGet, "/discovery/notes"},
 		{"miuno/i/update-status", http.MethodPatch, "/me/status"},
+		{"miuno/oauth/providers", http.MethodGet, "/oauth/providers"},
 		{"miuno/oauth/url", http.MethodPost, "/oauth/authorizations"},
 		{"miuno/oauth/bindings", http.MethodGet, "/me/oauth/bindings"},
 		{"miuno/oauth/unbind", http.MethodDelete, "/me/oauth/bindings/{provider}"},

@@ -97,6 +97,32 @@ var EndpointParams = map[string][]Param{
 		{Name: "dayOfWeek", Type: "Integer"},
 		{Name: "isSensitive", Type: "Boolean"},
 	},
+	"admin/ai/providers": {},
+	"admin/ai/providers/create": {
+		{Name: "name", Type: "String", Required: true, MinLength: 1, MaxLength: 128},
+		{Name: "baseUrl", Type: "String", Required: true, MinLength: 1, MaxLength: 1024},
+		{Name: "apiKey", Type: "String", MaxLength: 1024},
+	},
+	"admin/ai/providers/update": {
+		{Name: "providerId", Type: "String", Required: true},
+		{Name: "name", Type: "String", MinLength: 1, MaxLength: 128},
+		{Name: "baseUrl", Type: "String", MinLength: 1, MaxLength: 1024},
+		{Name: "apiKey", Type: "String", MaxLength: 1024},
+	},
+	"admin/ai/providers/delete": {
+		{Name: "providerId", Type: "String", Required: true},
+	},
+	"admin/ai/providers/test": {
+		{Name: "providerId", Type: "String", Required: true},
+	},
+	"admin/ai/features": {},
+	"admin/ai/features/update": {
+		{Name: "feature", Type: "String", Required: true, Enum: []string{"translate", "summary"}},
+		{Name: "enabled", Type: "Boolean", Required: true},
+		{Name: "limitPerHour", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 100000, HasMaximum: true},
+		{Name: "maxInputChars", Type: "Integer", Required: true, Minimum: 1, HasMinimum: true, Maximum: 100000, HasMaximum: true},
+		{Name: "routes", Type: "Array", Required: true},
+	},
 	"admin/announcements/create": {
 		{Name: "title", Type: "String", Required: true, MinLength: 1},
 		{Name: "text", Type: "String", Required: true, MinLength: 1},
@@ -638,6 +664,15 @@ var EndpointParams = map[string][]Param{
 		{Name: "smtpPort", Type: "Integer", Nullable: true},
 		{Name: "smtpUser", Type: "String", Nullable: true},
 		{Name: "smtpPass", Type: "String", Nullable: true},
+		{Name: "emailProvider", Type: "String", Enum: []string{"smtp", "resend", "sendgrid", "mailgun", "ses"}},
+		{Name: "resendApiKey", Type: "String", Nullable: true},
+		{Name: "sendgridApiKey", Type: "String", Nullable: true},
+		{Name: "mailgunApiKey", Type: "String", Nullable: true},
+		{Name: "mailgunDomain", Type: "String", Nullable: true},
+		{Name: "mailgunRegion", Type: "String", Enum: []string{"us", "eu"}},
+		{Name: "sesAccessKeyId", Type: "String", Nullable: true},
+		{Name: "sesSecretAccessKey", Type: "String", Nullable: true},
+		{Name: "sesRegion", Type: "String", Nullable: true},
 		{Name: "enableServiceWorker", Type: "Boolean"},
 		{Name: "swPublicKey", Type: "String", Nullable: true},
 		{Name: "swPrivateKey", Type: "String", Nullable: true},
@@ -825,6 +860,15 @@ var EndpointParams = map[string][]Param{
 		{Name: "untilId", Type: "String"},
 		{Name: "sinceDate", Type: "Integer"},
 		{Name: "untilDate", Type: "Integer"},
+	},
+	"miuno/arcade/play": {
+		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory"}},
+		{Name: "command", Type: "String", Required: true, Enum: []string{"resume", "start", "move"}},
+		{Name: "revision", Type: "Integer", Minimum: 1, HasMinimum: true},
+		{Name: "action", Type: "Integer", Minimum: 0, HasMinimum: true, Maximum: 161, HasMaximum: true},
+	},
+	"miuno/arcade/ranking": {
+		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory"}},
 	},
 	"bubble-game/ranking": {
 		{Name: "gameMode", Type: "String", Required: true},
@@ -1863,15 +1907,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "iconUrl", Type: "String", Nullable: true},
 		{Name: "permission", Type: "Array", Required: true},
 	},
-	"miuno/discovery/notes": {
-		{Name: "view", Type: "String", Nullable: true, Enum: []string{"featured", "hot", "latest"}, Default: "hot", HasDefault: true},
-		{Name: "origin", Type: "String", Nullable: true, Enum: []string{"combined", "local", "remote"}, Default: "combined", HasDefault: true},
-		{Name: "limit", Type: "Integer", Nullable: true, Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},
-		{Name: "offset", Type: "Integer", Nullable: true, Minimum: 0, HasMinimum: true, Default: "0", HasDefault: true},
-		{Name: "sinceId", Type: "String", Nullable: true},
-		{Name: "untilId", Type: "String", Nullable: true},
-		{Name: "tag", Type: "String", Nullable: true},
-	},
 	// The parameters of this endpoint are Miuno-owned.
 	"miuno/i/update-status": {
 		{Name: "emoji", Type: "String"},
@@ -1935,6 +1970,8 @@ var EndpointParams = map[string][]Param{
 	// The parameters of this endpoint are Miuno-owned.
 	"miuno/oauth/bindings": {},
 	// The parameters of this endpoint are Miuno-owned.
+	"miuno/oauth/providers": {},
+	// The parameters of this endpoint are Miuno-owned.
 	"miuno/oauth/unbind": {
 		{Name: "provider", Type: "String", Required: true},
 	},
@@ -1942,52 +1979,6 @@ var EndpointParams = map[string][]Param{
 	"miuno/oauth/url": {
 		{Name: "provider", Type: "String"},
 		{Name: "binding", Type: "Boolean"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/attach": {
-		{Name: "ticketId", Type: "String", Required: true},
-		{Name: "fileIds", Type: "Array"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/close": {
-		{Name: "ticketId", Type: "String", Required: true},
-		{Name: "state", Type: "String"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/create": {
-		{Name: "title", Type: "String"},
-		{Name: "category", Type: "String"},
-		{Name: "priority", Type: "String"},
-		{Name: "body", Type: "String"},
-		{Name: "fileIds", Type: "Array"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/delete": {
-		{Name: "ticketId", Type: "String", Required: true},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/detach": {
-		{Name: "ticketId", Type: "String", Required: true},
-		{Name: "fileId", Type: "String", Required: true},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/list": {
-		{Name: "state", Type: "String"},
-		{Name: "all", Type: "Boolean"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/priority": {
-		{Name: "ticketId", Type: "String", Required: true},
-		{Name: "priority", Type: "String"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/reply": {
-		{Name: "ticketId", Type: "String", Required: true},
-		{Name: "body", Type: "String"},
-	},
-	// The parameters of this endpoint are Miuno-owned.
-	"miuno/ticket/show": {
-		{Name: "ticketId", Type: "String", Required: true},
 	},
 	"mute/create": {
 		{Name: "userId", Type: "String", Required: true},
@@ -2286,6 +2277,9 @@ var EndpointParams = map[string][]Param{
 		{Name: "includeLocalRenotes", Type: "Boolean", Default: "true", HasDefault: true},
 		{Name: "withRenotes", Type: "Boolean", Default: "true", HasDefault: true},
 		{Name: "withFiles", Type: "Boolean", Default: "false", HasDefault: true},
+	},
+	"notes/summary": {
+		{Name: "noteId", Type: "String", Required: true},
 	},
 	"notes/translate": {
 		{Name: "noteId", Type: "String", Required: true},

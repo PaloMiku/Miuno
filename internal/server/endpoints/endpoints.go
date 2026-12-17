@@ -46,6 +46,7 @@ func Register(r *api.Registry) {
 	registerFlash(r)
 	registerGallery(r)
 	registerPages(r)
+	registerArcade(r)
 	registerBubbleGame(r)
 	registerReversi(r)
 	registerChat(r)
@@ -65,7 +66,6 @@ func Register(r *api.Registry) {
 	registerMarket(r)
 	registerMiunoEmoji(r)
 	registerOAuth(r)
-	registerTicket(r)
 	registerUserStatus(r)
 	registerAnnouncements(r)
 	registerInvite(r)
@@ -81,8 +81,8 @@ func Register(r *api.Registry) {
 	registerV2(r)
 	registerAp(r)
 	registerFederation(r)
-	registerDiscovery(r)
 	registerAdminStorage(r)
+	registerAdminAI(r)
 	registerNativeRoutes(r)
 
 	// The shapes of the entities and of the answers are the description of

@@ -12,9 +12,11 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/abuse"
 	"github.com/PaloMiku/miuno/internal/core/accountmove"
 	"github.com/PaloMiku/miuno/internal/core/achievement"
+	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/announcement"
 	"github.com/PaloMiku/miuno/internal/core/antenna"
 	"github.com/PaloMiku/miuno/internal/core/apps"
+	"github.com/PaloMiku/miuno/internal/core/arcade"
 	"github.com/PaloMiku/miuno/internal/core/backup"
 	"github.com/PaloMiku/miuno/internal/core/blocking"
 	"github.com/PaloMiku/miuno/internal/core/bubblegame"
@@ -22,7 +24,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/chat"
 	"github.com/PaloMiku/miuno/internal/core/clip"
 	"github.com/PaloMiku/miuno/internal/core/deleteaccount"
-	"github.com/PaloMiku/miuno/internal/core/discovery"
 	"github.com/PaloMiku/miuno/internal/core/draft"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/emoji"
@@ -59,7 +60,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
 	"github.com/PaloMiku/miuno/internal/core/threadmuting"
-	"github.com/PaloMiku/miuno/internal/core/ticket"
 	"github.com/PaloMiku/miuno/internal/core/timeline"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
@@ -138,6 +138,9 @@ type Deps struct {
 	// Announcements is the service of the announcement package, built once by the
 	// composition root.
 	Announcements *announcement.Service
+	// AI serves the AI features of the instance with the configured
+	// providers, built once by the composition root.
+	AI *ai.Service
 	// Antennas is the service of the antenna package, built once by the
 	// composition root.
 	Antennas *antenna.Service
@@ -150,6 +153,8 @@ type Deps struct {
 	// Blockings is the service of the blocking package, built once by the
 	// composition root.
 	Blockings *blocking.Service
+	Arcade    *arcade.Service
+
 	// BubbleGames is the service of the bubble game package, built once by
 	// the composition root.
 	BubbleGames *bubblegame.Service
@@ -166,9 +171,6 @@ type Deps struct {
 	// DeleteAccounts is the service of the deleteaccount package, built once by the
 	// composition root.
 	DeleteAccounts *deleteaccount.Service
-	// Discovery is the service of the discovery package, built once by the
-	// composition root.
-	Discovery *discovery.Service
 	// Drafts is the service of the draft package, built once by the
 	// composition root.
 	Drafts *draft.Service
@@ -267,9 +269,6 @@ type Deps struct {
 	// ThreadMutings is the service of the threadmuting package, built once by the
 	// composition root.
 	ThreadMutings *threadmuting.Service
-	// Tickets is the service of the ticket package, built once by the
-	// composition root.
-	Tickets *ticket.Service
 	// Timelines is the service of the timeline package, built once by the
 	// composition root.
 	Timelines *timeline.Service

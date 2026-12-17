@@ -63,6 +63,39 @@ redis:
 #
 # setupPassword: change-me
 
+# The directory the files of the drive live in and the storage provider.
+#
+# The settings of this section take precedence over the storage settings the
+# administration saves in the database. Leave the section out, or omit the
+# storage fields, to keep following the administration page.
+#
+# storageBackend names local, s3, webdav, sftp or ftps. storageConfig holds
+# the settings of the named backend, for example the url, username, password,
+# root and prefix of a WebDAV server.
+#
+# The fields of objectStorage override the settings of the same name of the S3
+# compatible object storage; useObjectStorage is the legacy switch between
+# local and S3 storage.
+#
+# drive:
+#   folder: ./files/
+#   baseUrl: https://files.example.com
+#   storageBackend: s3
+#   storageConfig: {}
+#   useObjectStorage: true
+#   objectStorage:
+#     bucket: miuno
+#     prefix: drive
+#     endpoint: s3.example.com
+#     region: us-east-1
+#     accessKey: CHANGE_ME
+#     secretKey: CHANGE_ME
+#     port: 443
+#     useSSL: true
+#     useProxy: true
+#     setPublicRead: false
+#     s3ForcePathStyle: true
+
 # The number of the bytes a file of the drive may hold.
 #
 # maxFileSize: 52428800
@@ -123,13 +156,10 @@ redis:
 
 # The service that translates the notes.
 #
-# bing (the default) asks the free web endpoint of Bing Translator. It needs no
-# key, and it is not an endpoint that Microsoft documents or promises: an
+# google (the default) asks the free web endpoint of Google Translate. It needs
+# no key, and it is not an endpoint that Google documents or promises: an
 # instance that names it translates the notes as long as the endpoint answers,
 # and stops translating them when it does not.
-#
-# google asks the free web endpoint of Google Translate. It needs no key and
-# carries the same caveat as bing.
 #
 # libreTranslate asks a server of LibreTranslate, which is free software that the
 # operator runs. The url is the address of the server, without the path of the
@@ -141,7 +171,7 @@ redis:
 # hour.
 #
 # translate:
-#   provider: bing
+#   provider: google
 #   libreTranslate:
 #     url: http://127.0.0.1:5000
 #     apiKey: ""
@@ -150,6 +180,43 @@ redis:
 #     model: gpt-4o-mini
 #     apiKey: ""
 #     limitPerHour: 10
+
+# The external services an account may sign in with or bind itself to.
+#
+# The type names the protocol: github and google use the built-in endpoint
+# templates of the two services (credentials left out fall back to the meta
+# settings saved by the administration), oidc reads the endpoints from the
+# discovery document of the issuer, and oauth2 uses the endpoints named here.
+# Every endpoint, scope and claim of a built-in template may be overridden.
+#
+# oauth:
+#   providers:
+#     - id: github
+#       type: github
+#       clientId: ""
+#       clientSecret: ""
+#     - id: google
+#       type: google
+#       clientId: ""
+#       clientSecret: ""
+#     - id: corp-oidc
+#       type: oidc
+#       name: Corporate SSO
+#       issuer: https://sso.example.com
+#       clientId: ""
+#       clientSecret: ""
+#       scopes: [openid, profile, email]
+#     - id: corp-oauth2
+#       type: oauth2
+#       name: Corporate OAuth2
+#       authorizationUrl: https://sso.example.com/oauth/authorize
+#       tokenUrl: https://sso.example.com/oauth/token
+#       userinfoUrl: https://sso.example.com/api/me
+#       clientId: ""
+#       clientSecret: ""
+#       userIdClaim: id
+#       usernameClaim: name
+#       tokenAuthMethod: client_secret_post
 `
 
 // WriteTemplate writes the configuration file of a fresh instance at path.
@@ -195,6 +262,8 @@ var secretSettings = map[string]bool{
 	"setupPassword":                   true,
 	"translate.ai.apiKey":             true,
 	"translate.libreTranslate.apiKey": true,
+	"drive.objectStorage.accessKey":   true,
+	"drive.objectStorage.secretKey":   true,
 }
 
 // The settings that hold a value of their own even when it is the value that
@@ -376,6 +445,14 @@ func (c *Config) effective() map[string]any {
 		set("translate", translate)
 	}
 
+	if oauth := oauthSettings(c.OAuth); len(oauth) > 0 {
+		set("oauth", oauth)
+	}
+
+	if drive := driveSettings(c.Drive); len(drive) > 0 {
+		set("drive", drive)
+	}
+
 	// The section of the frontend is written out, because the paths of it
 	// name where the build of the frontend lies and where the pictures of the
 	// emoji lie, and the operator needs to see them to know whether the
@@ -504,6 +581,67 @@ func translateSettings(translate TranslateConfig) map[string]any {
 	return settings
 }
 
+// oauthSettings returns the settings of the external sign in services.
+//
+// The client secret of a service is left out of the rendering, the way the
+// other secrets of the instance are.
+func oauthSettings(oauth OAuthConfig) map[string]any {
+	if len(oauth.Providers) == 0 {
+		return nil
+	}
+
+	providers := make([]map[string]any, 0, len(oauth.Providers))
+	for _, provider := range oauth.Providers {
+		item := map[string]any{}
+		if provider.ID != "" {
+			item["id"] = provider.ID
+		}
+		if provider.Type != "" {
+			item["type"] = provider.Type
+		}
+		if provider.Name != "" {
+			item["name"] = provider.Name
+		}
+		if provider.ClientID != "" {
+			item["clientId"] = provider.ClientID
+		}
+		if len(provider.Scopes) > 0 {
+			item["scopes"] = provider.Scopes
+		}
+		if provider.Issuer != "" {
+			item["issuer"] = provider.Issuer
+		}
+		if provider.DiscoveryURL != "" {
+			item["discoveryUrl"] = provider.DiscoveryURL
+		}
+		if provider.AuthorizationURL != "" {
+			item["authorizationUrl"] = provider.AuthorizationURL
+		}
+		if provider.TokenURL != "" {
+			item["tokenUrl"] = provider.TokenURL
+		}
+		if provider.UserinfoURL != "" {
+			item["userinfoUrl"] = provider.UserinfoURL
+		}
+		if provider.UserIDClaim != "" {
+			item["userIdClaim"] = provider.UserIDClaim
+		}
+		if provider.UsernameClaim != "" {
+			item["usernameClaim"] = provider.UsernameClaim
+		}
+		if provider.TokenAuthMethod != "" {
+			item["tokenAuthMethod"] = provider.TokenAuthMethod
+		}
+		if len(item) > 0 {
+			providers = append(providers, item)
+		}
+	}
+	if len(providers) == 0 {
+		return nil
+	}
+	return map[string]any{"providers": providers}
+}
+
 // frontendSettings returns the settings of the section of the frontend.
 //
 // The section is not a section of the upstream configuration file, because
@@ -511,6 +649,79 @@ func translateSettings(translate TranslateConfig) map[string]any {
 // the build of the instance. The port keeps the frontend in a repository of
 // its own, so the directories of it are named here, and the operator needs to
 // see them.
+// driveSettings returns the settings of the section of the drive.
+func driveSettings(drive DriveConfig) map[string]any {
+	settings := map[string]any{}
+	if drive.Folder != "" {
+		settings["folder"] = drive.Folder
+	}
+	if drive.BaseURL != "" {
+		settings["baseUrl"] = drive.BaseURL
+	}
+	if drive.AllowNonDurableWrites != nil {
+		settings["allowNonDurableWrites"] = *drive.AllowNonDurableWrites
+	}
+	if drive.StorageBackend != nil {
+		settings["storageBackend"] = *drive.StorageBackend
+	}
+	if drive.StorageConfig != nil {
+		settings["storageConfig"] = redactSettingMap(drive.StorageConfig)
+	}
+	if drive.UseObjectStorage != nil {
+		settings["useObjectStorage"] = *drive.UseObjectStorage
+	}
+	if object := drive.ObjectStorage; object != nil {
+		objectSettings := map[string]any{}
+		addString := func(name string, value *string) {
+			if value != nil {
+				objectSettings[name] = *value
+			}
+		}
+		addBool := func(name string, value *bool) {
+			if value != nil {
+				objectSettings[name] = *value
+			}
+		}
+		addString("bucket", object.Bucket)
+		addString("prefix", object.Prefix)
+		addString("baseUrl", object.BaseURL)
+		addString("endpoint", object.Endpoint)
+		addString("region", object.Region)
+		addString("accessKey", object.AccessKey)
+		addString("secretKey", object.SecretKey)
+		if object.Port != nil {
+			objectSettings["port"] = *object.Port
+		}
+		addBool("useSSL", object.UseSSL)
+		addBool("useProxy", object.UseProxy)
+		addBool("setPublicRead", object.SetPublicRead)
+		addBool("s3ForcePathStyle", object.S3ForcePathStyle)
+		if len(objectSettings) > 0 {
+			settings["objectStorage"] = objectSettings
+		}
+	}
+	return settings
+}
+
+func redactSettingMap(value map[string]any) map[string]any {
+	clean := make(map[string]any, len(value))
+	for key, item := range value {
+		lower := strings.ToLower(key)
+		if strings.Contains(lower, "password") || strings.Contains(lower, "secret") ||
+			strings.Contains(lower, "privatekey") || strings.Contains(lower, "accesskey") ||
+			strings.Contains(lower, "token") {
+			continue
+		}
+		switch nested := item.(type) {
+		case map[string]any:
+			clean[key] = redactSettingMap(nested)
+		default:
+			clean[key] = item
+		}
+	}
+	return clean
+}
+
 func frontendSettings(frontend FrontendConfig) map[string]any {
 	settings := map[string]any{}
 
@@ -540,6 +751,8 @@ var settingOrder = []string{
 	"redis", "redisForPubsub", "redisForJobQueue", "redisForTimelines", "redisForReactions",
 	"fulltextSearch", "meilisearch",
 	"translate",
+	"oauth",
+	"drive",
 	"frontend",
 	"proxy", "proxySmtp", "proxyBypassHosts",
 	"allowedPrivateNetworks",
@@ -564,6 +777,12 @@ var dbSettingOrder = []string{
 	"host", "port", "db", "user", "pass", "disableCache", "extra",
 }
 
+// The order of the settings of the section of the drive of the rendering.
+var driveSettingOrder = []string{
+	"folder", "baseUrl", "allowNonDurableWrites", "storageBackend", "storageConfig",
+	"useObjectStorage", "objectStorage",
+}
+
 // The order of the settings of the section of the frontend of the rendering.
 var frontendSettingOrder = []string{
 	"dir", "clientDir", "emojiDir",
@@ -575,6 +794,7 @@ var frontendSettingOrder = []string{
 // the alphabet.
 var sectionOrders = map[string][]string{
 	"db":                dbSettingOrder,
+	"drive":             driveSettingOrder,
 	"frontend":          frontendSettingOrder,
 	"redis":             redisSettingOrder,
 	"redisForPubsub":    redisSettingOrder,

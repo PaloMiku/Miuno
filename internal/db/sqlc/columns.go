@@ -29,6 +29,11 @@ type ColumnDoc struct {
 // `registry_item` is the one the rows carried before the commit that
 // rewrote the domain of the registry.
 var Columns = map[string]ColumnDoc{
+	"arcade_game.userId":                                             {Table: "arcade_game", Column: "userId", Doc: "The local player."},
+	"arcade_game.game":                                               {Table: "arcade_game", Column: "game", Doc: "The arcade game identifier."},
+	"arcade_game.revision":                                           {Table: "arcade_game", Column: "revision", Doc: "Monotonic version for concurrent moves."},
+	"arcade_game.board":                                              {Table: "arcade_game", Column: "board", Doc: "Current private board and public progress."},
+	"arcade_game.best":                                               {Table: "arcade_game", Column: "best", Doc: "Highest points or negative milliseconds or attempts, zero before ranking."},
 	"ai_provider.id":                                                 {Table: "ai_provider", Column: "id", Doc: "The identifier of the AI provider."},
 	"ai_provider.name":                                               {Table: "ai_provider", Column: "name", Doc: "The display name of the AI provider."},
 	"ai_provider.baseUrl":                                            {Table: "ai_provider", Column: "baseUrl", Doc: "The base URL of the OpenAI-compatible endpoint of the provider."},
@@ -2141,101 +2146,6 @@ moment the channel was made.`,
 		Column: "userId",
 		Doc:    `UserID is the account that owns the file.`,
 	},
-	"ticket.category": {
-		Table:  "ticket",
-		Column: "category",
-		Doc:    `Category is the kind of the question the ticket asks.`,
-	},
-	"ticket.createdAt": {
-		Table:  "ticket",
-		Column: "createdAt",
-		Doc:    `CreatedAt is the moment the ticket was opened.`,
-	},
-	"ticket.id": {
-		Table:  "ticket",
-		Column: "id",
-		Doc:    `ID is the identifier of the ticket.`,
-	},
-	"ticket.priority": {
-		Table:  "ticket",
-		Column: "priority",
-		Doc:    `Priority tells how loud the ticket is. The account that opens the ticket picks a level once, and only the staff changes it afterwards.`,
-	},
-	"ticket.state": {
-		Table:  "ticket",
-		Column: "state",
-		Doc:    `State tells whether the ticket is open or closed. An account closes its own ticket, and only the staff opens one again.`,
-	},
-	"ticket.title": {
-		Table:  "ticket",
-		Column: "title",
-		Doc:    `Title is the summary the ticket carries.`,
-	},
-	"ticket.updatedAt": {
-		Table:  "ticket",
-		Column: "updatedAt",
-		Doc:    `UpdatedAt is the moment the ticket was written the last time.`,
-	},
-	"ticket.userId": {
-		Table:  "ticket",
-		Column: "userId",
-		Doc:    `UserID is the account that opened the ticket.`,
-	},
-	"ticket_drive_file.createdAt": {
-		Table:  "ticket_drive_file",
-		Column: "createdAt",
-		Doc:    `CreatedAt is the moment the file was hung on the ticket.`,
-	},
-	"ticket_drive_file.fileId": {
-		Table:  "ticket_drive_file",
-		Column: "fileId",
-		Doc:    `FileID is the file of the drive the ticket names.`,
-	},
-	"ticket_drive_file.id": {
-		Table:  "ticket_drive_file",
-		Column: "id",
-		Doc:    `ID is the identifier of the row that hangs the file on the ticket.`,
-	},
-	"ticket_drive_file.ticketId": {
-		Table:  "ticket_drive_file",
-		Column: "ticketId",
-		Doc:    `TicketID is the ticket the file hangs on.`,
-	},
-	"ticket_drive_file.userId": {
-		Table:  "ticket_drive_file",
-		Column: "userId",
-		Doc:    `UserID is the account that hung the file on the ticket.`,
-	},
-	"ticket_message.body": {
-		Table:  "ticket_message",
-		Column: "body",
-		Doc:    `Body is the word the message carries.`,
-	},
-	"ticket_message.createdAt": {
-		Table:  "ticket_message",
-		Column: "createdAt",
-		Doc:    `CreatedAt is the moment the word was written.`,
-	},
-	"ticket_message.id": {
-		Table:  "ticket_message",
-		Column: "id",
-		Doc:    `ID is the identifier of the word.`,
-	},
-	"ticket_message.isStaff": {
-		Table:  "ticket_message",
-		Column: "isStaff",
-		Doc:    `IsStaff tells whether a member of the staff wrote the word.`,
-	},
-	"ticket_message.ticketId": {
-		Table:  "ticket_message",
-		Column: "ticketId",
-		Doc:    `TicketID is the ticket the word belongs to.`,
-	},
-	"ticket_message.userId": {
-		Table:  "ticket_message",
-		Column: "userId",
-		Doc:    `UserID is the account that wrote the word.`,
-	},
 	"drive_file.src": {
 		Table:  "drive_file",
 		Column: "src",
@@ -3986,6 +3896,11 @@ hash of its password is not known here.`,
 		Table:  "oauth_state",
 		Column: "binding",
 		Doc:    `Binding tells whether the state binds a service to an account rather than signs one in.`,
+	},
+	"oauth_state.codeVerifier": {
+		Table:  "oauth_state",
+		Column: "codeVerifier",
+		Doc:    `CodeVerifier is the PKCE verifier that the token exchange of the state presents.`,
 	},
 	"oauth_state.createdAt": {
 		Table:  "oauth_state",

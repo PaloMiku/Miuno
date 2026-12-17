@@ -27,9 +27,11 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/accountmove"
 	"github.com/PaloMiku/miuno/internal/core/achievement"
 	"github.com/PaloMiku/miuno/internal/core/activitypub"
+	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/announcement"
 	"github.com/PaloMiku/miuno/internal/core/antenna"
 	"github.com/PaloMiku/miuno/internal/core/apps"
+	"github.com/PaloMiku/miuno/internal/core/arcade"
 	"github.com/PaloMiku/miuno/internal/core/backup"
 	"github.com/PaloMiku/miuno/internal/core/blocking"
 	"github.com/PaloMiku/miuno/internal/core/bubblegame"
@@ -38,7 +40,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/chat"
 	"github.com/PaloMiku/miuno/internal/core/clip"
 	"github.com/PaloMiku/miuno/internal/core/deleteaccount"
-	"github.com/PaloMiku/miuno/internal/core/discovery"
 	"github.com/PaloMiku/miuno/internal/core/draft"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/emoji"
@@ -76,7 +77,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/systemaccount"
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
 	"github.com/PaloMiku/miuno/internal/core/threadmuting"
-	"github.com/PaloMiku/miuno/internal/core/ticket"
 	"github.com/PaloMiku/miuno/internal/core/timeline"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
@@ -249,6 +249,7 @@ func Build(
 	).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() })
 	accounts := users.NewService(pool, queries, cfg)
 	noteLotteries := notelottery.NewService(pool, queries).WithNotifications(notificationService)
+	aiService := ai.NewService(pool, queries, cfg, logger)
 	followingService := following.NewService(pool, queries, cfg,
 		following.WithDeliverer(followingDeliverer),
 		following.WithQueue(queueBackend),
@@ -292,17 +293,18 @@ func Build(
 		Abuses:             abuse.NewService(pool, queries, cfg, abuse.WithDeliverer(abuseDeliverer), abuse.WithQueue(queueBackend)),
 		AccountMoves:       accountmove.NewService(pool, queries, cfg, accountmove.WithDeliverer(accountmoveDeliverer), accountmove.WithQueue(queueBackend)),
 		Achievements:       achievement.NewService(pool, queries, cfg),
+		AI:                 aiService,
 		Announcements:      announcement.NewService(pool, queries, cfg),
 		Antennas:           antenna.NewService(pool, queries, cfg),
 		Apps:               apps.NewService(pool, queries, cfg),
 		Backups:            backup.NewService(pool, queries, cfg, driveRegistry),
 		Blockings:          blockingService,
+		Arcade:             arcade.NewService(queries),
 		BubbleGames:        bubblegame.NewService(queries),
 		Channels:           channel.NewService(pool, queries, cfg, notes, driveRegistry).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() }),
 		Chat:               chatService,
 		Clips:              clip.NewService(pool, queries, cfg),
 		DeleteAccounts:     deleteaccount.NewService(pool, queries, cfg, driveRegistry),
-		Discovery:          discovery.NewService(pool, queries, cfg, discovery.WithFeatured(featuredService)),
 		Drafts:             draft.NewService(pool, queries, cfg, notes, draft.WithQueue(queueBackend), draft.WithStorageRegistry(driveRegistry)),
 		Drives:             driveService,
 		Emojis:             emojis,
@@ -340,7 +342,6 @@ func Build(
 		SystemAccounts:   systemaccount.NewService(pool, queries, cfg),
 		SystemWebhooks:   systemwebhook.NewService(pool, queries, cfg, systemwebhook.WithQueue(queueBackend)),
 		ThreadMutings:    threadmuting.NewService(queries, cfg),
-		Tickets:          ticket.NewService(pool, queries),
 		Timelines:        timeline.NewService(pool, queries, cfg).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() }),
 		UserLists:        userlist.NewService(pool, queries, cfg),
 		UserReactions:    userreaction.NewService(pool, queries, cfg),

@@ -20,6 +20,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/ad"
+	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/perfcache"
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/translate"
@@ -214,6 +215,24 @@ type Meta struct {
 	SMTPUser *string `db:"smtpUser"`
 	// SMTPPass is the password of the account of the mail server.
 	SMTPPass *string `db:"smtpPass"`
+	// EmailProvider is the service that sends the mails of the instance.
+	EmailProvider string `db:"emailProvider"`
+	// ResendAPIKey is the key of the API of Resend.
+	ResendAPIKey *string `db:"resendApiKey"`
+	// SendGridAPIKey is the key of the API of SendGrid.
+	SendGridAPIKey *string `db:"sendgridApiKey"`
+	// MailgunAPIKey is the key of the API of Mailgun.
+	MailgunAPIKey *string `db:"mailgunApiKey"`
+	// MailgunDomain is the domain that Mailgun sends the mails from.
+	MailgunDomain *string `db:"mailgunDomain"`
+	// MailgunRegion is the region of Mailgun: us or eu.
+	MailgunRegion string `db:"mailgunRegion"`
+	// SESAccessKeyID is the identifier of the key of Amazon SES.
+	SESAccessKeyID *string `db:"sesAccessKeyId"`
+	// SESSecretAccessKey is the secret of the key of Amazon SES.
+	SESSecretAccessKey *string `db:"sesSecretAccessKey"`
+	// SESRegion is the region of Amazon SES.
+	SESRegion string `db:"sesRegion"`
 	// EnableServiceWorker turns the service worker on.
 	EnableServiceWorker bool `db:"enableServiceWorker"`
 	// EnableServerMachineStats tells the instance to tell the state of the
@@ -728,6 +747,15 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		SMTPPort:                               intPtrOf(row.SMTPPort),
 		SMTPUser:                               row.SMTPUser,
 		SMTPPass:                               row.SMTPPass,
+		EmailProvider:                          row.EmailProvider,
+		ResendAPIKey:                           row.ResendAPIKey,
+		SendGridAPIKey:                         row.SendgridAPIKey,
+		MailgunAPIKey:                          row.MailgunAPIKey,
+		MailgunDomain:                          row.MailgunDomain,
+		MailgunRegion:                          row.MailgunRegion,
+		SESAccessKeyID:                         row.SesAccessKeyID,
+		SESSecretAccessKey:                     row.SesSecretAccessKey,
+		SESRegion:                              row.SesRegion,
 		EnableServiceWorker:                    row.EnableServiceWorker,
 		EnableServerMachineStats:               row.EnableServerMachineStats,
 		EnableIdenticonGeneration:              row.EnableIdenticonGeneration,
@@ -858,6 +886,24 @@ func (m *Meta) AllowsHost(host string) bool {
 	return true
 }
 
+// oauthAvailable reports whether the instance can sign in with a service of
+// the given built-in type, either by the configuration file or by the meta
+// settings saved by the administration.
+func (s *Service) oauthAvailable(providerType string, clientID, clientSecret *string) bool {
+	if clientID != nil && *clientID != "" && clientSecret != nil && *clientSecret != "" {
+		return true
+	}
+	if s == nil || s.cfg == nil {
+		return false
+	}
+	for _, provider := range s.cfg.OAuth.Providers {
+		if provider.Type == providerType && provider.ClientID != "" && provider.ClientSecret != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Service reads the settings of the instance.
 type Service struct {
 	queries *sqlc.Queries
@@ -899,6 +945,8 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 
+	translatorAvailable := s.translatorAvailable(ctx)
+
 	packedAds := make([]any, 0, len(ads))
 	for _, a := range ads {
 		packedAds = append(packedAds, ad.Pack(a))
@@ -939,8 +987,8 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"googleAnalyticsMeasurementId":    m.GoogleAnalyticsMeasurementID,
 		"microsoftClarityProjectId":       m.MicrosoftClarityProjectID,
 		"cloudflareAnalyticsToken":        m.CloudflareAnalyticsToken,
-		"githubOAuthAvailable":            m.GithubClientID != nil && m.GithubClientSecret != nil,
-		"googleOAuthAvailable":            m.GoogleClientID != nil && m.GoogleClientSecret != nil,
+		"githubOAuthAvailable":            s.oauthAvailable(config.OAuthTypeGithub, m.GithubClientID, m.GithubClientSecret),
+		"googleOAuthAvailable":            s.oauthAvailable(config.OAuthTypeGoogle, m.GoogleClientID, m.GoogleClientSecret),
 		"twoFactorPolicy":                 m.TwoFactorPolicy,
 		"swPublickey":                     m.SwPublicKey,
 		"themeColor":                      m.ThemeColor,
@@ -959,7 +1007,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"notesPerOneAd":                   m.NotesPerOneAd,
 		"enableEmail":                     m.EnableEmail,
 		"enableServiceWorker":             m.EnableServiceWorker,
-		"translatorAvailable":             s.translatorAvailable(),
+		"translatorAvailable":             translatorAvailable,
 		"serverRules":                     stringSlice(m.ServerRules),
 		"policies":                        policies,
 		"sentryForFrontend":               s.sentryForFrontend(),
@@ -984,9 +1032,21 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 //
 // The port holds four translators, and they are named in the configuration of
 // the instance, so the answer asks the configuration rather than the settings.
-func (s *Service) translatorAvailable() bool {
+func (s *Service) translatorAvailable(ctx context.Context) bool {
 	if s == nil || s.cfg == nil {
 		return false
+	}
+
+	if s.queries != nil {
+		routes, err := s.queries.AIFeatureRouteListByFeature(ctx, ai.FeatureTranslate)
+		if err != nil {
+			return false
+		}
+		setting, settingErr := s.queries.AIFeatureSettingGet(ctx, ai.FeatureTranslate)
+		hasSetting := settingErr == nil
+		if hasSetting || len(routes) > 0 {
+			return hasSetting && setting.Enabled && len(routes) > 0
+		}
 	}
 
 	translator, err := translate.FromConfig(s.cfg)
