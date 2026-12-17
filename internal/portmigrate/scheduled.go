@@ -101,23 +101,94 @@ func moveScheduledNotes(ctx context.Context, source querier, target *pgx.Conn, p
 	}
 	defer rows.Close()
 
+	if batchSize <= 0 {
+		batchSize = 200
+	}
+
+	type draft struct {
+		id   string
+		args []any
+	}
+
 	ids := make([]string, 0, batchSize)
+	batch := make([]draft, 0, batchSize)
+	var firstErr error
+
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+
+		queued := &pgx.Batch{}
+		for _, item := range batch {
+			queued.Queue(insert, item.args...)
+		}
+		results := target.SendBatch(ctx, queued)
+		failed := false
+		for range batch {
+			if _, err := results.Exec(); err != nil {
+				failed = true
+				break
+			}
+		}
+		closeErr := results.Close()
+		if !failed && closeErr == nil {
+			for _, item := range batch {
+				if item.id != "" {
+					ids = append(ids, item.id)
+				}
+			}
+			batch = batch[:0]
+			return
+		}
+
+		// The batch runs in one implicit transaction, so one row that cannot
+		// be written rolls back the rows before it. Each row is written on
+		// its own then, and a refusal is reported after the rest of the rows
+		// had their chance.
+		for _, item := range batch {
+			if _, err := target.Exec(ctx, insert, item.args...); err != nil {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("portmigrate: write a draft of a note that waits: %w", err)
+				}
+				continue
+			}
+			if item.id != "" {
+				ids = append(ids, item.id)
+			}
+		}
+		batch = batch[:0]
+	}
+
 	for rows.Next() {
 		values, err := rows.Values()
 		if err != nil {
+			flush()
+			if firstErr != nil {
+				return ids, firstErr
+			}
 			return ids, err
 		}
 		args := append(normalise(values, types), extraValues...)
-		if _, err := target.Exec(ctx, insert, args...); err != nil {
-			return ids, fmt.Errorf("portmigrate: write a draft of a note that waits: %w", err)
-		}
+		id := ""
 		if idAt >= 0 && idAt < len(values) {
-			if id, ok := values[idAt].(string); ok {
-				ids = append(ids, id)
+			if value, ok := values[idAt].(string); ok {
+				id = value
 			}
 		}
+		batch = append(batch, draft{id: id, args: args})
+		if len(batch) >= batchSize {
+			flush()
+		}
 	}
-	return ids, rows.Err()
+	flush()
+	if err := rows.Err(); err != nil {
+		return ids, err
+	}
+	if firstErr != nil {
+		return ids, firstErr
+	}
+	return ids, nil
 }
 
 // tableColumns answers with the columns of one table, in their order.

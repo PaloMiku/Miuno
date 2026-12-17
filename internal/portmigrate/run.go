@@ -137,22 +137,47 @@ func Run(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts
 	}
 
 	report := &Report{Tables: make([]TableResult, 0, len(plan.Order))}
+	stats := make(map[string]TableResult, len(plan.Order))
+	buffers := make(map[string]*refusal)
 
-	at := make(map[string]int, len(plan.Order))
-	record := func(result TableResult) {
-		if i, ok := at[result.Table]; ok {
-			report.Tables[i].Read += result.Read
-			report.Tables[i].Copied += result.Copied
-			report.Tables[i].Rejected += result.Rejected
-		} else {
-			at[result.Table] = len(report.Tables)
-			report.Tables = append(report.Tables, result)
+	merge := func(result TableResult) {
+		current, ok := stats[result.Table]
+		if !ok {
+			stats[result.Table] = result
+			return
 		}
+		current.Read = result.Read
+		current.Copied += result.Copied
+		current.Rejected = result.Rejected
+		stats[result.Table] = current
+	}
+
+	commitAll := func() error {
+		for name, buffer := range buffers {
+			if err := buffer.commit(rejects); err != nil {
+				return err
+			}
+			delete(buffers, name)
+		}
+		return nil
+	}
+
+	finish := func(table string) error {
+		result := stats[table]
+		if buffer, ok := buffers[table]; ok {
+			if err := buffer.commit(rejects); err != nil {
+				return err
+			}
+			delete(buffers, table)
+		}
+		report.Tables = append(report.Tables, result)
 		report.Copied += result.Copied
 		report.Rejected += result.Rejected
+		delete(stats, table)
 		if onTable != nil {
 			onTable(result)
 		}
+		return nil
 	}
 
 	// The tables that point at each other have no order that satisfies every
@@ -163,48 +188,29 @@ func Run(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts
 	// source points at a row that it does not hold.
 	pending := make([]TablePlan, 0, 4)
 
-	// The rows that a pass refused are kept until the pass is the one that
-	// stands: a table that the copy takes again hands the operator a list of
-	// rows that arrived on the second try otherwise, and a list of rows that
-	// are in the database is worse than no list.
-	refused := map[string]*refusal{}
-
 	take := func(table TablePlan) (TableResult, error) {
 		buffer := &refusal{}
-		refused[table.Table] = buffer
+		buffers[table.Table] = buffer
 
 		result, err := copyTable(ctx, source, target, plan, table, batchSize, opts.Limit, buffer)
 		if err != nil {
-			// The rows wait in the buffer of the pass that comes next.
 			result.Rejected = 0
 			return result, err
 		}
 
-		if err := buffer.commit(rejects); err != nil {
-			return result, err
-		}
-		delete(refused, table.Table)
 		return result, nil
-	}
-
-	// keep writes what the passes that stand refused.
-	keep := func() error {
-		for name, buffer := range refused {
-			if err := buffer.commit(rejects); err != nil {
-				return err
-			}
-			delete(refused, name)
-		}
-		return nil
 	}
 
 	exhausted := func(tables []TablePlan) error {
 		names := make([]string, 0, len(tables))
 		for _, table := range tables {
 			names = append(names, table.Table)
-		}
-		if err := keep(); err != nil {
-			return err
+			if _, ok := stats[table.Table]; !ok {
+				stats[table.Table] = TableResult{Table: table.Table}
+			}
+			if err := finish(table.Table); err != nil {
+				return err
+			}
 		}
 		return fmt.Errorf(
 			"portmigrate: the tables %s point at rows that the source does not hold, and the copy cannot fill them",
@@ -220,17 +226,24 @@ func Run(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts
 		result, err := take(table)
 		if err != nil {
 			if !table.Cycle {
-				if err := keep(); err != nil {
-					return report, err
-				}
+				_ = commitAll()
 				return report, err
 			}
+			if _, ok := stats[table.Table]; !ok {
+				stats[table.Table] = TableResult{Table: table.Table}
+			}
 			pending = append(pending, table)
-			record(result)
 			continue
 		}
 
-		record(result)
+		merge(result)
+		if table.Cycle && result.Rejected > 0 {
+			pending = append(pending, table)
+			continue
+		}
+		if err := finish(table.Table); err != nil {
+			return report, err
+		}
 	}
 
 	for pass := 0; len(pending) > 0; pass++ {
@@ -244,11 +257,17 @@ func Run(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts
 			result, err := take(table)
 			if err != nil {
 				failed = append(failed, table)
-				record(result)
 				continue
 			}
 			carried += result.Copied
-			record(result)
+			merge(result)
+			if result.Rejected > 0 {
+				failed = append(failed, table)
+				continue
+			}
+			if err := finish(table.Table); err != nil {
+				return report, err
+			}
 		}
 
 		if carried == 0 && len(failed) == len(pending) {
@@ -349,9 +368,34 @@ func copyTable(ctx context.Context, source querier, target *pgx.Conn, plan *Plan
 			queued.Queue(insert, args...)
 		}
 
+		// The batch runs in one implicit transaction, so a row that this
+		// instance refuses rolls back the rows before it as well and leaves
+		// the connection with the error of the first failure. The whole batch
+		// is then written one row at a time, which puts every row in its own
+		// transaction and keeps one refusal from stopping the copy.
 		results := target.SendBatch(ctx, queued)
-		for _, args := range batch {
+		affected := int64(0)
+		failed := false
+		for range batch {
 			tag, err := results.Exec()
+			if err != nil {
+				failed = true
+				break
+			}
+			affected += int64(tag.RowsAffected())
+		}
+		closeErr := results.Close()
+		if !failed && closeErr != nil {
+			failed = true
+		}
+		if !failed {
+			result.Copied += affected
+			batch = batch[:0]
+			return nil
+		}
+
+		for _, args := range batch {
+			tag, err := target.Exec(ctx, insert, args...)
 			if err != nil {
 				result.Rejected++
 				if err := rejects.Write(Reject{
@@ -362,7 +406,6 @@ func copyTable(ctx context.Context, source querier, target *pgx.Conn, plan *Plan
 					// The copy stops on the rejects: a run that cannot write
 					// the rows it refused leaves the operator with a half
 					// copy and no record of what did not fit.
-					_ = results.Close()
 					return err
 				}
 				continue
@@ -370,9 +413,6 @@ func copyTable(ctx context.Context, source querier, target *pgx.Conn, plan *Plan
 			if tag.RowsAffected() > 0 {
 				result.Copied++
 			}
-		}
-		if err := results.Close(); err != nil {
-			return fmt.Errorf("portmigrate: write the rows of %s: %w", table.Table, err)
 		}
 
 		batch = batch[:0]

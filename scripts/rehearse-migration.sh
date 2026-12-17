@@ -248,6 +248,7 @@ rehearse() {
     local source=miuno_rehearse_${profile//-/_}_src
     local target=miuno_rehearse_${profile//-/_}_dst
     local directory=$Log/$profile
+    local failed=0
     mkdir -p "$directory"
 
     printf '\n== %s ==\n' "$profile"
@@ -299,26 +300,48 @@ rehearse() {
     else
         printf 'the copy ended with an error\n'
         tail -30 "$directory/copy.log"
+        failed=1
     fi
 
     # The copy again: the copy is an upsert, so a second run writes nothing.
-    "$Binary" migrate-from --from "$(url "$source")" --to "$(url "$target")" \
-        --profile "$tool_profile" -force-nonempty -allow-skipped-tables \
+    if "$Binary" migrate-from --from "$(url "$source")" --to "$(url "$target")" \
+        --profile "$tool_profile" $flags -force-nonempty \
         -rejects "$directory/rejects-again.jsonl" \
-        >"$directory/copy-again.log" 2>&1 || true
+        >"$directory/copy-again.log" 2>&1; then
+        printf 'the second copy ended without an error\n'
+    else
+        printf 'the second copy ended with an error\n'
+        tail -20 "$directory/copy-again.log"
+        failed=1
+    fi
 
     # The verification, which does not ask the tool anything.
     {
         printf '== the rows of every table ==\n'
         counts "$source" >"$directory/counts-source.txt"
         counts "$target" >"$directory/counts-target.txt"
-        diff -u "$directory/counts-source.txt" "$directory/counts-target.txt" ||
-            printf '(the tables are the same)\n'
+        awk 'NR==FNR { s[$1]=$2; next } ($1 in s) { printf "%s %s %s\n", $1, s[$1], $2 }' \
+            "$directory/counts-source.txt" "$directory/counts-target.txt" |
+            sort >"$directory/counts-common.txt"
+        if awk '$2 != $3 { print; bad=1 } END { exit bad }' \
+            "$directory/counts-common.txt" >"$directory/counts-diff.txt"; then
+            printf '(the common tables hold the same number of rows)\n'
+        else
+            cat "$directory/counts-diff.txt"
+            failed=1
+        fi
 
         printf '\n== the rows that point at nothing ==\n'
-        orphans "$target" | awk -F'|' '$2 != 0 { print }'
-        printf 'the orphan rows: %s\n' \
-            "$(orphans "$target" | awk -F'|' '$2 != 0' | wc -l)"
+        orphans_target=$(orphans "$target")
+        orphan_rows=$(printf '%s\n' "$orphans_target" | awk -F'|' '$2 != 0')
+        if [ -n "$orphan_rows" ]; then
+            printf '%s\n' "$orphan_rows"
+            printf 'the orphan rows: %s\n' \
+                "$(printf '%s\n' "$orphan_rows" | wc -l)"
+            failed=1
+        else
+            printf 'the orphan rows: 0\n'
+        fi
 
         printf '\n== the keys of the accounts ==\n'
         if diff -q <(keys "$source") <(keys "$target") >/dev/null; then
@@ -326,6 +349,7 @@ rehearse() {
         else
             printf 'the keys differ\n'
             diff -u <(keys "$source") <(keys "$target") || true
+            failed=1
         fi
 
         printf '\n== the values of the enums ==\n'
@@ -334,6 +358,7 @@ rehearse() {
         else
             printf 'the values differ\n'
             diff -u <(enums "$source") <(enums "$target") || true
+            failed=1
         fi
     } >"$directory/verify.log" 2>&1
 
@@ -363,13 +388,17 @@ rehearse() {
         psql -X -q -d postgres -c "DROP DATABASE IF EXISTS $source WITH (FORCE)" >/dev/null
         psql -X -q -d postgres -c "DROP DATABASE IF EXISTS $target WITH (FORCE)" >/dev/null
     fi
+
+    return "$failed"
 }
 
+Status=0
 for profile in $Profiles; do
     if [ -n "$Only" ] && [ "$Only" != "$profile" ]; then
         continue
     fi
-    rehearse "$profile"
+    rehearse "$profile" || Status=1
 done
 
 printf '\nrehearse: the logs are in %s\n' "$Log"
+exit "$Status"

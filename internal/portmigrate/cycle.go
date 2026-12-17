@@ -57,6 +57,9 @@ func fillDeferred(ctx context.Context, source querier, target *pgx.Conn, plan *P
 
 		read := `SELECT ` + strings.Join(queried, ", ") +
 			` FROM ` + quote(plan.SourceSchema) + `.` + quote(table.Table)
+		if len(table.Key) > 0 {
+			read += ` ORDER BY ` + joinQuoted(table.Key)
+		}
 		if opts.Limit > 0 {
 			read += fmt.Sprintf(` LIMIT %d`, opts.Limit)
 		}
@@ -79,15 +82,19 @@ func fillDeferred(ctx context.Context, source querier, target *pgx.Conn, plan *P
 				queued.Queue(update, args...)
 			}
 			results := target.SendBatch(ctx, queued)
+			affected := int64(0)
 			for range batch {
-				if _, err := results.Exec(); err != nil {
+				tag, err := results.Exec()
+				if err != nil {
 					_ = results.Close()
 					return fmt.Errorf("portmigrate: write the columns of %s that point back: %w", table.Table, err)
 				}
+				affected += tag.RowsAffected()
 			}
 			if err := results.Close(); err != nil {
 				return fmt.Errorf("portmigrate: write the columns of %s that point back: %w", table.Table, err)
 			}
+			total += affected
 			batch = batch[:0]
 			return nil
 		}
@@ -98,7 +105,6 @@ func fillDeferred(ctx context.Context, source querier, target *pgx.Conn, plan *P
 				rows.Close()
 				return total, fmt.Errorf("portmigrate: read a row of %s: %w", table.Table, err)
 			}
-			total++
 			batch = append(batch, values)
 			if len(batch) == batchSize {
 				if err := flush(); err != nil {

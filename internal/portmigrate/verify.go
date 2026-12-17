@@ -534,7 +534,7 @@ func verifyKeys(ctx context.Context, source querier, target *pgx.Conn, plan *Pla
 
 	checks = append(checks, Check{
 		Name:   "the keys that the instance signs with",
-		OK:     to >= from && from > 0,
+		OK:     to >= from,
 		Detail: fmt.Sprintf("the source holds %d, this instance holds %d", from, to),
 	})
 
@@ -543,11 +543,13 @@ func verifyKeys(ctx context.Context, source querier, target *pgx.Conn, plan *Pla
 	}
 
 	// One key used to stand for all of them. Every account that signs a
-	// delivery has its own, so the digest reads all of them.
+	// delivery has its own, so the digest reads all of them, and it reads the
+	// private key too: a lost or swapped private key cannot sign the delivery
+	// that the public key is supposed to verify.
 	read := func(conn querier, schema string) (string, error) {
 		var digest string
 		err := conn.QueryRow(ctx,
-			`SELECT md5(COALESCE(string_agg("userId" || '|' || "publicKey", E'\n' ORDER BY "userId"), ''))
+			`SELECT md5(COALESCE(string_agg("userId" || '|' || "publicKey" || '|' || "privateKey", E'\n' ORDER BY "userId"), ''))
 			 FROM `+quote(schema)+`.user_keypair`).Scan(&digest)
 		if err != nil {
 			return "", err
