@@ -1,59 +1,87 @@
-# Miuno
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/packages/frontend/assets/miuno/brand/wordmark-white.svg">
+    <img src="web/packages/frontend/assets/miuno/brand/wordmark.svg" width="300" alt="Miuno">
+  </picture>
+</h1>
 
-Miuno is a self-hosted federated social server with a Go backend, a Vue 3 web client, and ActivityPub federation. The built-in client uses the Miuno v1 API. The server also exposes Misskey-compatible API routes.
+<p align="center"><strong>Your own corner of the social web.</strong></p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="https://github.com/PaloMiku/Miuno/releases">Releases</a> ·
+  <a href="#developer-guide">Developer guide</a> ·
+  <a href="https://github.com/PaloMiku/Miuno/issues">Issues</a>
+</p>
 
-**Release 0.1.2 supports fresh installations.** Use an empty PostgreSQL database. Upgrades from earlier Miuno builds are outside this release's scope.
+Miuno is a self-hosted social server with a built-in web client. Run a community on your own domain, give it a set of custom emoji, and decide who can join. Through **ActivityPub**, members can follow people on other servers and reply to their posts from the same timeline.
 
-## Install a release binary
+Imagine a neighborhood photo club. Sunday’s shots go in a channel, a birder on another server identifies the owl, and the club draws a name for the last spot on next week’s walk. The conversation can travel while the giveaway stays local.
 
-Download the Linux amd64 archive and `SHA256SUMS` from [GitHub Releases](https://github.com/PaloMiku/Miuno/releases). Verify the archive with `sha256sum -c SHA256SUMS`, then extract it with `tar -xzf miuno-v0.1.0-linux-amd64.tar.gz` (use the filename for your version). Use the extracted `miuno` in the setup steps below, starting with `./miuno config`. Build and stage the web client from a checkout of the same release tag.
+## Life on Miuno
 
-## Install from source
+| What you want to do | How it works |
+| --- | --- |
+| Follow a subject | Set up an **Antenna** with keywords to include and exclude. Give night photography its own feed. |
+| Give a group a home | Start a **channel** for a recurring topic, share photos in a gallery, or take the conversation into chat. |
+| Make the place yours | Upload custom emoji for reactions and give members avatar decorations to wear. |
+| Run a local giveaway | Set a deadline and winner count in a post. Local members can enter, then verify the draw in their browser. [Draw rules and verification (Chinese)](docs/note-lottery.md) |
+| Look after the community | Use invitations and roles to manage access, review reports, and inspect the moderation log. |
 
-These steps use Linux and start a local instance. Start with a clone of this repository and run the commands from its root.
+## Quick start
 
-- Install the Go version in [`go.mod`](go.mod), the Node.js version in [`web/.node-version`](web/.node-version), and the pnpm version specified by `packageManager` in [`web/package.json`](web/package.json).
-- Start PostgreSQL and Redis or Valkey. CI uses PostgreSQL 18 and Valkey 9.1. Create an empty database and a dedicated login that owns it. [CI service configuration](.github/workflows/verify.yml)
+> [!IMPORTANT]
+> **v0.1.2 supports fresh installations only.** Start with an empty PostgreSQL database. Upgrades from earlier Miuno builds are unsupported in this release.
 
-1. Build the server and generate its configuration.
+You’ll need **PostgreSQL** with a dedicated login that owns the database, plus **Redis or Valkey**. The Linux builds target **AMD64** and **ARM64**. Choose one installation path, then follow the shared setup below.
 
-   ```sh
-   OUT=./miuno bash scripts/build.sh
-   ./miuno config
-   ```
+### Install a release
 
-   Edit `.config.yaml` with the PostgreSQL settings under `db` and the Redis or Valkey settings under `redis`. For a local instance keep `url: http://localhost:3000`. Set `setupPassword` to a strong, unique value for first-time administrator setup. For a public instance, set `url` to its final HTTPS origin and use a TLS reverse proxy.
+From [GitHub Releases](https://github.com/PaloMiku/Miuno/releases), download the **Full Bundle** for your architecture and its `SHA256SUMS` into an empty directory. The bundle includes the server and web client. The Core Binary is for operators who supply their own matching web assets.
 
-2. Build and stage the web client. The staging script writes the frontend and emoji paths into `.config.yaml`.
-
-   ```sh
-   version=$(bash scripts/version.sh)
-   (cd web && pnpm install --frozen-lockfile && export MIUNO_VERSION="$version" && pnpm build-pre && pnpm -r build)
-   bash scripts/frontend-assets.sh
-   ```
-
-3. Start Miuno. The server applies the database schema on startup.
-
-   ```sh
-   ./miuno
-   ```
-
-   Open `http://localhost:3000` or the configured URL. Create the first administrator through the setup screen using `setupPassword`. The server exposes `/healthz` and `/readyz` for health and readiness checks.
-
-The [Dockerfile](Dockerfile) builds a backend image. Provide `.config.yaml`, the staged frontend, and the emoji assets at runtime. Keep the drive directory on persistent storage for an instance you intend to keep.
-
-See [Build and distribute Miuno](docs/build-distribution.md) for the official Linux AMD64/ARM64 artifact matrix, local packaging commands, checksums, Draft Releases, and OCI image tags.
-
-## Contributing
-
-Use GitHub Issues for general bugs and feature requests. For security reports, follow the [security policy](SECURITY.md).
-
-See [AGENTS.md](AGENTS.md) for repository conventions and links to the module guides. The committed source, schemas, and compatibility checks are sufficient to build and verify Miuno; no Misskey repository checkout is needed.
+For Linux AMD64 on v0.1.2, run the following commands. Substitute the exact archive name for other builds.
 
 ```sh
-bash scripts/dev.sh
+sha256sum --ignore-missing -c SHA256SUMS &&
+tar -xzf miuno-v0.1.2-linux-amd64-full.tar.gz &&
+./bin/miuno config
 ```
+
+Stay in the directory containing `bin/` and `frontend/`. In `.config.yaml`, set `frontend.dir` to `./frontend`. The bundle does not include the Fluent Emoji and Twemoji image sets. To serve them, point `frontend.emojiDir` to a directory containing both `fluent-emoji/` and `twemoji/` (the `built/` directory of `@misskey-dev/emoji-assets`).
+
+### Build from source
+
+Install [Go](go.mod), [Node.js](web/.node-version), and [pnpm](web/package.json) at the versions pinned in the linked files. From the repository root, build the server and stage the web client. The last script writes the web and emoji asset paths to `.config.yaml`.
+
+```sh
+OUT=./miuno bash scripts/build.sh
+./miuno config
+export MIUNO_VERSION="$(bash scripts/version.sh)"
+(cd web && pnpm install --frozen-lockfile && pnpm build)
+bash scripts/frontend-assets.sh
+```
+
+### Start your instance
+
+1. Edit `.config.yaml`. Fill in `db` and `redis`, then uncomment `setupPassword` and set a strong, unique value.
+2. Keep `url: http://localhost:3000` for local use. For a public instance, choose your final HTTPS origin before first startup and configure a TLS reverse proxy.
+3. Run `./bin/miuno` for the bundle or `./miuno` for a source build. Miuno applies the database schema on startup.
+4. Open [localhost:3000](http://localhost:3000) or your configured URL. Use `setupPassword` to create the first administrator.
+
+Keep uploaded files on persistent storage. Monitor liveness at `/healthz` and readiness at `/readyz`. The [Dockerfile](Dockerfile) builds the backend image. Mount the configuration, web client, and emoji assets at runtime. See the [distribution guide](docs/build-distribution.md) for packaging, checksums, and OCI tags.
+
+## Developer guide
+
+The [Go server](cmd/miuno/) and [Vue 3 client](web/) live in this repository. The client uses Miuno v1. You can build and verify both without a separate Misskey checkout.
+
+| Interface | Start here |
+| --- | --- |
+| Miuno v1 | Use Bearer authentication under `/api/miuno/v1`. Explore `/api/miuno/v1/openapi.json` on a running instance or use the [TypeScript SDK](sdk/typescript/). |
+| Misskey compatibility | See `/api.json` for the routes Miuno exposes under `/api`. |
+| ActivityPub | Trace incoming requests through the [HTTP handlers](internal/server/federation/) and [federation logic](internal/core/activitypub/). |
+
+Read the [contribution guide](AGENTS.md) and run the local checks from the repository root with `bash scripts/dev.sh`. Use [Issues](https://github.com/PaloMiku/Miuno/issues) for bugs and feature requests. Report vulnerabilities through the [security policy](SECURITY.md).
 
 ## License
 
-Miuno is distributed under the [GNU Affero General Public License v3](LICENSE). Backend attribution includes Miuno. The inherited client is copyright syuilo and contributors. See the [client notices](web/COPYING) and [client license](web/LICENSE).
+Miuno is licensed under the [GNU AGPL v3](LICENSE). Backend copyright belongs to Miuno. The inherited client is copyright syuilo and contributors. See the [client notices](web/COPYING) and [client license](web/LICENSE).
