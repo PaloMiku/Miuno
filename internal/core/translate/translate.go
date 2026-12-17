@@ -5,13 +5,12 @@
 
 // Package translate translates the notes of the instance.
 //
-// The port translates the notes with the free web endpoint of Bing Translator,
+// The port translates the notes with the free web endpoint of Google Translate,
 // which it asks by default, and it also asks the services that an instance may
-// name instead: the free web endpoint of Google Translate, a server of
-// LibreTranslate, and a service of a language model that speaks the API of
-// OpenAI.
+// name instead: a server of LibreTranslate and a service of a language model
+// that speaks the API of OpenAI.
 //
-// The four of them answer the same way, so the endpoint of the notes does not
+// The three of them answer the same way, so the endpoint of the notes does not
 // know which one translated the note.
 //
 // Source: packages/backend/src/core/NoteService.ts (the translate endpoint of
@@ -113,7 +112,7 @@ type Service struct {
 // The answer is nil, with no error, when the instance holds no translator.
 func FromConfig(cfg *config.Config) (*Service, error) {
 	opts := Options{
-		Provider: config.TranslateBing,
+		Provider: config.TranslateGoogle,
 	}
 
 	if cfg != nil {
@@ -136,7 +135,7 @@ func FromConfig(cfg *config.Config) (*Service, error) {
 func New(opts Options) (*Service, error) {
 	provider := opts.Provider
 	if provider == "" {
-		provider = config.TranslateBing
+		provider = config.TranslateGoogle
 	}
 
 	client := opts.HTTPClient
@@ -145,16 +144,6 @@ func New(opts Options) (*Service, error) {
 	}
 
 	switch provider {
-	case config.TranslateBing:
-		return &Service{
-			provider: &bing{
-				client:      client,
-				authAddress: BingAuthAddress,
-				address:     BingTranslateAddress,
-			},
-			tag: provider,
-		}, nil
-
 	case config.TranslateGoogle:
 		return &Service{
 			provider: &google{client: client, address: GoogleAddress},

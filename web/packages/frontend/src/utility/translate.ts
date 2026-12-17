@@ -3,111 +3,36 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export type TranslationProvider = 'bing' | 'google';
+export type TranslationProvider = 'google' | 'yandex' | 'huoshan' | 'translatecom';
 
 export type TranslationResult = {
 	sourceLang: string;
 	text: string;
 };
 
-const BING_AUTH_URL = 'https://edge.microsoft.com/translate/auth';
-const BING_TRANSLATE_URL = 'https://api-edge.cognitive.microsofttranslator.com/translate';
 const GOOGLE_TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single';
-
-let bingToken: { value: string; expiresAt: number } | null = null;
-let bingTokenPromise: Promise<string> | null = null;
+const YANDEX_DETECT_URL = 'https://translate.yandex.net/api/v1/tr.json/detect';
+const YANDEX_TRANSLATE_URL = 'https://browser.translate.yandex.net/api/v1/tr.json/translate';
+const HUOSHAN_TRANSLATE_URL = 'https://translate.volcengine.com/crx/translate/v1/';
+const TRANSLATECOM_DETECT_URL = 'https://www.translate.com/translator/ajax_lang_auto_detect';
+const TRANSLATECOM_TRANSLATE_URL = 'https://www.translate.com/translator/translate_mt';
 
 function baseLanguage(lang: string): string {
 	return lang.replace(/_/g, '-').split('-')[0] || lang;
 }
 
-function bingLanguage(lang: string): string {
-	const normalized = lang.replace(/_/g, '-').toLowerCase();
-	if (normalized.startsWith('zh')) {
-		return /(tw|hk|mo|hant)/.test(normalized) ? 'zh-Hant' : 'zh-Hans';
-	}
-	return baseLanguage(lang);
+function isTraditionalChinese(lang: string): boolean {
+	return /(tw|hk|mo|hant)/.test(lang.replace(/_/g, '-').toLowerCase());
 }
 
-function tokenExpiry(token: string): number {
-	const parts = token.split('.');
-	if (parts.length >= 2) {
-		try {
-			const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-			if (typeof payload.exp === 'number' && payload.exp > 0) {
-				return (payload.exp - 60) * 1000;
-			}
-		} catch {
-			// The token does not carry a readable expiry; keep it for the fallback period.
-		}
-	}
-	return Date.now() + 10 * 60 * 1000;
+function chineseLanguage(lang: string, traditional: string, simplified = 'zh'): string {
+	return isTraditionalChinese(lang) ? traditional : simplified;
 }
 
-async function getBingToken(): Promise<string> {
-	if (bingToken != null && Date.now() < bingToken.expiresAt) {
-		return bingToken.value;
-	}
-	if (bingTokenPromise != null) {
-		return bingTokenPromise;
-	}
-
-	bingTokenPromise = (async () => {
-		const res = await window.fetch(BING_AUTH_URL, {
-			headers: { Accept: '*/*' },
-		});
-		if (!res.ok) {
-			throw new Error(`Bing translation auth failed with ${res.status}`);
-		}
-		const token = (await res.text()).trim();
-		if (token === '') {
-			throw new Error('Bing translation auth returned no token');
-		}
-		bingToken = { value: token, expiresAt: tokenExpiry(token) };
-		return token;
-	})();
-
-	try {
-		return await bingTokenPromise;
-	} finally {
-		bingTokenPromise = null;
-	}
-}
-
-async function translateWithBing(text: string, targetLang: string): Promise<TranslationResult> {
-	const token = await getBingToken();
-	const query = new URLSearchParams({
-		'api-version': '3.0',
-		to: bingLanguage(targetLang),
-	});
-	const res = await window.fetch(`${BING_TRANSLATE_URL}?${query}`, {
-		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${token}`,
-			'Content-Type': 'application/json',
-			Accept: 'application/json',
-		},
-		body: JSON.stringify([{ Text: text }]),
-	});
-	if (!res.ok) {
-		if (res.status === 401) {
-			bingToken = null;
-		}
-		throw new Error(`Bing translation failed with ${res.status}`);
-	}
-
-	const answer = await res.json() as Array<{
-		detectedLanguage?: { language?: string };
-		translations?: Array<{ text?: string }>;
-	}>;
-	const translation = answer[0]?.translations?.[0]?.text;
-	if (typeof translation !== 'string') {
-		throw new Error('Bing translation returned no translation');
-	}
-	return {
-		sourceLang: answer[0]?.detectedLanguage?.language ?? 'unknown',
-		text: translation,
-	};
+function decodeHtml(text: string): string {
+	const element = window.document.createElement('textarea');
+	element.innerHTML = text;
+	return element.value;
 }
 
 async function translateWithGoogle(text: string, targetLang: string): Promise<TranslationResult> {
@@ -142,9 +67,135 @@ async function translateWithGoogle(text: string, targetLang: string): Promise<Tr
 	};
 }
 
-export async function translateText(provider: TranslationProvider, text: string, targetLang: string): Promise<TranslationResult> {
-	if (provider === 'google') {
-		return translateWithGoogle(text, targetLang);
+async function translateWithYandex(text: string, targetLang: string): Promise<TranslationResult> {
+	const detectQuery = new URLSearchParams({
+		srv: 'browser_video_translation',
+		text,
+	});
+	const detectRes = await window.fetch(`${YANDEX_DETECT_URL}?${detectQuery}`);
+	if (!detectRes.ok) {
+		throw new Error(`Yandex language detection failed with ${detectRes.status}`);
 	}
-	return translateWithBing(text, targetLang);
+	const detected = await detectRes.json() as { lang?: string };
+	const sourceLang = detected.lang;
+	if (typeof sourceLang !== 'string' || sourceLang === '') {
+		throw new Error('Yandex language detection returned no language');
+	}
+
+	const target = baseLanguage(targetLang);
+	const query = new URLSearchParams({
+		srv: 'browser_video_translation',
+		lang: `${sourceLang}-${target}`,
+		text,
+	});
+	const res = await window.fetch(`${YANDEX_TRANSLATE_URL}?${query}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: 'maxRetryCount=2&fetchAbortTimeout=500',
+	});
+	if (!res.ok) {
+		throw new Error(`Yandex translation failed with ${res.status}`);
+	}
+	const answer = await res.json() as { code?: number; message?: string; text?: string[] };
+	const translation = answer.text?.[0];
+	if (answer.code !== 200 || typeof translation !== 'string') {
+		throw new Error(`Yandex translation failed: ${answer.message ?? 'no translation'}`);
+	}
+	return {
+		sourceLang,
+		text: translation,
+	};
+}
+
+async function translateWithHuoshan(text: string, targetLang: string): Promise<TranslationResult> {
+	const normalized = targetLang.replace(/_/g, '-').toLowerCase();
+	const target = normalized.startsWith('zh')
+		? chineseLanguage(normalized, 'zh-Hant')
+		: baseLanguage(targetLang);
+
+	const res = await window.fetch(HUOSHAN_TRANSLATE_URL, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			text,
+			target_language: target,
+			enable_user_glossary: false,
+			glossary_list: [],
+			category: '',
+		}),
+	});
+	if (!res.ok) {
+		throw new Error(`Huoshan translation failed with ${res.status}`);
+	}
+	const answer = await res.json() as {
+		translation?: string;
+		detected_language?: string;
+		base_resp?: { status_code?: number; status_message?: string };
+	};
+	if (answer.base_resp?.status_code !== 0 || typeof answer.translation !== 'string') {
+		throw new Error(`Huoshan translation failed: ${answer.base_resp?.status_message ?? 'no translation'}`);
+	}
+	return {
+		sourceLang: answer.detected_language ?? 'unknown',
+		text: answer.translation,
+	};
+}
+
+async function translateWithTranslateCom(text: string, targetLang: string): Promise<TranslationResult> {
+	const detectBody = new URLSearchParams({ text_to_translate: text });
+	const detectRes = await window.fetch(TRANSLATECOM_DETECT_URL, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: detectBody,
+	});
+	if (!detectRes.ok) {
+		throw new Error(`Translate.com language detection failed with ${detectRes.status}`);
+	}
+	const detected = await detectRes.json() as { result?: string; language?: string };
+	const sourceLang = detected.language;
+	if (detected.result !== 'success' || typeof sourceLang !== 'string' || sourceLang === '') {
+		throw new Error('Translate.com language detection returned no language');
+	}
+
+	const normalized = targetLang.replace(/_/g, '-').toLowerCase();
+	const target = normalized.startsWith('zh')
+		? chineseLanguage(normalized, 'zh-TW')
+		: baseLanguage(targetLang);
+
+	const body = new URLSearchParams({
+		text_to_translate: text,
+		source_lang: sourceLang,
+		translated_lang: target,
+		use_cache_only: 'false',
+	});
+	const res = await window.fetch(TRANSLATECOM_TRANSLATE_URL, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body,
+	});
+	if (!res.ok) {
+		throw new Error(`Translate.com translation failed with ${res.status}`);
+	}
+	const answer = await res.json() as { result?: string; translated_text?: string };
+	if (answer.result !== 'success' || typeof answer.translated_text !== 'string') {
+		throw new Error('Translate.com translation returned no translation');
+	}
+	return {
+		sourceLang,
+		text: decodeHtml(answer.translated_text),
+	};
+}
+
+export async function translateText(provider: TranslationProvider, text: string, targetLang: string): Promise<TranslationResult> {
+	switch (provider) {
+		case 'yandex':
+			return translateWithYandex(text, targetLang);
+		case 'huoshan':
+			return translateWithHuoshan(text, targetLang);
+		case 'translatecom':
+			return translateWithTranslateCom(text, targetLang);
+		case 'google':
+		default:
+			return translateWithGoogle(text, targetLang);
+	}
 }

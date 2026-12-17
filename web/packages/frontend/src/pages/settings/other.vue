@@ -83,7 +83,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkFolder>
 			</SearchMarker>
 
-			<SearchMarker v-if="$i.policies.canUseTranslator" :keywords="['translation', 'translator', 'bing', 'google']">
+			<SearchMarker v-if="$i.policies.canUseTranslator" :keywords="['translation', 'translator', 'google', 'yandex', 'huoshan', 'translatecom']">
 				<MkFolder>
 					<template #icon><SearchIcon><i class="ti ti-language-hiragana"></i></SearchIcon></template>
 					<template #label><SearchLabel>{{ i18n.ts.translate }}</SearchLabel></template>
@@ -104,16 +104,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div class="_gaps_m">
 						<MkSwitch v-model="skipNoteRender">
-							<template #label>Enable note render skipping</template>
+							<template #label>{{ i18n.ts.skipNoteRender }}</template>
 						</MkSwitch>
 						<MkSwitch v-model="stackingRouterView">
-							<template #label>Enable stacking router view</template>
+							<template #label>{{ i18n.ts.stackingRouterView }}</template>
 						</MkSwitch>
 						<MkSwitch v-model="enableFolderPageView">
-							<template #label>Enable folder page view</template>
+							<template #label>{{ i18n.ts.enableFolderPageView }}</template>
 						</MkSwitch>
 						<MkSwitch v-model="enableHapticFeedback">
-							<template #label>Enable haptic feedback</template>
+							<template #label>{{ i18n.ts.enableHapticFeedback }}</template>
 						</MkSwitch>
 					</div>
 				</MkFolder>
@@ -191,9 +191,14 @@ const enableFolderPageView = prefer.model('experimental.enableFolderPageView');
 const enableHapticFeedback = prefer.model('experimental.enableHapticFeedback');
 const translationProvider = prefer.model('translationProvider');
 const translationProviders = [
-	{ label: 'Bing', value: 'bing' },
 	{ label: 'Google', value: 'google' },
+	{ label: 'Yandex', value: 'yandex' },
+	{ label: i18n.ts.translationProviderHuoshan, value: 'huoshan' },
+	{ label: 'Translate.com', value: 'translatecom' },
 ];
+if (!translationProviders.some(provider => provider.value === translationProvider.value)) {
+	translationProvider.value = 'google';
+}
 
 watch(skipNoteRender, () => {
 	suggestReload();
