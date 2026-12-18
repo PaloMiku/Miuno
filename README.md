@@ -31,7 +31,7 @@ Imagine a neighborhood photo club. Sunday’s shots go in a channel, a birder on
 ## Quick start
 
 > [!IMPORTANT]
-> **v0.1.2 supports fresh installations only.** Start with an empty PostgreSQL database. Upgrades from earlier Miuno builds are unsupported in this release.
+> **v0.1.3 supports fresh installations and upgrades from v0.1.2.** Start with an empty PostgreSQL database for a fresh install, or keep the v0.1.2 database and let Miuno apply its migrations on startup. Upgrades from earlier Miuno builds are unsupported.
 
 You’ll need **PostgreSQL** with a dedicated login that owns the database, plus **Redis or Valkey**. The Linux builds target **AMD64** and **ARM64**. Choose one installation path, then follow the shared setup below.
 
@@ -39,11 +39,11 @@ You’ll need **PostgreSQL** with a dedicated login that owns the database, plus
 
 From [GitHub Releases](https://github.com/PaloMiku/Miuno/releases), download the **Full Bundle** for your architecture and its `SHA256SUMS` into an empty directory. The bundle includes the server and web client. The Core Binary is for operators who supply their own matching web assets.
 
-For Linux AMD64 on v0.1.2, run the following commands. Substitute the exact archive name for other builds.
+For Linux AMD64 on v0.1.3, run the following commands. Substitute the exact archive name for other builds.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf miuno-v0.1.2-linux-amd64-full.tar.gz &&
+tar -xzf miuno-v0.1.3-linux-amd64-full.tar.gz &&
 ./bin/miuno config
 ```
 

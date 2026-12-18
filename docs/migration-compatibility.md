@@ -20,7 +20,17 @@ the command reads and the differences it knows about are recorded here.
 - Only rows and columns present on both sides are copied. Columns and tables of
   a fork that Miuno does not hold are reported in the plan and left behind.
 - `note_edit` columns absent from a source (`cw`, `fileIds`, `text`) are
-  synthesized by the profile.
+  synthesized by the profile. The `iceshrimp-js` profile also fills
+  `antenna.lastUsedAt` from `createdAt`, `instance.firstRetrievedAt` from
+  `caughtAt` and `meta.rootUserId` from the lowest-id administrator.
+- A source integer column narrower than the target (`smallint` to
+  `integer`/`bigint`, `integer` to `bigint`) is copied as a warned type
+  change; `json` and `jsonb` columns are read as text.
+- A `drive_file` row whose `md5` repeats an earlier file of the same account
+  keeps its row with an empty `md5`, so that the row still answers the notes
+  that point at it while the target holds one file per digest and account.
+- The verification asks that an instance holding accounts also holds a root
+  account in `meta`.
 - Notes written into `note_draft` by `-move-scheduled` still need the
   `postScheduledNote` queue entries filled by the operator; the command prints
   the identifiers.
