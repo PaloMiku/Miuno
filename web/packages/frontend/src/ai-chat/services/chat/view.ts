@@ -217,6 +217,9 @@ const miunoToolDetail = (name: string, input: unknown) => {
 			? args.types.filter((type): type is string => typeof type === 'string').join('、')
 			: '';
 	}
+	if (name === 'miuno_get_emojis') {
+		return typeof args.query === 'string' ? args.query : '';
+	}
 	if (name === 'miuno_get_setting' || name === 'miuno_set_setting') {
 		return typeof args.key === 'string' ? args.key : '';
 	}

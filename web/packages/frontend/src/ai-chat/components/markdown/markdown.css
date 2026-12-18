@@ -11,6 +11,14 @@
   max-width: 100%;
 }
 
+.ds-markdown .ds-markdown-custom-emoji {
+  width: auto;
+  height: 2.2em;
+  margin: 0 0.1em;
+  vertical-align: -0.5em;
+  display: inline-block;
+}
+
 .ds-markdown {
   h1 {
     font: var(--dsw-font-markdown-h1);

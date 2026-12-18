@@ -163,6 +163,30 @@ export const MIUNO_NOTIFICATION_TOOLS: ClientToolDefinition[] = [
 	},
 ];
 
+export const MIUNO_EMOJI_TOOLS: ClientToolDefinition[] = [
+	{
+		name: 'miuno_get_emojis',
+		description:
+			'读取 Miuno 实例可用的自定义表情符号列表（名称、别名、分类）。返回的 name 可直接以 :名称: 的形式写入回复，渲染后会显示为自定义表情。用户要求使用实例自定义表情、在回复里添加表情，或想看站点有哪些表情时调用；可用 query 按名称、别名或分类过滤，避免一次读取过多。',
+		input_schema: {
+			type: 'object',
+			properties: {
+				query: {
+					type: 'string',
+					description: '按名称、别名或分类过滤的关键词，不区分大小写；省略时按顺序返回表情',
+				},
+				limit: {
+					type: 'integer',
+					minimum: 1,
+					maximum: 200,
+					description: '返回表情数量，默认 60，最多 200',
+				},
+			},
+			additionalProperties: false,
+		},
+	},
+];
+
 type PreferenceKey = keyof typeof prefer.s;
 
 type JsonType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'null';
@@ -681,6 +705,46 @@ const readNotifications = async (input: Record<string, unknown>) => {
 	};
 };
 
+const EMOJI_DEFAULT_LIMIT = 60;
+const EMOJI_MAX_LIMIT = 200;
+
+type MiunoEmoji = {
+	name?: string
+	aliases?: string[]
+	category?: string | null
+	url?: string
+};
+
+const readEmojis = async (input: Record<string, unknown>) => {
+	const rawLimit = typeof input.limit === 'number' ? input.limit : EMOJI_DEFAULT_LIMIT;
+	if (!Number.isFinite(rawLimit)) {
+		return toolError('limit 必须是数字');
+	}
+	const limit = Math.min(EMOJI_MAX_LIMIT, Math.max(1, Math.floor(rawLimit)));
+	const query = typeof input.query === 'string' ? input.query.trim().toLowerCase() : '';
+	const response = (await miunoApi('emojis', {})) as unknown as { emojis?: MiunoEmoji[] };
+	const all = Array.isArray(response?.emojis) ? response.emojis : [];
+	const matched = query
+		? all.filter((emoji) => {
+			const fields = [emoji.name ?? '', emoji.category ?? '', ...(emoji.aliases ?? [])];
+			return fields.some((field) => field.toLowerCase().includes(query));
+		})
+		: all;
+	return {
+		content: JSON.stringify({
+			total: all.length,
+			matched: matched.length,
+			emojis: matched.slice(0, limit).map((emoji) => ({
+				name: emoji.name ?? '',
+				...(emoji.aliases?.length ? { aliases: emoji.aliases } : {}),
+				...(emoji.category ? { category: emoji.category } : {}),
+				...(emoji.url ? { url: emoji.url } : {}),
+			})),
+			hint: '在回复中写 :name: 即可显示对应的自定义表情。',
+		}),
+	};
+};
+
 export const executeMiunoTool = async (
 	name: string,
 	input: unknown,
@@ -698,6 +762,8 @@ export const executeMiunoTool = async (
 				return readSetting(args);
 			case 'miuno_set_setting':
 				return writeSetting(args);
+			case 'miuno_get_emojis':
+				return await readEmojis(args);
 			default:
 				return toolError(`未知工具：${name}`);
 		}

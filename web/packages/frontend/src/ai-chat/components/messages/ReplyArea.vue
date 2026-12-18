@@ -288,7 +288,9 @@ const miunoToolLabel = (item: MiunoToolItem) => {
 				? t('miunoToolNotifications')
 				: item.name === 'miuno_get_setting' || item.name === 'miuno_set_setting'
 					? t('miunoToolSetting')
-					: item.name === 'get_current_datetime'
+					: item.name === 'miuno_get_emojis'
+						? t('miunoToolEmojis')
+						: item.name === 'get_current_datetime'
 						? t('toolDatetime')
 						: item.name;
 	return item.detail ? `${name} · ${item.detail}` : name;

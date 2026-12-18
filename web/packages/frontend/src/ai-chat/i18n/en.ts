@@ -169,6 +169,9 @@ export const en = {
     'Read recent notifications, read-only; they are not marked as read.',
 	capabilityMiunoSettings: 'Read and change user settings',
 	capabilityMiunoSettingsDescription: 'Read and change your Miuno client preferences.',
+	capabilityMiunoEmojis: 'Read and use instance emojis',
+	capabilityMiunoEmojisDescription:
+    'Read custom emojis from this Miuno instance and use them in replies as :name:.',
 	capabilitySafetyCheck: 'Content safety check',
 	capabilitySafetyCheckDescription:
     'Uses DeepSeek moderation for model input and output when on; uses the API default when off.',
@@ -182,6 +185,7 @@ export const en = {
 	miunoToolNote: 'Note',
 	miunoToolNotifications: 'Notifications',
 	miunoToolSetting: 'Setting',
+	miunoToolEmojis: 'Emojis',
 	miunoToolReading: 'Reading Miuno',
 	miunoToolFailed: 'Could not read Miuno content',
 	toolDatetime: 'Current time',

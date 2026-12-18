@@ -28,6 +28,7 @@ type Settings = {
 	miunoRead: boolean
 	miunoNotifications: boolean
 	miunoSettings: boolean
+	miunoEmojis: boolean
 	safetyCheck: boolean
 	intelligentUi: boolean
 	embeddedHtml: boolean
@@ -48,6 +49,7 @@ const KEYS = {
 	miunoRead: 'miuno-read',
 	miunoNotifications: 'miuno-notifications',
 	miunoSettings: 'miuno-settings',
+	miunoEmojis: 'miuno-emojis',
 	safetyCheck: 'safety-check',
 	intelligentUi: 'intelligent-ui',
 	embeddedHtml: 'embedded-html',
@@ -125,6 +127,7 @@ export const useSettings = createStore<Settings>(() => {
 		miunoRead,
 		miunoNotifications: read(KEYS.miunoNotifications) === 'true',
 		miunoSettings: read(KEYS.miunoSettings) === 'true',
+		miunoEmojis: read(KEYS.miunoEmojis) === 'true',
 		safetyCheck: read(KEYS.safetyCheck) !== 'false',
 		intelligentUi: read(KEYS.intelligentUi) === 'true',
 		embeddedHtml: read(KEYS.embeddedHtml) === 'true',
@@ -198,6 +201,11 @@ export const setMiunoNotifications = (miunoNotifications: boolean) => {
 export const setMiunoSettings = (miunoSettings: boolean) => {
 	write(KEYS.miunoSettings, String(miunoSettings));
 	useSettings.setState({ miunoSettings });
+};
+
+export const setMiunoEmojis = (miunoEmojis: boolean) => {
+	write(KEYS.miunoEmojis, String(miunoEmojis));
+	useSettings.setState({ miunoEmojis });
 };
 
 export const setSafetyCheck = (safetyCheck: boolean) => {

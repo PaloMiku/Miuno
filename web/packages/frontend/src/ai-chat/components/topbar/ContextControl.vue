@@ -185,6 +185,7 @@ const settingsKey = useSettings((state) =>
 		state.miunoRead,
 		state.miunoNotifications,
 		state.miunoSettings,
+		state.miunoEmojis,
 		state.intelligentUi,
 		state.embeddedHtml,
 	].join('|'),

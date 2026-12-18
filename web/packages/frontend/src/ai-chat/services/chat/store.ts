@@ -282,6 +282,7 @@ const createReply = (): AssistantMessage => {
 		miunoRead: miunoReadEnabled,
 		miunoNotifications: miunoNotificationsEnabled,
 		miunoSettings: miunoSettingsEnabled,
+		miunoEmojis: miunoEmojisEnabled,
 		safetyCheck: safetyCheckEnabled,
 		intelligentUi,
 		embeddedHtml,
@@ -297,6 +298,7 @@ const createReply = (): AssistantMessage => {
 		miunoRead: miunoCapabilities && miunoReadEnabled,
 		miunoNotifications: miunoCapabilities && miunoNotificationsEnabled,
 		miunoSettings: miunoCapabilities && miunoSettingsEnabled,
+		miunoEmojis: miunoCapabilities && miunoEmojisEnabled,
 		safetyCheck: safetyCheckEnabled,
 		intelligentUi,
 		embeddedHtml,
@@ -799,6 +801,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		miunoRead: miunoReadEnabled,
 		miunoNotifications: miunoNotificationsEnabled,
 		miunoSettings: miunoSettingsEnabled,
+		miunoEmojis: miunoEmojisEnabled,
 		safetyCheck: safetyCheckEnabled,
 	} = useSettings.getState();
 	const reply: AssistantMessage = {
@@ -812,6 +815,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		miunoNotifications:
 			previous.miunoNotifications ?? (miunoCapabilities && miunoNotificationsEnabled),
 		miunoSettings: previous.miunoSettings ?? (miunoCapabilities && miunoSettingsEnabled),
+		miunoEmojis: previous.miunoEmojis ?? (miunoCapabilities && miunoEmojisEnabled),
 		safetyCheck: previous.safetyCheck ?? safetyCheckEnabled,
 		status: 'pending',
 		stopReason: undefined,
@@ -881,6 +885,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			miunoRead: initial.miunoRead ?? false,
 			miunoNotifications: initial.miunoNotifications ?? false,
 			miunoSettings: initial.miunoSettings ?? false,
+			miunoEmojis: initial.miunoEmojis ?? false,
 		});
 		const selected = selectClientTools(groups);
 		const { history, summary } = applyContextSummary(getSession(sessionId), request.history);

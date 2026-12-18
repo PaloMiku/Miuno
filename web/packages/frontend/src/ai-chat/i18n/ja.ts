@@ -167,6 +167,9 @@ export const ja = {
 	capabilityMiunoNotificationsDescription: '最近の通知を読み取り専用で表示し、既読にしません。',
 	capabilityMiunoSettings: 'ユーザー設定を読み取り・変更する',
 	capabilityMiunoSettingsDescription: '現在のアカウントの Miuno クライアント設定を読み取り・変更します。',
+	capabilityMiunoEmojis: 'インスタンスの絵文字を読み取り・使用する',
+	capabilityMiunoEmojisDescription:
+    'Miuno インスタンスのカスタム絵文字を読み取り、:名前: の形式で返信に使用します。',
 	capabilitySafetyCheck: 'コンテンツ安全審査',
 	capabilitySafetyCheckDescription:
     'オンにすると DeepSeek のモデレーションで入力と出力を審査し、オフにすると API のデフォルト審査を使用します。',
@@ -181,6 +184,7 @@ export const ja = {
 	miunoToolNote: 'ノート',
 	miunoToolNotifications: '通知',
 	miunoToolSetting: '設定項目',
+	miunoToolEmojis: '絵文字',
 	miunoToolReading: 'Miuno を読み取り中',
 	miunoToolFailed: 'Miuno の内容を読み取れませんでした',
 	toolDatetime: '現在の日時',

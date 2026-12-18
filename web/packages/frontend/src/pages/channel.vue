@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="channel && tab === 'overview'" class="_gaps">
 			<div class="_panel" :class="$style.bannerContainer">
 				<XChannelFollowButton :channel="channel" :full="true" :class="$style.subscribe"/>
-				<MkButton v-if="favorited" v-tooltip="i18n.ts.unfavorite" asLike class="button" rounded primary :class="$style.favorite" @click="unfavorite()"><i class="ti ti-star"></i></MkButton>
+				<MkButton v-if="favorited" v-tooltip="i18n.ts.unfavorite" asLike class="button" rounded primary :class="[$style.favorite, $style.favoriteOn]" @click="unfavorite()"><i class="ti ti-star"></i></MkButton>
 				<MkButton v-else v-tooltip="i18n.ts.favorite" asLike class="button" rounded :class="$style.favorite" @click="favorite()"><i class="ti ti-star"></i></MkButton>
 				<div :style="{ backgroundImage: channel.bannerUrl ? `url(${channel.bannerUrl})` : undefined }" :class="$style.banner">
 					<div :class="$style.bannerStatus">
@@ -371,6 +371,40 @@ definePage(() => ({
 	z-index: 1;
 	top: 16px;
 	right: 16px;
+
+	&#{&} {
+		-webkit-backdrop-filter: var(--MI-blur, blur(8px));
+		backdrop-filter: var(--MI-blur, blur(8px));
+		background: color(from var(--MI_THEME-panel) srgb r g b / 0.85);
+		color: #ff002f;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 0 0 0.5px var(--MI_THEME-divider);
+
+		&:not(:disabled):hover {
+			background: color(from var(--MI_THEME-panel) srgb r g b / 0.95);
+		}
+
+		&:not(:disabled):active {
+			background: color(from var(--MI_THEME-panel) srgb r g b / 0.8);
+		}
+	}
+}
+
+.favoriteOn {
+	&#{&} {
+		background: var(--MI_THEME-accent);
+		color: var(--MI_THEME-fgOnAccent);
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+		-webkit-backdrop-filter: var(--MI-blur, blur(8px));
+		backdrop-filter: var(--MI-blur, blur(8px));
+
+		&:not(:disabled):hover {
+			background: hsl(from var(--MI_THEME-accent) h s calc(l + 5));
+		}
+
+		&:not(:disabled):active {
+			background: hsl(from var(--MI_THEME-accent) h s calc(l + 5));
+		}
+	}
 }
 
 .banner {

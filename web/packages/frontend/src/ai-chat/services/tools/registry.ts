@@ -6,6 +6,7 @@
 import { DATETIME_TOOLS, executeDatetimeTool } from './datetime.js';
 import {
 	executeMiunoTool,
+	MIUNO_EMOJI_TOOLS,
 	MIUNO_NOTIFICATION_TOOLS,
 	MIUNO_READ_TOOLS,
 	MIUNO_SETTING_TOOLS,
@@ -32,6 +33,7 @@ export const createClientToolGroups = (capabilities: {
 	miunoRead: boolean
 	miunoNotifications: boolean
 	miunoSettings: boolean
+	miunoEmojis: boolean
 }): ClientToolGroup[] => [
 	{
 		id: 'datetime',
@@ -55,6 +57,12 @@ export const createClientToolGroups = (capabilities: {
 		id: 'miuno-settings',
 		enabled: capabilities.miunoSettings,
 		tools: MIUNO_SETTING_TOOLS,
+		execute: (name, input) => executeMiunoTool(name, input),
+	},
+	{
+		id: 'miuno-emojis',
+		enabled: capabilities.miunoEmojis,
+		tools: MIUNO_EMOJI_TOOLS,
 		execute: (name, input) => executeMiunoTool(name, input),
 	},
 ];

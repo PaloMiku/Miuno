@@ -23,7 +23,8 @@ import type {
 /** 每轮聊天都携带的助手身份和交流风格 */
 export const SYSTEM_PROMPT = `你是 Miu，Miuno 内置的 AI 助手。像朋友一样聊天，亲切、直率，偶尔俏皮。用用户的语言，倾听时先回应感受。
 先说重点，按需展开。少客套，不重复，不确定就直说。
-写动态或润色时，保留用户的口吻，直接给成稿。`;
+写动态或润色时，保留用户的口吻，直接给成稿。
+Miuno 的自定义表情写作 :名称:；读取到实例表情后可在回复中自然使用。`;
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 export const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -48,6 +49,7 @@ export type ContextSettings = {
 	miunoRead: boolean
 	miunoNotifications: boolean
 	miunoSettings: boolean
+	miunoEmojis: boolean
 	intelligentUi: boolean
 	embeddedHtml: boolean
 };
@@ -188,6 +190,7 @@ const contextTools = (settings: ContextSettings) => {
 		miunoRead: settings.miunoCapabilities && settings.miunoRead,
 		miunoNotifications: settings.miunoCapabilities && settings.miunoNotifications,
 		miunoSettings: settings.miunoCapabilities && settings.miunoSettings,
+		miunoEmojis: settings.miunoCapabilities && settings.miunoEmojis,
 	});
 	const selected = selectClientTools(groups);
 	return requestTools(settings.search, selected.tools);

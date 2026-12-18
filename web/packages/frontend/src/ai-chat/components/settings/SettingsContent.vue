@@ -129,6 +129,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="styles.switchKnob"></span>
 						</button>
 					</div>
+
+					<div :class="[styles.subRow]">
+						<div :class="styles.text">
+							<div :class="styles.subLabel">{{ t('capabilityMiunoEmojis') }}</div>
+							<div :class="styles.description">{{ t('capabilityMiunoEmojisDescription') }}</div>
+						</div>
+						<button
+							type="button"
+							role="switch"
+							:aria-checked="miunoEmojis"
+							:aria-label="t('capabilityMiunoEmojis')"
+							:disabled="!miunoCapabilities"
+							:class="[styles.switch, miunoEmojis && miunoCapabilities && styles.switchOn]"
+							@click="setMiunoEmojis(!miunoEmojis)"
+						>
+							<span :class="styles.switchKnob"></span>
+						</button>
+					</div>
 				</div>
 			</div>
 			<div :class="[styles.cell, styles.row]">
@@ -344,6 +362,7 @@ import {
 	setEmbeddedHtml,
 	setIntelligentUi,
 	setMiunoCapabilities,
+	setMiunoEmojis,
 	setMiunoNotifications,
 	setMiunoRead,
 	setMiunoSettings,
@@ -446,6 +465,7 @@ const miunoCapabilities = useSettings((state) => state.miunoCapabilities);
 const miunoRead = useSettings((state) => state.miunoRead);
 const miunoNotifications = useSettings((state) => state.miunoNotifications);
 const miunoSettings = useSettings((state) => state.miunoSettings);
+const miunoEmojis = useSettings((state) => state.miunoEmojis);
 const safetyCheck = useSettings((state) => state.safetyCheck);
 const intelligentUi = useSettings((state) => state.intelligentUi);
 const embeddedHtml = useSettings((state) => state.embeddedHtml);

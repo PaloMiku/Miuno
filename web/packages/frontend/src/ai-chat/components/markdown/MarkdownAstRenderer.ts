@@ -4,6 +4,7 @@
  */
 
 import { defineComponent, Fragment, h, watch } from 'vue';
+import { findCustomEmoji } from '@/custom-emojis.js';
 import CitationLink from '../search/CitationLink.vue';
 import CodeBlock from './CodeBlock.vue';
 import ImageAsLink from './ImageAsLink.vue';
@@ -79,10 +80,53 @@ const renderTable = (node: TableNode): VNode => {
 	]);
 };
 
+const CUSTOM_EMOJI_PATTERN = /:([a-zA-Z0-9_+-]+):/g;
+
+const renderTextLine = (line: string, keyPrefix: string): Array<VNode | string> => {
+	if (!line.includes(':')) {
+		return [line];
+	}
+	const result: Array<VNode | string> = [];
+	let cursor = 0;
+	for (const match of line.matchAll(CUSTOM_EMOJI_PATTERN)) {
+		const name = match[1];
+		const emoji = name ? findCustomEmoji(name) : null;
+		const start = match.index ?? 0;
+		if (!name || !emoji) {
+			continue;
+		}
+		if (start > cursor) {
+			result.push(line.slice(cursor, start));
+		}
+		result.push(
+			h('img', {
+				key: `${keyPrefix}-${start}`,
+				class: 'ds-markdown-custom-emoji',
+				src: emoji.url,
+				alt: `:${name}:`,
+				title: `:${name}:`,
+				loading: 'lazy',
+				decoding: 'async',
+			}),
+		);
+		cursor = start + match[0].length;
+	}
+	if (cursor === 0) {
+		return [line];
+	}
+	if (cursor < line.length) {
+		result.push(line.slice(cursor));
+	}
+	return result;
+};
+
 const renderTextContent = (children: string): Array<VNode | string> => {
 	const result: Array<VNode | string> = [];
 	children.split(/\r?\n/).forEach((line, index) => {
-		result.push(h('span', { key: index + 's' }, line), h('br', { key: index + 'br' }));
+		result.push(
+			h('span', { key: index + 's' }, renderTextLine(line, String(index))),
+			h('br', { key: index + 'br' }),
+		);
 	});
 	result.pop();
 	return result;
