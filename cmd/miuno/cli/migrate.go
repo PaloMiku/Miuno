@@ -188,6 +188,10 @@ func runMigrateFrom(ctx context.Context, out io.Writer, env *Environment) error 
 		fmt.Fprintf(out, "the cache of the pairs of %d notes filled from the rows of note_reaction\n", report.Pairs)
 	}
 
+	if report.ClearedDigests > 0 {
+		fmt.Fprintf(out, "the digest of %d drive files that repeated the digest of an earlier file of their account was emptied\n", report.ClearedDigests)
+	}
+
 	if len(report.Scheduled) > 0 {
 		fmt.Fprintf(out, "%d notes that waited for a time were written into note_draft: %s\n",
 			len(report.Scheduled), strings.Join(report.Scheduled, ", "))

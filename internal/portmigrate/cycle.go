@@ -27,6 +27,58 @@ import (
 // the first read in memory: a table of a large instance is a table of hundreds
 // of thousands of rows, and the process of the copy is not the place to keep
 // them.
+
+// clearDuplicateDigests empties the digest of every drive file that holds the
+// same digest as an earlier file of the same account.
+//
+// This instance keeps one file for one digest of one account in the index
+// `drive_file_md5_user_unique`, while the forks of the upstream backend did
+// not: their drive can hold the same bytes several times under one account,
+// and notes point at every one of those rows. The rows are kept, because the
+// notes would point at nothing otherwise, and the copies after the first lose
+// the digest, because the schema has one place for it and the first file of
+// the account already holds it.
+func clearDuplicateDigests(ctx context.Context, source querier, target *pgx.Conn, plan *Plan) (int64, error) {
+	table, ok := plan.Table("drive_file")
+	if !ok || !table.Copy || len(table.Key) == 0 {
+		return 0, nil
+	}
+
+	query := `SELECT id FROM (
+		SELECT id, row_number() OVER (PARTITION BY "userId", md5 ORDER BY id) AS n
+		FROM ` + quote(plan.SourceSchema) + `.drive_file
+		WHERE md5 IS NOT NULL AND md5 <> ''
+	) d WHERE n > 1`
+
+	rows, err := source.Query(ctx, query)
+	if err != nil {
+		return 0, fmt.Errorf("portmigrate: read the duplicate digests of drive_file: %w", err)
+	}
+	defer rows.Close()
+
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return 0, fmt.Errorf("portmigrate: read a duplicate digest of drive_file: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("portmigrate: read the duplicate digests of drive_file: %w", err)
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+
+	tag, err := target.Exec(ctx, `UPDATE `+quote(plan.TargetSchema)+`.drive_file
+		SET md5 = '' WHERE id = ANY($1) AND md5 <> ''`, ids)
+	if err != nil {
+		return 0, fmt.Errorf("portmigrate: clear the duplicate digests of drive_file: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
 func fillDeferred(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts Options) (int64, error) {
 	batchSize := opts.Batch
 	if batchSize <= 0 {
@@ -49,16 +101,28 @@ func fillDeferred(ctx context.Context, source querier, target *pgx.Conn, plan *P
 			queried = append(queried, quote(column))
 			names = append(names, quote(column)+" = $"+strconv.Itoa(len(queried)))
 		}
+		exprs := make(map[string]string, len(table.Columns))
+		for _, column := range table.Columns {
+			exprs[column.Name] = column.Expr
+		}
 		set := make([]string, 0, len(table.Deferred))
 		for _, column := range table.Deferred {
-			queried = append(queried, quote(column))
+			expr := exprs[column]
+			if expr == "" {
+				expr = quote(column)
+			}
+			queried = append(queried, expr)
 			set = append(set, quote(column)+" = $"+strconv.Itoa(len(queried)))
 		}
 
 		read := `SELECT ` + strings.Join(queried, ", ") +
 			` FROM ` + quote(plan.SourceSchema) + `.` + quote(table.Table)
 		if len(table.Key) > 0 {
-			read += ` ORDER BY ` + joinQuoted(table.Key)
+			ordinals := make([]string, len(table.Key))
+			for i := range table.Key {
+				ordinals[i] = strconv.Itoa(i + 1)
+			}
+			read += ` ORDER BY ` + strings.Join(ordinals, ", ")
 		}
 		if opts.Limit > 0 {
 			read += fmt.Sprintf(` LIMIT %d`, opts.Limit)

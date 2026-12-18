@@ -119,6 +119,8 @@ func classifyColumn(src, dst columnInfo, srcEnums, dstEnums map[string][]string)
 		return compatWarn, fmt.Sprintf("%s -> %s", src.Type, dst.Type)
 	case isTimestamp(src.Type) && isTimestamp(dst.Type):
 		return compatWarn, fmt.Sprintf("%s -> %s", src.Type, dst.Type)
+	case isIntegerWidening(src.Type, dst.Type):
+		return compatWarn, fmt.Sprintf("%s -> %s", src.Type, dst.Type)
 	default:
 		return compatFatal, fmt.Sprintf("%s -> %s", src.Type, dst.Type)
 	}
@@ -149,7 +151,7 @@ func classifyEnum(src, dst columnInfo, srcEnums, dstEnums map[string][]string) (
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		return compatFatal, "labels the target does not hold: " + strings.Join(missing, ", ")
+		return compatWarn, "the target enum lacks labels: " + strings.Join(missing, ", ")
 	}
 	return compatSame, ""
 }
@@ -167,6 +169,19 @@ func isTimestamp(dataType string) bool {
 	switch dataType {
 	case "timestamp with time zone", "timestamp without time zone":
 		return true
+	default:
+		return false
+	}
+}
+
+// isIntegerWidening tells whether a value of the source integer type fits the
+// wider integer type of this instance without loss.
+func isIntegerWidening(src, dst string) bool {
+	switch src {
+	case "smallint":
+		return dst == "integer" || dst == "bigint"
+	case "integer":
+		return dst == "bigint"
 	default:
 		return false
 	}

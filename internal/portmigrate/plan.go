@@ -230,6 +230,15 @@ type columnInfo struct {
 // hold, and that no value of the port stands for is a column that would make
 // every row of the table fail, so the table is left alone rather than copied
 // in part.
+// isJSONType tells whether a column holds JSON. The driver decodes a value of
+// one of these columns into a value of Go, and encodes a Go string as raw
+// JSON, so a JSON string would lose its quotes on the way across. The copy
+// reads the text of the source column instead and hands the target the JSON
+// text it holds.
+func isJSONType(dataType string) bool {
+	return dataType == "json" || dataType == "jsonb"
+}
+
 func planTable(table string, source, target []columnInfo, synth map[string]string, compat compatOptions) TablePlan {
 	plan := TablePlan{Table: table, Copy: true}
 
@@ -256,9 +265,13 @@ func planTable(table string, source, target []columnInfo, synth map[string]strin
 				plan.Warnings = append(plan.Warnings, column.Name+" ("+why+")")
 			}
 
+			expr := quote(column.Name)
+			if isJSONType(column.Type) && isJSONType(src.Type) {
+				expr = "CAST(" + quote(column.Name) + " AS text)"
+			}
 			plan.Columns = append(plan.Columns, Column{
 				Name: column.Name,
-				Expr: quote(column.Name),
+				Expr: expr,
 				Type: column.Type,
 			})
 			continue

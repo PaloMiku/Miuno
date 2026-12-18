@@ -7,6 +7,7 @@ package portmigrate
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -346,11 +347,26 @@ func verifyMeta(ctx context.Context, target *pgx.Conn, plan *Plan) ([]Check, err
 	if err := target.QueryRow(ctx, query).Scan(&rows); err != nil {
 		return nil, fmt.Errorf("portmigrate: read the rows of meta: %w", err)
 	}
-	return []Check{{
+	checks := []Check{{
 		Name:   "the number of rows of meta",
 		OK:     rows <= 1,
 		Detail: fmt.Sprintf("%d rows of settings", rows),
-	}}, nil
+	}}
+
+	var users int64
+	if err := target.QueryRow(ctx, `SELECT count(*) FROM `+quote(plan.TargetSchema)+`.`+quote("user")).Scan(&users); err != nil {
+		return nil, fmt.Errorf("portmigrate: read the accounts of this instance: %w", err)
+	}
+	var root *string
+	if err := target.QueryRow(ctx, `SELECT "rootUserId" FROM `+quote(plan.TargetSchema)+`.meta LIMIT 1`).Scan(&root); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("portmigrate: read the root account of this instance: %w", err)
+	}
+	checks = append(checks, Check{
+		Name:   "the root account of the instance",
+		OK:     users == 0 || root != nil,
+		Detail: fmt.Sprintf("%d accounts, root account present: %v", users, root != nil),
+	})
+	return checks, nil
 }
 
 // verifyReactions compares the cache of the reactions of the notes with the

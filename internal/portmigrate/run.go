@@ -50,6 +50,10 @@ type Report struct {
 	// Scheduled are the drafts the copy wrote out of notes that were waiting
 	// for a time. Their queue entries still have to be made by the operator.
 	Scheduled []string
+	// ClearedDigests is the number of drive files that held the digest of an
+	// earlier file of the same account and whose digest was emptied to fit
+	// the unique index of this instance.
+	ClearedDigests int64
 }
 
 // Reject is a row that this instance refused.
@@ -275,6 +279,12 @@ func Run(ctx context.Context, source querier, target *pgx.Conn, plan *Plan, opts
 		}
 		pending = failed
 	}
+
+	cleared, err := clearDuplicateDigests(ctx, source, target, plan)
+	if err != nil {
+		return report, err
+	}
+	report.ClearedDigests = cleared
 
 	// The columns that point at a table of the same cycle are written once
 	// every row of the cycle is there, which is the moment both ends exist.

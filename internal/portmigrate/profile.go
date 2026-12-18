@@ -160,6 +160,15 @@ var profiles = []Profile{
 		},
 		Synth: map[string]map[string]string{
 			"note_edit": noteEditSynth,
+			"antenna": {
+				"lastUsedAt": `"createdAt"`,
+			},
+			"instance": {
+				"firstRetrievedAt": `"caughtAt"`,
+			},
+			"meta": {
+				"rootUserId": `(SELECT u.id FROM "user" AS u WHERE u."isAdmin" = TRUE ORDER BY u.id LIMIT 1)`,
+			},
 		},
 		// Iceshrimp-JS inherited the counts of the reactions in the note from
 		// Misskey and the rows of note_reaction from Firefish, and dropped the
