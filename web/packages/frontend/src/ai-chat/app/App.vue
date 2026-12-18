@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootRef" class="miuno-ai-chat">
+<div ref="rootRef" class="miuno-ai-chat miuno-ai-chat-app">
 	<div :ref="setFrame" :class="styles.frame">
 		<TopBar :title="sessionTitle" :siderCollapsed="siderCollapsed"/>
 		<div :class="styles.workspace">
