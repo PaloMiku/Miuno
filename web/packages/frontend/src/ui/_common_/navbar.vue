@@ -328,7 +328,7 @@ function menuEdit() {
 	--nav-row-height: 34px;
 
 	&.drawer {
-		--nav-row-height: 44px;
+		--nav-row-height: 36px;
 	}
 
 	.body {
@@ -440,8 +440,8 @@ function menuEdit() {
 		position: relative;
 		display: flex;
 		align-items: center;
-		padding: 10px 22px 2px;
-		font-size: 12px;
+		padding: 10px 22px 6px;
+		font-size: 14px;
 		width: 100%;
 		text-align: left;
 		box-sizing: border-box;
@@ -460,7 +460,7 @@ function menuEdit() {
 		display: block;
 		flex-shrink: 0;
 		position: relative;
-		width: 24px;
+		width: 32px;
 		aspect-ratio: 1;
 		margin-right: 8px;
 	}
@@ -524,9 +524,11 @@ function menuEdit() {
 
 		&:has(.itemIndicateValueIcon) {
 			animation: none;
+			top: 50%;
 			left: auto;
 			right: 10px;
 			font-size: 10px;
+			transform: translateY(-50%);
 		}
 	}
 
@@ -718,10 +720,11 @@ function menuEdit() {
 
 		&:has(.itemIndicateValueIcon) {
 			animation: none;
-			top: 4px;
+			top: 50%;
 			left: auto;
 			right: 4px;
 			font-size: 10px;
+			transform: translateY(-50%);
 		}
 	}
 }
