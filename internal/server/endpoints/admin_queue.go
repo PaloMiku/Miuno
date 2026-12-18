@@ -35,7 +35,12 @@ func adminQueueJobs(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 
-	return queueService(ctx, req).JobsInStates(name, states), nil
+	search, err := readQueueSearchParam(req)
+	if err != nil {
+		return nil, err
+	}
+
+	return queueService(ctx, req).JobsInStates(name, states, search), nil
 }
 
 // adminQueueQueues lists the queues of the instance.
@@ -249,10 +254,9 @@ func adminQueuePromoteJobs(ctx context.Context, req *api.Request) (any, error) {
 // The rules are the ones of the upstream admin/queue/retry-job endpoint
 // (QueueService.queueRetryJob): a job that ran to its end is put back into the
 // waiting list of the queue, and a job that only waits for its moment is
-// promoted. A job of the dead letter is the first kind: the dead letter holds
-// the jobs that used up their attempts, and RequeueFailed moves one of them
-// back, with the marks of its failure taken off it. The upstream backend
-// writes nothing in the log of the moderators, and so does the port.
+// promoted. A job of the dead letter or of the completed set is put back into
+// the waiting list with the marks of its end taken off it. The upstream
+// backend writes nothing in the log of the moderators, and so does the port.
 func adminQueueRetryJob(ctx context.Context, req *api.Request) (any, error) {
 	if _, err := requireModerator(ctx, req); err != nil {
 		return nil, err
@@ -269,20 +273,20 @@ func adminQueueRetryJob(ctx context.Context, req *api.Request) (any, error) {
 	}
 
 	backend := queueBackend(req)
-	requeuer, ok := backend.(queue.DeadLetterRequeuer)
-	if !ok || requeuer == nil {
+	retrier, ok := backend.(queue.JobRetrier)
+	if !ok || retrier == nil {
 		// The instance names no Redis for the queues: there is no job to
 		// put back, and the answer says what the operator would find out
 		// otherwise.
 		return nil, apierr.NewInternalError()
 	}
 
-	if err := requeuer.RequeueFailed(ctx, name, jobID); err != nil {
+	if err := retrier.RetryJob(ctx, name, jobID); err != nil {
 		if errors.Is(err, queue.ErrNotFound) {
-			// The dead letter holds no job of the identifier, which is the
-			// state of a job that was carried out, that was taken away or
-			// that never was.
-			return nil, apierr.NewInvalidParamWithReason("no such job in the dead letter of the queue")
+			// The queue holds no job that may be tried again: the job was
+			// taken away, never was, or waits in a state that is not a
+			// finished or delayed one.
+			return nil, apierr.NewInvalidParamWithReason("no such job in the queue that can be tried again")
 		}
 		return nil, err
 	}
@@ -349,6 +353,20 @@ func readQueueJobIDParam(req *api.Request) (string, error) {
 		return "", apierr.NewInvalidParam()
 	}
 	return id, nil
+}
+
+// readQueueSearchParam reads the search text of a list of jobs.
+func readQueueSearchParam(req *api.Request) (string, error) {
+	raw, present := req.Params["search"]
+	if !present || raw == nil {
+		return "", nil
+	}
+
+	search, ok := raw.(string)
+	if !ok {
+		return "", apierr.NewInvalidParam()
+	}
+	return search, nil
 }
 
 // readQueueStateParams reads the states of the jobs of a queue.

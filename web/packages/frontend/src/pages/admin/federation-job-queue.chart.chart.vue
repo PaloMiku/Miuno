@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { Chart } from 'chart.js';
 import { store } from '@/store.js';
+import { i18n } from '@/i18n.js';
 import { useChartTooltip } from '@/composables/use-chart-tooltip.js';
 import { chartVLine } from '@/utility/chart-vline.js';
 import { alpha } from '@/utility/color.js';
@@ -53,10 +54,10 @@ function pushData(value: number) {
 }
 
 const label =
-	props.type === 'process' ? 'Process' :
-	props.type === 'active' ? 'Active' :
-	props.type === 'delayed' ? 'Delayed' :
-	props.type === 'waiting' ? 'Waiting' :
+	props.type === 'process' ? i18n.ts._adminPanel._queue.process :
+	props.type === 'active' ? i18n.ts._adminPanel._queue.active :
+	props.type === 'delayed' ? i18n.ts._adminPanel._queue.delayed :
+	props.type === 'waiting' ? i18n.ts._adminPanel._queue.waiting :
 	'?' as never;
 
 const color =

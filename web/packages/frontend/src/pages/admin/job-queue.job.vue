@@ -35,12 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					key: 'data',
 					title: i18n.ts._adminPanel._queue._job.data,
 					icon: 'ti ti-package',
-				}, ...(canEdit ? [{
-					key: 'dataEdit',
-					title: i18n.ts._adminPanel._queue._job.dataEdit,
-					icon: 'ti ti-package',
-				}] : []),
-				...(job.returnValue != null ? [{
+				}, ...(job.returnValue != null && String(job.returnValue) !== '' ? [{
 					key: 'result',
 					title: i18n.ts._adminPanel._queue._job.result,
 					icon: 'ti ti-check',
@@ -61,7 +56,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkButton rounded @click="copyRaw()"><i class="ti ti-copy"></i> {{ i18n.ts._adminPanel._queue._job.copyRaw }}</MkButton>
 			<MkButton rounded @click="refresh()"><i class="ti ti-reload"></i> {{ i18n.ts._adminPanel._queue._job.refreshView }}</MkButton>
 			<MkButton rounded @click="promoteJob()"><i class="ti ti-player-track-next"></i> {{ i18n.ts._adminPanel._queue._job.promote }}</MkButton>
-			<!-- <MkButton rounded @click="moveJob"><i class="ti ti-arrow-right"></i> {{ i18n.ts._adminPanel._queue._job.moveTo }}</MkButton> -->
 			<MkButton danger rounded style="margin-left: auto;" @click="removeJob()"><i class="ti ti-trash"></i> {{ i18n.ts.remove }}</MkButton>
 		</div>
 	</template>
@@ -145,10 +139,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-else-if="tab === 'data'">
 		<MkCode :code="JSON5.stringify(job.data, null, '\t')" lang="js"/>
 	</div>
-	<div v-else-if="tab === 'dataEdit'" class="_gaps_s">
-		<MkCodeEditor v-model="editData" lang="json5"></MkCodeEditor>
-		<MkButton><i class="ti ti-device-floppy"></i> {{ i18n.ts.update }}</MkButton>
-	</div>
 	<div v-else-if="tab === 'result'">
 		<MkCode :code="JSON5.stringify(job.returnValue, null, '\t')" lang="json5"/>
 	</div>
@@ -174,7 +164,6 @@ import MkTabs from '@/components/MkTabs.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import MkCode from '@/components/MkCode.vue';
 import MkKeyValue from '@/components/MkKeyValue.vue';
-import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkTl from '@/components/MkTl.vue';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 
@@ -200,8 +189,6 @@ const emit = defineEmits<{
 }>();
 
 const tab = ref('info');
-const editData = ref(JSON5.stringify(props.job.data, null, '\t'));
-const canEdit = true;
 const logs = ref<string[]>([]);
 
 type TlType = TlEvent<{
@@ -276,11 +263,6 @@ async function removeJob() {
 async function loadLogs() {
 	logs.value = await os.apiWithDialog('admin/queue/show-job-logs', { queue: props.queueType, jobId: props.job.id });
 }
-
-// TODO
-// function moveJob() {
-//
-// }
 
 function refresh() {
 	emit('needRefresh');

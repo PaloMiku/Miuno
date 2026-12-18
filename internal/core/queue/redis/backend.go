@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -57,6 +58,8 @@ const (
 	fieldFailed      = "failedReason"
 	fieldAttempts    = "ats"
 	fieldReturn      = "returnValue"
+	fieldProgress    = "progress"
+	fieldStacktrace  = "stacktrace"
 )
 
 // waitTimeout limits the frequency of claims when a queue is empty or paused.
@@ -649,15 +652,21 @@ func (b *Backend) load(ctx context.Context, name, jobID string) (*queue.Job, err
 }
 
 func jobOf(jobID string, fields map[string]string) *queue.Job {
+	attempts, delay := jobOptionsOf(fields[fieldOpts])
 	job := &queue.Job{
 		ID:           jobID,
 		Name:         fields[fieldName],
 		Data:         json.RawMessage(fields[fieldData]),
 		FailedReason: fields[fieldFailed],
 		ReturnValue:  fields[fieldReturn],
-		MaxAttempts:  attemptsOf(fields[fieldOpts]),
+		MaxAttempts:  attempts,
+		Delay:        delay,
+		Stacktrace:   jobStacktraceOf(fields[fieldStacktrace]),
 	}
 
+	if v, err := strconv.ParseFloat(fields[fieldProgress], 64); err == nil {
+		job.Progress = v
+	}
 	if v, err := strconv.ParseInt(fields[fieldTimestamp], 10, 64); err == nil {
 		job.Timestamp = v
 	}
@@ -674,25 +683,42 @@ func jobOf(jobID string, fields map[string]string) *queue.Job {
 	return job
 }
 
-// attemptsOf reads the number of the attempts out of the options of a job.
+// jobOptionsOf reads the attempts and the delay out of the options of a job.
 //
 // The rules are the ones of the upstream BullMQ, which holds the number of
-// the attempts in the options of the job.
-func attemptsOf(raw string) int {
+// the attempts and the delay in the options of the job.
+func jobOptionsOf(raw string) (attempts int, delay int) {
+	attempts = 1
 	if raw == "" {
-		return 1
+		return attempts, 0
 	}
 
 	var opts struct {
 		Attempts int `json:"attempts"`
+		Delay    int `json:"delay"`
 	}
 	if err := json.Unmarshal([]byte(raw), &opts); err != nil {
-		return 1
+		return attempts, 0
 	}
-	if opts.Attempts < 1 {
-		return 1
+	if opts.Attempts >= 1 {
+		attempts = opts.Attempts
 	}
-	return opts.Attempts
+	if opts.Delay > 0 {
+		delay = opts.Delay
+	}
+	return attempts, delay
+}
+
+// jobStacktraceOf reads the failures that a job recorded.
+func jobStacktraceOf(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var lines []string
+	if err := json.Unmarshal([]byte(raw), &lines); err != nil {
+		return []string{raw}
+	}
+	return lines
 }
 
 // Done records that a job was carried out.
@@ -1026,33 +1052,20 @@ func (b *Backend) idsOf(ctx context.Context, name string, state queue.State, lim
 	return nil, nil
 }
 
-// RequeueFailed puts one job of the dead letter of a queue back into the
-// waiting list of it.
+// RetryJob puts one job of a queue back into the waiting list of it.
 //
-// The dead letter of a queue is the set of the jobs that used up their
-// attempts, and nothing takes them out of it: an operator who reads the
-// failure of a job, repairs what made it fail and wants the job carried out
-// had no way of putting it back. The job goes to the head of the waiting
-// list, the way the upstream BullMQ moves a job that its `Job.retry` asks
-// for, and the reason of the failure and the moment of the end of the job
-// are taken off it, so that the job reads as a job that waits rather than as
-// a job that was given up.
-//
-// It reports that there is no job of the identifier in the dead letter with
-// the error of the queue, because an operator who is told that the job was
-// put back and finds it gone is an operator who is told a lie.
-func (b *Backend) RequeueFailed(ctx context.Context, name, jobID string) error {
-	// The job that the dead letter does not hold is a job that was carried
-	// out, that was taken away or that never was: the answer of the queue
-	// says so rather than putting a phantom back into the waiting list.
-	//
-	// The read of the dead letter and the move of the job are one command, so
-	// that two operators who ask for the same job at the same time put it
-	// into the waiting list once: every place of a job is a take of it.
-	moved, err := requeueFailedScript.Run(ctx, b.client,
-		[]string{b.key(name, "failed"), b.key(name, jobID), b.key(name, "wait")}, jobID).Int()
+// The job goes to the head of the waiting list, the way the upstream BullMQ
+// moves a job that its `Job.retry` asks for. A job of the dead letter or of
+// the completed set has its attempts reset and the marks of its end removed,
+// and a job that waits for its moment loses its delay, so that the job reads
+// as a job that waits rather than as a job that was given up or carried out.
+func (b *Backend) RetryJob(ctx context.Context, name, jobID string) error {
+	moved, err := retryJobScript.Run(ctx, b.client, []string{
+		b.key(name, "wait"), b.key(name, "active"), b.key(name, "delayed"),
+		b.key(name, "completed"), b.key(name, "failed"), b.key(name, jobID),
+	}, jobID).Int()
 	if err != nil {
-		return fmt.Errorf("queue: put the job of the dead letter back: %w", err)
+		return fmt.Errorf("queue: put the job back into the queue: %w", err)
 	}
 	if moved == 0 {
 		return fmt.Errorf("%w: %s of %s", queue.ErrNotFound, jobID, name)
@@ -1061,22 +1074,148 @@ func (b *Backend) RequeueFailed(ctx context.Context, name, jobID string) error {
 	return nil
 }
 
-// requeueFailedScript moves one job of the dead letter of a queue back into
-// the waiting list of it, and it answers with the number of the jobs that it
-// moved.
+// retryJobScript moves one job of a queue back into the waiting list of it.
 //
-// The reason of the failure and the moment of the end of the job are taken
-// off it, so that the job reads as a job that waits rather than as a job that
-// was given up.
-var requeueFailedScript = redis.NewScript(`
-if redis.call('ZSCORE', KEYS[1], ARGV[1]) == false then
-	return 0
+// It answers with the number of the jobs that it moved.
+var retryJobScript = redis.NewScript(`
+local wait, active, delayed, completed, failed, job = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5], KEYS[6]
+local id = ARGV[1]
+if redis.call('ZSCORE', failed, id) then
+	redis.call('ZREM', failed, id)
+	redis.call('HDEL', job, 'failedReason', 'finishedOn', 'lease', 'hb', 'stc')
+	redis.call('HSET', job, 'ats', 0)
+	redis.call('LPUSH', wait, id)
+	return 1
 end
-redis.call('ZREM', KEYS[1], ARGV[1])
-redis.call('HDEL', KEYS[2], 'failedReason', 'finishedOn')
-redis.call('LPUSH', KEYS[3], ARGV[1])
-return 1
+if redis.call('ZSCORE', completed, id) then
+	redis.call('ZREM', completed, id)
+	redis.call('HDEL', job, 'finishedOn', 'returnValue', 'lease', 'hb', 'stc')
+	redis.call('HSET', job, 'ats', 0)
+	redis.call('LPUSH', wait, id)
+	return 1
+end
+if redis.call('ZSCORE', delayed, id) then
+	redis.call('ZREM', delayed, id)
+	redis.call('LPUSH', wait, id)
+	return 1
+end
+return 0
 `)
+
+// The span of the metrics of a queue and the width of one bucket of them.
+const (
+	metricsBuckets = 20
+	metricsBucket  = time.Minute
+)
+
+// JobMetrics returns the completed or failed jobs of a queue over the last
+// twenty minutes, counted in one-minute buckets.
+func (b *Backend) JobMetrics(ctx context.Context, name string, state queue.State) (queue.Metrics, error) {
+	out := queue.Metrics{Data: make([]int, metricsBuckets)}
+	var part string
+	switch state {
+	case queue.StateCompleted:
+		part = "completed"
+	case queue.StateFailed:
+		part = "failed"
+	default:
+		return out, nil
+	}
+
+	bucketMillis := metricsBucket.Milliseconds()
+	now := time.Now().UnixMilli()
+	start := now - int64(metricsBuckets)*bucketMillis
+	entries, err := b.client.ZRangeByScoreWithScores(ctx, b.key(name, part), &redis.ZRangeBy{
+		Min: strconv.FormatInt(start, 10),
+		Max: "+inf",
+	}).Result()
+	if err != nil {
+		return out, fmt.Errorf("queue: read the %s metrics of %s: %w", part, name, err)
+	}
+
+	total := 0
+	prevCount := 0
+	for _, entry := range entries {
+		score := int64(entry.Score)
+		bucket := int((score - start) / bucketMillis)
+		if bucket < 0 || bucket >= metricsBuckets {
+			continue
+		}
+		if bucket < metricsBuckets-1 {
+			prevCount++
+		}
+		out.Data[bucket]++
+		total++
+	}
+	out.Count = total
+	out.Meta = queue.MetricsMeta{Count: total, PrevTS: start, PrevCount: prevCount}
+	return out, nil
+}
+
+// Info returns the state of the Redis server of the queues.
+func (b *Backend) Info(ctx context.Context) (queue.DBInfo, error) {
+	raw, err := b.client.Info(ctx, "all").Result()
+	if err != nil {
+		return queue.DBInfo{Mode: "standalone"}, fmt.Errorf("queue: read the state of the storage: %w", err)
+	}
+	info := parseRedisInfo(raw)
+	infoInt := func(key string) int64 {
+		value, _ := strconv.ParseInt(info[key], 10, 64)
+		return value
+	}
+	infoFloat := func(key string) float64 {
+		value, _ := strconv.ParseFloat(info[key], 64)
+		return value
+	}
+
+	mode := info["redis_mode"]
+	switch mode {
+	case "cluster", "standalone", "sentinel":
+	default:
+		mode = "standalone"
+	}
+	total := infoInt("total_system_memory")
+	if total == 0 {
+		total = infoInt("used_memory_rss")
+	}
+	if total == 0 {
+		total = infoInt("used_memory")
+	}
+
+	return queue.DBInfo{
+		Version:                  info["redis_version"],
+		Mode:                     mode,
+		RunID:                    info["run_id"],
+		ProcessID:                info["process_id"],
+		Port:                     int(infoInt("tcp_port")),
+		OS:                       info["os"],
+		Uptime:                   infoInt("uptime_in_seconds"),
+		MemoryTotal:              total,
+		MemoryUsed:               infoInt("used_memory"),
+		MemoryFragmentationRatio: infoFloat("mem_fragmentation_ratio"),
+		MemoryPeak:               infoInt("used_memory_peak"),
+		ClientsConnected:         int(infoInt("connected_clients")),
+		ClientsBlocked:           int(infoInt("blocked_clients")),
+	}, nil
+}
+
+// parseRedisInfo turns the answer of the INFO command of Redis into its
+// fields.
+func parseRedisInfo(raw string) map[string]string {
+	out := make(map[string]string)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		out[strings.TrimSpace(key)] = strings.TrimSpace(value)
+	}
+	return out
+}
 
 // Remove takes a job away.
 //

@@ -149,6 +149,15 @@ type Job struct {
 	// ReturnValue is the answer of the worker that carried the job out.
 	ReturnValue string `json:"returnValue"`
 
+	// Progress is the percent of the work of the job that is done.
+	Progress float64 `json:"progress"`
+
+	// Delay is the wait of the job before it may be taken, in milliseconds.
+	Delay int `json:"delay"`
+
+	// Stacktrace holds the failures that the job recorded.
+	Stacktrace []string `json:"stacktrace"`
+
 	// State is the state the job is in.
 	State State `json:"state"`
 }
@@ -193,6 +202,43 @@ type Counts struct {
 	Delayed   int `json:"delayed"`
 	Completed int `json:"completed"`
 	Failed    int `json:"failed"`
+}
+
+// Metrics are the completed or failed jobs of a queue over a span of time.
+//
+// The fields are the ones of the upstream QueueMetrics
+// (packages/frontend/src/pages/admin/job-queue.vue).
+type Metrics struct {
+	Meta  MetricsMeta `json:"meta"`
+	Data  []int       `json:"data"`
+	Count int         `json:"count"`
+}
+
+// MetricsMeta holds the totals of the metrics of a queue.
+type MetricsMeta struct {
+	Count     int   `json:"count"`
+	PrevTS    int64 `json:"prevTS"`
+	PrevCount int   `json:"prevCount"`
+}
+
+// DBInfo is the state of the storage of the queues.
+//
+// The fields are the ones of the db object of the upstream
+// admin/queue/queue-stats endpoint.
+type DBInfo struct {
+	Version                  string
+	Mode                     string
+	RunID                    string
+	ProcessID                string
+	Port                     int
+	OS                       string
+	Uptime                   int64
+	MemoryTotal              int64
+	MemoryUsed               int64
+	MemoryFragmentationRatio float64
+	MemoryPeak               int64
+	ClientsConnected         int
+	ClientsBlocked           int
 }
 
 // MarshalData writes the work of a job as the JSON of it.

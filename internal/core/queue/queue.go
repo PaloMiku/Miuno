@@ -17,7 +17,9 @@ package queue
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"strings"
 	"time"
 )
 
@@ -148,24 +150,30 @@ type Pauser interface {
 	IsPaused(ctx context.Context, queue string) (bool, error)
 }
 
-// DeadLetterRequeuer puts one job of the dead letter of a queue back into the
-// waiting list of it.
+// JobRetrier puts a job of a queue back into its waiting list.
 //
-// A backend implements it when the jobs that used up their attempts stay in
-// the queue, which is what a dead letter is for: an operator who reads the
-// failure of a job and wants it carried out again asks the backend that holds
-// it to put it back, and a backend that holds no dead letter has nothing to
-// put back.
-//
-// The rules are the ones of the upstream BullMQ, whose `Job.retry` moves a
-// job of the failed set back to the waiting list
-// (packages/backend/src/queue/QueueProcessorService.ts).
-type DeadLetterRequeuer interface {
-	// RequeueFailed puts the job of the given identifier back into its queue.
+// A worker retries a job that the dead letter holds, a job that was carried
+// out, or a job that waits for its moment.
+type JobRetrier interface {
+	// RetryJob puts the job of the given identifier back into the waiting
+	// list of the queue.
 	//
-	// It reports that there is no such job in the dead letter with the error
+	// It reports that there is no job that may be tried again with the error
 	// ErrNotFound.
-	RequeueFailed(ctx context.Context, queue string, jobID string) error
+	RetryJob(ctx context.Context, queue string, jobID string) error
+}
+
+// MetricsReader reads the completed or failed jobs of a queue over a span of
+// time.
+type MetricsReader interface {
+	// JobMetrics returns the metrics of one state of a queue.
+	JobMetrics(ctx context.Context, queue string, state State) (Metrics, error)
+}
+
+// DBInfoer reads the state of the storage of the queues.
+type DBInfoer interface {
+	// Info returns the state of the storage of the queues.
+	Info(ctx context.Context) (DBInfo, error)
 }
 
 // Service answers the questions about the queues of the instance.
@@ -237,19 +245,41 @@ func (s *Service) countsOf(name string) map[string]any {
 	}
 }
 
-// Metrics returns the measures of a queue over a span of time.
+// metricsOf returns the completed or failed jobs of a queue over a span of
+// time.
 //
 // The rules are the ones of the upstream QueueService: a queue that has no job
 // holds no measure.
-func (s *Service) Metrics() map[string]any {
+func (s *Service) metricsOf(name string, state State) map[string]any {
+	metrics := Metrics{
+		Meta: MetricsMeta{},
+		Data: []int{},
+	}
+	if reader, ok := s.backend.(MetricsReader); ok {
+		read, err := reader.JobMetrics(s.ctx, name, state)
+		if err == nil {
+			metrics = read
+		}
+	}
+	if metrics.Data == nil {
+		metrics.Data = []int{}
+	}
 	return map[string]any{
 		"meta": map[string]any{
-			"count":     0,
-			"prevTS":    0,
-			"prevCount": 0,
+			"count":     metrics.Meta.Count,
+			"prevTS":    metrics.Meta.PrevTS,
+			"prevCount": metrics.Meta.PrevCount,
 		},
-		"data":  []any{},
-		"count": 0,
+		"data":  metrics.Data,
+		"count": metrics.Count,
+	}
+}
+
+// metricsOfQueue returns the completed and failed metrics of a queue.
+func (s *Service) metricsOfQueue(name string) map[string]any {
+	return map[string]any{
+		"completed": s.metricsOf(name, StateCompleted),
+		"failed":    s.metricsOf(name, StateFailed),
 	}
 }
 
@@ -265,10 +295,7 @@ func (s *Service) Queues() []any {
 			"name":     name,
 			"counts":   s.countsOf(name),
 			"isPaused": s.pausedOf(name),
-			"metrics": map[string]any{
-				"completed": s.Metrics(),
-				"failed":    s.Metrics(),
-			},
+			"metrics":  s.metricsOfQueue(name),
 		})
 	}
 	return out
@@ -290,36 +317,50 @@ func (s *Service) pausedOf(name string) bool {
 
 // Queue returns the queue with the given name.
 //
-// The rules are the ones of the upstream QueueService.queueGetQueue. The
-// upstream backend tells the state of the database of the queues, and the port
-// has no such database, so the port answers with empty values.
+// The rules are the ones of the upstream QueueService.queueGetQueue: the
+// counts and the pause come from the backend, the metrics from the retained
+// jobs, and the database state from the Redis INFO when the backend can tell
+// it.
 func (s *Service) Queue(name string) map[string]any {
+	info := DBInfo{Mode: "standalone"}
+	if provider, ok := s.backend.(DBInfoer); ok {
+		read, err := provider.Info(s.ctx)
+		if err != nil {
+			slog.Default().Warn("the state of the queue storage was not read", "queue", name, "error", err)
+		} else {
+			info = read
+		}
+	}
+	mode := info.Mode
+	switch mode {
+	case "cluster", "standalone", "sentinel":
+	default:
+		mode = "standalone"
+	}
+
 	return map[string]any{
 		"name":          name,
 		"qualifiedName": "bull:" + name,
 		"counts":        s.countsOf(name),
-		"isPaused":      false,
-		"metrics": map[string]any{
-			"completed": s.Metrics(),
-			"failed":    s.Metrics(),
-		},
+		"isPaused":      s.pausedOf(name),
+		"metrics":       s.metricsOfQueue(name),
 		"db": map[string]any{
-			"version":   "",
-			"mode":      "standalone",
-			"runId":     "",
-			"processId": "",
-			"port":      0,
-			"os":        "",
-			"uptime":    0,
+			"version":   info.Version,
+			"mode":      mode,
+			"runId":     info.RunID,
+			"processId": info.ProcessID,
+			"port":      info.Port,
+			"os":        info.OS,
+			"uptime":    info.Uptime,
 			"memory": map[string]any{
-				"total":              0,
-				"used":               0,
-				"fragmentationRatio": 0,
-				"peak":               0,
+				"total":              info.MemoryTotal,
+				"used":               info.MemoryUsed,
+				"fragmentationRatio": info.MemoryFragmentationRatio,
+				"peak":               info.MemoryPeak,
 			},
 			"clients": map[string]any{
-				"blocked":   0,
-				"connected": 0,
+				"blocked":   info.ClientsBlocked,
+				"connected": info.ClientsConnected,
 			},
 		},
 	}
@@ -339,12 +380,13 @@ func (s *Service) Stats() map[string]any {
 }
 
 // JobsInStates returns the jobs of the queue with the given name that are in
-// the given states.
+// the given states and match the search text.
 //
 // The rules are the ones of the upstream QueueService.queueGetJobs: the
-// answer holds at most a hundred jobs.
-func (s *Service) JobsInStates(name string, states []State) []any {
-	return s.jobsOf(name, states)
+// answer holds at most a hundred jobs. The search text matches the identifier,
+// the name, the failure reason and the payload of a job.
+func (s *Service) JobsInStates(name string, states []State, search string) []any {
+	return s.jobsOf(name, states, strings.TrimSpace(search))
 }
 
 // Job returns the job of the queue with the given name that has the given
@@ -374,7 +416,7 @@ func (s *Service) Job(name, jobID string) (map[string]any, bool) {
 // jobsOf returns the jobs of a queue that are in the given states.
 //
 // The empty list of the states asks for the jobs of every state.
-func (s *Service) jobsOf(name string, states []State) []any {
+func (s *Service) jobsOf(name string, states []State, search string) []any {
 	if s.backend == nil {
 		return []any{}
 	}
@@ -389,16 +431,37 @@ func (s *Service) jobsOf(name string, states []State) []any {
 		}
 	}
 
-	jobs, err := s.backend.Jobs(s.ctx, name, states, 100)
+	limit := 100
+	if search != "" {
+		limit = 1000
+	}
+
+	jobs, err := s.backend.Jobs(s.ctx, name, states, limit)
 	if err != nil {
 		return []any{}
 	}
 
-	out := make([]any, 0, len(jobs))
+	query := strings.ToLower(search)
+	out := make([]any, 0, min(len(jobs), 100))
 	for _, job := range jobs {
+		if query != "" && !jobMatches(job, query) {
+			continue
+		}
 		out = append(out, s.packJob(job))
+		if len(out) >= 100 {
+			break
+		}
 	}
 	return out
+}
+
+// jobMatches reports whether a job matches a search query that is already in
+// lower case.
+func jobMatches(job *Job, query string) bool {
+	return strings.Contains(strings.ToLower(job.ID), query) ||
+		strings.Contains(strings.ToLower(job.Name), query) ||
+		strings.Contains(strings.ToLower(job.FailedReason), query) ||
+		strings.Contains(strings.ToLower(string(job.Data)), query)
 }
 
 // packJob renders a job as the upstream QueueService renders it.
@@ -408,30 +471,91 @@ func (s *Service) jobsOf(name string, states []State) []any {
 // backend sees the name of the job, its data, the number of the attempts that
 // were made, and the reason it was given up.
 func (s *Service) packJob(job *Job) map[string]any {
+	opts := map[string]any{"attempts": job.MaxAttempts}
+	if job.Delay > 0 {
+		opts["delay"] = job.Delay
+	}
+	delay := 0
+	if job.State == StateDelayed {
+		delay = job.Delay
+	}
+	stacktrace := job.Stacktrace
+	if len(stacktrace) == 0 && job.FailedReason != "" {
+		stacktrace = []string{job.FailedReason}
+	}
+	if stacktrace == nil {
+		stacktrace = []string{}
+	}
+
 	return map[string]any{
 		"id":           job.ID,
 		"name":         job.Name,
 		"data":         job.Data,
-		"opts":         map[string]any{"attempts": job.MaxAttempts},
+		"opts":         opts,
 		"timestamp":    job.Timestamp,
 		"processedOn":  job.ProcessedOn,
 		"processedBy":  "",
 		"finishedOn":   job.FinishedOn,
-		"progress":     0,
+		"progress":     job.Progress,
 		"attempts":     job.AttemptsMade,
-		"delay":        0,
+		"delay":        delay,
 		"failedReason": job.FailedReason,
-		"stacktrace":   []string{},
-		"returnValue":  job.ReturnValue,
+		"stacktrace":   stacktrace,
+		"returnValue":  jobReturnValue(job.ReturnValue),
 		"isFailed":     job.FailedReason != "",
 	}
 }
 
+// jobReturnValue renders the answer of a worker as the JSON value it is.
+func jobReturnValue(raw string) any {
+	if raw == "" {
+		return ""
+	}
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		return raw
+	}
+	return value
+}
+
 // JobLogs returns the log of the job with the given identifier.
 //
-// The rules are the ones of the upstream QueueService.queueGetJobLogs.
-func (s *Service) JobLogs(_, _ string) []string {
-	return []string{}
+// The rules are the ones of the upstream QueueService.queueGetJobLogs. The
+// port records no separate log of a job, so the answer is the timeline that
+// the fields of the job record.
+func (s *Service) JobLogs(name, jobID string) []string {
+	if s.backend == nil {
+		return []string{}
+	}
+
+	job, err := s.backend.Job(s.ctx, name, jobID)
+	if err != nil {
+		slog.Default().Warn("the log of the job was not read", "queue", name, "job", jobID, "error", err)
+		return []string{}
+	}
+	if job == nil {
+		return []string{}
+	}
+
+	lines := make([]string, 0, 4)
+	line := func(millis int64, text string) {
+		if millis <= 0 {
+			return
+		}
+		lines = append(lines, time.UnixMilli(millis).UTC().Format(time.RFC3339)+" "+text)
+	}
+	line(job.Timestamp, "created")
+	line(job.ProcessedOn, "processed")
+	if job.FinishedOn > 0 {
+		if job.FailedReason != "" {
+			line(job.FinishedOn, "failed: "+job.FailedReason)
+		} else {
+			line(job.FinishedOn, "completed")
+		}
+	} else if job.FailedReason != "" {
+		line(job.Timestamp, "failed: "+job.FailedReason)
+	}
+	return lines
 }
 
 // Clear takes the jobs of a queue in the given state away.
