@@ -35,7 +35,7 @@ func adminAvatarDecorationsCreate(ctx context.Context, req *api.Request) (any, e
 		return nil, err
 	}
 
-	service := avatardecoration.New(req.Deps.Queries)
+	service := avatardecoration.New(req.Deps.Pool, req.Deps.Queries)
 
 	created, err := service.Create(ctx, opts)
 	if err != nil {
@@ -63,7 +63,7 @@ func adminAvatarDecorationsList(ctx context.Context, req *api.Request) (any, err
 		return nil, err
 	}
 
-	service := avatardecoration.New(req.Deps.Queries)
+	service := avatardecoration.New(req.Deps.Pool, req.Deps.Queries)
 
 	decorations, err := service.All(ctx)
 	if err != nil {
@@ -101,7 +101,7 @@ func adminAvatarDecorationsUpdate(ctx context.Context, req *api.Request) (any, e
 		return nil, err
 	}
 
-	service := avatardecoration.New(req.Deps.Queries)
+	service := avatardecoration.New(req.Deps.Pool, req.Deps.Queries)
 
 	before, err := service.FindByID(ctx, decorationID)
 	if err != nil {
@@ -145,7 +145,7 @@ func adminAvatarDecorationsDelete(ctx context.Context, req *api.Request) (any, e
 		return nil, err
 	}
 
-	service := avatardecoration.New(req.Deps.Queries)
+	service := avatardecoration.New(req.Deps.Pool, req.Deps.Queries)
 
 	before, err := service.FindByID(ctx, decorationID)
 	if err != nil {

@@ -5300,6 +5300,60 @@ export interface Locale extends ILocale {
      * アイコンデコレーション
      */
     "avatarDecorations": string;
+    "_avatarDecorationsArchive": {
+        /**
+         * ZIPをインポート
+         */
+        "import": string;
+        /**
+         * ZIPをエクスポート
+         */
+        "export": string;
+        /**
+         * インポート済み
+         */
+        "imported": string;
+        /**
+         * 置換済み
+         */
+        "replaced": string;
+        /**
+         * スキップ
+         */
+        "skipped": string;
+        /**
+         * 失敗
+         */
+        "failed": string;
+        /**
+         * 合計
+         */
+        "total": string;
+        /**
+         * エクスポート済み
+         */
+        "exported": string;
+        /**
+         * 欠落
+         */
+        "missing": string;
+        /**
+         * アーカイブをダウンロード
+         */
+        "download": string;
+        /**
+         * アーカイブのインポートに失敗しました。
+         */
+        "importFailed": string;
+        /**
+         * アイコンデコレーションのエクスポートに失敗しました。
+         */
+        "exportFailed": string;
+        /**
+         * 他に {count} 件の失敗
+         */
+        "moreFailures": ParameterizedString<"count">;
+    };
     /**
      * 付ける
      */

@@ -18,18 +18,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
 
 // Service reads and writes the decorations of the avatars of the instance.
 type Service struct {
+	pool    *db.Pool
 	queries *sqlc.Queries
 }
 
-// New returns a service that works on the given queries.
-func New(queries *sqlc.Queries) *Service {
-	return &Service{queries: queries}
+// New returns a service that works on the given pool and queries.
+func New(pool *db.Pool, queries *sqlc.Queries) *Service {
+	return &Service{pool: pool, queries: queries}
 }
 
 // All returns every decoration of the instance.

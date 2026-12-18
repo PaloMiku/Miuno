@@ -128,6 +128,36 @@ func portResponses() map[string]*api.Response {
 			"count": api.Integer(),
 		}, "on", "count")),
 
+		"miuno/avatar-decoration/import-zip": api.JSON(api.Object(map[string]api.Schema{
+			"imported": api.Integer(),
+			"replaced": api.Integer(),
+			"skipped":  api.Integer(),
+			"failed":   api.Integer(),
+			"total":    api.Integer(),
+			"errors": api.ArrayOf(api.Object(map[string]api.Schema{
+				"fileName": api.String(),
+				"name":     api.String(),
+				"reason":   api.String(),
+			}, "fileName", "name", "reason")),
+			"warnings": api.ArrayOf(api.Object(map[string]api.Schema{
+				"fileName": api.String(),
+				"name":     api.String(),
+				"reason":   api.String(),
+			}, "fileName", "name", "reason")),
+		}, "imported", "replaced", "skipped", "failed", "total", "errors", "warnings")),
+		"miuno/avatar-decoration/export": api.JSON(api.Object(map[string]api.Schema{
+			"fileId":   api.String(),
+			"url":      api.String(),
+			"name":     api.String(),
+			"exported": api.Integer(),
+			"missing":  api.Integer(),
+			"failures": api.ArrayOf(api.Object(map[string]api.Schema{
+				"fileName": api.String(),
+				"name":     api.String(),
+				"reason":   api.String(),
+			}, "fileName", "name", "reason")),
+		}, "fileId", "url", "name", "exported", "missing", "failures")),
+
 		"miuno/emoji/import-zip": api.JSON(api.Object(map[string]api.Schema{
 			"imported": api.Integer(),
 			"replaced": api.Integer(),

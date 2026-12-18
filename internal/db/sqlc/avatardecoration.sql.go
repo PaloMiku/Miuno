@@ -174,6 +174,65 @@ func (q *Queries) AvatarDecorationOfIDs(ctx context.Context, ids []string) ([]Av
 	return items, nil
 }
 
+const avatarDecorationOfName = `-- name: AvatarDecorationOfName :one
+SELECT id, "updatedAt", url, name, description,
+       "roleIdsThatCanBeUsedThisDecoration", category
+FROM avatar_decoration
+WHERE name = $1
+ORDER BY id
+LIMIT 1
+`
+
+// AvatarDecorationOfName
+//
+//	SELECT id, "updatedAt", url, name, description,
+//	       "roleIdsThatCanBeUsedThisDecoration", category
+//	FROM avatar_decoration
+//	WHERE name = $1
+//	ORDER BY id
+//	LIMIT 1
+func (q *Queries) AvatarDecorationOfName(ctx context.Context, name string) (AvatarDecoration, error) {
+	row := q.db.QueryRow(ctx, avatarDecorationOfName, name)
+	var i AvatarDecoration
+	err := row.Scan(
+		&i.ID,
+		&i.UpdatedAt,
+		&i.URL,
+		&i.Name,
+		&i.Description,
+		&i.RoleIDsThatCanBeUsedThisDecoration,
+		&i.Category,
+	)
+	return i, err
+}
+
+const avatarDecorationRoleIDs = `-- name: AvatarDecorationRoleIDs :many
+SELECT id FROM role WHERE id = ANY($1::text[])
+`
+
+// AvatarDecorationRoleIDs
+//
+//	SELECT id FROM role WHERE id = ANY($1::text[])
+func (q *Queries) AvatarDecorationRoleIDs(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, avatarDecorationRoleIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const avatarDecorationRoles = `-- name: AvatarDecorationRoles :many
 SELECT id, "roleIdsThatCanBeUsedThisDecoration" FROM avatar_decoration
 `

@@ -1962,6 +1962,12 @@ var EndpointParams = map[string][]Param{
 		{Name: "itemId", Type: "String", Required: true},
 	},
 	// The parameters of this endpoint are Miuno-owned.
+	"miuno/avatar-decoration/export": {},
+	// The parameters of this endpoint are Miuno-owned.
+	"miuno/avatar-decoration/import-zip": {
+		{Name: "fileId", Type: "String", Required: true},
+	},
+	// The parameters of this endpoint are Miuno-owned.
 	"miuno/emoji/export": {},
 	// The parameters of this endpoint are Miuno-owned.
 	"miuno/emoji/import-zip": {

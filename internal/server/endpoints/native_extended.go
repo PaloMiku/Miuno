@@ -41,6 +41,8 @@ func registerNativeExtendedRoutes(r *api.Registry) {
 		{"admin/accounts/delete", http.MethodDelete, "/admin/accounts/by-id/{userId}"},
 		{"admin/get-index-stats", http.MethodGet, "/admin/database/indexes/stats"},
 		{"admin/queue/stats", http.MethodGet, "/admin/queues/summary"},
+		{"miuno/avatar-decoration/export", http.MethodPost, "/me/exports/avatar-decorations/zip"},
+		{"miuno/avatar-decoration/import-zip", http.MethodPost, "/admin/avatar-decorations/imports"},
 		{"miuno/emoji/export", http.MethodPost, "/me/exports/emojis/zip"},
 		{"miuno/emoji/import-zip", http.MethodPost, "/admin/emojis/imports"},
 

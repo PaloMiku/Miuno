@@ -53,3 +53,14 @@ SELECT id, url FROM avatar_decoration WHERE id = ANY(sqlc.arg('ids')::text[]);
 
 -- name: AvatarDecorationRoles :many
 SELECT id, "roleIdsThatCanBeUsedThisDecoration" FROM avatar_decoration;
+
+-- name: AvatarDecorationOfName :one
+SELECT id, "updatedAt", url, name, description,
+       "roleIdsThatCanBeUsedThisDecoration", category
+FROM avatar_decoration
+WHERE name = sqlc.arg('name')
+ORDER BY id
+LIMIT 1;
+
+-- name: AvatarDecorationRoleIDs :many
+SELECT id FROM role WHERE id = ANY(sqlc.arg('ids')::text[]);

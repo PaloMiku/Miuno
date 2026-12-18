@@ -146,6 +146,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/avatardecoration/import.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for the transaction type of the import"
+  },
+  {
    "file": "internal/core/backup/export.go",
    "key": "774981e35f5d6c62",
    "line": 6,

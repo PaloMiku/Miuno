@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 505 operations, 76 components.
+// 507 operations, 76 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -387,6 +387,8 @@ export type OperationName =
   | "miauth/gen-token"
   | "miuno/arcade/play"
   | "miuno/arcade/ranking"
+  | "miuno/avatar-decoration/export"
+  | "miuno/avatar-decoration/import-zip"
   | "miuno/emoji/export"
   | "miuno/emoji/import-zip"
   | "miuno/i/update-status"
@@ -894,6 +896,8 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miauth/gen-token": { method: "POST", path: "/miauth/tokens", pathParams: [], queryParams: [], bodyParams: ["description", "iconUrl", "name", "permission", "session"], multipart: false },
   "miuno/arcade/play": { method: "POST", path: "/me/arcade/actions", pathParams: [], queryParams: [], bodyParams: ["action", "command", "game", "revision"], multipart: false },
   "miuno/arcade/ranking": { method: "GET", path: "/arcade/ranking", pathParams: [], queryParams: ["game"], bodyParams: [], multipart: false },
+  "miuno/avatar-decoration/export": { method: "POST", path: "/me/exports/avatar-decorations/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/avatar-decoration/import-zip": { method: "POST", path: "/admin/avatar-decorations/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
   "miuno/emoji/export": { method: "POST", path: "/me/exports/emojis/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/emoji/import-zip": { method: "POST", path: "/admin/emojis/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
   "miuno/i/update-status": { method: "PATCH", path: "/me/status", pathParams: [], queryParams: [], bodyParams: ["emoji", "expiresAt", "presence", "text"], multipart: false },
@@ -1402,6 +1406,8 @@ export interface OperationInputs {
   "miauth/gen-token": { "description"?: string | null; "iconUrl"?: string | null; "name"?: string | null; "permission": Array<unknown>; "session": string | null; };
   "miuno/arcade/play": { "action"?: number; "command": "move" | "resume" | "start"; "game": "2048" | "memory" | "mines"; "revision"?: number; };
   "miuno/arcade/ranking": { "game": "2048" | "memory" | "mines"; };
+  "miuno/avatar-decoration/export": Record<string, never>;
+  "miuno/avatar-decoration/import-zip": { "fileId": string; };
   "miuno/emoji/export": Record<string, never>;
   "miuno/emoji/import-zip": { "fileId": string; };
   "miuno/i/update-status": { "emoji"?: string; "expiresAt"?: string; "presence"?: string; "text"?: string; };
@@ -1910,6 +1916,8 @@ export interface OperationOutputs {
   "miauth/gen-token": { "token": string; };
   "miuno/arcade/play": { "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; };
   "miuno/arcade/ranking": Array<{ "best": number; "username": string; }>;
+  "miuno/avatar-decoration/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
+  "miuno/avatar-decoration/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/emoji/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/i/update-status": { "cleared"?: boolean; "status"?: UserStatus; };
@@ -3030,6 +3038,10 @@ export interface MiunoOperations {
   arcadePlay(input: OperationInputs["miuno/arcade/play"]): Promise<{ "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; }>;
   /** Top ten players by points, completion milliseconds or pair attempts. */
   arcadeRanking(input: OperationInputs["miuno/arcade/ranking"]): Promise<Array<{ "best": number; "username": string; }>>;
+  /** Export the avatar decorations into the drive of the caller and name the archive. */
+  avatarDecorationExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
+  /** Import avatar decorations from a zip archive and report what the import did. */
+  avatarDecorationImportZip(input: OperationInputs["miuno/avatar-decoration/import-zip"]): Promise<{ "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; }>;
   /** Export the custom emojis into the drive of the caller and name the archive. */
   emojiExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import custom emojis from a zip archive and report what the import did. */
@@ -3915,6 +3927,8 @@ export class MiunoClient {
   readonly miuno: MiunoOperations = {
     arcadePlay: (input) => this.request("miuno/arcade/play", input),
     arcadeRanking: (input) => this.request("miuno/arcade/ranking", input),
+    avatarDecorationExport: () => this.request("miuno/avatar-decoration/export"),
+    avatarDecorationImportZip: (input) => this.request("miuno/avatar-decoration/import-zip", input),
     emojiExport: () => this.request("miuno/emoji/export"),
     emojiImportZip: (input) => this.request("miuno/emoji/import-zip", input),
     iUpdateStatus: (input) => this.request("miuno/i/update-status", input),

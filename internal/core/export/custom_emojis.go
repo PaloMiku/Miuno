@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/config"
+	"github.com/PaloMiku/miuno/internal/core/avatardecoration"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/emoji"
 	"github.com/PaloMiku/miuno/internal/core/notification"
@@ -47,6 +48,7 @@ type Service struct {
 	pool          *db.Pool
 	cfg           *config.Config
 	emojis        *emoji.Service
+	decorations   *avatardecoration.Service
 	files         *drive.Service
 	notifications *notification.Service
 }
@@ -61,6 +63,7 @@ func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, regist
 		pool:          pool,
 		cfg:           cfg,
 		emojis:        emoji.NewService(pool, queries),
+		decorations:   avatardecoration.New(pool, queries),
 		files:         drive.NewServiceWithStorageRegistry(pool, queries, cfg, nil, registry),
 		notifications: notification.NewService(pool, queries, cfg),
 	}
@@ -155,7 +158,7 @@ func (s *Service) CustomEmojis(ctx context.Context, opts CustomEmojisOptions) (*
 		case readTotal >= emoji.ImportImageTotalLimit:
 			fail("the images of the archive are bigger than the import accepts")
 		default:
-			reader, size, err := s.openImage(ctx, e.OriginalURL)
+			reader, size, _, err := s.openImage(ctx, e.OriginalURL)
 			if err != nil {
 				fail(err.Error())
 				break
@@ -252,24 +255,25 @@ func (s *Service) host() string {
 //
 // The upstream backend reads the image over the network, and the port reads it
 // out of the drive, which holds the same file.
-func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int64, error) {
+func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int64, *string, error) {
 	file, err := s.files.FindFileByURL(ctx, url)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	if file == nil {
-		return nil, 0, fmt.Errorf("export: the drive holds no file with the address %q", url)
+		return nil, 0, nil, fmt.Errorf("export: the drive holds no file with the address %q", url)
 	}
 	if file.AccessKey == nil || *file.AccessKey == "" {
-		return nil, 0, fmt.Errorf("export: the file %q has no key", file.ID)
+		return nil, 0, nil, fmt.Errorf("export: the file %q has no key", file.ID)
 	}
 
+	kind := file.Type
 	reader, size, err := s.files.OpenOriginal(ctx, file)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	if size >= 0 {
-		return reader, size, nil
+		return reader, size, &kind, nil
 	}
 
 	// Some storages do not report the size of an object. Spool that image to
@@ -278,7 +282,7 @@ func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int
 	temp, err := os.CreateTemp("", "miuno-emoji-image-*")
 	if err != nil {
 		reader.Close()
-		return nil, 0, fmt.Errorf("export: buffer the image %q: %w", url, err)
+		return nil, 0, nil, fmt.Errorf("export: buffer the image %q: %w", url, err)
 	}
 	tempPath := temp.Name()
 	written, copyErr := io.Copy(temp, io.LimitReader(reader, emoji.ImportFileSizeLimit+1))
@@ -286,19 +290,19 @@ func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int
 	if copyErr != nil {
 		temp.Close()
 		os.Remove(tempPath)
-		return nil, 0, copyErr
+		return nil, 0, nil, copyErr
 	}
 	if written > emoji.ImportFileSizeLimit {
 		temp.Close()
 		os.Remove(tempPath)
-		return nil, 0, fmt.Errorf("the image of the emoji is bigger than the import accepts")
+		return nil, 0, nil, fmt.Errorf("the image of the emoji is bigger than the import accepts")
 	}
 	if _, err := temp.Seek(0, io.SeekStart); err != nil {
 		temp.Close()
 		os.Remove(tempPath)
-		return nil, 0, fmt.Errorf("export: buffer the image %q: %w", url, err)
+		return nil, 0, nil, fmt.Errorf("export: buffer the image %q: %w", url, err)
 	}
-	return &tempReadCloser{File: temp, path: tempPath}, written, nil
+	return &tempReadCloser{File: temp, path: tempPath}, written, &kind, nil
 }
 
 // tempReadCloser removes the temporary file when the reader is closed.
@@ -446,7 +450,7 @@ func (a *archiveWriter) add(name string, reader io.Reader, size int64) error {
 }
 
 // addMeta writes the meta of the archive.
-func (a *archiveWriter) addMeta(meta exportMeta) error {
+func (a *archiveWriter) addMeta(meta any) error {
 	content, err := json.Marshal(meta)
 	if err != nil {
 		return fmt.Errorf("export: write the meta of the archive: %w", err)
