@@ -4,11 +4,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<canvas ref="chartEl"></canvas>
+<div v-if="empty" :class="$style.empty">No data</div>
+<canvas v-else ref="chartEl"></canvas>
 </template>
 
 <script lang="ts" setup>
-import { onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { Chart } from 'chart.js';
 import type { ScatterDataPoint } from 'chart.js';
 import tinycolor from 'tinycolor2';
@@ -33,6 +34,7 @@ const chartEl = useTemplateRef('chartEl');
 const { handler: externalTooltipHandler } = useChartTooltip();
 
 let chartInstance: Chart | null = null;
+const empty = ref(false);
 
 const getYYYYMMDD = (date: Date) => {
 	const y = date.getFullYear().toString().padStart(2, '0');
@@ -49,6 +51,11 @@ const getDate = (ymd: string) => {
 
 onMounted(async () => {
 	let raw = await misskeyApi('retention', { });
+
+	if (raw.length === 0) {
+		empty.value = true;
+		return;
+	}
 
 	const vLineColor = store.s.darkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)';
 
@@ -144,3 +151,14 @@ onUnmounted(() => {
 	chartInstance?.destroy();
 });
 </script>
+
+<style lang="scss" module>
+.empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 120px;
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.6);
+	font-size: 13px;
+}
+</style>

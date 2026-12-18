@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="rootEl">
 	<MkLoading v-if="fetching"/>
+	<div v-else-if="empty" :class="$style.empty">No data</div>
 	<div v-else>
 		<canvas ref="chartEl"></canvas>
 	</div>
@@ -27,6 +28,7 @@ const rootEl = useTemplateRef('rootEl');
 const chartEl = useTemplateRef('chartEl');
 let chartInstance: Chart | null = null;
 const fetching = ref(true);
+const empty = ref(false);
 
 const { handler: externalTooltipHandler } = useChartTooltip({
 	position: 'middle',
@@ -44,6 +46,12 @@ async function renderChart() {
 	const maxDays = wide ? 10 : narrow ? 5 : 7;
 
 	let raw = await misskeyApi('retention', { });
+
+	if (raw.length === 0) {
+		fetching.value = false;
+		empty.value = true;
+		return;
+	}
 
 	raw = raw.slice(0, maxDays + 1);
 
@@ -211,3 +219,14 @@ onUnmounted(() => {
 	chartInstance?.destroy();
 });
 </script>
+
+<style lang="scss" module>
+.empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 80px;
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.6);
+	font-size: 13px;
+}
+</style>
