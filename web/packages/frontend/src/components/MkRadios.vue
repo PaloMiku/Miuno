@@ -106,6 +106,7 @@ function toggle(o: MkRadiosOption): void {
 	display: inline-flex;
 	gap: 2px;
 	max-width: 100%;
+	box-sizing: border-box;
 	padding: 3px;
 	border-radius: var(--MI-radiusControl);
 	background-color: var(--MI_THEME-panel);
@@ -135,12 +136,19 @@ function toggle(o: MkRadiosOption): void {
 	justify-content: center;
 	text-align: left;
 	cursor: pointer;
+	box-sizing: border-box;
 	padding: 6px 12px;
 	min-width: 48px;
 	border-radius: var(--MI-radiusControl);
 	font-size: 90%;
+	white-space: nowrap;
 	transition: background-color 0.2s, color 0.2s;
 	user-select: none;
+
+	@media (max-width: 340px) {
+		min-width: 0;
+		padding: 6px 8px;
+	}
 
 	&.disabled {
 		opacity: 0.6;
