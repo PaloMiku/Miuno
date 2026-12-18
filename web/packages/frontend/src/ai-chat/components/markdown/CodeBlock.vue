@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MermaidDiagram v-if="isMermaid && showDiagram" :code="code" :loading="loading"/>
 	<HtmlPreview v-else-if="previewing && previewKind" :code="code" :kind="previewKind" :title="t('codePreview')"/>
 	<div v-else-if="isOpenUi && !loading && showOpenUi" :class="styles.openuiBody">
-		<OpenUIRenderer :code="code"/>
+		<OpenUIRenderer :code="code" :onToAssistant="onToAssistant"/>
 	</div>
 	<pre v-else v-html="renderedHtml"></pre>
 </div>
@@ -55,6 +55,7 @@ const props = withDefaults(
 		code: string
 		infostring: string
 		loading?: boolean
+		onToAssistant?: (message: string) => void
 	}>(),
 	{ loading: false },
 );

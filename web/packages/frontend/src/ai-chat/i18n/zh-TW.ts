@@ -326,5 +326,6 @@ export const zhTW = {
 	toolCallLimitExceeded: '工具呼叫次數超過上限',
 	intelligentUiRenderFailed: '無法顯示互動介面',
 	intelligentUiPartialRenderFailed: '介面部分內容未能顯示',
+	intelligentUiFollowUpFailed: '目前無法傳送訊息，請稍後再試',
 	latestReminderLanguage: '繁體中文',
 } satisfies Record<keyof typeof zh, string>;

@@ -33,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:loading="isStepActive(step)"
 					:cacheKey="`${message.id}-${step.key}`"
 					disableLink
+					:onToAssistant="onToAssistant"
 				/>
 				<Markdown
 					v-else
@@ -41,6 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:cacheKey="`${message.id}-${step.key}`"
 					:disableLink="false"
 					:sources="view.sources"
+					:onToAssistant="onToAssistant"
 				/>
 			</div>
 			<PluginConfirmStep v-else-if="step.type === 'confirm'" :step="step"/>
@@ -217,6 +219,7 @@ const props = defineProps<{
 	view: ReplyView
 	streaming: boolean
 	hasResponse: boolean
+	onToAssistant?: (message: string) => void
 }>();
 
 const t = useTranslate();

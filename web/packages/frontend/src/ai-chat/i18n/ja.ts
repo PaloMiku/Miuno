@@ -343,5 +343,6 @@ export const ja = {
 	toolCallLimitExceeded: 'ツール呼び出しの上限を超えました',
 	intelligentUiRenderFailed: 'インタラクティブ UI を表示できません',
 	intelligentUiPartialRenderFailed: 'インタラクティブ UI の一部を表示できませんでした',
+	intelligentUiFollowUpFailed: '現在メッセージを送信できません。しばらくしてからもう一度お試しください',
 	latestReminderLanguage: '日本語',
 } satisfies Record<keyof typeof zh, string>;

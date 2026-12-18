@@ -25,7 +25,11 @@ const renderHtml = (value: string): VNode =>
 		? h('br')
 		: h('span', { class: 'ds-markdown-html' }, value);
 
-const renderList = (node: ListNode, loading: boolean): VNode =>
+const renderList = (
+	node: ListNode,
+	loading: boolean,
+	onToAssistant?: (message: string) => void,
+): VNode =>
 	h(
 		node.ordered ? 'ol' : 'ul',
 		{ start: node.ordered ? node.start || undefined : undefined },
@@ -39,7 +43,7 @@ const renderList = (node: ListNode, loading: boolean): VNode =>
 					isTaskItem
 						? h('span', { class: 'ds-markdown-task-checkbox' }, checked ? '☑  ' : '□  ')
 						: null,
-					...renderBlockContentOrDefinitionContent(child.children, loading),
+					...renderBlockContentOrDefinitionContent(child.children, loading, onToAssistant),
 				],
 			);
 		}),
@@ -166,6 +170,7 @@ const renderPhrasingContent = (nodes: PhrasingContent[]): Array<VNode | null> =>
 const renderBlockContentOrDefinitionContent = (
 	nodes: Array<BlockContent | DefinitionContent>,
 	loading: boolean,
+	onToAssistant?: (message: string) => void,
 ): Array<VNode | null> =>
 	nodes.map((node) => {
 		switch (node.type) {
@@ -174,7 +179,7 @@ const renderBlockContentOrDefinitionContent = (
 			case 'thematicBreak':
 				return h('hr');
 			case 'blockquote':
-				return h('blockquote', renderBlockContentOrDefinitionContent(node.children, loading));
+				return h('blockquote', renderBlockContentOrDefinitionContent(node.children, loading, onToAssistant));
 			case 'html':
 				return renderHtml(node.value);
 			case 'heading':
@@ -188,11 +193,12 @@ const renderBlockContentOrDefinitionContent = (
 					code: node.value,
 					infostring: node.lang || 'text',
 					loading,
+					onToAssistant,
 				});
 			case 'table':
 				return renderTable(node);
 			case 'list':
-				return renderList(node, loading);
+				return renderList(node, loading, onToAssistant);
 			default:
 				// 脚注与定义已在解析时换成段落
 				return null;
@@ -206,6 +212,7 @@ export default defineComponent({
 		className: { type: String, default: undefined },
 		loading: { type: Boolean, default: false },
 		onUpdate: { type: Function as PropType<() => void>, required: true },
+		onToAssistant: { type: Function as PropType<(message: string) => void>, default: undefined },
 	},
 	setup(props) {
 		watch(
@@ -218,6 +225,7 @@ export default defineComponent({
 				...renderBlockContentOrDefinitionContent(
 					props.ast.children as Array<BlockContent | DefinitionContent>,
 					props.loading,
+					props.onToAssistant,
 				),
 			]);
 	},

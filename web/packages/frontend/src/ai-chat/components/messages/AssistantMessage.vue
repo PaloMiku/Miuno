@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:view="view"
 		:streaming="streaming"
 		:hasResponse="Boolean(responseText)"
+		:onToAssistant="onToAssistant"
 	/>
 	<Markdown
 		v-if="answer"
@@ -20,6 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:cacheKey="message.id"
 		:disableLink="false"
 		:sources="view.sources"
+		:onToAssistant="onToAssistant"
 	/>
 	<div v-if="waiting" :class="styles.waiting">
 		<span v-for="index in 3" :key="index" :class="styles.waitingDot"></span>
@@ -99,7 +101,8 @@ import { describeReply } from '../../services/chat/describe.js';
 import { topUpUrl } from '../../services/deepseekUrls.js';
 import { useSettings } from '../../services/settings.js';
 import { canContinueReply } from '../../services/chat/reply.js';
-import { continueReply, regenerateReply } from '../../services/chat/store.js';
+import { continueReply, regenerateReply, sendFollowUp } from '../../services/chat/store.js';
+import { showToast } from '../base/toastState.js';
 import { stopReadAloud } from '../../services/speech/readAloud.js';
 import { useAssistantSettings } from '../settings/useAssistantSettings.js';
 import IconButton from '../base/IconButton.vue';
@@ -131,6 +134,11 @@ const t = useTranslate();
 const aiSource = useSettings((state) => state.aiSource);
 const topUpLink = computed(() => topUpUrl(aiSource.value));
 const { openSettings } = useAssistantSettings();
+const onToAssistant = (text: string) => {
+	if (!sendFollowUp(props.sessionId, text)) {
+		showToast({ key: 'intelligentUiFollowUpFailed', type: 'error' });
+	}
+};
 const messageRef = toRef(props, 'message');
 const streamingRef = toRef(props, 'streaming');
 const view = useReplyView(messageRef, streamingRef);

@@ -323,5 +323,6 @@ export const zh = {
 	toolCallLimitExceeded: '工具调用次数超过上限',
 	intelligentUiRenderFailed: '无法渲染交互界面',
 	intelligentUiPartialRenderFailed: '界面部分内容未能渲染',
+	intelligentUiFollowUpFailed: '当前无法发送消息，请稍后再试',
 	latestReminderLanguage: '中文',
 } as const;

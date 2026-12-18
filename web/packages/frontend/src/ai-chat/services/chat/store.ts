@@ -702,6 +702,45 @@ export const sendMessage = (targetSessionId: string | null) => {
 	return true;
 };
 
+/** 直接以给定文本追加提问并开始回复，不改动输入框草稿；供交互界面 @ToAssistant 跟进使用。 */
+export const sendFollowUp = (sessionId: string, text: string): boolean => {
+	if (get().importingHistory || !get().ready) {
+		return false;
+	}
+	const content = text.trim();
+	if (!content) {
+		return false;
+	}
+	if (
+		deletingSessions.has(sessionId) ||
+		getStreamController(sessionId) ||
+		isCompressing(sessionId)
+	) {
+		return false;
+	}
+	const current = getSession(sessionId);
+	if (!current) {
+		return false;
+	}
+	const now = Date.now();
+	const history = getVisibleMessages(current);
+	const question: UserMessage = {
+		id: createId(),
+		role: 'user',
+		content,
+		files: [],
+		createdAt: now,
+	};
+	const reply = createReply();
+	updateSession(sessionId, (session) => ({
+		...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
+		updatedAt: now,
+	}));
+	persist(sessionId);
+	void streamReply(sessionId, reply, { history, question });
+	return true;
+};
+
 /** 重新生成当前路径上的回答：在原问题下新增版本，不覆盖旧回答和后续对话。 */
 export const regenerateReply = (sessionId: string, messageId?: string) => {
 	if (get().importingHistory || deletingSessions.has(sessionId)) {

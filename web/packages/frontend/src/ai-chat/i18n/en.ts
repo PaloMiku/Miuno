@@ -343,5 +343,6 @@ export const en = {
 	toolCallLimitExceeded: 'Tool call limit exceeded',
 	intelligentUiRenderFailed: 'Unable to render the interactive UI',
 	intelligentUiPartialRenderFailed: 'Some parts of the interactive UI could not be rendered',
+	intelligentUiFollowUpFailed: 'Unable to send the message right now. Please try again later.',
 	latestReminderLanguage: 'English',
 } satisfies Record<keyof typeof zh, string>;

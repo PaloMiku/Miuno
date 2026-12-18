@@ -9,14 +9,20 @@ import { renderValue } from './components.js';
 import { library } from './library.js';
 import { translate } from '../../i18n/index.js';
 import './intelligent-ui.css';
+import { webUrl } from './style.js';
 import type { RenderContext } from './components.js';
-import type { ElementNode, OpenUIError } from '@openuidev/lang-core';
+import type { ActionEvent, ElementNode, OpenUIError } from '@openuidev/lang-core';
+import type { PropType } from 'vue';
 import type { RendererRuntime } from '@openuidev/lang-core/runtime';
 
 export default defineComponent({
 	name: 'OpenUIRenderer',
 	props: {
 		code: { type: String, required: true },
+		onToAssistant: {
+			type: Function as PropType<(message: string) => void>,
+			default: undefined,
+		},
 	},
 	setup(props) {
 		const root = shallowRef<ElementNode | null>(null);
@@ -28,6 +34,25 @@ export default defineComponent({
 
 		let runtime: RendererRuntime | null = null;
 		let unsubscribe: (() => void) | null = null;
+
+		const handleAction = (event: ActionEvent) => {
+			if (event.type === 'continue_conversation') {
+				const message =
+					typeof event.humanFriendlyMessage === 'string'
+						? event.humanFriendlyMessage.trim()
+						: '';
+				if (message) {
+					props.onToAssistant?.(message);
+				}
+				return;
+			}
+			if (event.type === 'open_url') {
+				const url = webUrl((event.params as { url?: unknown }).url);
+				if (url) {
+					window.open(url, '_blank', 'noopener,noreferrer');
+				}
+			}
+		};
 
 		const update = () => {
 			if (!runtime) return;
@@ -44,6 +69,7 @@ export default defineComponent({
 					onError: (next) => {
 						errors.value = next;
 					},
+					onAction: handleAction,
 				}),
 			});
 			update();

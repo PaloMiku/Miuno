@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:ast="ast"
 	:loading="loading"
 	:onUpdate="scrollToBottom"
+	:onToAssistant="onToAssistant"
 />
 </template>
 
@@ -31,6 +32,7 @@ const props = defineProps<{
 	className?: string
 	disableLink: boolean
 	sources?: Source[]
+	onToAssistant?: (message: string) => void
 }>();
 
 const scrollToBottom = useScrollToBottom();
