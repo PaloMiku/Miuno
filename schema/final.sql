@@ -3051,9 +3051,9 @@ CREATE TABLE public.instance (
     "maintainerEmail" character varying(256),
     "infoUpdatedAt" timestamp with time zone,
     "suspensionState" public.instance_suspensionstate_enum DEFAULT 'none'::public.instance_suspensionstate_enum CONSTRAINT "instance_isSuspended_not_null" NOT NULL,
-    "iconUrl" character varying(256),
+    "iconUrl" character varying(4096),
     "themeColor" character varying(64),
-    "faviconUrl" character varying(256),
+    "faviconUrl" character varying(4096),
     "moderationNote" character varying(16384) DEFAULT ''::character varying NOT NULL,
     "notRespondingSince" timestamp with time zone
 );
