@@ -62,7 +62,7 @@ func (q *Queries) PasswordResetRequestOfToken(ctx context.Context, token string)
 
 const userOfUsernameLower = `-- name: UserOfUsernameLower :one
 
-SELECT id FROM "user" WHERE "usernameLower" = $1
+SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
 `
 
 // SPDX-FileCopyrightText: Miuno
@@ -78,7 +78,7 @@ SELECT id FROM "user" WHERE "usernameLower" = $1
 // missing, so that the endpoint does not tell the caller which of the three
 // it was.
 //
-//	SELECT id FROM "user" WHERE "usernameLower" = $1
+//	SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
 func (q *Queries) UserOfUsernameLower(ctx context.Context, usernameLower string) (string, error) {
 	row := q.db.QueryRow(ctx, userOfUsernameLower, usernameLower)
 	var id string

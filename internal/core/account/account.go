@@ -78,8 +78,7 @@ type PasswordResetRequest struct {
 // three it was.
 //
 // The upstream backend looks the account up with the host of it, so that the
-// accounts of the other instances are left out. This build has no other
-// instance, so every account is a local one.
+// accounts of the other instances are left out.
 func (s *Service) RequestPasswordReset(ctx context.Context, username, email string) (*PasswordResetRequest, error) {
 	userID, err := s.queries.UserOfUsernameLower(ctx, strings.ToLower(username))
 	if errors.Is(err, pgx.ErrNoRows) {

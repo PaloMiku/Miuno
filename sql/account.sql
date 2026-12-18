@@ -12,7 +12,7 @@
 -- it was.
 
 -- name: UserOfUsernameLower :one
-SELECT id FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower');
+SELECT id FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower') AND host IS NULL;
 
 -- name: UserProfileEmailOfUser :one
 SELECT email, "emailVerified" FROM user_profile WHERE "userId" = sqlc.arg('user_id');
