@@ -54,6 +54,26 @@
   border-radius: 16px;
   background-color: var(--MI_THEME-popup);
   box-shadow: 0 12px 32px var(--MI_THEME-shadow);
+  transform-origin: top left;
+  animation: menuPop 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes menuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }
 
 .modelRow {

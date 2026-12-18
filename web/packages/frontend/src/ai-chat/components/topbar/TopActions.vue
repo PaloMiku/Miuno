@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="styles.actions">
+	<ContextControl/>
 	<template v-if="!apiKey">
 		<Tooltip :content="t('addApiKey')" placement="bottom">
 			<button type="button" :class="styles.action" :aria-label="t('addApiKey')" @click="openSettings()">
@@ -67,6 +68,7 @@ import {
 } from '../base/icons.js';
 import Tooltip from '../base/Tooltip.vue';
 import { useAssistantSettings } from '../settings/useAssistantSettings.js';
+import ContextControl from './ContextControl.vue';
 import styles from './TopActions.module.css';
 
 const t = useTranslate();

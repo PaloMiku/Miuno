@@ -18,9 +18,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="styles.temporaryIntroText">{{ t('temporaryChatDescription') }}</div>
 	</div>
 	<MessageList :session="session" :streaming="streaming">
-		<template #footer>
+		<template #footer="{ phase }">
 			<div :class="styles.inputContainer">
-				<ChatInput :sessionId="session.id"/>
+				<ChatInput :sessionId="session.id" :phase="phase"/>
 			</div>
 		</template>
 	</MessageList>

@@ -147,6 +147,14 @@ export type AssistantMessage = MessageBranch & {
 
 export type Message = UserMessage | AssistantMessage;
 
+/** 上下文压缩结果：当前分支上 throughId 及其之前的消息在请求中由该摘要替代。 */
+export type ContextSummary = {
+	throughId: string
+	text: string
+	createdAt: number
+	model: ChatModel | null
+};
+
 export type Session = {
 	id: string
 	title: string
@@ -158,6 +166,7 @@ export type Session = {
 	rootMessageId?: string | null
 	/** 临时聊天：只存在内存里，不写入会话列表与本地数据库。 */
 	temporary?: boolean
+	contextSummary?: ContextSummary
 };
 
 /** 会话列表元数据；消息只在打开会话时加载。 */

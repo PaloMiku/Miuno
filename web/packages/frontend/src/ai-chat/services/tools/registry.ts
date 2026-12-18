@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { DATETIME_TOOLS, executeDatetimeTool } from './datetime.js';
 import {
 	executeMiunoTool,
 	MIUNO_NOTIFICATION_TOOLS,
@@ -32,6 +33,12 @@ export const createClientToolGroups = (capabilities: {
 	miunoNotifications: boolean
 	miunoSettings: boolean
 }): ClientToolGroup[] => [
+	{
+		id: 'datetime',
+		enabled: true,
+		tools: DATETIME_TOOLS,
+		execute: (name, input) => executeDatetimeTool(name, input),
+	},
 	{
 		id: 'miuno-read',
 		enabled: capabilities.miunoRead,

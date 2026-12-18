@@ -31,7 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</div>
 	</div>
-	<slot name="footer"></slot>
+	<slot name="footer" :phase="phase"></slot>
 </div>
 </template>
 
@@ -71,6 +71,12 @@ let scrollTop = 0;
 let restoreScroll: { messageId: string; top: number } | null = null;
 
 const messages = computed(() => getVisibleMessages(props.session));
+const phase = computed<'thinking' | 'replying' | null>(() => {
+	if (!props.streaming) return null;
+	const last = messages.value.at(-1);
+	const block = last?.role === 'assistant' ? last.blocks.at(-1) : null;
+	return block?.type === 'text' && block.text && !block.isTemplate ? 'replying' : 'thinking';
+});
 const previousVersions = ref<ReadonlyMap<string, MessageVersions>>(buildMessageVersions(props.session, new Map()));
 const versions = computed(() => buildMessageVersions(props.session, previousVersions.value));
 watch(versions, (next) => {

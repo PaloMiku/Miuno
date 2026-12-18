@@ -220,6 +220,9 @@ const miunoToolDetail = (name: string, input: unknown) => {
 	if (name === 'miuno_get_setting' || name === 'miuno_set_setting') {
 		return typeof args.key === 'string' ? args.key : '';
 	}
+	if (name === 'get_current_datetime') {
+		return typeof args.timezone === 'string' ? args.timezone : '';
+	}
 	return '';
 };
 

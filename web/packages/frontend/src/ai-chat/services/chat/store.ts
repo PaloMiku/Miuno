@@ -7,10 +7,10 @@ import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
 import { ApiError, streamMessage } from '../api/client.js';
 import { useSettings } from '../settings.js';
-import { embeddedHtmlPrompt } from '../embeddedHtmlPrompt.js';
 import { getCredential } from '../credential.js';
 import { refreshBalance } from '../balance.js';
 import { translate } from '../../i18n/index.js';
+import { showToast } from '../../components/base/toastState.js';
 import {
 	createClientToolGroups,
 	executeClientTool,
@@ -18,6 +18,13 @@ import {
 } from '../tools/registry.js';
 import type { ClientToolResult } from '../tools/registry.js';
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js';
+import {
+	applyContextSummary,
+	buildSystemPrompt,
+	clearCompressionPrompted,
+	requestTools,
+} from './context.js';
+import { compressQuestion, compressSystemPrompt, summarizeConversation } from './compress.js';
 import * as db from './db.js';
 import {
 	clearAllDrafts,
@@ -30,6 +37,7 @@ import { createLatestReminder } from './latestReminder.js';
 import {
 	applyEvent,
 	canContinueReply,
+	getContextRounds,
 	settleReply,
 	toRequestMessages,
 	toToolAssistantParam,
@@ -50,32 +58,12 @@ import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
 /** 未记录请求配置的旧回复按默认模型处理；新回复使用设置里选中的模型 */
 const DEFAULT_MODEL: ChatModel = 'deepseek-flash';
-/** 每轮聊天都携带的助手身份和交流风格 */
-const SYSTEM_PROMPT = `你是 Miu，Miuno 内置的 AI 助手。像朋友一样聊天，亲切、直率，偶尔俏皮。用用户的语言，倾听时先回应感受。
-先说重点，按需展开。少客套，不重复，不确定就直说。
-写动态或润色时，保留用户的口吻，直接给成稿。`;
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5;
 /** 内容安全审核开关：high 开启基础风控，low 使用 API 默认检查 */
 const safetyCheck = (enabled: boolean): CreateMessageRequest['safety_check'] => ({
 	level: enabled ? 'high' : 'low',
 });
-/** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
-const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
-	const tools: CreateMessageRequest['tools'] = [
-		{ type: 'deepseek_read_url', name: 'deepseek_read_url' },
-	];
-	if (search) {
-		tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' });
-	}
-	return tools;
-};
-
-/** 服务端工具始终可用，客户端工具只附带本次请求命中的分组，避免干扰联网搜索等普通对话。 */
-const requestTools = (
-	search: boolean,
-	clientTools: CreateMessageRequest['tools'],
-): CreateMessageRequest['tools'] => [...serverTools(search), ...clientTools];
 
 /** 单次回复内允许的客户端工具往返轮数 */
 const MAX_TOOL_ROUNDS = 6;
@@ -97,6 +85,8 @@ type ChatState = {
 	activeId: string | null
 	/** 正在生成回复的会话 */
 	streaming: Record<string, AbortController>
+	/** 正在压缩上下文的会话 */
+	compressing: Record<string, boolean>
 };
 
 export const useChatStore = createStore<ChatState>(() => ({
@@ -109,6 +99,7 @@ export const useChatStore = createStore<ChatState>(() => ({
 	sessionSaveErrors: {},
 	activeId: null,
 	streaming: {},
+	compressing: {},
 }));
 
 const { getState: get, setState: set } = useChatStore;
@@ -125,6 +116,9 @@ const getStreamController = (id: string) => {
 	const streams = get().streaming;
 	return Object.hasOwn(streams, id) ? streams[id] : undefined;
 };
+
+const isCompressing = (id: string | null): boolean =>
+	id !== null && get().compressing[id] === true;
 
 const sameSummary = (a: SessionSummary, b: SessionSummary) =>
 	a.title === b.title && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt;
@@ -656,7 +650,10 @@ export const sendMessage = (targetSessionId: string | null) => {
 	let sessionId = targetSessionId;
 	if (
 		sessionId !== null &&
-    (deletingSessions.has(sessionId) || getStreamController(sessionId) || !getSession(sessionId))
+    (deletingSessions.has(sessionId) ||
+      getStreamController(sessionId) ||
+      isCompressing(sessionId) ||
+      !getSession(sessionId))
 	) {
 		return false;
 	}
@@ -711,7 +708,7 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
 		return;
 	}
 	const session = getSession(sessionId);
-	if (!session || getStreamController(sessionId)) {
+	if (!session || getStreamController(sessionId) || isCompressing(sessionId)) {
 		return;
 	}
 	const path = getVisibleMessages(session);
@@ -737,7 +734,7 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
 		return false;
 	}
 	const session = getSession(sessionId);
-	if (!session || getStreamController(sessionId)) {
+	if (!session || getStreamController(sessionId) || isCompressing(sessionId)) {
 		return false;
 	}
 	const path = getVisibleMessages(session);
@@ -768,7 +765,7 @@ export const selectMessageVersion = (sessionId: string, messageId: string) => {
 	if (get().importingHistory || deletingSessions.has(sessionId)) {
 		return;
 	}
-	if (getStreamController(sessionId)) {
+	if (getStreamController(sessionId) || isCompressing(sessionId)) {
 		return;
 	}
 	updateSession(sessionId, (session) => selectVersion(session, messageId));
@@ -781,7 +778,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		return;
 	}
 	const session = getSession(sessionId);
-	if (!session || getStreamController(sessionId)) {
+	if (!session || getStreamController(sessionId) || isCompressing(sessionId)) {
 		return;
 	}
 	const path = getVisibleMessages(session);
@@ -886,8 +883,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			miunoSettings: initial.miunoSettings ?? false,
 		});
 		const selected = selectClientTools(groups);
+		const { history, summary } = applyContextSummary(getSession(sessionId), request.history);
 		const messages: MessageParam[] = toRequestMessages(
-			request.history,
+			history,
 			request.question,
 			request.prefix,
 			initial.thinking ?? false,
@@ -895,10 +893,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			true,
 		);
 		const tools = requestTools(initial.search ?? false, selected.tools);
-		const intelligentUiPrompt = initial.intelligentUi ? (await import('../intelligent-ui/prompt.js')).intelligentUiPrompt : '';
-		const systemPrompt = [SYSTEM_PROMPT, intelligentUiPrompt, initial.embeddedHtml ? embeddedHtmlPrompt : '']
-			.filter(Boolean)
-			.join('\n\n');
+		const systemPrompt = buildSystemPrompt(initial, summary?.text);
 
 		for (let round = 0; ; round++) {
 			const roundStart = reply.blocks.length;
@@ -1001,5 +996,101 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		persist(sessionId);
 		// 一轮对话结束后余额会变化，稍等平台入账再刷新
 		window.setTimeout(() => void refreshBalance(), 1500);
+	}
+};
+
+/** 将当前分支的较早对话压缩为摘要，后续请求用摘要替代被覆盖的消息。 */
+export const compressContext = async (sessionId: string): Promise<boolean> => {
+	if (get().importingHistory || get().compressing[sessionId]) {
+		return false;
+	}
+	const session = getSession(sessionId);
+	if (!session || getStreamController(sessionId)) {
+		return false;
+	}
+	const credential = getCredential();
+	if (!credential) {
+		showToast({ key: 'contextNoCredential', type: 'error' });
+		return false;
+	}
+	const path = getVisibleMessages(session);
+	const { history, summary } = applyContextSummary(session, path);
+	const rounds = getContextRounds(history);
+	const lastRound = rounds.at(-1);
+	if (!lastRound) {
+		showToast({ key: 'contextCompressEmpty', type: 'error' });
+		return false;
+	}
+	const targetId = lastRound[1].id;
+	const settings = useSettings.getState();
+	let model: ChatModel = settings.model;
+	for (let index = path.length - 1; index >= 0; index--) {
+		const message = path[index];
+		if (message?.role === 'assistant' && message.model) {
+			model = message.model;
+			break;
+		}
+	}
+	const controller = new AbortController();
+	set((state) => ({ compressing: { ...state.compressing, [sessionId]: true } }));
+	try {
+		const question: UserMessage = {
+			id: 'context-compress',
+			role: 'user',
+			content: compressQuestion,
+			files: [],
+			createdAt: Date.now(),
+		};
+		const messages = toRequestMessages(
+			history,
+			question,
+			undefined,
+			false,
+			createLatestReminder(),
+			true,
+		);
+		const text = await summarizeConversation(
+			credential,
+			{
+				model,
+				system: compressSystemPrompt(summary?.text),
+				messages,
+				thinking: { type: 'disabled' },
+				output_config: { effort: 'none' },
+				tools: [],
+				safety_check: safetyCheck(settings.safetyCheck),
+			},
+			controller.signal,
+		);
+		const latest = getSession(sessionId);
+		if (!latest || !getVisibleMessages(latest).some((message) => message.id === targetId)) {
+			return false;
+		}
+		updateSession(sessionId, (current) => ({
+			...current,
+			contextSummary: {
+				throughId: targetId,
+				text,
+				createdAt: Date.now(),
+				model,
+			},
+			updatedAt: Date.now(),
+		}));
+		persist(sessionId);
+		clearCompressionPrompted(sessionId);
+		showToast({ key: 'contextCompressDone' });
+		return true;
+	} catch (error) {
+		if (!controller.signal.aborted) {
+			console.error('[ai-chat] failed to compress context', error);
+			showToast({ key: 'contextCompressFailed', type: 'error' });
+		}
+		return false;
+	} finally {
+		set((state) => ({
+			compressing: Object.fromEntries(
+				Object.entries(state.compressing).filter(([id]) => id !== sessionId),
+			),
+		}));
 	}
 };

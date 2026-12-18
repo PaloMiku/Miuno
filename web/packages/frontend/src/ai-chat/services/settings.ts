@@ -9,11 +9,18 @@ import type { ChatModel, ThinkingEffort } from './api/types.js';
 import type { AISource } from './aiSource.js';
 import type { TtsVoice } from './api/speech.js';
 
-/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
+/** 上下文窗口默认锁定 500K，可在通用设置中调整 */
+export const DEFAULT_CONTEXT_WINDOW = 500_000;
+export const CONTEXT_WINDOW_OPTIONS = [128_000, 256_000, 500_000, 1_000_000] as const;
+
+/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
 type Settings = {
 	apiKey: string | null
 	model: ChatModel
 	aiSource: AISource
+	miuPosition: number | null
+	showMiu: boolean
+	contextWindow: number
 	ttsVoice: TtsVoice
 	effort: ThinkingEffort
 	search: boolean
@@ -31,6 +38,9 @@ const KEYS = {
 	apiKey: 'api-key',
 	model: 'model',
 	aiSource: 'ai-source',
+	miuPosition: 'miu-position',
+	showMiu: 'show-miu',
+	contextWindow: 'context-window',
 	ttsVoice: 'tts-voice',
 	effort: 'effort',
 	search: 'search',
@@ -90,13 +100,24 @@ const initialAISource = (): AISource =>
 
 const initialMiunoRead = () => read(KEYS.miunoRead) === 'true';
 
+const initialContextWindow = (): number => {
+	const saved = Number(read(KEYS.contextWindow));
+	return (CONTEXT_WINDOW_OPTIONS as readonly number[]).includes(saved)
+		? saved
+		: DEFAULT_CONTEXT_WINDOW;
+};
+
 export const useSettings = createStore<Settings>(() => {
+	const position = Number(read(KEYS.miuPosition) ?? NaN);
 	const miunoRead = initialMiunoRead();
 	const miunoCapabilities = read(KEYS.miunoCapabilities);
 	return {
 		apiKey: read(KEYS.apiKey),
 		model: initialModel(),
 		aiSource: initialAISource(),
+		miuPosition: position >= 0 && position <= 100 ? position : null,
+		showMiu: read(KEYS.showMiu) !== 'false',
+		contextWindow: initialContextWindow(),
 		ttsVoice: initialTtsVoice(),
 		effort: initialEffort(),
 		search: read(KEYS.search) === 'true',
@@ -110,6 +131,24 @@ export const useSettings = createStore<Settings>(() => {
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
 });
+
+export const setMiuPosition = (miuPosition: number) => {
+	write(KEYS.miuPosition, String(miuPosition));
+	useSettings.setState({ miuPosition });
+};
+
+export const setShowMiu = (showMiu: boolean) => {
+	write(KEYS.showMiu, String(showMiu));
+	useSettings.setState({ showMiu });
+};
+
+export const setContextWindow = (contextWindow: number) => {
+	if (!(CONTEXT_WINDOW_OPTIONS as readonly number[]).includes(contextWindow)) {
+		return;
+	}
+	write(KEYS.contextWindow, String(contextWindow));
+	useSettings.setState({ contextWindow });
+};
 
 export const setTtsVoice = (ttsVoice: TtsVoice) => {
 	write(KEYS.ttsVoice, ttsVoice);

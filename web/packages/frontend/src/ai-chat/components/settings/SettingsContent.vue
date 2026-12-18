@@ -24,6 +24,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else-if="section === 'general'">
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
+					<div :class="styles.label">{{ t('settingsShowMiu') }}</div>
+				</div>
+				<button
+					type="button"
+					role="switch"
+					:aria-checked="showMiu"
+					:aria-label="t('settingsShowMiu')"
+					:class="[styles.switch, showMiu && styles.switchOn]"
+					@click="setShowMiu(!showMiu)"
+				>
+					<span :class="styles.switchKnob"></span>
+				</button>
+			</div>
+			<div :class="[styles.cell, styles.row]">
+				<div :class="styles.text">
+					<div :class="styles.label">{{ t('settingsContextWindow') }}</div>
+					<div :class="styles.description">{{ t('settingsContextWindowDescription') }}</div>
+				</div>
+				<MkRadios
+					v-model="contextWindowModel"
+					:options="contextWindowOptions"
+					:aria-label="t('settingsContextWindow')"
+				/>
+			</div>
+			<div :class="[styles.cell, styles.row]">
+				<div :class="styles.text">
 					<div :class="styles.label">{{ t('settingsTtsVoice') }}</div>
 				</div>
 				<MkRadios
@@ -313,6 +339,8 @@ import {
 } from '../../services/chat/backup.js';
 import { initChat, useChatStore } from '../../services/chat/store.js';
 import {
+	CONTEXT_WINDOW_OPTIONS,
+	setContextWindow,
 	setEmbeddedHtml,
 	setIntelligentUi,
 	setMiunoCapabilities,
@@ -320,9 +348,11 @@ import {
 	setMiunoRead,
 	setMiunoSettings,
 	setSafetyCheck,
+	setShowMiu,
 	setTtsVoice,
 	useSettings,
 } from '../../services/settings.js';
+import { formatTokenCount } from '../../utils/format.js';
 import { useTranslate } from '../../i18n/index.js';
 import Button from '../base/Button.vue';
 import Modal from '../base/Modal.vue';
@@ -395,6 +425,18 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
 	{ value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: IconDataOutline16 },
 ];
 
+const showMiu = useSettings((state) => state.showMiu);
+const contextWindow = useSettings((state) => state.contextWindow);
+const contextWindowModel = computed({
+	get: () => String(contextWindow.value),
+	set: (value: string) => setContextWindow(Number(value)),
+});
+const contextWindowOptions = computed(() =>
+	CONTEXT_WINDOW_OPTIONS.map((value) => ({
+		value: String(value),
+		label: formatTokenCount(value),
+	})),
+);
 const ttsVoice = useSettings((state) => state.ttsVoice);
 const ttsVoiceModel = computed({
 	get: () => ttsVoice.value,

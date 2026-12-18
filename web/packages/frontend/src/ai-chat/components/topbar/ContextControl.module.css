@@ -1,0 +1,235 @@
+.anchor {
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--MI_THEME-pageHeaderFg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+
+  i {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    line-height: 1;
+
+    &::before {
+      font-size: 16px;
+    }
+  }
+
+  &:hover,
+  &.triggerOpen {
+    color: var(--MI_THEME-accent);
+    background-color: var(--MI_THEME-accentedBg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--MI_THEME-focus);
+    outline-offset: -2px;
+  }
+}
+
+.value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 28px));
+  max-height: min(80vh, 520px);
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--MI_THEME-divider);
+  border-radius: 14px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 8px 24px var(--MI_THEME-shadow);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--MI_THEME-buttonHoverBg);
+  }
+}
+
+.usedRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.percent {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  height: 5px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: var(--MI_THEME-buttonBg);
+}
+
+.segment {
+  flex-shrink: 0;
+  min-width: 1px;
+}
+
+.system { background-color: #6b7280; }
+.tools { background-color: #8b5cf6; }
+.user { background-color: #2563eb; }
+.reminder { background-color: #a16207; }
+.assistant { background-color: #0d9488; }
+.tool { background-color: #ea580c; }
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.itemLabel {
+  flex: 1 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemTokens,
+.itemPercent {
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.itemPercent {
+  min-width: 38px;
+  text-align: right;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+
+  > * {
+    flex: 1 0 0;
+  }
+}
+
+.modalText {
+  white-space: pre-wrap;
+}
+
+.detailsSummary {
+  margin-bottom: 8px;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.detailsBreakdown {
+  margin-bottom: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.detailsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.detailsNote {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media not all and (min-width: 768px) {
+  .trigger {
+    height: 32px;
+    padding: 0 7px;
+  }
+
+  .label {
+    display: none;
+  }
+}

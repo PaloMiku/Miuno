@@ -127,7 +127,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="styles.toolBody">
 					<template v-if="allMiunoFailed(step)">{{ t('miunoToolFailed') }}</template>
 					<template v-else>
-						<span :class="styles.intro">{{ t('miunoToolIntro') }}</span>
+						<span :class="styles.intro">{{ stepIntro(step) }}</span>
 						<span
 							v-for="item in step.items"
 							:key="item.id"
@@ -274,6 +274,11 @@ const allPatternsFailed = (step: FindStep) =>
 const allMiunoFailed = (step: MiunoToolStep) =>
 	step.items.every((item) => item.status === 'failed');
 
+const stepIntro = (step: MiunoToolStep) =>
+	step.items.every((item) => item.name === 'get_current_datetime')
+		? t('toolDatetimeIntro')
+		: t('miunoToolIntro');
+
 const miunoToolLabel = (item: MiunoToolItem) => {
 	const name = item.name === 'miuno_get_timeline'
 		? t('miunoToolTimeline')
@@ -283,7 +288,9 @@ const miunoToolLabel = (item: MiunoToolItem) => {
 				? t('miunoToolNotifications')
 				: item.name === 'miuno_get_setting' || item.name === 'miuno_set_setting'
 					? t('miunoToolSetting')
-					: item.name;
+					: item.name === 'get_current_datetime'
+						? t('toolDatetime')
+						: item.name;
 	return item.detail ? `${name} · ${item.detail}` : name;
 };
 </script>

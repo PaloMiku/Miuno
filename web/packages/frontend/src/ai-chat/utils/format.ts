@@ -25,3 +25,17 @@ export const monthKey = (value: string | number | Date): string | null => {
 	const date = toDate(value);
 	return date ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}` : null;
 };
+
+/** Token 数量缩写：800、12.3k、1.5M */
+export const formatTokenCount = (value: number): string => {
+	if (!Number.isFinite(value) || value <= 0) {
+		return '0';
+	}
+	if (value < 1000) {
+		return String(Math.round(value));
+	}
+	if (value < 1_000_000) {
+		return `${Number((value / 1000).toFixed(1))}k`;
+	}
+	return `${Number((value / 1_000_000).toFixed(2))}M`;
+};
