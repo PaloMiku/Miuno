@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<IconChevronDownOutline14 v-if="open"/>
 		<IconChevronRightOutline14 v-else/>
 	</div>
-	<div v-if="open || !title" :class="styles.steps">
+	<div v-if="open || !title || hasPendingConfirm" :class="styles.steps">
 		<template v-for="(step, index) in view.steps" :key="stepKey(step, index)">
 			<div
 				v-if="step.type === 'thinking' || step.type === 'text'"
@@ -43,6 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:sources="view.sources"
 				/>
 			</div>
+			<PluginConfirmStep v-else-if="step.type === 'confirm'" :step="step"/>
 			<SearchRow
 				v-else-if="step.type === 'search'"
 				:step="step"
@@ -194,6 +195,7 @@ import {
 import Tooltip from '../base/Tooltip.vue';
 import Markdown from '../markdown/Markdown.vue';
 import { toggleSearchPanel } from '../search/searchPanelState.js';
+import PluginConfirmStep from './PluginConfirmStep.vue';
 import SearchRow from './SearchRow.vue';
 import styles from './ReplyArea.module.css';
 import type {
@@ -246,9 +248,16 @@ const title = computed(() => {
 	return getAreaTitle(props.view, props.streaming, Date.now(), props.hasResponse);
 });
 const stopped = computed(() => !props.streaming && !props.hasResponse);
+const hasPendingConfirm = computed(() =>
+	props.view.steps.some((step) => step.type === 'confirm' && step.status === 'pending'),
+);
 
 const stepKey = (step: Step, index: number) =>
-	step.type === 'thinking' || step.type === 'text' || step.type === 'search' || step.type === 'miuno'
+	step.type === 'thinking' ||
+	step.type === 'text' ||
+	step.type === 'search' ||
+	step.type === 'miuno' ||
+	step.type === 'confirm'
 		? step.key
 		: `${step.type}-${index}`;
 
@@ -277,7 +286,9 @@ const allMiunoFailed = (step: MiunoToolStep) =>
 const stepIntro = (step: MiunoToolStep) =>
 	step.items.every((item) => item.name === 'get_current_datetime')
 		? t('toolDatetimeIntro')
-		: t('miunoToolIntro');
+		: step.items.every((item) => item.name.startsWith('miuno_') && item.name.includes('plugin'))
+			? t('miunoToolPluginIntro')
+			: t('miunoToolIntro');
 
 const miunoToolLabel = (item: MiunoToolItem) => {
 	const name = item.name === 'miuno_get_timeline'
@@ -290,9 +301,29 @@ const miunoToolLabel = (item: MiunoToolItem) => {
 					? t('miunoToolSetting')
 					: item.name === 'miuno_get_emojis'
 						? t('miunoToolEmojis')
-						: item.name === 'get_current_datetime'
-						? t('toolDatetime')
-						: item.name;
+						: item.name === 'miuno_list_plugins'
+							? t('miunoToolPluginList')
+							: item.name === 'miuno_get_plugin'
+								? t('miunoToolPluginGet')
+								: item.name === 'miuno_get_plugin_guide'
+									? t('miunoToolPluginGuide')
+									: item.name === 'miuno_validate_plugin'
+										? t('miunoToolPluginValidate')
+										: item.name === 'miuno_install_plugin'
+											? t('miunoToolPluginInstall')
+											: item.name === 'miuno_update_plugin'
+												? t('miunoToolPluginUpdate')
+												: item.name === 'miuno_uninstall_plugin'
+													? t('miunoToolPluginUninstall')
+													: item.name === 'miuno_set_plugin_active'
+														? t('miunoToolPluginActive')
+														: item.name === 'miuno_reload_plugin'
+															? t('miunoToolPluginReload')
+															: item.name === 'miuno_configure_plugin'
+																? t('miunoToolPluginConfig')
+																: item.name === 'get_current_datetime'
+																	? t('toolDatetime')
+																	: item.name;
 	return item.detail ? `${name} · ${item.detail}` : name;
 };
 </script>

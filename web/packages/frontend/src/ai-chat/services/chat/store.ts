@@ -65,8 +65,8 @@ const safetyCheck = (enabled: boolean): CreateMessageRequest['safety_check'] => 
 	level: enabled ? 'high' : 'low',
 });
 
-/** 单次回复内允许的客户端工具往返轮数 */
-const MAX_TOOL_ROUNDS = 6;
+/** 单次回复内允许的客户端工具往返轮数：写插件等流程需要 指南→校验→修正→安装→排错 多轮往返 */
+const MAX_TOOL_ROUNDS = 24;
 
 /** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
 const titleRequests = new Set<AbortController>();
@@ -283,6 +283,7 @@ const createReply = (): AssistantMessage => {
 		miunoNotifications: miunoNotificationsEnabled,
 		miunoSettings: miunoSettingsEnabled,
 		miunoEmojis: miunoEmojisEnabled,
+		miunoPlugins: miunoPluginsEnabled,
 		safetyCheck: safetyCheckEnabled,
 		intelligentUi,
 		embeddedHtml,
@@ -299,6 +300,7 @@ const createReply = (): AssistantMessage => {
 		miunoNotifications: miunoCapabilities && miunoNotificationsEnabled,
 		miunoSettings: miunoCapabilities && miunoSettingsEnabled,
 		miunoEmojis: miunoCapabilities && miunoEmojisEnabled,
+		miunoPlugins: miunoCapabilities && miunoPluginsEnabled,
 		safetyCheck: safetyCheckEnabled,
 		intelligentUi,
 		embeddedHtml,
@@ -802,6 +804,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		miunoNotifications: miunoNotificationsEnabled,
 		miunoSettings: miunoSettingsEnabled,
 		miunoEmojis: miunoEmojisEnabled,
+		miunoPlugins: miunoPluginsEnabled,
 		safetyCheck: safetyCheckEnabled,
 	} = useSettings.getState();
 	const reply: AssistantMessage = {
@@ -816,6 +819,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 			previous.miunoNotifications ?? (miunoCapabilities && miunoNotificationsEnabled),
 		miunoSettings: previous.miunoSettings ?? (miunoCapabilities && miunoSettingsEnabled),
 		miunoEmojis: previous.miunoEmojis ?? (miunoCapabilities && miunoEmojisEnabled),
+		miunoPlugins: previous.miunoPlugins ?? (miunoCapabilities && miunoPluginsEnabled),
 		safetyCheck: previous.safetyCheck ?? safetyCheckEnabled,
 		status: 'pending',
 		stopReason: undefined,
@@ -886,6 +890,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			miunoNotifications: initial.miunoNotifications ?? false,
 			miunoSettings: initial.miunoSettings ?? false,
 			miunoEmojis: initial.miunoEmojis ?? false,
+			miunoPlugins: initial.miunoPlugins ?? false,
 		});
 		const selected = selectClientTools(groups);
 		const { history, summary } = applyContextSummary(getSession(sessionId), request.history);
@@ -947,7 +952,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			messages.push(toToolAssistantParam(roundBlocks, initial.thinking ?? false));
 			const results: ClientToolResultPart[] = [];
 			for (const tool of toolUses) {
-				const result = await executeClientTool(selected, tool.name, tool.input);
+				const result = await executeClientTool(selected, tool.name, tool.input, {
+					sessionId,
+					messageId: reply.id,
+					toolUseId: tool.id,
+					signal: controller.signal,
+				});
 				if (controller.signal.aborted) {
 					throw new DOMException('Aborted', 'AbortError');
 				}

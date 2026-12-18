@@ -4,6 +4,7 @@
  */
 
 import { DATETIME_TOOLS, executeDatetimeTool } from './datetime.js';
+import { executePluginTool, MIUNO_PLUGIN_TOOLS } from './plugins.js';
 import {
 	executeMiunoTool,
 	MIUNO_EMOJI_TOOLS,
@@ -22,11 +23,18 @@ export type ClientToolResult = {
 	isError?: boolean
 };
 
+export type ClientToolContext = {
+	sessionId: string
+	messageId: string
+	toolUseId: string
+	signal?: AbortSignal
+};
+
 export type ClientToolGroup = {
 	id: string
 	enabled: boolean
 	tools: ClientToolDefinition[]
-	execute: (name: string, input: unknown) => Promise<ClientToolResult>
+	execute: (name: string, input: unknown, context: ClientToolContext) => Promise<ClientToolResult>
 };
 
 export const createClientToolGroups = (capabilities: {
@@ -34,6 +42,7 @@ export const createClientToolGroups = (capabilities: {
 	miunoNotifications: boolean
 	miunoSettings: boolean
 	miunoEmojis: boolean
+	miunoPlugins: boolean
 }): ClientToolGroup[] => [
 	{
 		id: 'datetime',
@@ -65,6 +74,12 @@ export const createClientToolGroups = (capabilities: {
 		tools: MIUNO_EMOJI_TOOLS,
 		execute: (name, input) => executeMiunoTool(name, input),
 	},
+	{
+		id: 'miuno-plugins',
+		enabled: capabilities.miunoPlugins,
+		tools: MIUNO_PLUGIN_TOOLS,
+		execute: (name, input, context) => executePluginTool(name, input, context),
+	},
 ];
 
 export type SelectedClientTools = {
@@ -84,10 +99,11 @@ export const executeClientTool = async (
 	selected: SelectedClientTools,
 	name: string,
 	input: unknown,
+	context: ClientToolContext,
 ): Promise<ClientToolResult> => {
 	for (const group of selected.groups) {
 		if (group.tools.some((tool) => tool.name === name)) {
-			return group.execute(name, input);
+			return group.execute(name, input, context);
 		}
 	}
 	return { content: translate('toolUnavailable'), isError: true };

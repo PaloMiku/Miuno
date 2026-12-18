@@ -5,6 +5,8 @@
 
 import { translate } from '../../i18n/index.js';
 import { isWebUrl } from '../../utils/url.js';
+import { parsePluginConfirmOutcome, pluginConfirmAction } from '../tools/pluginConfirm.js';
+import type { PluginConfirmAction, PluginConfirmStatus } from '../tools/pluginConfirm.js';
 import type {
 	ServerToolKind,
 	TextCitation,
@@ -81,6 +83,16 @@ export type MiunoToolItem = {
 
 export type MiunoToolStep = { type: 'miuno'; key: string; items: MiunoToolItem[] };
 
+export type PluginConfirmStep = {
+	type: 'confirm'
+	key: string
+	callId: string
+	action: PluginConfirmAction
+	status: PluginConfirmStatus
+	pluginName?: string
+	message?: string
+};
+
 export type Step =
   | SearchStep
   | OpenStep
@@ -88,7 +100,8 @@ export type Step =
   | ReadLinkStep
   | ThinkingStep
   | PreambleStep
-  | MiunoToolStep;
+  | MiunoToolStep
+  | PluginConfirmStep;
 
 export type ReplyView = {
 	steps: Step[]
@@ -223,6 +236,16 @@ const miunoToolDetail = (name: string, input: unknown) => {
 	if (name === 'miuno_get_setting' || name === 'miuno_set_setting') {
 		return typeof args.key === 'string' ? args.key : '';
 	}
+	if (
+		name === 'miuno_get_plugin' ||
+		name === 'miuno_update_plugin' ||
+		name === 'miuno_uninstall_plugin' ||
+		name === 'miuno_set_plugin_active' ||
+		name === 'miuno_reload_plugin' ||
+		name === 'miuno_configure_plugin'
+	) {
+		return typeof args.plugin === 'string' ? args.plugin : '';
+	}
 	if (name === 'get_current_datetime') {
 		return typeof args.timezone === 'string' ? args.timezone : '';
 	}
@@ -310,8 +333,33 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 		}
 		if (block.type === 'tool_use') {
 			flushPreamble();
-			const last = steps.at(-1);
 			const result = clientResults.get(block.id);
+			const confirmAction = pluginConfirmAction(block.name);
+			if (confirmAction) {
+				const isResult = result?.type === 'tool_result';
+				let status: PluginConfirmStatus;
+				let pluginName: string | undefined;
+				let message: string | undefined;
+				if (!isResult) {
+					status = streaming ? 'pending' : 'expired';
+				} else {
+					const outcome = parsePluginConfirmOutcome(result.content, result.is_error === true);
+					status = outcome.status;
+					pluginName = outcome.pluginName;
+					message = outcome.message;
+				}
+				steps.push({
+					type: 'confirm',
+					key: `confirm-${block.id}`,
+					callId: block.id,
+					action: confirmAction,
+					status,
+					...(pluginName ? { pluginName } : {}),
+					...(message ? { message } : {}),
+				});
+				return;
+			}
+			const last = steps.at(-1);
 			const isResult = result?.type === 'tool_result';
 			const item: MiunoToolItem = {
 				id: block.id,
@@ -479,6 +527,9 @@ export const getAreaTitle = (
 	}
 	if (last?.type === 'miuno' && last.items.some((item) => item.status === 'wip')) {
 		return translate('miunoToolReading');
+	}
+	if (last?.type === 'confirm' && last.status === 'pending') {
+		return translate('pluginConfirmWaitingTitle');
 	}
 	return translate('messageThinking');
 };

@@ -50,6 +50,7 @@ export type ContextSettings = {
 	miunoNotifications: boolean
 	miunoSettings: boolean
 	miunoEmojis: boolean
+	miunoPlugins: boolean
 	intelligentUi: boolean
 	embeddedHtml: boolean
 };
@@ -191,6 +192,7 @@ const contextTools = (settings: ContextSettings) => {
 		miunoNotifications: settings.miunoCapabilities && settings.miunoNotifications,
 		miunoSettings: settings.miunoCapabilities && settings.miunoSettings,
 		miunoEmojis: settings.miunoCapabilities && settings.miunoEmojis,
+		miunoPlugins: settings.miunoCapabilities && settings.miunoPlugins,
 	});
 	const selected = selectClientTools(groups);
 	return requestTools(settings.search, selected.tools);

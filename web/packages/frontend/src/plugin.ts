@@ -324,9 +324,9 @@ export function abortPlugin(plugin: Plugin): void {
 	pluginHandlers = pluginHandlers.filter(x => x.pluginInstallId !== plugin.installId);
 }
 
-export function reloadPlugin(plugin: Plugin): void {
+export function reloadPlugin(plugin: Plugin): Promise<void> {
 	abortPlugin(plugin);
-	launchPlugin(plugin.installId);
+	return launchPlugin(plugin.installId);
 }
 
 export async function configPlugin(plugin: Plugin) {
@@ -347,13 +347,14 @@ export async function configPlugin(plugin: Plugin) {
 	reloadPlugin(plugin);
 }
 
-export function changePluginActive(plugin: Plugin, active: boolean) {
+export function changePluginActive(plugin: Plugin, active: boolean): Promise<void> {
 	prefer.commit('plugins', prefer.s.plugins.map(x => x.installId === plugin.installId ? { ...x, active } : x));
 
 	if (active) {
-		launchPlugin(plugin.installId);
+		return launchPlugin(plugin.installId);
 	} else {
 		abortPlugin(plugin);
+		return Promise.resolve();
 	}
 }
 

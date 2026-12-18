@@ -122,6 +122,8 @@ export type AssistantMessage = MessageBranch & {
 	miunoSettings?: boolean
 	/** 请求时是否启用 Miuno 自定义表情读取工具 */
 	miunoEmojis?: boolean
+	/** 请求时是否启用 Miuno 插件管理工具 */
+	miunoPlugins?: boolean
 	/** 请求时是否开启 safety_check high；缺省按开启处理 */
 	safetyCheck?: boolean
 	/** 请求时是否启用内嵌交互界面提示词 */
