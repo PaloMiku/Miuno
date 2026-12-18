@@ -285,8 +285,6 @@ const createReply = (): AssistantMessage => {
 		miunoEmojis: miunoEmojisEnabled,
 		miunoPlugins: miunoPluginsEnabled,
 		safetyCheck: safetyCheckEnabled,
-		intelligentUi,
-		embeddedHtml,
 	} = useSettings.getState();
 	return {
 		id: createId(),
@@ -302,8 +300,6 @@ const createReply = (): AssistantMessage => {
 		miunoEmojis: miunoCapabilities && miunoEmojisEnabled,
 		miunoPlugins: miunoCapabilities && miunoPluginsEnabled,
 		safetyCheck: safetyCheckEnabled,
-		intelligentUi,
-		embeddedHtml,
 		prefix: true,
 		status: 'pending',
 		blocks: [],
@@ -903,7 +899,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			true,
 		);
 		const tools = requestTools(initial.search ?? false, selected.tools);
-		const systemPrompt = buildSystemPrompt(initial, summary?.text);
+		const systemPrompt = buildSystemPrompt(summary?.text);
 
 		for (let round = 0; ; round++) {
 			const roundStart = reply.blocks.length;

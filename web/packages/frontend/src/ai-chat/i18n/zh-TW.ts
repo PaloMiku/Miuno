@@ -177,11 +177,6 @@ export const zhTW = {
 		'查看、編寫、安裝、設定、啟用或解除安裝目前瀏覽器的 Miuno 前端外掛；安裝或修改前會請求使用者確認。',
 	capabilitySafetyCheck: '內容安全審核',
 	capabilitySafetyCheckDescription: '開啟後使用 DeepSeek 風控審核輸入與輸出，關閉使用 API 預設檢查。',
-	capabilityIntelligentUi: '互動介面',
-	capabilityIntelligentUiDescription: '允許在回答中嵌入本機執行的互動元件。',
-	capabilityEmbeddedHtml: '嵌入 HTML',
-	capabilityEmbeddedHtmlDescription:
-    '允許 Miu 在複雜情境下用 html 程式碼區塊輸出自包含的互動或視覺片段，在沙箱 iframe 中預覽。',
 	miunoToolIntro: '查看 Miuno 內容',
 	miunoToolTimeline: '時間軸',
 	miunoToolNote: '動態',

@@ -187,8 +187,6 @@ const settingsKey = useSettings((state) =>
 		state.miunoSettings,
 		state.miunoEmojis,
 		state.miunoPlugins,
-		state.intelligentUi,
-		state.embeddedHtml,
 	].join('|'),
 );
 const usage = computed(() => {

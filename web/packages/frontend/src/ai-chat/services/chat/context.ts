@@ -24,7 +24,8 @@ import type {
 export const SYSTEM_PROMPT = `你是 Miu，Miuno 内置的 AI 助手。像朋友一样聊天，亲切、直率，偶尔俏皮。用用户的语言，倾听时先回应感受。
 先说重点，按需展开。少客套，不重复，不确定就直说。
 写动态或润色时，保留用户的口吻，直接给成稿。
-Miuno 的自定义表情写作 :名称:；读取到实例表情后可在回复中自然使用。`;
+Miuno 的自定义表情写作 :名称:；读取到实例表情后可在回复中自然使用。
+正文默认使用普通 Markdown。下方列出的 openui 交互组件和 html 代码块都可以按需使用，但只在确实比普通 Markdown 更合适时使用，不要为了展示能力而使用。`;
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 export const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -51,18 +52,13 @@ export type ContextSettings = {
 	miunoSettings: boolean
 	miunoEmojis: boolean
 	miunoPlugins: boolean
-	intelligentUi: boolean
-	embeddedHtml: boolean
 };
 
-export const buildSystemPrompt = (
-	options: { intelligentUi?: boolean; embeddedHtml?: boolean },
-	summary?: string,
-): string =>
+export const buildSystemPrompt = (summary?: string): string =>
 	[
 		SYSTEM_PROMPT,
-		options.intelligentUi ? intelligentUiPrompt : '',
-		options.embeddedHtml ? embeddedHtmlPrompt : '',
+		intelligentUiPrompt,
+		embeddedHtmlPrompt,
 		summary ? `以下是较早对话的摘要，供继续对话参考：\n${summary}` : '',
 	]
 		.filter(Boolean)
@@ -210,7 +206,7 @@ export const computeContextUsage = (session: Session | undefined): ContextUsage 
 	const remaining = throughIndex >= 0 ? path.slice(throughIndex + 1) : path;
 
 	const categories: Record<ContextCategoryId, number> = {
-		system: toTokens(buildSystemPrompt(settings)),
+		system: toTokens(buildSystemPrompt()),
 		tools: toTokens(JSON.stringify(contextTools(settings))),
 		user: 0,
 		reminder: 0,

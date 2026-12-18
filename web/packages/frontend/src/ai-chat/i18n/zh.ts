@@ -174,11 +174,6 @@ export const zh = {
 		'查看、编写、安装、配置、启用或卸载当前浏览器的 Miuno 前端插件；安装或修改前会请求用户确认。',
 	capabilitySafetyCheck: '内容安全审核',
 	capabilitySafetyCheckDescription: '开启后使用 DeepSeek 风控审核输入与输出，关闭使用 API 默认检查。',
-	capabilityIntelligentUi: '交互界面',
-	capabilityIntelligentUiDescription: '允许在回答中嵌入本地运行的交互组件。',
-	capabilityEmbeddedHtml: '嵌入 HTML',
-	capabilityEmbeddedHtmlDescription:
-    '允许 Miu 在复杂场景下用 html 代码块输出自包含的交互或视觉片段，在沙箱 iframe 中预览。',
 	miunoToolIntro: '查看 Miuno 内容',
 	miunoToolTimeline: '时间线',
 	miunoToolNote: '帖文',

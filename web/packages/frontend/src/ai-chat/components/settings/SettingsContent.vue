@@ -193,38 +193,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="styles.switchKnob"></span>
 				</button>
 			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('capabilityIntelligentUi') }}</div>
-					<div :class="styles.description">{{ t('capabilityIntelligentUiDescription') }}</div>
-				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="intelligentUi"
-					:aria-label="t('capabilityIntelligentUi')"
-					:class="[styles.switch, intelligentUi && styles.switchOn]"
-					@click="setIntelligentUi(!intelligentUi)"
-				>
-					<span :class="styles.switchKnob"></span>
-				</button>
-			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('capabilityEmbeddedHtml') }}</div>
-					<div :class="styles.description">{{ t('capabilityEmbeddedHtmlDescription') }}</div>
-				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="embeddedHtml"
-					:aria-label="t('capabilityEmbeddedHtml')"
-					:class="[styles.switch, embeddedHtml && styles.switchOn]"
-					@click="setEmbeddedHtml(!embeddedHtml)"
-				>
-					<span :class="styles.switchKnob"></span>
-				</button>
-			</div>
 		</template>
 		<template v-else>
 			<div :class="[styles.cell, styles.row, progress && styles.importing]">
@@ -387,8 +355,6 @@ import { initChat, useChatStore } from '../../services/chat/store.js';
 import {
 	CONTEXT_WINDOW_OPTIONS,
 	setContextWindow,
-	setEmbeddedHtml,
-	setIntelligentUi,
 	setMiunoCapabilities,
 	setMiunoEmojis,
 	setMiunoPlugins,
@@ -507,8 +473,6 @@ const miunoSettings = useSettings((state) => state.miunoSettings);
 const miunoEmojis = useSettings((state) => state.miunoEmojis);
 const miunoPlugins = useSettings((state) => state.miunoPlugins);
 const safetyCheck = useSettings((state) => state.safetyCheck);
-const intelligentUi = useSettings((state) => state.intelligentUi);
-const embeddedHtml = useSettings((state) => state.embeddedHtml);
 
 const ttsVoiceOptions = computed(() => [
 	{ value: 'stella', label: t('settingsTtsVoiceStella') },

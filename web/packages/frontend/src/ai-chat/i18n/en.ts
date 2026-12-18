@@ -185,11 +185,6 @@ export const en = {
 	capabilitySafetyCheck: 'Content safety check',
 	capabilitySafetyCheckDescription:
     'Uses DeepSeek moderation for model input and output when on; uses the API default when off.',
-	capabilityIntelligentUi: 'Interactive UI',
-	capabilityIntelligentUiDescription: 'Lets answers embed interactive components that run locally.',
-	capabilityEmbeddedHtml: 'Embedded HTML',
-	capabilityEmbeddedHtmlDescription:
-    'Lets Miu emit self-contained interactive or visual html code blocks for complex answers, previewed in a sandboxed iframe.',
 	miunoToolIntro: 'Reading Miuno',
 	miunoToolTimeline: 'Timeline',
 	miunoToolNote: 'Note',

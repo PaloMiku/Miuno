@@ -35,8 +35,6 @@ type Settings = {
 	miunoEmojis: boolean
 	miunoPlugins: boolean
 	safetyCheck: boolean
-	intelligentUi: boolean
-	embeddedHtml: boolean
 	siderCollapsed: boolean
 };
 
@@ -58,8 +56,6 @@ const KEYS = {
 	miunoEmojis: 'miuno-emojis',
 	miunoPlugins: 'miuno-plugins',
 	safetyCheck: 'safety-check',
-	intelligentUi: 'intelligent-ui',
-	embeddedHtml: 'embedded-html',
 	siderCollapsed: 'sider-collapsed',
 } as const;
 
@@ -141,8 +137,6 @@ export const useSettings = createStore<Settings>(() => {
 		miunoEmojis: read(KEYS.miunoEmojis) === 'true',
 		miunoPlugins: read(KEYS.miunoPlugins) === 'true',
 		safetyCheck: read(KEYS.safetyCheck) !== 'false',
-		intelligentUi: read(KEYS.intelligentUi) === 'true',
-		embeddedHtml: read(KEYS.embeddedHtml) === 'true',
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
 });
@@ -233,16 +227,6 @@ export const setMiunoPlugins = (miunoPlugins: boolean) => {
 export const setSafetyCheck = (safetyCheck: boolean) => {
 	write(KEYS.safetyCheck, String(safetyCheck));
 	useSettings.setState({ safetyCheck });
-};
-
-export const setIntelligentUi = (intelligentUi: boolean) => {
-	write(KEYS.intelligentUi, String(intelligentUi));
-	useSettings.setState({ intelligentUi });
-};
-
-export const setEmbeddedHtml = (embeddedHtml: boolean) => {
-	write(KEYS.embeddedHtml, String(embeddedHtml));
-	useSettings.setState({ embeddedHtml });
 };
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

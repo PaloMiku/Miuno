@@ -183,12 +183,6 @@ export const ja = {
 	capabilitySafetyCheck: 'コンテンツ安全審査',
 	capabilitySafetyCheckDescription:
     'オンにすると DeepSeek のモデレーションで入力と出力を審査し、オフにすると API のデフォルト審査を使用します。',
-	capabilityIntelligentUi: 'インタラクティブ UI',
-	capabilityIntelligentUiDescription:
-    '回答内に端末上で動作するインタラクティブなコンポーネントを埋め込みます。',
-	capabilityEmbeddedHtml: 'HTML を埋め込む',
-	capabilityEmbeddedHtmlDescription:
-    '複雑な場面で Miu が自己完結型のインタラクティブまたは視覚的な html コードブロックを出力し、サンドボックス iframe でプレビューできるようにします。',
 	miunoToolIntro: 'Miuno の内容を表示',
 	miunoToolTimeline: 'タイムライン',
 	miunoToolNote: 'ノート',

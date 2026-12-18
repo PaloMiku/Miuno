@@ -29,7 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<MermaidDiagram v-if="isMermaid && showDiagram" :code="code" :loading="loading"/>
 	<HtmlPreview v-else-if="previewing && previewKind" :code="code" :kind="previewKind" :title="t('codePreview')"/>
-	<div v-else-if="isOpenUi && intelligentUi && !loading && showOpenUi" :class="styles.openuiBody">
+	<div v-else-if="isOpenUi && !loading && showOpenUi" :class="styles.openuiBody">
 		<OpenUIRenderer :code="code"/>
 	</div>
 	<pre v-else v-html="renderedHtml"></pre>
@@ -41,7 +41,6 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue
 import Prism from 'prismjs';
 import { useTranslate } from '../../i18n/index.js';
 import { getHighlightLang, isHighlightLoaded, loadHighlight } from '../../services/markdown/highlight.js';
-import { useSettings } from '../../services/settings.js';
 import { IconCheckOutline16, IconCopyOutline16 } from '../base/icons.js';
 import { showToast } from '../base/toastState.js';
 import { copyText } from '../../utils/clipboard.js';
@@ -62,7 +61,6 @@ const props = withDefaults(
 
 const OpenUIRenderer = defineAsyncComponent(() => import('../../services/intelligent-ui/OpenUIRenderer.js'));
 const t = useTranslate();
-const intelligentUi = useSettings((state) => state.intelligentUi);
 const isOpenUi = computed(() => {
 	const lang = props.infostring.trim().split(/\s+/)[0]?.toLowerCase();
 	return lang === 'openui' || lang === 'openui-lang';
@@ -125,7 +123,7 @@ const previewing = computed(
 const switchLabel = computed(() =>
 	isMermaid.value
 		? t('mermaidSwitchLabel')
-		: isOpenUi.value && intelligentUi.value && !props.loading
+		: isOpenUi.value && !props.loading
 			? t('codeSwitchLabel')
 			: previewKind.value !== null && !props.loading
 				? t('codeSwitchLabel')
@@ -151,7 +149,7 @@ const switchItems = computed(() =>
 				},
 			},
 		]
-		: isOpenUi.value && intelligentUi.value && !props.loading
+		: isOpenUi.value && !props.loading
 			? [
 				{
 					key: 'ui',

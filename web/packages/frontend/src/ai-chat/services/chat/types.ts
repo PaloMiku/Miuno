@@ -126,10 +126,6 @@ export type AssistantMessage = MessageBranch & {
 	miunoPlugins?: boolean
 	/** 请求时是否开启 safety_check high；缺省按开启处理 */
 	safetyCheck?: boolean
-	/** 请求时是否启用内嵌交互界面提示词 */
-	intelligentUi?: boolean
-	/** 请求时是否允许模型在回答中嵌入 HTML 片段 */
-	embeddedHtml?: boolean
 	/** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
 	latestReminder?: string
 	/** 是否允许作为续写前缀；仍需满足回复状态与内容限制。 */
