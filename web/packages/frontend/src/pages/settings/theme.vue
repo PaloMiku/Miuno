@@ -48,13 +48,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkSwitch>
 				</SearchMarker>
 			</div>
+			<div class="paper">
+				<SearchMarker :keywords="['paper', 'texture']">
+					<MkSwitch v-model="usePaperTexture">
+						<template #label><SearchLabel>{{ i18n.ts.usePaperTexture }}</SearchLabel></template>
+					</MkSwitch>
+				</SearchMarker>
+			</div>
 		</div>
-
-		<SearchMarker :keywords="['paper', 'texture']">
-			<MkSwitch v-model="usePaperTexture">
-				<template #label><SearchLabel>{{ i18n.ts.usePaperTexture }}</SearchLabel></template>
-			</MkSwitch>
-		</SearchMarker>
 
 		<MkInfo v-if="isSafeMode" warn>{{ i18n.ts.themeIsDefaultBecauseSafeMode }}</MkInfo>
 
@@ -670,8 +671,11 @@ definePage(() => ({
 		}
 	}
 
-	> .sync {
+	> .sync, > .paper {
 		padding: 14px 16px;
+	}
+
+	> .sync {
 		border-top: solid 0.5px var(--MI_THEME-divider);
 	}
 }

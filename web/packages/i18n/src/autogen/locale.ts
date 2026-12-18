@@ -5816,6 +5816,10 @@ export interface Locale extends ILocale {
      */
     "aiAssistant": string;
     /**
+     * エージェント
+     */
+    "agent": string;
+    /**
      * ダイレクトメッセージ
      */
     "directMessage": string;

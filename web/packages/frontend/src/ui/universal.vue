@@ -129,10 +129,18 @@ function loadPanelPages(): ShellPanelPage[] {
 		const stored = miLocalStorage.getItemAsJson(PANEL_PAGES_KEY);
 		if (Array.isArray(stored)) {
 			let widgetsSeen = false;
+			let agentSeen = false;
 			const pages = stored.filter(isShellPanelPage).filter(page => {
-				if (page.type !== 'widgets') return true;
-				if (widgetsSeen) return false;
-				widgetsSeen = true;
+				if (page.type === 'widgets') {
+					if (widgetsSeen) return false;
+					widgetsSeen = true;
+					return true;
+				}
+				if (page.type === 'agent') {
+					if (agentSeen) return false;
+					agentSeen = true;
+					return true;
+				}
 				return true;
 			});
 			if (pages.length > 0) return pages;
@@ -175,13 +183,13 @@ function activatePage(id: string): void {
 }
 
 function addPage(type: ShellPanelPageType): void {
-	if (type === 'widgets') {
-		const existing = panelPages.value.find(page => page.type === 'widgets');
+	if (type === 'widgets' || type === 'agent') {
+		const existing = panelPages.value.find(page => page.type === type);
 		if (existing != null) {
 			panelActivePageId.value = existing.id;
 			return;
 		}
-		const page: ShellPanelPage = { id: createPageId(), type: 'widgets' };
+		const page: ShellPanelPage = { id: createPageId(), type };
 		panelPages.value = [...panelPages.value, page];
 		panelActivePageId.value = page.id;
 		return;

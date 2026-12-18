@@ -9,6 +9,7 @@ import type { Router } from '@/router.js';
 
 export type ShellPanelPage =
 	| { id: string; type: 'widgets' }
+	| { id: string; type: 'agent' }
 	| { id: string; type: 'browser'; url: string | null };
 
 export type ShellPanelPageType = ShellPanelPage['type'];

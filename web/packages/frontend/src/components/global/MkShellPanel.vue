@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			v-show="available && expanded"
 			id="miuno-shell-panel"
 			ref="panelEl"
-			:class="[$style.root, docked ? $style.docked : $style.drawer, mobile ? $style.mobile : null]"
+			:class="[$style.root, docked ? $style.docked : $style.drawer, mobile ? $style.mobile : null, prefer.r.usePaperTexture.value ? $style.paper : null]"
 			:style="panelStyle"
 			tabindex="-1"
 			aria-label="Miuno"
@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:aria-controls="`miuno-panel-page-${page.id}`"
 							@click="emit('activatePage', page.id)"
 						>
-							<i :class="page.type === 'widgets' ? 'ti ti-apps' : 'ti ti-world'"></i>
+							<i :class="pageIcon(page)"></i>
 							<span :class="$style.tabLabel">{{ pageLabel(page) }}</span>
 						</button>
 						<button v-tooltip="i18n.ts.close" class="_button" :class="$style.tabClose" :aria-label="i18n.ts.close" @click.stop="emit('closePage', page.id)">
@@ -72,6 +72,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div
+				v-else-if="activeAgentPage"
+				:id="`miuno-panel-page-${activeAgentPage.id}`"
+				role="tabpanel"
+				:aria-labelledby="`miuno-panel-tab-${activeAgentPage.id}`"
+				:class="[$style.body, $style.agentBody]"
+			>
+				<MkShellAgent v-if="expanded"/>
+			</div>
+
+			<div
 				v-else-if="activeBrowserPage"
 				:id="`miuno-panel-page-${activeBrowserPage.id}`"
 				role="tabpanel"
@@ -90,6 +100,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div>{{ i18n.ts.add }}</div>
 				<div class="_buttons">
 					<button class="_borderButton" @click="emit('addPage', 'widgets')">{{ i18n.ts.widgets }}</button>
+					<button class="_borderButton" @click="emit('addPage', 'agent')">{{ i18n.ts.agent }}</button>
 					<button class="_borderButton" @click="emit('addPage', 'browser')">{{ i18n.ts.browser }}</button>
 				</div>
 			</div>
@@ -104,6 +115,7 @@ import MkTopBar from '@/components/MkTopBar.vue';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import XWidgets from '@/ui/_common_/widgets.vue';
 import MkShellBrowser from '@/components/global/MkShellBrowser.vue';
+import MkShellAgent from '@/components/global/MkShellAgent.vue';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
@@ -138,12 +150,25 @@ const activeWidgetsPage = computed(() => {
 	return page?.type === 'widgets' ? page : null;
 });
 
+const activeAgentPage = computed(() => {
+	const page = activePage.value;
+	return page?.type === 'agent' ? page : null;
+});
+
 const activeBrowserPage = computed(() => {
 	const page = activePage.value;
 	return page?.type === 'browser' ? page : null;
 });
 
 const hasWidgetsPage = computed(() => props.pages.some(page => page.type === 'widgets'));
+
+const hasAgentPage = computed(() => props.pages.some(page => page.type === 'agent'));
+
+function pageIcon(page: ShellPanelPage): string {
+	if (page.type === 'widgets') return 'ti ti-apps';
+	if (page.type === 'agent') return 'ti ti-robot';
+	return 'ti ti-world';
+}
 
 const clampedWidth = computed(() => Math.min(Math.max(props.width, 320), props.maxWidth));
 
@@ -155,6 +180,7 @@ const panelStyle = computed(() => {
 
 function pageLabel(page: ShellPanelPage): string {
 	if (page.type === 'widgets') return i18n.ts.widgets;
+	if (page.type === 'agent') return i18n.ts.agent;
 	if (page.url != null) {
 		try {
 			return new URL(page.url).hostname;
@@ -174,6 +200,11 @@ function openAddMenu(ev: PointerEvent): void {
 		icon: 'ti ti-apps',
 		disabled: hasWidgetsPage.value,
 		action: () => emit('addPage', 'widgets'),
+	}, {
+		text: i18n.ts.agent,
+		icon: 'ti ti-robot',
+		disabled: hasAgentPage.value,
+		action: () => emit('addPage', 'agent'),
 	}, {
 		text: i18n.ts.browser,
 		icon: 'ti ti-world',
@@ -263,7 +294,7 @@ onBeforeUnmount(() => {
 	position: relative;
 	flex: 0 0 auto;
 	overflow: visible;
-	background: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
+	background-color: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
 
 	.tabs {
 		background: transparent;
@@ -413,6 +444,11 @@ onBeforeUnmount(() => {
 	}
 }
 
+.paper {
+	background-image: url('../../ui/_common_/paper.png');
+	background-size: 144px 144px;
+}
+
 .body {
 	flex: 1;
 	min-height: 0;
@@ -422,6 +458,13 @@ onBeforeUnmount(() => {
 }
 
 .browserBody {
+	display: flex;
+	flex-direction: column;
+	padding: 12px;
+	overflow: hidden;
+}
+
+.agentBody {
 	display: flex;
 	flex-direction: column;
 	padding: 12px;
