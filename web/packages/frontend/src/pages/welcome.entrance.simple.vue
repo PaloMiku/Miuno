@@ -10,14 +10,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.poweredBy">Powered by</div>
 		<img :src="MIUNO_WORDMARK_WHITE_URL" :class="$style.misskey" alt="Miuno"/>
 	</div>
-	<XWelcomeDashboard/>
+	<div :class="$style.contents">
+		<MkVisitorDashboard/>
+	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { MIUNO_WORDMARK_WHITE_URL } from '@@/js/brand.js';
-import XWelcomeDashboard from './welcome.dashboard.vue';
 import MkFeaturedPhotos from '@/components/MkFeaturedPhotos.vue';
+import { MIUNO_WORDMARK_WHITE_URL } from '@@/js/brand.js';
+import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
 import { instance as meta } from '@/instance.js';
 </script>
 
@@ -58,5 +60,12 @@ import { instance as meta } from '@/instance.js';
 	@media (max-width: 450px) {
 		width: 100px;
 	}
+}
+
+.contents {
+	position: relative;
+	width: min(430px, calc(100% - 32px));
+	margin: auto;
+	padding: 100px 0 100px 0;
 }
 </style>

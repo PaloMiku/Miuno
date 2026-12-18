@@ -13,7 +13,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.poweredBy">Powered by</div>
 		<img :src="MIUNO_WORDMARK_WHITE_URL" :class="$style.misskey" alt="Miuno"/>
 	</div>
-	<XWelcomeDashboard classic/>
+	<div :class="$style.contents">
+		<MkVisitorDashboard/>
+	</div>
 	<div v-if="instances && instances.length > 0" :class="$style.federation">
 		<MkMarqueeText :duration="40">
 			<MkA v-for="instance in instances" :key="instance.id" :class="$style.federationInstance" :to="`/instance-info/${instance.host}`" behavior="window">
@@ -29,12 +31,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref } from 'vue';
 import * as Misskey from 'misskey-js';
-import { MIUNO_WORDMARK_WHITE_URL } from '@@/js/brand.js';
 import XTimeline from './welcome.timeline.vue';
-import XWelcomeDashboard from './welcome.dashboard.vue';
 import MkMarqueeText from '@/components/MkMarqueeText.vue';
 import MkFeaturedPhotos from '@/components/MkFeaturedPhotos.vue';
+import { MIUNO_WORDMARK_WHITE_URL } from '@@/js/brand.js';
 import { misskeyApiGet } from '@/utility/misskey-api.js';
+import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { instance as meta } from '@/instance.js';
 
@@ -81,13 +83,13 @@ misskeyApiGet('federation/instances', {
 	right: 64px;
 	margin: auto;
 	padding: 128px 0;
-	width: min(500px, calc(100vw - 830px));
+	width: min(500px, calc(100vw - 670px));
 	height: calc(100% - 256px);
 	overflow: hidden;
 	-webkit-mask-image: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 128px, rgba(0,0,0,1) calc(100% - 128px), rgba(0,0,0,0) 100%);
 	mask-image: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 128px, rgba(0,0,0,1) calc(100% - 128px), rgba(0,0,0,0) 100%);
 
-	@media (max-width: 1200px) {
+	@media (max-width: 1023px) {
 		display: none;
 	}
 }
@@ -133,6 +135,17 @@ misskeyApiGet('federation/instances', {
 
 	@media (max-width: 450px) {
 		width: 100px;
+	}
+}
+
+.contents {
+	position: relative;
+	width: min(430px, calc(100% - 32px));
+	margin-left: 128px;
+	padding: 100px 0 100px 0;
+
+	@media (max-width: 1023px) {
+		margin: auto;
 	}
 }
 
