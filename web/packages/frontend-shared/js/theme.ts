@@ -37,18 +37,20 @@ export const themeProps = Object.keys(lightTheme.props).filter(key => !key.start
 export const getBuiltinThemes = () => Promise.all(
 	[
 		'l-miuno',
+		'l-miku',
+		'l-vivid',
 		'l-light',
 		'l-coffee',
 		'l-apricot',
 		'l-rainy',
 		'l-botanical',
-		'l-vivid',
 		'l-cherry',
 		'l-sushi',
 		'l-u0',
-		'l-miku',
 
 		'd-miuno',
+		'd-miku',
+		'd-vivid',
 		'd-dark',
 		'd-persimmon',
 		'd-astro',
@@ -59,8 +61,6 @@ export const getBuiltinThemes = () => Promise.all(
 		'd-cherry',
 		'd-ice',
 		'd-u0',
-		'd-miku',
-		'd-vivid',
 	].map(name => import(`@@/themes/${name}.json5`).then(({ default: _default }): Theme => _default)),
 );
 
