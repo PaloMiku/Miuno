@@ -355,12 +355,12 @@ func (q *Queries) SignupUserCreate(ctx context.Context, arg SignupUserCreatePara
 }
 
 const signupUsernameTaken = `-- name: SignupUsernameTaken :one
-SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text)
+SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
 `
 
 // SignupUsernameTaken
 //
-//	SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text)
+//	SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
 func (q *Queries) SignupUsernameTaken(ctx context.Context, usernameLower string) (bool, error) {
 	row := q.db.QueryRow(ctx, signupUsernameTaken, usernameLower)
 	var exists bool

@@ -22,7 +22,7 @@ WHERE "userId" = sqlc.arg('user_id');
 
 -- name: SystemAccountUsernameTaken :one
 SELECT EXISTS (
-  SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower')
+  SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower') AND host IS NULL
 );
 
 -- name: SystemAccountCreate :exec

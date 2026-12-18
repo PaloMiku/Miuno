@@ -167,14 +167,14 @@ func (q *Queries) SystemAccountUpdateDescription(ctx context.Context, arg System
 
 const systemAccountUsernameTaken = `-- name: SystemAccountUsernameTaken :one
 SELECT EXISTS (
-  SELECT 1 FROM "user" WHERE "usernameLower" = $1
+  SELECT 1 FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
 )
 `
 
 // SystemAccountUsernameTaken
 //
 //	SELECT EXISTS (
-//	  SELECT 1 FROM "user" WHERE "usernameLower" = $1
+//	  SELECT 1 FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
 //	)
 func (q *Queries) SystemAccountUsernameTaken(ctx context.Context, usernameLower string) (bool, error) {
 	row := q.db.QueryRow(ctx, systemAccountUsernameTaken, usernameLower)

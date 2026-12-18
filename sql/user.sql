@@ -343,7 +343,7 @@ WHERE "userId" = sqlc.arg('user_id')
   AND ("expiresAt" IS NULL OR "expiresAt" > sqlc.arg('now')::timestamptz);
 
 -- name: SignupUsernameTaken :one
-SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower')::text);
+SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower')::text AND host IS NULL);
 
 -- name: SignupLockUsername :exec
 SELECT pg_advisory_xact_lock(hashtext(sqlc.arg('key')::text));
