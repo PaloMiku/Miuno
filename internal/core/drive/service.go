@@ -42,6 +42,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/filetype"
+	"github.com/PaloMiku/miuno/internal/imageproc"
 	"github.com/PaloMiku/miuno/internal/imagesize"
 	"github.com/PaloMiku/miuno/internal/mid"
 	"github.com/PaloMiku/miuno/internal/storage"
@@ -1406,7 +1407,7 @@ func (s *Service) decodePictureForProcessing(ctx context.Context, path, mime str
 	if !ok {
 		return nil, nil, ctx.Err()
 	}
-	picture := decodePicture(path)
+	picture := decodePicture(path, mime)
 	if picture == nil {
 		release()
 		return nil, nil, nil
@@ -1454,8 +1455,7 @@ const blurhashParts = 5
 // and counts the same parts.
 //
 // A file that holds no picture the port knows holds no hash. The upstream
-// backend computes the hash of the pictures of the formats it knows and the
-// port does not, which are the pictures of AVIF and the pictures of SVG.
+// backend computes the hash of the pictures of SVG, which the port does not.
 func blurhashOf(picture image.Image) (*string, error) {
 	if picture == nil {
 		// A file that holds no picture holds no hash.
@@ -1473,13 +1473,13 @@ func blurhashOf(picture image.Image) (*string, error) {
 // decodePicture reads the picture of a file.
 //
 // It returns nothing when the file holds no picture the port knows.
-func decodePicture(path string) image.Image {
+func decodePicture(path, mime string) image.Image {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer file.Close()
-	config, _, err := image.DecodeConfig(file)
+	config, err := imageproc.DecodeConfig(mime, file)
 	if err != nil || !withinImageProcessingLimit(config.Width, config.Height) {
 		return nil
 	}
@@ -1487,7 +1487,7 @@ func decodePicture(path string) image.Image {
 		return nil
 	}
 
-	picture, _, err := image.Decode(file)
+	picture, err := imageproc.Decode(mime, file)
 	if err != nil {
 		return nil
 	}

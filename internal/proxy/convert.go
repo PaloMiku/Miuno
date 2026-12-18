@@ -6,7 +6,6 @@
 package proxy
 
 import (
-	"context"
 	"image"
 	"net/http"
 	"strings"
@@ -69,7 +68,7 @@ type Result struct {
 // the upstream backend: a picture that is asked to be made smaller is made
 // smaller, a picture of a kind that may not be made smaller is refused, and a
 // picture of a kind that the browser may not show is refused.
-func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
+func Convert(file *File, query Query) (*Result, error) {
 	requiresConversion := query.Emoji || query.Avatar || query.Static || query.Preview || query.Badge
 	if requiresConversion && !isConvertibleImage(file.Mime) {
 		return nil, &StatusError{
@@ -79,26 +78,26 @@ func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
 	}
 
 	if query.Emoji || query.Avatar {
-		return convertEmojiOrAvatar(ctx, file, query)
+		return convertEmojiOrAvatar(file, query)
 	}
 
 	if query.Static {
-		return convertToBox(ctx, file, staticWidth, staticHeight)
+		return convertToBox(file, staticWidth, staticHeight)
 	}
 
 	if query.Preview {
-		return convertToBox(ctx, file, previewWidth, previewHeight)
+		return convertToBox(file, previewWidth, previewHeight)
 	}
 
 	if query.Badge {
-		return convertToBadge(ctx, file)
+		return convertToBadge(file)
 	}
 
 	// The upstream backend draws the drawings of the vector on a picture at
 	// two thousand and forty eight pixels at most, because a drawing of the
 	// vector may hold scripts that the browser would run.
 	if file.Mime == "image/svg+xml" {
-		picture, err := decode(ctx, file)
+		picture, err := decode(file)
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +128,7 @@ func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
 // the picture of an animation as it is instead, because the picture it can
 // write is the first frame of the animation and a frame of an animation is a
 // picture that does not move.
-func convertEmojiOrAvatar(ctx context.Context, file *File, query Query) (*Result, error) {
+func convertEmojiOrAvatar(file *File, query Query) (*Result, error) {
 	if !query.Static && isAnimated(file) {
 		return &Result{Data: file.Data, Mime: file.Mime, Ext: file.Ext, Raw: true}, nil
 	}
@@ -143,7 +142,7 @@ func convertEmojiOrAvatar(ctx context.Context, file *File, query Query) (*Result
 		height = emojiHeight
 	}
 
-	return convertToHeight(ctx, file, height)
+	return convertToHeight(file, height)
 }
 
 // convertToBox makes a picture fit inside a box.
@@ -152,8 +151,8 @@ func convertEmojiOrAvatar(ctx context.Context, file *File, query Query) (*Result
 // ImageProcessingService of the upstream backend: the picture keeps its shape,
 // it is made to fit inside the box, and it is not made bigger when it is
 // smaller than the box.
-func convertToBox(ctx context.Context, file *File, width, height int) (*Result, error) {
-	picture, err := decode(ctx, file)
+func convertToBox(file *File, width, height int) (*Result, error) {
+	picture, err := decode(file)
 	if err != nil {
 		return nil, err
 	}
@@ -167,8 +166,8 @@ func convertToBox(ctx context.Context, file *File, width, height int) (*Result, 
 // upstream backend: the picture keeps its shape, the width of it follows the
 // height, and the picture is not made bigger when it is smaller than the
 // height.
-func convertToHeight(ctx context.Context, file *File, height int) (*Result, error) {
-	picture, err := decode(ctx, file)
+func convertToHeight(file *File, height int) (*Result, error) {
+	picture, err := decode(file)
 	if err != nil {
 		return nil, err
 	}

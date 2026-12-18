@@ -120,7 +120,7 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := proxy.Convert(r.Context(), file, proxyQueryOf(query))
+	result, err := proxy.Convert(file, proxyQueryOf(query))
 	if err != nil {
 		s.logger.Warn("failed to make the picture of the request", "url", address, "error", err)
 		s.failProxy(w, query, statusOfProxy(err))

@@ -58,8 +58,7 @@ type alts struct {
 // upload of it goes on.
 //
 // A file that holds no picture the port knows gets neither of them. The
-// upstream backend also reads the pictures of the formats it knows and the port
-// does not, which are the pictures of AVIF and the pictures of SVG.
+// upstream backend also reads the pictures of SVG, which the port does not.
 func (s *Service) makeAlts(ctx context.Context, path, mime string) (*alts, error) {
 	if strings.HasPrefix(mime, "video/") {
 		return s.videoAlts(ctx, path)
@@ -69,7 +68,7 @@ func (s *Service) makeAlts(ctx context.Context, path, mime string) (*alts, error
 		return nil, ctx.Err()
 	}
 	defer release()
-	return s.makeAltsWithPicture(ctx, path, mime, decodePicture(path))
+	return s.makeAltsWithPicture(ctx, path, mime, decodePicture(path, mime))
 }
 
 func (s *Service) makeAltsWithPicture(ctx context.Context, path, mime string, picture image.Image) (*alts, error) {

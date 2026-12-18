@@ -7,19 +7,12 @@ package proxy
 
 import (
 	"bytes"
-	"context"
-	"errors"
-	"fmt"
 	"image"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"io/fs"
 	"math"
 	"net/http"
-	"os"
-	"os/exec"
-	"time"
 
 	"github.com/kolesa-team/go-webp/v2/decoder"
 	"github.com/kolesa-team/go-webp/v2/webp"
@@ -27,6 +20,8 @@ import (
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
+
+	"github.com/PaloMiku/miuno/internal/imageproc"
 )
 
 // maximumSVGSide is the biggest side of the picture the port draws of a
@@ -36,13 +31,6 @@ import (
 // 2048 at most.
 const maximumSVGSide = 2048
 
-// ffmpegEnv names the program of the machine that reads the pictures the
-// standard library of Go cannot read.
-const ffmpegEnv = "MIUNO_FFMPEG"
-
-// ffmpegTimeout is the time the program may take to read one picture.
-const ffmpegTimeout = 20 * time.Second
-
 // decode reads the picture of a file.
 //
 // The rules are the ones of the library of the images of the upstream backend,
@@ -50,11 +38,9 @@ const ffmpegTimeout = 20 * time.Second
 // the TIFF, of the WebP, of the AVIF, of the icon of the Windows and of the
 // vector.
 //
-// The AVIF and the icon of the Windows are read by the FFmpeg of the machine,
-// because the standard library of Go reads neither of them. The vector is
-// drawn by the port itself, which runs no script of the drawing, the way the
-// upstream backend draws it rather than handing it to the browser.
-func decode(ctx context.Context, file *File) (image.Image, error) {
+// The vector is drawn by the port itself, which runs no script of the drawing,
+// the way the upstream backend draws it rather than handing it to the browser.
+func decode(file *File) (image.Image, error) {
 	reader := bytes.NewReader(file.Data)
 
 	var (
@@ -78,7 +64,7 @@ func decode(ctx context.Context, file *File) (image.Image, error) {
 	case "image/svg+xml":
 		return decodeSVG(file.Data)
 	case "image/avif", "image/x-icon", "image/vnd.microsoft.icon":
-		return decodeWithFFmpeg(ctx, file.Data)
+		return imageproc.Decode(file.Mime, reader)
 	default:
 		return nil, unexpectedMime()
 	}
@@ -125,53 +111,6 @@ func decodeSVG(data []byte) (picture image.Image, err error) {
 	icon.Draw(raster, 1)
 
 	return target, nil
-}
-
-// decodeWithFFmpeg reads a picture with the FFmpeg of the machine.
-//
-// The FFmpeg is a program of the machine rather than a library in the tree,
-// the way it is for the thumbnails of the videos. An instance that holds no
-// FFmpeg answers the picture the way it answered it before the program was
-// read.
-func decodeWithFFmpeg(ctx context.Context, data []byte) (image.Image, error) {
-	ffmpeg := os.Getenv(ffmpegEnv)
-	if ffmpeg == "" {
-		found, err := exec.LookPath("ffmpeg")
-		if err != nil {
-			return nil, unexpectedMime()
-		}
-		ffmpeg = found
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, ffmpegTimeout)
-	defer cancel()
-
-	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, ffmpeg,
-		"-nostdin",
-		"-v", "error",
-		"-i", "pipe:0",
-		"-frames:v", "1",
-		"-f", "image2pipe",
-		"-vcodec", "png",
-		"pipe:1",
-	)
-	cmd.Stdin = bytes.NewReader(data)
-	cmd.Stderr = &stderr
-
-	output, err := cmd.Output()
-	if err != nil {
-		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
-			return nil, unexpectedMime()
-		}
-		return nil, fmt.Errorf("proxy: read the picture with ffmpeg: %w: %s", err, stderr.String())
-	}
-
-	picture, err := png.Decode(bytes.NewReader(output))
-	if err != nil {
-		return nil, unexpectedMime()
-	}
-	return picture, nil
 }
 
 // unexpectedMime is the failure of a picture of a kind that nothing can read.

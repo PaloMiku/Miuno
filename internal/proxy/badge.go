@@ -6,7 +6,6 @@
 package proxy
 
 import (
-	"context"
 	"image"
 	"math"
 	"net/http"
@@ -34,8 +33,8 @@ const (
 // in the middle of it, it is turned into shades of grey, the shades of it are
 // spread over the whole range of the shades, the contrast of them is made
 // stronger, and a picture of little variety holds no mark.
-func convertToBadge(ctx context.Context, file *File) (*Result, error) {
-	picture, err := decode(ctx, file)
+func convertToBadge(file *File) (*Result, error) {
+	picture, err := decode(file)
 	if err != nil {
 		return nil, err
 	}
