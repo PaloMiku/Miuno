@@ -8666,6 +8666,13 @@ CREATE INDEX "IDX_system_webhook_on" ON public.system_webhook USING gin ("on");
 
 
 --
+-- Name: IDX_user_local_usernameLower; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "IDX_user_local_usernameLower" ON public."user" USING btree ("usernameLower") WHERE (host IS NULL);
+
+
+--
 -- Name: IDX_user_oauth_provider_user; Type: INDEX; Schema: public; Owner: -
 --
 

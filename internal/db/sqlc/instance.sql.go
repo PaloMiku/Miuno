@@ -379,17 +379,3 @@ func (q *Queries) InstanceUsedUsernameTaken(ctx context.Context, username string
 	err := row.Scan(&count)
 	return count, err
 }
-
-const instanceUsernameTaken = `-- name: InstanceUsernameTaken :one
-SELECT count(*) FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
-`
-
-// InstanceUsernameTaken
-//
-//	SELECT count(*) FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
-func (q *Queries) InstanceUsernameTaken(ctx context.Context, username string) (int64, error) {
-	row := q.db.QueryRow(ctx, instanceUsernameTaken, username)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}

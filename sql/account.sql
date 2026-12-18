@@ -11,7 +11,7 @@
 -- missing, so that the endpoint does not tell the caller which of the three
 -- it was.
 
--- name: UserOfUsernameLower :one
+-- name: LocalUserIDOfUsernameLower :one
 SELECT id FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower') AND host IS NULL;
 
 -- name: UserProfileEmailOfUser :one

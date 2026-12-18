@@ -20,11 +20,6 @@ SELECT "userId" FROM system_account WHERE type = sqlc.arg('type') LIMIT 1;
 UPDATE user_profile SET description = sqlc.narg('description')::text
 WHERE "userId" = sqlc.arg('user_id');
 
--- name: SystemAccountUsernameTaken :one
-SELECT EXISTS (
-  SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower') AND host IS NULL
-);
-
 -- name: SystemAccountCreate :exec
 INSERT INTO "user" (id, username, "usernameLower", name, token,
   "isLocked", "isBot", "isExplorable", "updatedAt")

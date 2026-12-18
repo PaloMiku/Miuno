@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const localUsernameTaken = `-- name: LocalUsernameTaken :one
+SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
+`
+
+// LocalUsernameTaken
+//
+//	SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
+func (q *Queries) LocalUsernameTaken(ctx context.Context, usernameLower string) (bool, error) {
+	row := q.db.QueryRow(ctx, localUsernameTaken, usernameLower)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const roleAllOrdered = `-- name: RoleAllOrdered :many
 SELECT r.id, r."updatedAt", r.name, r.description, r."isPublic", r."isModerator", r."isAdministrator", r.policies, r.color, r."canEditMembersByModerator", r."lastUsedAt", r.target, r."condFormula", r."iconUrl", r."asBadge", r."displayOrder", r."isExplorable", r."preserveAssignmentOnMoveAccount" FROM role r ORDER BY r.id
 `
@@ -352,20 +366,6 @@ func (q *Queries) SignupUserCreate(ctx context.Context, arg SignupUserCreatePara
 		arg.Token,
 	)
 	return err
-}
-
-const signupUsernameTaken = `-- name: SignupUsernameTaken :one
-SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
-`
-
-// SignupUsernameTaken
-//
-//	SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = $1::text AND host IS NULL)
-func (q *Queries) SignupUsernameTaken(ctx context.Context, usernameLower string) (bool, error) {
-	row := q.db.QueryRow(ctx, signupUsernameTaken, usernameLower)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const userActiveAssignments = `-- name: UserActiveAssignments :many

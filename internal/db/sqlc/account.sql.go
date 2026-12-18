@@ -9,6 +9,32 @@ import (
 	"context"
 )
 
+const localUserIDOfUsernameLower = `-- name: LocalUserIDOfUsernameLower :one
+
+SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
+`
+
+// SPDX-FileCopyrightText: Miuno
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// The account a caller holds: the password that is lost, the address
+// of the mail that is verified and the signup that waits for its mail.
+//
+// The upstream implementation lives in
+// packages/backend/src/server/api/endpoints/request-reset-password.ts and in
+// the endpoints around it. The endpoint of a lost password answers
+// the same way whether the account, the address or the verification is
+// missing, so that the endpoint does not tell the caller which of the three
+// it was.
+//
+//	SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
+func (q *Queries) LocalUserIDOfUsernameLower(ctx context.Context, usernameLower string) (string, error) {
+	row := q.db.QueryRow(ctx, localUserIDOfUsernameLower, usernameLower)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const passwordResetRequestCreate = `-- name: PasswordResetRequestCreate :exec
 INSERT INTO password_reset_request (id, token, "userId")
 VALUES ($1, $2, $3)
@@ -58,32 +84,6 @@ func (q *Queries) PasswordResetRequestOfToken(ctx context.Context, token string)
 	var i PasswordResetRequestOfTokenRow
 	err := row.Scan(&i.ID, &i.UserID)
 	return i, err
-}
-
-const userOfUsernameLower = `-- name: UserOfUsernameLower :one
-
-SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
-`
-
-// SPDX-FileCopyrightText: Miuno
-// SPDX-License-Identifier: AGPL-3.0-only
-//
-// The account a caller holds: the password that is lost, the address
-// of the mail that is verified and the signup that waits for its mail.
-//
-// The upstream implementation lives in
-// packages/backend/src/server/api/endpoints/request-reset-password.ts and in
-// the endpoints around it. The endpoint of a lost password answers
-// the same way whether the account, the address or the verification is
-// missing, so that the endpoint does not tell the caller which of the three
-// it was.
-//
-//	SELECT id FROM "user" WHERE "usernameLower" = $1 AND host IS NULL
-func (q *Queries) UserOfUsernameLower(ctx context.Context, usernameLower string) (string, error) {
-	row := q.db.QueryRow(ctx, userOfUsernameLower, usernameLower)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const userPendingCreate = `-- name: UserPendingCreate :exec

@@ -59,9 +59,6 @@ const (
 	KindRelay = "relay"
 )
 
-// ErrNoSuchAccount is returned when the account of a kind is not there.
-var ErrNoSuchAccount = errors.New("systemaccount: no such account")
-
 // Service holds the accounts of the system.
 type Service struct {
 	pool    *db.Pool
@@ -99,9 +96,11 @@ func (s *Service) Fetch(ctx context.Context, kind string) (*sqlc.User, error) {
 
 	account, err = s.create(ctx, kind)
 	if err != nil {
-		// Another request may have made the account of the kind first.
+		// Another request may have made the account of the kind first, or a
+		// local account may already hold the name. The unique index of the
+		// local names tells the two apart.
 		var pgErr *pgconn.PgError
-		if errors.Is(err, ErrNoSuchAccount) || (errors.As(err, &pgErr) && pgErr.Code == "23505") {
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			created, findErr := s.find(ctx, kind)
 			if findErr != nil {
 				return nil, findErr
@@ -226,15 +225,7 @@ func (s *Service) create(ctx context.Context, kind string) (*sqlc.User, error) {
 	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 
-		exists, err := q.SystemAccountUsernameTaken(ctx, usernameLower)
-		if err != nil {
-			return fmt.Errorf("systemaccount: check the username: %w", err)
-		}
-		if exists {
-			return ErrNoSuchAccount
-		}
-
-		err = q.SystemAccountCreate(ctx, sqlc.SystemAccountCreateParams{
+		err := q.SystemAccountCreate(ctx, sqlc.SystemAccountCreateParams{
 			ID:            id,
 			Username:      username,
 			UsernameLower: usernameLower,

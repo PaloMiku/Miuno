@@ -99,15 +99,15 @@ func (s *Service) UsernameAvailable(ctx context.Context, username string) (bool,
 
 	lower := strings.ToLower(username)
 
-	count, err := s.queries.InstanceUsernameTaken(ctx, lower)
+	taken, err := s.queries.LocalUsernameTaken(ctx, lower)
 	if err != nil {
 		return false, fmt.Errorf("instance: look up the name: %w", err)
 	}
-	if count > 0 {
+	if taken {
 		return false, nil
 	}
 
-	count, err = s.queries.InstanceUsedUsernameTaken(ctx, lower)
+	count, err := s.queries.InstanceUsedUsernameTaken(ctx, lower)
 	if err != nil {
 		return false, fmt.Errorf("instance: look up the name: %w", err)
 	}

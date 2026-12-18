@@ -11,9 +11,6 @@
 -- name: InstanceOnlineUsersCount :one
 SELECT count(*) FROM "user" WHERE "lastActiveDate" > now() - interval '10 minutes';
 
--- name: InstanceUsernameTaken :one
-SELECT count(*) FROM "user" WHERE "usernameLower" = sqlc.arg('username') AND host IS NULL;
-
 -- name: InstanceUsedUsernameTaken :one
 SELECT count(*) FROM used_username WHERE username = sqlc.arg('username');
 

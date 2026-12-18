@@ -494,7 +494,7 @@ func (s *Service) Signup(ctx context.Context, opts SignupOptions) (*sqlc.User, s
 			return fmt.Errorf("user: lock the username: %w", err)
 		}
 
-		exists, err := q.SignupUsernameTaken(ctx, usernameLower)
+		exists, err := q.LocalUsernameTaken(ctx, usernameLower)
 		if err != nil {
 			return fmt.Errorf("user: check the username: %w", err)
 		}
@@ -976,7 +976,7 @@ func (s *Service) hasSecurityKeys(ctx context.Context, userID string) (bool, err
 
 // usernameTaken reports whether an account uses the username.
 func (s *Service) usernameTaken(ctx context.Context, usernameLower string) (bool, error) {
-	exists, err := s.queries.SignupUsernameTaken(ctx, usernameLower)
+	exists, err := s.queries.LocalUsernameTaken(ctx, usernameLower)
 	if err != nil {
 		return false, fmt.Errorf("user: check the username: %w", err)
 	}

@@ -342,7 +342,7 @@ FROM role_assignment
 WHERE "userId" = sqlc.arg('user_id')
   AND ("expiresAt" IS NULL OR "expiresAt" > sqlc.arg('now')::timestamptz);
 
--- name: SignupUsernameTaken :one
+-- name: LocalUsernameTaken :one
 SELECT EXISTS (SELECT 1 FROM "user" WHERE "usernameLower" = sqlc.arg('username_lower')::text AND host IS NULL);
 
 -- name: SignupLockUsername :exec
