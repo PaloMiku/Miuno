@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
 <style lang="scss" module>
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 336px), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 	gap: var(--MI-margin);
 }
 </style>
