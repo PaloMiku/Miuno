@@ -30,6 +30,7 @@
   color: var(--MI_THEME-fg);
   font: inherit;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 
   svg { flex-shrink: 0; }
@@ -47,13 +48,67 @@
   &:disabled { cursor: not-allowed; }
 }
 
-@container (max-width: 375px) {
+@container (max-width: 440px) {
   .navItem {
     padding-inline: 4px;
     font-size: 12px;
   }
 
   .navItem svg { display: none; }
+}
+
+@container (max-width: 560px) {
+  .navigation {
+    gap: 2px;
+    margin-bottom: 10px;
+    padding: 3px;
+    border-radius: 11px;
+  }
+
+  .navItem {
+    gap: 4px;
+    min-height: 34px;
+    padding: 5px 6px;
+    border-radius: 8px;
+  }
+
+  .row {
+    gap: 8px;
+    padding: 11px 12px;
+    border-radius: 12px;
+
+    & + & { margin-top: 8px; }
+  }
+
+  .label {
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .description {
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .groupHeader {
+    padding: 11px 12px;
+  }
+
+  .subList {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .subRow {
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+  }
+
+  .subLabel {
+    font-size: 12.5px;
+    line-height: 17px;
+  }
 }
 
 .content {
@@ -173,7 +228,12 @@
 .apiKey {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+}
+
+.apiKey .label {
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .apiKeySaved,
@@ -181,15 +241,15 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: var(--ds-control-height-xl);
-  font-size: 14px;
-  line-height: 24px;
+  height: 40px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .apiKeySaved {
-  gap: 8px;
-  padding: 0 8px 0 16px;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 0 6px 0 12px;
+  border-radius: 9px;
   background-color: var(--dsw-specific-login-input);
 }
 
@@ -204,9 +264,9 @@
 }
 
 .apiKeyInput {
-  gap: 12px;
-  padding: 0 14px;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 9px;
   background: var(--MI_THEME-bg);
   border: 1px solid var(--dsw-alias-border-l2);
   transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
@@ -237,7 +297,7 @@
 .divider {
   flex-shrink: 0;
   width: 1px;
-  height: 20px;
+  height: 18px;
   background-color: var(--dsw-alias-border-l2);
 }
 
@@ -248,7 +308,7 @@
   background: none;
   color: var(--dsw-alias-brand-text);
   font: inherit;
-  line-height: 22px;
+  line-height: 18px;
   cursor: pointer;
 
   &:disabled {
@@ -265,8 +325,8 @@
 
   .apiKeySaved,
   .apiKeyInput {
-    height: 52px;
-    padding: 0 12px 0 16px;
+    height: 40px;
+    padding: 0 10px 0 12px;
     font-size: 16px;
   }
 
@@ -385,6 +445,7 @@
 
 .groupHeader {
   margin: 0;
+  padding: 13px 14px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -396,8 +457,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 8px;
   border-top: 1px solid var(--MI_THEME-divider);
   background: var(--MI_THEME-bg);
   transition: opacity 0.15s ease;
@@ -410,16 +471,20 @@
 .subRow {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 9px 12px;
   border: 1px solid var(--MI_THEME-divider);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--MI_THEME-panel);
+
+  .text { gap: 2px; }
+
+  .description { line-height: 16px; }
 }
 
 .subLabel {
   font-weight: 600;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 18px;
 }
 

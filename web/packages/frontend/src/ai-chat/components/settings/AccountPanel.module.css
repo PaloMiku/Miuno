@@ -1,28 +1,28 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .keyCard,
 .balanceCard,
 .sourceCard {
-  padding: 16px;
+  padding: 12px 14px;
   background: var(--MI_THEME-panel);
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .keyCard {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .sourceCard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sourceText {
@@ -32,14 +32,14 @@
 }
 
 .sourceText .label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 18px;
 }
 
 .sourceText .description {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 15px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -54,14 +54,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
 }
 
 .balanceAmount {
-  margin-top: 4px;
-  font-size: 28px;
-  line-height: 36px;
+  margin-top: 0;
+  font-size: 22px;
+  line-height: 27px;
   font-weight: 600;
   letter-spacing: -0.6px;
   color: var(--dsw-alias-label-primary);
@@ -70,9 +71,9 @@
 
 .loadingValue {
   display: inline-block;
-  width: 96px;
-  height: 26px;
-  border-radius: 7px;
+  width: 84px;
+  height: 22px;
+  border-radius: 6px;
   background-color: var(--dsw-alias-bg-skeleton);
   animation: balancePulse 1.4s ease-in-out infinite;
 }
@@ -84,9 +85,9 @@
 }
 
 .balanceMeta {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 18px;
+  margin-top: 0;
+  font-size: 11px;
+  line-height: 15px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -94,19 +95,19 @@
   flex-wrap: wrap;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .primaryLink,
 .secondaryLink {
   display: inline-flex;
   align-items: center;
-  height: 30px;
-  padding: 0 13px;
-  border-radius: 15px;
-  font-size: 12px;
-  line-height: 18px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 11px;
+  line-height: 16px;
   font-weight: 500;
   text-decoration: none;
   transition:
@@ -134,7 +135,26 @@
 }
 
 .notice {
-  font-size: 12px;
-  line-height: 19px;
+  font-size: 11px;
+  line-height: 16px;
   color: var(--dsw-alias-label-tertiary);
+}
+
+@container (max-width: 560px) {
+  .panel { gap: 10px; }
+
+  .keyCard,
+  .balanceCard,
+  .sourceCard {
+    padding: 11px 12px;
+    border-radius: 11px;
+  }
+
+  .keyCard,
+  .sourceCard { gap: 8px; }
+
+  .balanceAmount {
+    font-size: 21px;
+    line-height: 26px;
+  }
 }
