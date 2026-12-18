@@ -71,23 +71,25 @@ export async function signout() {
 
 	//#region Remove service worker registration
 	try {
-		if (navigator.serviceWorker.controller) {
-			const registration = await navigator.serviceWorker.ready;
-			const push = await registration.pushManager.getSubscription();
-			if (push) {
-				// Service Workerごと登録解除するので、この購読に紐づく全アカウントの登録を解除する
-				await misskeyApi('sw/unregister', {
-					endpoint: push.endpoint,
-					auth: encodePushSubscriptionKey(push.getKey('auth')),
-					publickey: encodePushSubscriptionKey(push.getKey('p256dh')),
-				}, null);
+		if ('serviceWorker' in navigator) {
+			const registrations = await navigator.serviceWorker.getRegistrations();
+			for (const registration of registrations) {
+				try {
+					const push = await registration.pushManager.getSubscription();
+					if (push) {
+						// Service Workerごと登録解除するので、この購読に紐づく全アカウントの登録を解除する
+						await misskeyApi('sw/unregister', {
+							endpoint: push.endpoint,
+							auth: encodePushSubscriptionKey(push.getKey('auth')),
+							publickey: encodePushSubscriptionKey(push.getKey('p256dh')),
+						}, null);
+					}
+				} catch {
+					// nothing
+				}
+				await registration.unregister();
 			}
 		}
-
-		await navigator.serviceWorker.getRegistrations()
-			.then(registrations => {
-				return Promise.all(registrations.map(registration => registration.unregister()));
-			});
 	} catch {
 		// nothing
 	}
