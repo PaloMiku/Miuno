@@ -969,7 +969,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "pages/delete": { method: "DELETE", path: "/pages/{pageId}", pathParams: ["pageId"], queryParams: [], bodyParams: [], multipart: false },
   "pages/featured": { method: "GET", path: "/pages/featured", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "pages/like": { method: "PUT", path: "/pages/{pageId}/like", pathParams: ["pageId"], queryParams: [], bodyParams: [], multipart: false },
-  "pages/show": { method: "GET", path: "/pages/{pageId}", pathParams: ["pageId"], queryParams: ["name", "username"], bodyParams: [], multipart: false },
+  "pages/show": { method: "POST", path: "/pages/lookup", pathParams: [], queryParams: [], bodyParams: ["name", "pageId", "username"], multipart: false },
   "pages/unlike": { method: "DELETE", path: "/pages/{pageId}/like", pathParams: ["pageId"], queryParams: [], bodyParams: [], multipart: false },
   "pages/update": { method: "PATCH", path: "/pages/{pageId}", pathParams: ["pageId"], queryParams: [], bodyParams: ["alignCenter", "content", "eyeCatchingImageId", "font", "hideTitleWhenPinned", "name", "script", "summary", "title", "variables"], multipart: false },
   "ping": { method: "GET", path: "/ping", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
@@ -1479,7 +1479,7 @@ export interface OperationInputs {
   "pages/delete": { "pageId": string; };
   "pages/featured": Record<string, never>;
   "pages/like": { "pageId": string; };
-  "pages/show": { "pageId": string; "name": string; "username": string; };
+  "pages/show": { "name"?: string; "pageId"?: string; "username"?: string; };
   "pages/unlike": { "pageId": string; };
   "pages/update": { "pageId": string; "alignCenter"?: boolean; "content"?: Array<unknown>; "eyeCatchingImageId"?: string | null; "font"?: "sans-serif" | "serif"; "hideTitleWhenPinned"?: boolean; "name"?: string; "script"?: string; "summary"?: string | null; "title"?: string; "variables"?: Array<unknown>; };
   "ping": Record<string, never>;
@@ -3203,7 +3203,7 @@ export interface PagesOperations {
   /** Like a page. */
   like(input: OperationInputs["pages/like"]): Promise<void>;
   /** Show the properties of a page. */
-  show(input: OperationInputs["pages/show"]): Promise<Page>;
+  show(input?: OperationInputs["pages/show"]): Promise<Page>;
   /** Unlike a page. */
   unlike(input: OperationInputs["pages/unlike"]): Promise<void>;
   /** Update the properties of a page. */

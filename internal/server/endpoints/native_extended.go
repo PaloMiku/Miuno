@@ -178,7 +178,7 @@ func registerNativeExtendedRoutes(r *api.Registry) {
 		{"pages/featured", http.MethodGet, "/pages/featured"},
 		{"pages/like", http.MethodPut, "/pages/{pageId}/like"},
 		{"pages/unlike", http.MethodDelete, "/pages/{pageId}/like"},
-		{"pages/show", http.MethodGet, "/pages/{pageId}"},
+		{"pages/show", http.MethodPost, "/pages/lookup"},
 		{"pages/update", http.MethodPatch, "/pages/{pageId}"},
 
 		{"reversi/cancel-match", http.MethodDelete, "/reversi/match-requests"},
