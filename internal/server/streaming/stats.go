@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/stream"
 )
 
@@ -25,6 +26,9 @@ const (
 	serverStatsInterval = 2 * time.Second
 	// queueStatsInterval is the time between two measures of the queues.
 	queueStatsInterval = 10 * time.Second
+	// queueStatsTimeout is the time the measures of the queues wait for the
+	// backend to answer.
+	queueStatsTimeout = 5 * time.Second
 )
 
 // publishServerStats publishes the measures of the instance.
@@ -68,7 +72,7 @@ func (s *Server) publishQueueStats(ctx context.Context) {
 	defer ticker.Stop()
 
 	for {
-		s.publishStats(ctx, "queueStats", queueStats())
+		s.publishStats(ctx, "queueStats", s.queueStats(ctx))
 
 		select {
 		case <-ctx.Done():
@@ -185,23 +189,64 @@ func memoryStats() map[string]any {
 // queueStats returns the measures of the queues.
 //
 // The rules are the ones of the upstream QueueStatsService: the measures of
-// the queue of the deliveries and of the queue of the inbox are told.
+// the queue of the deliveries and of the queue of the inbox are told, and the
+// jobs that became active since the previous tick are counted beside the
+// jobs that wait, that are active and that are delayed.
 //
-// The port has no queue, so every measure is zero.
-func queueStats() map[string]any {
+// An instance that runs no queue of the jobs tells zero for every measure.
+func (s *Server) queueStats(ctx context.Context) map[string]any {
+	backend := s.queueBackend()
 	return map[string]any{
-		"deliver": map[string]any{
-			"activeSincePrevTick": 0,
-			"active":              0,
-			"waiting":             0,
-			"delayed":             0,
-		},
-		"inbox": map[string]any{
-			"activeSincePrevTick": 0,
-			"active":              0,
-			"waiting":             0,
-			"delayed":             0,
-		},
+		"deliver": s.queueStatsOf(ctx, backend, "deliver"),
+		"inbox":   s.queueStatsOf(ctx, backend, "inbox"),
+	}
+}
+
+// queueBackend returns the storage of the jobs of the queues of the instance.
+func (s *Server) queueBackend() queue.Backend {
+	if s == nil || s.deps == nil {
+		return nil
+	}
+	return s.deps.Queue
+}
+
+// queueStatsOf returns the measures of one queue.
+func (s *Server) queueStatsOf(ctx context.Context, backend queue.Backend, name string) map[string]any {
+	if backend == nil {
+		return emptyQueueStats()
+	}
+
+	readCtx, cancel := context.WithTimeout(ctx, queueStatsTimeout)
+	defer cancel()
+
+	counts, err := backend.Counts(readCtx, name)
+	if err != nil {
+		if ctx.Err() == nil && s.logger != nil {
+			s.logger.Warn("read the measures of the queue", "queue", name, "error", err)
+		}
+		return emptyQueueStats()
+	}
+
+	activeSincePrevTick := 0
+	if activity, ok := backend.(queue.TickActivity); ok {
+		activeSincePrevTick = activity.ActiveSincePrevTick(name)
+	}
+
+	return map[string]any{
+		"activeSincePrevTick": activeSincePrevTick,
+		"active":              counts.Active,
+		"waiting":             counts.Waiting,
+		"delayed":             counts.Delayed,
+	}
+}
+
+// emptyQueueStats returns the measures of a queue that holds no job.
+func emptyQueueStats() map[string]any {
+	return map[string]any{
+		"activeSincePrevTick": 0,
+		"active":              0,
+		"waiting":             0,
+		"delayed":             0,
 	}
 }
 

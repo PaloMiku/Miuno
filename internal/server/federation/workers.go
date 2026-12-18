@@ -21,8 +21,10 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/pollqueue"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/relationshipqueue"
+	"github.com/PaloMiku/miuno/internal/core/remoteuser"
 	"github.com/PaloMiku/miuno/internal/core/schedulqueue"
 	"github.com/PaloMiku/miuno/internal/core/systemqueue"
+	"github.com/PaloMiku/miuno/internal/core/webfinger"
 	"github.com/PaloMiku/miuno/internal/core/webhookqueue"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
@@ -171,7 +173,12 @@ func (s *Service) NewWorkers(opts WorkerOptions) *Workers {
 	w.host = queue.NewHost(opts.Backend, queue.HostOptions{
 		Deliver: delivery.Handle,
 		Inbox:   inbox.Handle,
-		DB:      (&dbqueue.Processor{Pool: pool, Queries: queries, Config: opts.Config}).Handle,
+		DB: (&dbqueue.Processor{
+			Pool:    pool,
+			Queries: queries,
+			Config:  opts.Config,
+			Backups: s.deps.Backups,
+		}).Handle,
 		Relationship: (&relationshipqueue.Processor{
 			Pool:      pool,
 			Queries:   queries,
@@ -474,5 +481,28 @@ func notifyOfEndedPoll(notes *notification.Service) func(ctx context.Context, no
 func publishScheduledNote(drafts *draft.Service) func(ctx context.Context, draftID string) error {
 	return func(ctx context.Context, draftID string) error {
 		return drafts.Publish(ctx, draftID)
+	}
+}
+
+// remoteUserResolver returns the service that resolves the accounts of the
+// other instances for the imports of the backups.
+//
+// The upstream backend resolves them with the service
+// `RemoteUserResolveService` in the workers of the import, and the account
+// of the instance signs the documents it reads.
+//
+// Source: packages/backend/src/core/RemoteUserResolveService.ts
+func (s *Service) remoteUserResolver() *remoteuser.Service {
+	if s == nil || s.cfg == nil {
+		return nil
+	}
+
+	return &remoteuser.Service{
+		Pool:        s.database(),
+		Queries:     s.queries(),
+		Host:        hostOf(s.cfg),
+		InstanceURL: instanceURL(s.cfg),
+		WebFinger:   webfinger.NewClient(s.federationClient(deliveryTimeout).client, s.cfg.FederationAllowHTTP),
+		Persons:     s.personService(),
 	}
 }

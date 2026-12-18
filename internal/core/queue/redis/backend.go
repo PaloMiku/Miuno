@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -111,6 +112,12 @@ type Backend struct {
 	client redis.UniversalClient
 
 	prefix string
+
+	// activeMu guards the counts of the jobs that became active.
+	activeMu sync.Mutex
+	// activeSince holds the number of the jobs of a queue that became active
+	// since the measures read it last time.
+	activeSince map[string]int
 }
 
 // New returns a backend that keeps the jobs of the queues in Redis.
@@ -126,8 +133,9 @@ func New(opts Options) *Backend {
 	})
 
 	return &Backend{
-		client: client,
-		prefix: opts.Prefix,
+		client:      client,
+		prefix:      opts.Prefix,
+		activeSince: map[string]int{},
 	}
 }
 
@@ -399,8 +407,29 @@ func (b *Backend) Take(ctx context.Context, name string) (*queue.Job, error) {
 		job := jobOf(values[0], fields)
 		job.Lease = lease
 		job.State = queue.StateActive
+		b.recordActive(name)
 		return job, nil
 	}
+}
+
+// recordActive counts a job that became active.
+func (b *Backend) recordActive(name string) {
+	b.activeMu.Lock()
+	if b.activeSince == nil {
+		b.activeSince = map[string]int{}
+	}
+	b.activeSince[name]++
+	b.activeMu.Unlock()
+}
+
+// ActiveSincePrevTick returns the number of the jobs of a queue that became
+// active since the previous call, and it resets the count.
+func (b *Backend) ActiveSincePrevTick(name string) int {
+	b.activeMu.Lock()
+	defer b.activeMu.Unlock()
+	count := b.activeSince[name]
+	delete(b.activeSince, name)
+	return count
 }
 
 // The claim and its heartbeat are recorded together. Redis time makes the

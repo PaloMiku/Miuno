@@ -10,10 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/PaloMiku/miuno/internal/core/activitypub"
 	"github.com/PaloMiku/miuno/internal/core/backup"
-	"github.com/PaloMiku/miuno/internal/core/remoteuser"
-	"github.com/PaloMiku/miuno/internal/core/webfinger"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
@@ -149,8 +146,9 @@ func iImportUserLists(ctx context.Context, req *api.Request) (any, error) {
 
 // exportBackup writes the data of the caller to a file of the drive.
 //
-// The rules are the ones of the upstream export endpoints: the export is made
-// at once, and the account is told about the file of it with a notification.
+// The rules are the ones of the upstream export endpoints: the export is put
+// into the queue of the database, and the account is told about the file of
+// it with a notification when the worker has written it.
 func exportBackup(ctx context.Context, req *api.Request, entity string) (any, error) {
 	me, err := requireUser(ctx, req)
 	if err != nil {
@@ -190,7 +188,8 @@ func exportBackup(ctx context.Context, req *api.Request, entity string) (any, er
 // importBackup reads the data of the caller out of a file of the drive.
 //
 // The rules are the ones of the upstream import endpoints: the file has to
-// belong to the caller, it may not be empty, and it may not be too big.
+// belong to the caller, it may not be empty, and it may not be too big, and
+// the import is put into the queue of the database.
 func importBackup(ctx context.Context, req *api.Request, entity string, ids importErrors) (any, error) {
 	me, err := requireUser(ctx, req)
 	if err != nil {
@@ -218,11 +217,11 @@ func importBackup(ctx context.Context, req *api.Request, entity string, ids impo
 	}
 
 	service := req.Deps.Backups
-	prepareImport(ctx, req, service)
 
 	if err := service.Import(ctx, backup.ImportOptions{
 		User:        me,
 		Entity:      entity,
+		FileID:      fileID,
 		Content:     content,
 		WithReplies: withReplies,
 		ListLimit:   int(policyNumber(policies, "userListLimit")),
@@ -232,26 +231,6 @@ func importBackup(ctx context.Context, req *api.Request, entity string, ids impo
 	}
 
 	return nil, nil
-}
-
-// prepareImport gives an import the resolver of the accounts of the other
-// instances.
-//
-// The upstream backend resolves the accounts in the workers of the import, and
-// it asks the other instance for an account it does not know.
-func prepareImport(_ context.Context, req *api.Request, service *backup.Service) {
-	service.Resolver = &remoteuser.Service{
-		Pool:        req.Deps.Pool,
-		Host:        hostOfConfig(req),
-		InstanceURL: instanceURLOfConfig(req),
-		WebFinger:   webfinger.NewClient(newFederationResolver(req).client, federationAllowHTTP(req)),
-		Persons: &activitypub.PersonService{
-			Host:        hostOfConfig(req),
-			InstanceURL: instanceURLOfConfig(req),
-			Accounts:    &activitypub.SQLPersonStore{Pool: req.Deps.Pool},
-			Resolver:    newFederationResolver(req),
-		},
-	}
 }
 
 // importErrors holds the identifiers of the errors of an import endpoint.

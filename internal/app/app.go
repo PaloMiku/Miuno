@@ -297,7 +297,7 @@ func Build(
 		Announcements:      announcement.NewService(pool, queries, cfg),
 		Antennas:           antenna.NewService(pool, queries, cfg),
 		Apps:               apps.NewService(pool, queries, cfg),
-		Backups:            backup.NewService(pool, queries, cfg, driveRegistry),
+		Backups:            backup.NewService(pool, queries, cfg, driveRegistry).WithQueue(queueBackend),
 		Blockings:          blockingService,
 		Arcade:             arcade.NewService(queries),
 		BubbleGames:        bubblegame.NewService(queries),

@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -336,14 +335,9 @@ func (s *Service) schedule(ctx context.Context, draft *sqlc.NoteDraft) error {
 	}
 
 	if s.currentQueue() == nil {
-		// The instance runs no queue of the jobs, so the note is written
-		// down and waits for a publication that no worker carries out. The
-		// operator reads the reason here, because the instance says in its
-		// log at the start up that it schedules nothing.
-		slog.Default().Warn("the instance has no queue for the scheduled notes, so the note waits for a publication that no worker carries out",
-			"draft_id", draft.ID,
-			"scheduled_at", sqlc.Moment(draft.ScheduledAt),
-		)
+		// The instance runs no queue of the jobs, so the worker of the
+		// scheduled drafts of the standalone mode reads the draft out of the
+		// database at the moment it names.
 		return nil
 	}
 

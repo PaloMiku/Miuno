@@ -198,6 +198,64 @@ func (q *Queries) NoteDraftDelete(ctx context.Context, id string) error {
 	return err
 }
 
+const noteDraftDueScheduled = `-- name: NoteDraftDueScheduled :many
+SELECT id, "replyId", "renoteId", text, cw, "userId", "localOnly", "reactionAcceptance", visibility, "fileIds", "visibleUserIds", hashtag, "channelId", "hasPoll", "pollChoices", "pollMultiple", "pollExpiresAt", "pollExpiredAfter", "scheduledAt", "isActuallyScheduled" FROM note_draft
+WHERE "isActuallyScheduled" = TRUE
+  AND "scheduledAt" IS NOT NULL
+  AND "scheduledAt" <= now()
+ORDER BY "scheduledAt" ASC
+LIMIT $1
+`
+
+// NoteDraftDueScheduled
+//
+//	SELECT id, "replyId", "renoteId", text, cw, "userId", "localOnly", "reactionAcceptance", visibility, "fileIds", "visibleUserIds", hashtag, "channelId", "hasPoll", "pollChoices", "pollMultiple", "pollExpiresAt", "pollExpiredAfter", "scheduledAt", "isActuallyScheduled" FROM note_draft
+//	WHERE "isActuallyScheduled" = TRUE
+//	  AND "scheduledAt" IS NOT NULL
+//	  AND "scheduledAt" <= now()
+//	ORDER BY "scheduledAt" ASC
+//	LIMIT $1
+func (q *Queries) NoteDraftDueScheduled(ctx context.Context, limit int32) ([]NoteDraft, error) {
+	rows, err := q.db.Query(ctx, noteDraftDueScheduled, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NoteDraft{}
+	for rows.Next() {
+		var i NoteDraft
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReplyID,
+			&i.RenoteID,
+			&i.Text,
+			&i.CW,
+			&i.UserID,
+			&i.LocalOnly,
+			&i.ReactionAcceptance,
+			&i.Visibility,
+			&i.FileIDs,
+			&i.VisibleUserIDs,
+			&i.Hashtag,
+			&i.ChannelID,
+			&i.HasPoll,
+			&i.PollChoices,
+			&i.PollMultiple,
+			&i.PollExpiresAt,
+			&i.PollExpiredAfter,
+			&i.ScheduledAt,
+			&i.IsActuallyScheduled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const noteDraftList = `-- name: NoteDraftList :many
 SELECT id, "replyId", "renoteId", text, cw, "userId", "localOnly", "reactionAcceptance", visibility, "fileIds", "visibleUserIds", hashtag, "channelId", "hasPoll", "pollChoices", "pollMultiple", "pollExpiresAt", "pollExpiredAfter", "scheduledAt", "isActuallyScheduled" FROM note_draft
 WHERE "userId" = $1

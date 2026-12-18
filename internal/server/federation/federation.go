@@ -288,7 +288,13 @@ func (s *Service) SetQueue(backend queue.Backend) {
 // the services of the instance are built after it, so they are told here.
 func (s *Service) SetDeps(deps *api.Deps) {
 	s.deps = deps
-	if deps == nil || deps.Pool == nil || deps.Queries == nil || deps.FederatedInstances == nil || s.cfg == nil {
+	if deps == nil {
+		return
+	}
+	if deps.Backups != nil && s.cfg != nil {
+		deps.Backups.Resolver = s.remoteUserResolver()
+	}
+	if deps.Pool == nil || deps.Queries == nil || deps.FederatedInstances == nil || s.cfg == nil {
 		return
 	}
 	if s.metadata == nil {

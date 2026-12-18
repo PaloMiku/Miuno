@@ -26,6 +26,8 @@ type ImportOptions struct {
 	User *sqlc.User
 	// Entity names the kind of the data to import.
 	Entity string
+	// FileID names the drive file to import.
+	FileID string
 	// Content holds the contents of the file.
 	Content []byte
 	// WithReplies tells whether the replies of the accounts are wanted.
@@ -54,9 +56,24 @@ type ImportOptions struct {
 
 // Import reads the data of an account out of a file.
 //
+// The rules are the ones of the upstream import endpoints: the import is put
+// into the queue of the database and the worker reads the file, and an
+// instance that runs no queue makes the import at once.
+func (s *Service) Import(ctx context.Context, opts ImportOptions) error {
+	if opts.User == nil {
+		return errors.New("backup: the import has no owner")
+	}
+	if s.queue != nil {
+		return s.enqueueImport(ctx, opts)
+	}
+	return s.ImportNow(ctx, opts)
+}
+
+// ImportNow reads the data of an account out of a file.
+//
 // The rules are the ones of the upstream import processors: every line of the
 // file names an account, and the accounts of the other instances are left out.
-func (s *Service) Import(ctx context.Context, opts ImportOptions) error {
+func (s *Service) ImportNow(ctx context.Context, opts ImportOptions) error {
 	switch opts.Entity {
 	case ImportFollowing:
 		return s.importFollowing(ctx, opts)

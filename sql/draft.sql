@@ -81,6 +81,14 @@ LIMIT sqlc.arg('limit');
 -- name: NoteDraftOfIDAny :one
 SELECT * FROM note_draft WHERE id = sqlc.arg('id');
 
+-- name: NoteDraftDueScheduled :many
+SELECT * FROM note_draft
+WHERE "isActuallyScheduled" = TRUE
+  AND "scheduledAt" IS NOT NULL
+  AND "scheduledAt" <= now()
+ORDER BY "scheduledAt" ASC
+LIMIT sqlc.arg('limit');
+
 -- name: DriveFileOfOwnerOrdered :many
 SELECT * FROM drive_file
 WHERE "userId" = sqlc.arg('user_id') AND id = ANY(sqlc.arg('ids')::text[])

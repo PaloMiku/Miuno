@@ -676,7 +676,17 @@ func run(configPath string, migrate, migrateOnly bool) error {
 
 	// The channels that close when the components of the queues left, for
 	// the order of the shutdown.
-	var schedulerDone, workersDone <-chan struct{}
+	var schedulerDone, workersDone, draftScheduleDone <-chan struct{}
+
+	if queueBackend == nil {
+		// An instance that runs no queue of the jobs publishes its scheduled
+		// drafts out of the database, so that a scheduled note is still sent
+		// at the moment it names.
+		draftScheduleDone = lifecycle.Go("draft-scheduled-notes", workersCtx, logger, func(ctx context.Context) error {
+			return deps.Drafts.RunDueWorker(ctx, logger)
+		})
+		components = append(components, "draft-scheduled-notes")
+	}
 
 	if mode == runtime.ModeFull {
 		// The jobs of the system wait in the queue of the system at the
@@ -743,6 +753,7 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	awaitComponent(logger, "note-lottery-draw", lotteryDone, 15*time.Second)
 	awaitComponent(logger, "drive-storage-recovery", storageDone, 10*time.Second)
 	awaitComponent(logger, "system-scheduler", schedulerDone, 10*time.Second)
+	awaitComponent(logger, "draft-scheduled-notes", draftScheduleDone, 10*time.Second)
 	awaitComponent(logger, "perf-config-sync", perfConfigDone, 10*time.Second)
 	awaitComponent(logger, "reaction-outbox", outboxDone, 15*time.Second)
 

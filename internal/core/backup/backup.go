@@ -5,10 +5,11 @@
 
 // Package backup exports the data of an account and imports it again.
 //
-// The upstream backend hands every export and every import to a queue and
-// lets a worker pick it up. This port has no queue, so the work runs at once
-// and the account is told about the result with a notification, the way the
-// upstream worker tells it.
+// The upstream backend hands every export and every import to the queue of
+// the database and lets its worker pick it up. The port does the same, and
+// an instance that runs without a queue makes the export or the import at
+// once. The account is told about the result with a notification, the way
+// the upstream worker tells it.
 //
 // The accounts of the other instances are resolved with the service
 // `RemoteUserResolveService`, the way the upstream backend resolves them in
@@ -28,6 +29,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/clip"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/notification"
+	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/remoteuser"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
@@ -98,6 +100,9 @@ type Service struct {
 	// A nil value means that the port resolves no account of another
 	// instance.
 	Resolver *remoteuser.Service
+
+	// queue holds the jobs of the exports and of the imports of the instance.
+	queue queue.Backend
 }
 
 // NewService returns a Service that works on the given pool and queries.
@@ -107,6 +112,17 @@ func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, regist
 		registry = registries[0]
 	}
 	return &Service{pool: pool, queries: queries, cfg: cfg, storage: registry}
+}
+
+// WithQueue makes the service put its exports and imports into the given
+// queue.
+//
+// A nil queue is ignored, and the service makes the work at once then.
+func (s *Service) WithQueue(backend queue.Backend) *Service {
+	if backend != nil {
+		s.queue = backend
+	}
+	return s
 }
 
 // drive returns the drive of the instance.

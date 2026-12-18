@@ -21,6 +21,7 @@ import (
 	"fmt"
 
 	"github.com/PaloMiku/miuno/internal/config"
+	"github.com/PaloMiku/miuno/internal/core/backup"
 	"github.com/PaloMiku/miuno/internal/core/deleteaccount"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/user"
@@ -65,6 +66,9 @@ type Processor struct {
 
 	// Config is the configuration of the instance.
 	Config *config.Config
+
+	// Backups carries out the exports and the imports of the accounts.
+	Backups *backup.Service
 }
 
 // Handle carries out one job of the queue of the database.
@@ -74,13 +78,24 @@ type Processor struct {
 // not know, so that a job of another version of the port does not make it
 // fail again and again.
 func (p *Processor) Handle(ctx context.Context, job *queue.Job) (string, error) {
-	if job.Name != JobDeleteAccount {
-		return "", fmt.Errorf("dbqueue: the job %q is not one of the jobs of the queue of the database", job.Name)
+	if job.Name == JobDeleteAccount {
+		if p.Pool == nil {
+			return "", fmt.Errorf("dbqueue: the database of the instance is missing")
+		}
+		return p.deleteAccount(ctx, job)
 	}
-	if p.Pool == nil {
-		return "", fmt.Errorf("dbqueue: the database of the instance is missing")
+	if backup.IsJobName(job.Name) {
+		return p.backups().HandleJob(ctx, job)
 	}
-	return p.deleteAccount(ctx, job)
+	return "", fmt.Errorf("dbqueue: the job %q is not one of the jobs of the queue of the database", job.Name)
+}
+
+// backups returns the service that carries out the exports and the imports.
+func (p *Processor) backups() *backup.Service {
+	if p.Backups != nil {
+		return p.Backups
+	}
+	return backup.NewService(p.Pool, p.Queries, p.Config)
 }
 
 // deleteAccount deletes an account of the instance.

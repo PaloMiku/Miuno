@@ -277,11 +277,11 @@ func iImportAntennas(ctx context.Context, req *api.Request) (any, error) {
 	}
 
 	service := req.Deps.Backups
-	prepareImport(ctx, req, service)
 
 	err = service.Import(ctx, backup.ImportOptions{
 		User:         me,
 		Entity:       backup.ImportAntenna,
+		FileID:       fileID,
 		Content:      content,
 		AntennaLimit: int(policyNumber(policies, "antennaLimit")),
 	})

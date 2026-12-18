@@ -38,10 +38,28 @@ type ExportOptions struct {
 
 // Export writes the data of an account to a file of the drive.
 //
+// The rules are the ones of the upstream export endpoints: the export is put
+// into the queue of the database and the worker writes the file, and an
+// instance that runs no queue makes the export at once.
+func (s *Service) Export(ctx context.Context, opts ExportOptions) (*sqlc.DriveFile, error) {
+	if opts.User == nil {
+		return nil, errors.New("backup: the export has no owner")
+	}
+	if s.queue != nil {
+		if err := s.enqueueExport(ctx, opts); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	}
+	return s.ExportNow(ctx, opts)
+}
+
+// ExportNow writes the data of an account to a file of the drive.
+//
 // The file is named after the kind of the data and the moment of the export,
 // the way the upstream backend names it, and the account is told about it
 // with a notification.
-func (s *Service) Export(ctx context.Context, opts ExportOptions) (*sqlc.DriveFile, error) {
+func (s *Service) ExportNow(ctx context.Context, opts ExportOptions) (*sqlc.DriveFile, error) {
 	if opts.User == nil {
 		return nil, errors.New("backup: the export has no owner")
 	}

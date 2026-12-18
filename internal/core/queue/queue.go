@@ -118,6 +118,18 @@ type LeaseKeeper interface {
 	KeepLease(ctx context.Context, queue string, job *Job) error
 }
 
+// TickActivity reports the jobs of a queue that became active since the
+// previous call.
+//
+// The upstream backend counts the events of the queue of BullMQ, and the
+// measures of the queues tell how many jobs were processed between two ticks.
+// A backend counts the jobs it hands to its workers for that.
+type TickActivity interface {
+	// ActiveSincePrevTick returns the number of the jobs of the queue that
+	// were taken since the previous call, and it resets the count.
+	ActiveSincePrevTick(name string) int
+}
+
 // Pauser stops a queue from handing its jobs out and starts it again.
 //
 // A backend implements it when the taking of the jobs goes through it: a
