@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<SearchMarker markerId="botProtection" :keywords="['bot', 'protection', 'captcha', 'hcaptcha', 'mcaptcha', 'recaptcha', 'turnstile']">
+<SearchMarker markerId="botProtection" :keywords="['bot', 'protection', 'captcha', 'hcaptcha', 'mcaptcha', 'recaptcha', 'turnstile', 'cap']">
 	<MkFolder>
 		<template #icon><SearchIcon><i class="ti ti-shield"></i></SearchIcon></template>
 		<template #label><SearchLabel>{{ i18n.ts.botProtection }}</SearchLabel></template>
@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else-if="botProtectionForm.savedState.provider === 'mcaptcha'" #suffix>mCaptcha</template>
 		<template v-else-if="botProtectionForm.savedState.provider === 'recaptcha'" #suffix>reCAPTCHA</template>
 		<template v-else-if="botProtectionForm.savedState.provider === 'turnstile'" #suffix>Turnstile</template>
-		<template v-else-if="botProtectionForm.savedState.provider === 'testcaptcha'" #suffix>testCaptcha</template>
+		<template v-else-if="botProtectionForm.savedState.provider === 'cap'" #suffix>Cap</template>
 		<template v-else #suffix>{{ i18n.ts.none }} ({{ i18n.ts.notRecommended }})</template>
 		<template v-if="botProtectionForm.modified.value" #footer>
 			<MkFormFooter :canSaving="canSaving" :form="botProtectionForm"/>
@@ -27,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					{ value: 'mcaptcha', label: 'mCaptcha' },
 					{ value: 'recaptcha', label: 'reCAPTCHA' },
 					{ value: 'turnstile', label: 'Turnstile' },
-					{ value: 'testcaptcha', label: 'testCaptcha' },
+					{ value: 'cap', label: 'Cap' },
 				]"
 			>
 			</MkRadios>
@@ -147,11 +147,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkInfo>
 			</template>
 
-			<template v-else-if="botProtectionForm.state.provider === 'testcaptcha'">
-				<MkInfo warn><span v-html="i18n.ts.testCaptchaWarning"></span></MkInfo>
-				<FormSlot>
+			<template v-else-if="botProtectionForm.state.provider === 'cap'">
+				<MkInput v-model="botProtectionForm.state.capSiteKey" debounce>
+					<template #prefix><i class="ti ti-key"></i></template>
+					<template #label>{{ i18n.ts.capSiteKey }}</template>
+				</MkInput>
+				<MkInput v-model="botProtectionForm.state.capSecretKey" debounce>
+					<template #prefix><i class="ti ti-key"></i></template>
+					<template #label>{{ i18n.ts.capSecretKey }}</template>
+				</MkInput>
+				<MkInput v-model="botProtectionForm.state.capInstanceUrl" debounce>
+					<template #prefix><i class="ti ti-link"></i></template>
+					<template #label>{{ i18n.ts.capInstanceUrl }}</template>
+				</MkInput>
+				<FormSlot v-if="botProtectionForm.state.capSiteKey && botProtectionForm.state.capInstanceUrl">
 					<template #label>{{ i18n.ts._captcha.verify }}</template>
-					<MkCaptcha v-model="captchaResult" provider="testcaptcha" :sitekey="null"/>
+					<MkCaptcha
+						v-model="captchaResult"
+						provider="cap"
+						:sitekey="botProtectionForm.state.capSiteKey"
+						:secretKey="botProtectionForm.state.capSecretKey"
+						:instanceUrl="botProtectionForm.state.capInstanceUrl"
+					/>
 				</FormSlot>
 			</template>
 		</div>
@@ -209,6 +226,9 @@ const botProtectionForm = useForm({
 	recaptchaSecretKey: meta.recaptcha.secretKey,
 	turnstileSiteKey: meta.turnstile.siteKey,
 	turnstileSecretKey: meta.turnstile.secretKey,
+	capSiteKey: meta.cap.siteKey,
+	capSecretKey: meta.cap.secretKey,
+	capInstanceUrl: meta.cap.instanceUrl,
 }, async (state) => {
 	const provider = state.provider;
 	if (provider === 'none') {
@@ -227,7 +247,9 @@ const botProtectionForm = useForm({
 					? state.recaptchaSiteKey
 					: provider === 'turnstile'
 						? state.turnstileSiteKey
-						: null;
+						: provider === 'cap'
+							? state.capSiteKey
+							: null;
 		const secret = provider === 'hcaptcha'
 			? state.hcaptchaSecretKey
 			: provider === 'mcaptcha'
@@ -236,7 +258,9 @@ const botProtectionForm = useForm({
 					? state.recaptchaSecretKey
 					: provider === 'turnstile'
 						? state.turnstileSecretKey
-						: null;
+						: provider === 'cap'
+							? state.capSecretKey
+							: null;
 
 		await os.apiWithDialog(
 			'admin/captcha/save',
@@ -244,7 +268,7 @@ const botProtectionForm = useForm({
 				provider: provider as Misskey.entities.AdminCaptchaSaveRequest['provider'],
 				sitekey: sitekey,
 				secret: secret,
-				instanceUrl: state.mcaptchaInstanceUrl,
+				instanceUrl: provider === 'cap' ? state.capInstanceUrl : state.mcaptchaInstanceUrl,
 				captchaResult: captchaResult.value,
 			},
 			undefined,
@@ -265,7 +289,7 @@ const canSaving = computed((): boolean => {
 		(botProtectionForm.state.provider === 'mcaptcha' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'recaptcha' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'turnstile' && !!captchaResult.value) ||
-		(botProtectionForm.state.provider === 'testcaptcha' && !!captchaResult.value);
+		(botProtectionForm.state.provider === 'cap' && !!captchaResult.value);
 });
 
 </script>

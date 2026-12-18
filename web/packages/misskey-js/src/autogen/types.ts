@@ -5489,8 +5489,11 @@ export type components = {
             defaultDarkTheme: string | null;
             defaultLightTheme: string | null;
             clientOptions: components['schemas']['MetaClientOptions'];
+            capInstanceUrl: string | null;
+            capSiteKey: string | null;
             disableRegistration: boolean;
             emailRequiredForSignup: boolean;
+            enableCap: boolean;
             enableHcaptcha: boolean;
             hcaptchaSiteKey: string | null;
             enableMcaptcha: boolean;
@@ -5500,7 +5503,6 @@ export type components = {
             recaptchaSiteKey: string | null;
             enableTurnstile: boolean;
             turnstileSiteKey: string | null;
-            enableTestcaptcha: boolean;
             googleAnalyticsMeasurementId: string | null;
             swPublickey: string | null;
             /** @default /assets/ai.png */
@@ -7319,7 +7321,12 @@ export interface operations {
                 content: {
                     'application/json': {
                         /** @enum {string} */
-                        provider: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' | 'turnstile' | 'testcaptcha';
+                        provider: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' | 'turnstile' | 'cap';
+                        cap: {
+                            siteKey: string | null;
+                            secretKey: string | null;
+                            instanceUrl: string | null;
+                        };
                         hcaptcha: {
                             siteKey: string | null;
                             secretKey: string | null;
@@ -7392,7 +7399,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    provider: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' | 'turnstile' | 'testcaptcha';
+                    provider: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' | 'turnstile' | 'cap';
                     captchaResult?: string | null;
                     sitekey?: string | null;
                     secret?: string | null;
@@ -9437,7 +9444,11 @@ export interface operations {
                     'application/json': {
                         cacheRemoteFiles: boolean;
                         cacheRemoteSensitiveFiles: boolean;
+                        capInstanceUrl: string | null;
+                        capSecretKey: string | null;
+                        capSiteKey: string | null;
                         emailRequiredForSignup: boolean;
+                        enableCap: boolean;
                         enableHcaptcha: boolean;
                         hcaptchaSiteKey: string | null;
                         enableMcaptcha: boolean;
@@ -9447,7 +9458,6 @@ export interface operations {
                         recaptchaSiteKey: string | null;
                         enableTurnstile: boolean;
                         turnstileSiteKey: string | null;
-                        enableTestcaptcha: boolean;
                         googleAnalyticsMeasurementId: string | null;
                         swPublickey: string | null;
                         /** @default /assets/ai.png */
@@ -13017,7 +13027,6 @@ export interface operations {
                     enableTurnstile?: boolean;
                     turnstileSiteKey?: string | null;
                     turnstileSecretKey?: string | null;
-                    enableTestcaptcha?: boolean;
                     googleAnalyticsMeasurementId?: string | null;
                     /** @enum {string} */
                     sensitiveMediaDetection?: 'none' | 'all' | 'local' | 'remote';

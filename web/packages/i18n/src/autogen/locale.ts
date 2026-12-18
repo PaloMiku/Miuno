@@ -1721,6 +1721,18 @@ export interface Locale extends ILocale {
      */
     "turnstileSecretKey": string;
     /**
+     * サイトキー
+     */
+    "capSiteKey": string;
+    /**
+     * シークレットキー
+     */
+    "capSecretKey": string;
+    /**
+     * CapのインスタンスのURL
+     */
+    "capInstanceUrl": string;
+    /**
      * 複数のCaptchaを使用すると干渉を起こす可能性があります。他のCaptchaを無効にしますか？キャンセルして複数のCaptchaを有効化したままにすることも可能です。
      */
     "avoidMultiCaptchaConfirm": string;
@@ -5639,10 +5651,6 @@ export interface Locale extends ILocale {
      * 対象
      */
     "target": string;
-    /**
-     * CAPTCHAのテストを目的とした機能です。<strong>本番環境で使用しないでください。</strong>
-     */
-    "testCaptchaWarning": string;
     /**
      * 禁止ワード（ユーザーの名前）
      */

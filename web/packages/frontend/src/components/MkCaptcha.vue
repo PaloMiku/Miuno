@@ -14,18 +14,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			style="border: none; max-width: 320px; width: 100%; height: 100%; max-height: 80px;"
 		></iframe>
 	</div>
-	<div v-if="props.provider == 'testcaptcha'" style="background: #eee; border: solid 1px #888; padding: 8px; color: #000; max-width: 320px; display: flex; gap: 10px; align-items: center; box-shadow: 2px 2px 6px #0004; border-radius: 4px;">
-		<img src="/client-assets/testcaptcha.png" style="width: 60px; height: 60px; "/>
-		<div v-if="testcaptchaPassed">
-			<div style="color: green;">Test captcha passed!</div>
-		</div>
-		<div v-else>
-			<div style="font-size: 13px; margin-bottom: 4px;">Type "ai-chan-kawaii" to pass captcha</div>
-			<input v-model="testcaptchaInput" data-testid="testcaptcha-input"/>
-			<button type="button" data-testid="testcaptcha-submit" @click="testcaptchaSubmit">Submit</button>
-		</div>
-	</div>
-	<div v-else ref="captchaEl"></div>
+	<component
+		:is="'cap-widget'"
+		v-else-if="available && props.provider === 'cap' && capApiEndpoint != null"
+		ref="capWidgetEl"
+		:data-cap-api-endpoint="capApiEndpoint"
+		@solve="onCapSolve"
+		@reset="callback(undefined)"
+		@error="callback(undefined)"
+	></component>
+	<div v-else-if="props.provider !== 'cap'" ref="captchaEl"></div>
 </div>
 </template>
 
@@ -48,7 +46,7 @@ export type Captcha = {
 	getResponse(id: string): string;
 };
 
-export type CaptchaProvider = 'hcaptcha' | 'recaptcha' | 'turnstile' | 'mcaptcha' | 'testcaptcha';
+export type CaptchaProvider = 'hcaptcha' | 'recaptcha' | 'turnstile' | 'mcaptcha' | 'cap';
 
 type CaptchaContainer = {
 	readonly [_ in CaptchaProvider]?: Captcha;
@@ -89,8 +87,19 @@ const mCaptchaIframeUrl = computed(() => {
 	return null;
 });
 
-const testcaptchaInput = ref('');
-const testcaptchaPassed = ref(false);
+const capWidgetEl = useTemplateRef<HTMLElement & { reset?: () => void }>('capWidgetEl');
+const capApiEndpoint = computed(() => {
+	if (props.provider !== 'cap' || !props.instanceUrl || !props.sitekey) return null;
+	try {
+		const url = new URL(props.instanceUrl);
+		url.pathname = url.pathname.replace(/\/+$/, '') + '/' + encodeURIComponent(props.sitekey) + '/';
+		url.search = '';
+		url.hash = '';
+		return url.toString();
+	} catch {
+		return null;
+	}
+});
 
 const variable = computed(() => {
 	switch (props.provider) {
@@ -98,11 +107,17 @@ const variable = computed(() => {
 		case 'recaptcha': return 'grecaptcha';
 		case 'turnstile': return 'turnstile';
 		case 'mcaptcha': return 'mcaptcha';
-		case 'testcaptcha': return 'testcaptcha';
+		case 'cap': return null;
 	}
 });
 
-const loaded = !!(window as any)[variable.value];
+function isLoaded() {
+	if (props.provider === 'cap') return customElements.get('cap-widget') != null;
+	const name = variable.value;
+	return name != null && !!(window as any)[name];
+}
+
+const loaded = isLoaded();
 
 const src = computed(() => {
 	switch (props.provider) {
@@ -110,13 +125,16 @@ const src = computed(() => {
 		case 'recaptcha': return 'https://www.recaptcha.net/recaptcha/api.js?render=explicit';
 		case 'turnstile': return 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 		case 'mcaptcha': return null;
-		case 'testcaptcha': return null;
+		case 'cap': return 'https://cdn.jsdelivr.net/npm/cap-widget@0.1.68';
 	}
 });
 
 const scriptId = computed(() => `script-${props.provider}`);
 
-const captcha = computed<Captcha>(() => (window as any)[variable.value] ?? {} as unknown as Captcha);
+const captcha = computed<Captcha>(() => {
+	const name = variable.value;
+	return (name != null ? (window as any)[name] : undefined) ?? {} as unknown as Captcha;
+});
 
 watch(() => [props.instanceUrl, props.sitekey, props.secretKey], async () => {
 	// 変更があったときはリフレッシュと再レンダリングをしておかないと、変更後の値で再検証が出来ない
@@ -127,7 +145,7 @@ watch(() => [props.instanceUrl, props.sitekey, props.secretKey], async () => {
 	}
 });
 
-if (loaded || props.provider === 'mcaptcha' || props.provider === 'testcaptcha') {
+if (loaded || props.provider === 'mcaptcha') {
 	available.value = true;
 } else if (src.value !== null) {
 	(window.document.getElementById(scriptId.value) ?? window.document.head.appendChild(Object.assign(window.document.createElement('script'), {
@@ -148,8 +166,15 @@ function reset() {
 		}
 	}
 
-	testcaptchaPassed.value = false;
-	testcaptchaInput.value = '';
+	if (props.provider === 'cap') {
+		callback(undefined);
+		try {
+			capWidgetEl.value?.reset?.();
+		} catch (error: unknown) {
+			// ignore
+			if (_DEV_) console.warn(error);
+		}
+	}
 
 	if (mCaptchaReciever != null) {
 		mCaptchaReciever.destroy();
@@ -174,6 +199,8 @@ function remove() {
 }
 
 async function requestRender() {
+	if (props.provider === 'cap') return;
+
 	if (captcha.value.render && captchaEl.value instanceof Element && props.sitekey) {
 		// reCAPTCHAのレンダリング重複判定を回避するため、captchaEl配下に仮のdivを用意する.
 		// （同じdivに対して複数回renderを呼び出すとreCAPTCHAはエラーを返すので）
@@ -226,10 +253,9 @@ function onReceivedMessage(message: MessageEvent) {
 	}
 }
 
-function testcaptchaSubmit() {
-	testcaptchaPassed.value = testcaptchaInput.value === 'ai-chan-kawaii';
-	callback(testcaptchaPassed.value ? 'testcaptcha-passed' : undefined);
-	if (!testcaptchaPassed.value) testcaptchaInput.value = '';
+function onCapSolve(event: Event) {
+	const detail = (event as CustomEvent<{ token?: unknown }>).detail;
+	callback(typeof detail?.token === 'string' ? detail.token : undefined);
 }
 
 onMounted(() => {

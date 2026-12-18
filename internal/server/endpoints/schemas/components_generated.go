@@ -479,12 +479,15 @@ func registerComponents(r *api.Registry) {
 		"approvalRequiredForRegistration": api.Boolean(),
 		"backgroundImageUrl":              api.String().WithNullable(),
 		"bannerUrl":                       api.String().WithNullable(),
+		"capInstanceUrl":                  api.String().WithNullable(),
+		"capSiteKey":                      api.String().WithNullable(),
 		"clientOptions":                   api.Ref("MetaClientOptions"),
 		"defaultDarkTheme":                api.String().WithNullable(),
 		"defaultLightTheme":               api.String().WithNullable(),
 		"description":                     api.String().WithNullable(),
 		"disableRegistration":             api.Boolean(),
 		"emailRequiredForSignup":          api.Boolean(),
+		"enableCap":                       api.Boolean(),
 		"enableEmail":                     api.Boolean(),
 		"enableHcaptcha":                  api.Boolean(),
 		"enableMcaptcha":                  api.Boolean(),
@@ -539,7 +542,7 @@ func registerComponents(r *api.Registry) {
 		"twoFactorPolicy":     api.String().WithNullable(),
 		"uri":                 api.String().WithFormat("url"),
 		"version":             api.String(),
-	}, "maintainerName", "maintainerEmail", "version", "providesTarball", "name", "shortName", "uri", "description", "langs", "tosUrl", "repositoryUrl", "feedbackUrl", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "disableRegistration", "emailRequiredForSignup", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "maxNoteTextLength", "ads", "notesPerOneAd", "enableEmail", "enableServiceWorker", "translatorAvailable", "sentryForFrontend", "mediaProxy", "enableUrlPreview", "backgroundImageUrl", "impressumUrl", "logoImageUrl", "privacyPolicyUrl", "inquiryUrl", "serverRules", "themeColor", "policies", "noteSearchableScope", "maxFileSize", "federation", "approvalRequiredForRegistration"))
+	}, "maintainerName", "maintainerEmail", "version", "providesTarball", "name", "shortName", "uri", "description", "langs", "tosUrl", "repositoryUrl", "feedbackUrl", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "disableRegistration", "emailRequiredForSignup", "enableCap", "capSiteKey", "capInstanceUrl", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "maxNoteTextLength", "ads", "notesPerOneAd", "enableEmail", "enableServiceWorker", "translatorAvailable", "sentryForFrontend", "mediaProxy", "enableUrlPreview", "backgroundImageUrl", "impressumUrl", "logoImageUrl", "privacyPolicyUrl", "inquiryUrl", "serverRules", "themeColor", "policies", "noteSearchableScope", "maxFileSize", "federation", "approvalRequiredForRegistration"))
 	r.RegisterComponent("Muting", api.Object(map[string]api.Schema{
 		"createdAt": api.String().WithFormat("date-time"),
 		"expiresAt": api.String().WithNullable().WithFormat("date-time"),
