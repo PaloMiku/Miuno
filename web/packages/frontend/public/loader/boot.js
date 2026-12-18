@@ -69,6 +69,92 @@
 	safeSet('lang', lang);
 	//#endregion
 
+	//#region Splash progress
+	const splashMessages = {
+		'en-US': {
+			start: 'Starting',
+			resources: 'Loading interface resources',
+			settings: 'Reading local settings',
+			server: 'Connecting to server',
+			session: 'Restoring account session',
+			theme: 'Applying appearance settings',
+			emojis: 'Loading custom emoji',
+			interface: 'Preparing interface',
+			mount: 'Finishing initialization',
+			ready: 'Ready',
+		},
+		'ja-JP': {
+			start: '起動中',
+			resources: '画面リソースを読み込み中',
+			settings: 'ローカル設定を読み込み中',
+			server: 'サーバーに接続中',
+			session: 'アカウントセッションを復元中',
+			theme: '外観設定を適用中',
+			emojis: 'カスタム絵文字を読み込み中',
+			interface: '画面を準備中',
+			mount: '初期化を完了中',
+			ready: '完了',
+		},
+		'zh-CN': {
+			start: '正在启动',
+			resources: '正在加载界面资源',
+			settings: '正在读取本地设置',
+			server: '正在连接服务器',
+			session: '正在恢复账号会话',
+			theme: '正在应用外观设置',
+			emojis: '正在加载自定义表情',
+			interface: '正在准备界面',
+			mount: '正在完成初始化',
+			ready: '加载完成',
+		},
+		'zh-TW': {
+			start: '正在啟動',
+			resources: '正在載入介面資源',
+			settings: '正在讀取本機設定',
+			server: '正在連線伺服器',
+			session: '正在恢復帳號工作階段',
+			theme: '正在套用外觀設定',
+			emojis: '正在載入自訂表情符號',
+			interface: '正在準備介面',
+			mount: '正在完成初始化',
+			ready: '載入完成',
+		},
+	};
+	const splashMessagesOfLang = splashMessages[lang] ?? splashMessages['en-US'];
+	let splashProgress = 0;
+	function updateSplashProgress(percent, stage) {
+		const splash = document.getElementById('splash');
+		if (!splash) return;
+		const value = Math.max(splashProgress, Math.min(100, Math.round(percent)));
+		splashProgress = value;
+		const bar = document.getElementById('splashBar');
+		const inner = document.getElementById('splashBarInner');
+		if (bar) {
+			bar.setAttribute('aria-valuenow', String(value));
+		}
+		if (inner) {
+			inner.style.width = `${value}%`;
+		}
+		if (stage != null) {
+			const text = splashMessagesOfLang[stage] ?? stage;
+			const status = document.getElementById('splashStatus');
+			if (status) {
+				status.textContent = text;
+			}
+			if (bar) {
+				bar.setAttribute('aria-valuetext', text);
+			}
+		}
+	}
+	window.__miunoSplashProgress = updateSplashProgress;
+	const updateInitialSplash = () => updateSplashProgress(5, 'start');
+	if (document.readyState === 'loading') {
+		window.addEventListener('DOMContentLoaded', updateInitialSplash, { once: true });
+	} else {
+		updateInitialSplash();
+	}
+	//#endregion
+
 	//#region Script
 	async function importAppScript() {
 		await import(CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts')

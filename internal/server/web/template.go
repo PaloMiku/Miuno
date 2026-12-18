@@ -50,8 +50,10 @@ const applicationName = appinfo.Name
 // The blocks of the meta and of the open graph are not part of the templates,
 // because the upstream backend writes them apart for every kind of page.
 //
-// The splash bar is the port's own reading mark, so its style travels with the
-// template that renders it. The upstream loader CSS has no rule for it.
+// The splash screen is the port's own reading mark, so its style and its
+// progress footer travel with the template that renders them. The upstream
+// loader CSS has no rule for them. The progress bar is driven by the stages
+// of the boot of the client through window.__miunoSplashProgress.
 var templates = template.Must(template.New("web").Parse(`
 {{define "splash"}}<style>
 #splashBar {
@@ -69,26 +71,59 @@ var templates = template.Must(template.New("web").Parse(`
 	background-color: color-mix(in srgb, var(--MI_THEME-accent) 16%, transparent);
 }
 #splashBarInner {
-	position: absolute;
-	top: 0;
-	left: 0;
 	height: 100%;
-	width: 40%;
+	width: 0%;
 	border-radius: inherit;
 	background-color: var(--MI_THEME-accent);
-	animation: splashBar 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-@keyframes splashBar {
-	0% { left: -40%; width: 40%; }
-	50% { left: 30%; width: 55%; }
-	100% { left: 100%; width: 30%; }
+	transition: width 0.35s ease;
 }
 @media (prefers-reduced-motion: reduce) {
-	#splashBarInner { animation-duration: 3s; }
+	#splashBarInner { transition: none; }
+}
+#splashFooter {
+	position: absolute;
+	left: max(20px, env(safe-area-inset-left));
+	right: max(20px, env(safe-area-inset-right));
+	bottom: max(16px, env(safe-area-inset-bottom));
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	color: var(--MI_THEME-fg);
+	font-size: 12px;
+	line-height: 1.4;
+	opacity: 0.72;
+	pointer-events: none;
+	user-select: none;
+}
+#splashBrand {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+#splashBrand svg {
+	width: 16px;
+	height: 16px;
+	flex-shrink: 0;
+}
+#splashBrand strong {
+	font-weight: 700;
+}
+#splashStatus {
+	min-width: 0;
+	overflow: hidden;
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 </style><div id="splash">
 <img id="splashIcon" src="{{if .IconURL}}{{.IconURL}}{{else}}/static-assets/favicon.png{{end}}" />
-<div id="splashBar" role="progressbar" aria-valuetext="Loading"><div id="splashBarInner"></div></div>
+<div id="splashBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div id="splashBarInner"></div></div>
+<div id="splashFooter">
+<span id="splashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="splashViolet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a78bfa"/><stop offset=".52" stop-color="#7b5cff"/><stop offset="1" stop-color="#5135b5"/></linearGradient><linearGradient id="splashPink" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#a88cff"/><stop offset="1" stop-color="#ff8fcf"/></linearGradient><linearGradient id="splashSky" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#7ed3ff"/><stop offset="1" stop-color="#a47bff"/></linearGradient></defs><path fill="url(#splashViolet)" d="M27 192 75 54Q82 39 94 50l39 37 47 38-42 33-43-49-31 71z"/><path fill="url(#splashPink)" d="m95 50 37 37 55-40q23-16 22 9l-4 53-25 16-47-38z"/><path fill="url(#splashSky)" d="m142 185 52-55q7-6 15-7l-17 58-51 24q-10 4 1-20z"/><path fill="#4a329e" d="M143 151q31-27 65-36l-14 57-23 13z"/><path fill="url(#splashViolet)" d="M82 137C39 151 10 175 12 190c3 20 52 16 97-2 38-15 73-39 93-54-31 27-62 46-94 59-56 23-102 21-105 0-3-19 33-45 79-56z"/><path fill="#fff" d="M125 127c3 24 9 30 29 33-20 3-26 9-29 30-3-21-9-27-29-30 20-3 26-9 29-33z"/><path fill="#6347cf" d="M125 140c2 14 5 17 17 20-12 2-15 5-17 18-2-13-5-16-17-18 12-3 15-6 17-20z"/><path fill="#9b78f5" d="m213 129 14-5-3 13-14 5zm15-17 12-4-3 12-12 4zm-5 31 12-4-3 12-12 4z"/></svg><span>Powered by <strong>Miuno</strong></span></span>
+<div id="splashStatus" role="status" aria-live="polite">Starting</div>
+</div>
 </div>{{end}}
 
 {{define "base"}}<!DOCTYPE html>{{.Comment}}

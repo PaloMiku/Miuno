@@ -13,8 +13,11 @@ if (import.meta.env.DEV) {
 }
 
 import '@/style.scss';
+import { reportSplashProgress } from '@@/js/splash-progress.js';
 import { mainBoot } from '@/boot/main-boot.js';
 import { subBoot } from '@/boot/sub-boot.js';
+
+reportSplashProgress(20, 'resources');
 
 const subBootPaths = ['/share', '/auth', '/miauth', '/oauth', '/signup-complete', '/verify-email', '/install-extensions'];
 

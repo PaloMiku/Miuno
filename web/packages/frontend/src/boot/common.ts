@@ -9,6 +9,7 @@ import { version, lang, isSafeMode } from '@@/js/config.js';
 import defaultLightTheme from '@@/themes/l-miuno.json5';
 import defaultDarkTheme from '@@/themes/d-miuno.json5';
 import { storeBootloaderErrors } from '@@/js/store-boot-errors';
+import { reportSplashProgress } from '@@/js/splash-progress.js';
 import type { App } from 'vue';
 import widgets from '@/widgets/index.js';
 import directives from '@/directives/index.js';
@@ -112,9 +113,11 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	html.setAttribute('lang', lang);
 	//#endregion
 
+	reportSplashProgress(30, 'settings');
 	await store.ready;
 	await deckStore.ready;
 
+	reportSplashProgress(38, 'server');
 	const fetchInstanceMetaPromise = fetchInstance();
 
 	fetchInstanceMetaPromise.then(() => {
@@ -122,6 +125,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	});
 
 	//#region loginId
+	reportSplashProgress(45, 'session');
 	const params = new URLSearchParams(window.location.search);
 	const loginId = params.get('loginId');
 
@@ -150,6 +154,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		}
 	});
 	//#endregion
+
+	reportSplashProgress(52, 'theme');
 
 	if (!isSafeMode) {
 		// Theme preferences store full snapshots, including retired themes and old names.
@@ -221,6 +227,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	}
 	//#endregion
 
+	reportSplashProgress(60, 'emojis');
 	try {
 		await fetchCustomEmojis();
 	} catch (err) { /* empty */ }
@@ -238,7 +245,10 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		});
 	});
 
+	reportSplashProgress(68, 'interface');
+
 	const app = await createVue();
+	reportSplashProgress(85, 'mount');
 
 	if (_DEV_) {
 		app.config.performance = true;
@@ -274,12 +284,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		console.error('Failed to launch plugins:', error);
 	}
 
+	reportSplashProgress(95, 'mount');
 	app.mount(rootEl);
 
 	// boot.jsのやつを解除
 	window.onerror = null;
 	window.onunhandledrejection = null;
 
+	reportSplashProgress(100, 'ready');
 	removeSplash();
 
 	//#region Self-XSS 対策メッセージ

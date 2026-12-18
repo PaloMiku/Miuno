@@ -18,6 +18,7 @@ import defaultLightTheme from '@@/themes/l-miuno.json5';
 import defaultDarkTheme from '@@/themes/d-miuno.json5';
 import { MediaProxy } from '@@/js/media-proxy.js';
 import { storeBootloaderErrors } from '@@/js/store-boot-errors';
+import { reportSplashProgress } from '@@/js/splash-progress.js';
 import { applyTheme, assertIsTheme } from '@/theme.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { DI } from '@/di.js';
@@ -31,6 +32,7 @@ import { i18n } from '@/i18n.js';
 import type { Theme } from '@@/js/theme.js';
 
 console.log('Misskey Embed');
+reportSplashProgress(25, 'resources');
 
 //#region Embedパラメータの取得・パース
 const params = new URLSearchParams(window.location.search);
@@ -76,6 +78,8 @@ if (embedParams.colorMode === 'dark') {
 }
 //#endregion
 
+reportSplashProgress(45, 'theme');
+
 //#region Detect language & fetch translations
 storeBootloaderErrors({ ...i18n.ts._bootErrors, reload: i18n.ts.reload });
 //#endregion
@@ -93,10 +97,12 @@ function setIframeIdHandler(event: MessageEvent) {
 
 window.addEventListener('message', setIframeIdHandler);
 
+reportSplashProgress(60, 'emojis');
 try {
 	await fetchCustomEmojis();
 } catch (err) { /* empty */ }
 
+reportSplashProgress(72, 'interface');
 const app = createApp(
 	defineAsyncComponent(() => import('@/ui.vue')),
 );
@@ -129,12 +135,14 @@ const rootEl = ((): HTMLElement => {
 
 postMessageToParentWindow('misskey:embed:ready');
 
+reportSplashProgress(95, 'mount');
 app.mount(rootEl);
 
 // boot.jsのやつを解除
 window.onerror = null;
 window.onunhandledrejection = null;
 
+reportSplashProgress(100, 'ready');
 removeSplash();
 
 //#region Self-XSS 対策メッセージ
