@@ -57,6 +57,7 @@ export const zhTW = {
 	exitTemporaryChat: '退出臨時聊天',
 	temporaryChatNotice: '臨時聊天不會儲存到歷史記錄',
 	temporaryChatDescription: '這段對話只保留在目前頁面，關閉或重新整理後即消失。',
+	backgroundReplyCompleted: '回覆已完成，回到 AI Chat 檢視',
 	poweredByDeepSeek: '基於 DeepSeek Chat',
 	contextWindow: '上下文視窗',
 	contextWindowUsage: '已用 {used} / {total}（{percent}%）',

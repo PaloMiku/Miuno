@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { $i } from '@/i.js';
+import { mainRouter } from '@/router.js';
+import { miunoApi } from '@/utility/misskey-api.js';
 import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
 import { ApiError, streamMessage } from '../api/client.js';
@@ -890,6 +893,33 @@ const toToolResultContent = (result: ClientToolResult): ToolResultContentParam =
 
 type Request = { history: Message[]; question: UserMessage; prefix?: AssistantMessage };
 
+/** 回复完成时用户是否正在当前窗口查看该会话；离开 AI Chat、切到其他会话或标签页隐藏都算不在查看。 */
+const isViewingSession = (sessionId: string) =>
+	window.document.visibilityState === 'visible' &&
+	window.document.hasFocus() &&
+	mainRouter.getCurrentFullPath().startsWith('/ai-chat') &&
+	get().activeId === sessionId;
+
+/** 后台回复正常完成时给自己发一条 Misskey 应用通知；不向临时会话、错误或停止的回复发送。 */
+const notifyReplyCompleted = (sessionId: string) => {
+	const session = getSession(sessionId);
+	if (
+		$i == null ||
+		!session ||
+		session.temporary ||
+		isViewingSession(sessionId)
+	) {
+		return;
+	}
+	void miunoApi('notifications/create', {
+		header: session.title || translate('untitledChat'),
+		body: translate('backgroundReplyCompleted'),
+		icon: '/favicon.ico',
+	}).catch((error: unknown) => {
+		console.error('[ai-chat] failed to send reply completion notification', error);
+	});
+};
+
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
 	const controller = new AbortController();
 	// 临时聊天不需要生成标题，也不应把标题写回任何列表。
@@ -1045,6 +1075,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			),
 		}));
 		persist(sessionId);
+		if (reply.status === 'done') {
+			notifyReplyCompleted(sessionId);
+		}
 		// 一轮对话结束后余额会变化，稍等平台入账再刷新
 		window.setTimeout(() => void refreshBalance(), 1500);
 	}

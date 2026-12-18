@@ -60,6 +60,7 @@ export const en = {
 	temporaryChatNotice: 'Temporary chats are not saved to history',
 	temporaryChatDescription:
     'This conversation only lives on this page and disappears when you close or reload it.',
+	backgroundReplyCompleted: 'Reply completed. Return to AI Chat to view it.',
 	poweredByDeepSeek: 'Powered by DeepSeek Chat',
 	contextWindow: 'Context window',
 	contextWindowUsage: 'Used {used} / {total} ({percent}%)',
