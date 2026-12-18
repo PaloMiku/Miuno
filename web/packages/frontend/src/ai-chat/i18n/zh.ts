@@ -55,7 +55,7 @@ export const zh = {
 	exitTemporaryChat: '退出临时聊天',
 	temporaryChatNotice: '临时聊天不会保存到历史记录',
 	temporaryChatDescription: '这段对话只保留在当前页面，关闭或刷新后消失。',
-	poweredByDeepSeek: '基于 DeepSeek',
+	poweredByDeepSeek: '基于 DeepSeek Chat',
 	contextWindow: '上下文窗口',
 	contextWindowUsage: '已用 {used} / {total}（{percent}%）',
 	contextWindowBreakdown: '输入 {input} · 缓存写入 {cacheWrite} · 缓存读取 {cacheRead} · 输出 {output}',

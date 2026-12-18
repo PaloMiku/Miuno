@@ -60,7 +60,7 @@ export const en = {
 	temporaryChatNotice: 'Temporary chats are not saved to history',
 	temporaryChatDescription:
     'This conversation only lives on this page and disappears when you close or reload it.',
-	poweredByDeepSeek: 'Powered by DeepSeek',
+	poweredByDeepSeek: 'Powered by DeepSeek Chat',
 	contextWindow: 'Context window',
 	contextWindowUsage: 'Used {used} / {total} ({percent}%)',
 	contextWindowBreakdown: 'Input {input} · Cache write {cacheWrite} · Cache read {cacheRead} · Output {output}',

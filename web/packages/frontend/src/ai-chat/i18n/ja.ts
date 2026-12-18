@@ -59,7 +59,7 @@ export const ja = {
 	exitTemporaryChat: '一時チャットを終了',
 	temporaryChatNotice: '一時チャットは履歴に保存されません',
 	temporaryChatDescription: 'この会話は現在のページにのみ保持され、閉じるか更新すると消えます。',
-	poweredByDeepSeek: 'DeepSeek を搭載',
+	poweredByDeepSeek: 'DeepSeek Chat を搭載',
 	contextWindow: 'コンテキストウィンドウ',
 	contextWindowUsage: '使用済み {used} / {total}（{percent}%）',
 	contextWindowBreakdown: '入力 {input} · キャッシュ書き込み {cacheWrite} · キャッシュ読み取り {cacheRead} · 出力 {output}',
