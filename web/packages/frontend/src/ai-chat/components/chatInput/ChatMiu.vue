@@ -225,6 +225,13 @@ input {
 	touch-action: pan-y;
 }
 
+@media (pointer: coarse) {
+	input {
+		pointer-events: auto;
+		touch-action: none;
+	}
+}
+
 input::-webkit-slider-thumb {
 	appearance: none;
 	width: var(--size);
