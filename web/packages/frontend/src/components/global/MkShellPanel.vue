@@ -5,7 +5,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<Teleport to="body" :disabled="docked">
 	<Transition
 		:enterActiveClass="prefer.s.animation ? $style.backdropEnterActive : ''"
 		:leaveActiveClass="prefer.s.animation ? $style.backdropLeaveActive : ''"
@@ -98,7 +97,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="docked" :class="$style.resizer" @pointerdown="onResizeStart" @pointermove="onResizeMove"></div>
 		</aside>
 	</Transition>
-</Teleport>
 </template>
 
 <script lang="ts" setup>
