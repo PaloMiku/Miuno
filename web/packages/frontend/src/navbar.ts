@@ -35,7 +35,7 @@ export const navbarItemDef = reactive<Record<string, NavbarItemDef>>({
 		title: i18n.ts.notifications,
 		icon: 'ti ti-bell',
 		show: computed(() => $i != null),
-		indicated: computed(() => $i != null && ($i.hasUnreadNotification || $i.hasUnreadAnnouncement)),
+		indicated: computed(() => $i != null && $i.hasUnreadNotification),
 		indicateValue: computed(() => {
 			if (!$i || $i.unreadNotificationsCount === 0) return '';
 

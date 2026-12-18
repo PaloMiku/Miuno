@@ -31,6 +31,7 @@ import MkStreamingNotificationsTimeline from '@/components/MkStreamingNotificati
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import XAnnouncementsList from '@/components/MkAnnouncementsList.vue';
 import * as os from '@/os.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { Paginator } from '@/utility/paginator.js';
@@ -97,6 +98,7 @@ const headerTabs = computed(() => [{
 	key: 'announcements',
 	title: i18n.ts.announcements,
 	icon: 'ti ti-speakerphone',
+	indicator: $i?.hasUnreadAnnouncement ? i18n.ts.unread : undefined,
 }]);
 
 definePage(() => ({

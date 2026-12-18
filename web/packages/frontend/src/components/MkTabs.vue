@@ -37,6 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>
 					<div v-show="t.key === tab" :class="[$style.tabTitle, $style.animate]">{{ t.title }}</div>
 				</Transition>
+				<span v-if="t.indicator" :class="$style.indicator" role="img" :aria-label="t.indicator"></span>
 			</div>
 		</button>
 	</div>
@@ -54,6 +55,7 @@ export type Tab<K = string> = {
 	iconOnly?: boolean;
 	title: string;
 	icon?: string;
+	indicator?: string;
 };
 </script>
 
@@ -235,6 +237,16 @@ onUnmounted(() => {
 .tabInner {
 	display: flex;
 	align-items: center;
+}
+
+.indicator {
+	position: absolute;
+	top: calc(50% - 11px);
+	right: 2px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--MI_THEME-indicator);
 }
 
 .tabIcon + .tabTitle {
