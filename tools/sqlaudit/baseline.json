@@ -12,7 +12,7 @@
   {
    "file": "cmd/miuno/cli/migrate.go",
    "key": "51ad73a84bd36031",
-   "line": 231,
+   "line": 235,
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL asset (the read-only setup of the source)"
@@ -196,7 +196,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "abd4e9d103b7b105",
-   "line": 244,
+   "line": 239,
    "count": 2,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -204,7 +204,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "b28d3a7e08e0dbcd",
-   "line": 244,
+   "line": 239,
    "count": 2,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -212,7 +212,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "ff2f3f333a93c526",
-   "line": 285,
+   "line": 280,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -220,7 +220,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "aaa6db199a5d7d6a",
-   "line": 292,
+   "line": 287,
    "count": 3,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -228,7 +228,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "78d86bb2174ac036",
-   "line": 294,
+   "line": 289,
    "count": 3,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -236,7 +236,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "b606839ed293e506",
-   "line": 328,
+   "line": 323,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -244,7 +244,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "1543130a9141851c",
-   "line": 331,
+   "line": 326,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -252,7 +252,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "6543cff8d5033dad",
-   "line": 520,
+   "line": 515,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -260,7 +260,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "6753cb7a2ba2ee1f",
-   "line": 522,
+   "line": 517,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -268,7 +268,7 @@
   {
    "file": "internal/core/chart/chart.go",
    "key": "50f0ef540d831a09",
-   "line": 598,
+   "line": 593,
    "count": 1,
    "disposition": "pending-chart",
    "note": "plan step 4: the dynamic paths of the chart, the static coverage of a Commit subset is not proven"
@@ -428,7 +428,7 @@
   {
    "file": "internal/core/hashtag/hashtag.go",
    "key": "453dddd921347d83",
-   "line": 488,
+   "line": 498,
    "count": 2,
    "disposition": "redis-exec",
    "note": "Redis pipeline flush"
@@ -564,7 +564,7 @@
   {
    "file": "internal/core/perfconfig/perfconfig.go",
    "key": "774981e35f5d6c62",
-   "line": 13,
+   "line": 11,
    "count": 1,
    "disposition": "pgx-api",
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
@@ -580,7 +580,7 @@
   {
    "file": "internal/core/queue/redis/backend.go",
    "key": "453dddd921347d83",
-   "line": 503,
+   "line": 528,
    "count": 3,
    "disposition": "redis-exec",
    "note": "Redis pipeline flush"
@@ -803,16 +803,8 @@
   },
   {
    "file": "internal/db/migrate.go",
-   "key": "5635433f8926b6b3",
-   "line": 150,
-   "count": 1,
-   "disposition": "sql-asset",
-   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
-  },
-  {
-   "file": "internal/db/migrate.go",
    "key": "776cb25835874e38",
-   "line": 156,
+   "line": 140,
    "count": 2,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (lock, init, version, search_path)"
@@ -820,23 +812,15 @@
   {
    "file": "internal/db/migrate.go",
    "key": "f21064cbc480b275",
-   "line": 159,
+   "line": 143,
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (lock, init, version, search_path)"
   },
   {
    "file": "internal/db/migrate.go",
-   "key": "b4d6efbce244c48c",
-   "line": 176,
-   "count": 1,
-   "disposition": "migration-asset",
-   "note": "the execution of the content of a migration file"
-  },
-  {
-   "file": "internal/db/migrate.go",
-   "key": "04fdc95b0226e092",
-   "line": 179,
+   "key": "5635433f8926b6b3",
+   "line": 156,
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
@@ -844,7 +828,7 @@
   {
    "file": "internal/db/migrate.go",
    "key": "b76b47eaa6cc2dcc",
-   "line": 211,
+   "line": 195,
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (lock, init, version, search_path)"
@@ -852,7 +836,7 @@
   {
    "file": "internal/db/migrate.go",
    "key": "ce7059a06ac6dccd",
-   "line": 227,
+   "line": 211,
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (lock, init, version, search_path)"
@@ -860,10 +844,26 @@
   {
    "file": "internal/db/migrate.go",
    "key": "49b349c6da2bb166",
-   "line": 237,
+   "line": 221,
    "count": 2,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (lock, init, version, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "b4d6efbce244c48c",
+   "line": 224,
+   "count": 1,
+   "disposition": "migration-asset",
+   "note": "the execution of the content of a migration file"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "04fdc95b0226e092",
+   "line": 227,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
   },
   {
    "file": "internal/db/sqlc/helpers.go",
@@ -884,7 +884,7 @@
   {
    "file": "internal/metrics/collect.go",
    "key": "d0bb2c5c3fd1e0e3",
-   "line": 91,
+   "line": 99,
    "count": 1,
    "disposition": "http",
    "note": "the labels of the request methods"
@@ -900,7 +900,7 @@
   {
    "file": "internal/objectstorage/objectstorage.go",
    "key": "1cfe4863b7a13fdf",
-   "line": 294,
+   "line": 420,
    "count": 4,
    "disposition": "url-query",
    "note": "URL query parsing"
@@ -939,8 +939,48 @@
   },
   {
    "file": "internal/portmigrate/cycle.go",
+   "key": "3a790814e9f6c887",
+   "line": 47,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/cycle.go",
+   "key": "918d52911c874fc5",
+   "line": 53,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/cycle.go",
+   "key": "86c87abea49c7261",
+   "line": 74,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/cycle.go",
+   "key": "a98253f4d63d095b",
+   "line": 74,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/cycle.go",
    "key": "cdd60b862825a77b",
-   "line": 58,
+   "line": 118,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/cycle.go",
+   "key": "e4c77366297a903e",
+   "line": 125,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -948,7 +988,7 @@
   {
    "file": "internal/portmigrate/cycle.go",
    "key": "64122785aa002939",
-   "line": 64,
+   "line": 131,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -956,7 +996,7 @@
   {
    "file": "internal/portmigrate/cycle.go",
    "key": "c3d8364a07e85c6e",
-   "line": 69,
+   "line": 136,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -964,7 +1004,7 @@
   {
    "file": "internal/portmigrate/cycle.go",
    "key": "a0850030929c261d",
-   "line": 79,
+   "line": 146,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -972,7 +1012,7 @@
   {
    "file": "internal/portmigrate/cycle.go",
    "key": "f64de15d9aedb97a",
-   "line": 81,
+   "line": 148,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -980,7 +1020,7 @@
   {
    "file": "internal/portmigrate/cycle.go",
    "key": "f039624ec85d31fc",
-   "line": 83,
+   "line": 151,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1012,7 +1052,7 @@
   {
    "file": "internal/portmigrate/detect.go",
    "key": "3d766948834b7d14",
-   "line": 83,
+   "line": 84,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1020,7 +1060,7 @@
   {
    "file": "internal/portmigrate/detect.go",
    "key": "eaf9cb7c05673f03",
-   "line": 86,
+   "line": 87,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1036,7 +1076,7 @@
   {
    "file": "internal/portmigrate/plan.go",
    "key": "8fe10a2a1b769281",
-   "line": 720,
+   "line": 733,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1044,7 +1084,7 @@
   {
    "file": "internal/portmigrate/plan.go",
    "key": "1dedc7e5bc4fb62a",
-   "line": 736,
+   "line": 749,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1052,7 +1092,7 @@
   {
    "file": "internal/portmigrate/plan.go",
    "key": "eaf9cb7c05673f03",
-   "line": 737,
+   "line": 750,
    "count": 2,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1060,7 +1100,7 @@
   {
    "file": "internal/portmigrate/plan.go",
    "key": "980c303c8b97a0a8",
-   "line": 756,
+   "line": 769,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1076,7 +1116,7 @@
   {
    "file": "internal/portmigrate/preflight.go",
    "key": "7d5c79ad0424d481",
-   "line": 49,
+   "line": 53,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1084,7 +1124,7 @@
   {
    "file": "internal/portmigrate/preflight.go",
    "key": "eaf9cb7c05673f03",
-   "line": 50,
+   "line": 54,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1092,7 +1132,7 @@
   {
    "file": "internal/portmigrate/preflight.go",
    "key": "e7b22c392d0dec65",
-   "line": 115,
+   "line": 119,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1100,7 +1140,15 @@
   {
    "file": "internal/portmigrate/preflight.go",
    "key": "918d52911c874fc5",
-   "line": 118,
+   "line": 122,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/profile.go",
+   "key": "401e9bb136433f4e",
+   "line": 170,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1172,7 +1220,7 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "e14bcf8bd6806d68",
-   "line": 326,
+   "line": 355,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1180,7 +1228,7 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "918d52911c874fc5",
-   "line": 332,
+   "line": 361,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1188,7 +1236,7 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "70d195bc0815595e",
-   "line": 338,
+   "line": 367,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1196,7 +1244,7 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "c506e797f3699f39",
-   "line": 349,
+   "line": 378,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1204,7 +1252,7 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "f64de15d9aedb97a",
-   "line": 352,
+   "line": 386,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1212,7 +1260,15 @@
   {
    "file": "internal/portmigrate/run.go",
    "key": "f039624ec85d31fc",
-   "line": 354,
+   "line": 390,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/run.go",
+   "key": "4dd1f834ba0ccb40",
+   "line": 408,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1251,8 +1307,32 @@
   },
   {
    "file": "internal/portmigrate/scheduled.go",
-   "key": "4dd1f834ba0ccb40",
-   "line": 111,
+   "key": "8dd196f686f5c822",
+   "line": 124,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/scheduled.go",
+   "key": "f64de15d9aedb97a",
+   "line": 126,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/scheduled.go",
+   "key": "f039624ec85d31fc",
+   "line": 129,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/scheduled.go",
+   "key": "5247eeb553b92ca9",
+   "line": 150,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1268,14 +1348,6 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "08fb3518860d7ccd",
-   "line": 211,
-   "count": 1,
-   "disposition": "pending-portmigrate",
-   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
-  },
-  {
-   "file": "internal/portmigrate/verify.go",
-   "key": "9016938f110c2dfd",
    "line": 212,
    "count": 1,
    "disposition": "pending-portmigrate",
@@ -1283,8 +1355,16 @@
   },
   {
    "file": "internal/portmigrate/verify.go",
+   "key": "9016938f110c2dfd",
+   "line": 213,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
    "key": "ea7881b4e89ea709",
-   "line": 312,
+   "line": 313,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1292,7 +1372,7 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "72187323a1b0c852",
-   "line": 316,
+   "line": 317,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1300,14 +1380,6 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "88e4ca022d157462",
-   "line": 329,
-   "count": 1,
-   "disposition": "pending-portmigrate",
-   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
-  },
-  {
-   "file": "internal/portmigrate/verify.go",
-   "key": "c143db15650b961c",
    "line": 330,
    "count": 1,
    "disposition": "pending-portmigrate",
@@ -1315,8 +1387,16 @@
   },
   {
    "file": "internal/portmigrate/verify.go",
+   "key": "c143db15650b961c",
+   "line": 331,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
    "key": "43bd1cc10fb07cc1",
-   "line": 345,
+   "line": 346,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1324,15 +1404,47 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "14dae6c3631ef004",
-   "line": 346,
+   "line": 347,
    "count": 3,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
   },
   {
    "file": "internal/portmigrate/verify.go",
+   "key": "20094d0ed9a0df9e",
+   "line": 357,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
+   "key": "b34a0ffbf7d90aca",
+   "line": 357,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
+   "key": "01f0e93829c4f4a5",
+   "line": 361,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
+   "key": "11b0d00c1e87e363",
+   "line": 361,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
    "key": "2474381929ec5e73",
-   "line": 364,
+   "line": 380,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1340,14 +1452,6 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "a0ba0d5f524a6acd",
-   "line": 405,
-   "count": 1,
-   "disposition": "pending-portmigrate",
-   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
-  },
-  {
-   "file": "internal/portmigrate/verify.go",
-   "key": "bc444be7004cdeef",
    "line": 421,
    "count": 1,
    "disposition": "pending-portmigrate",
@@ -1355,24 +1459,32 @@
   },
   {
    "file": "internal/portmigrate/verify.go",
+   "key": "bc444be7004cdeef",
+   "line": 437,
+   "count": 1,
+   "disposition": "pending-portmigrate",
+   "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
+  },
+  {
+   "file": "internal/portmigrate/verify.go",
    "key": "cb76a3f80970356a",
-   "line": 497,
+   "line": 513,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
   },
   {
    "file": "internal/portmigrate/verify.go",
-   "key": "110e02dab8fefd04",
-   "line": 549,
+   "key": "1c332922bfb81d9f",
+   "line": 567,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
   },
   {
    "file": "internal/portmigrate/verify.go",
-   "key": "2634e887b7273c13",
-   "line": 550,
+   "key": "aa7900faaaedfd67",
+   "line": 568,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1380,7 +1492,7 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "8281458450547434",
-   "line": 595,
+   "line": 613,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1388,7 +1500,7 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "c4b2b0fbd59601e9",
-   "line": 595,
+   "line": 613,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1396,7 +1508,7 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "30f5b92a75804a0f",
-   "line": 644,
+   "line": 662,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1404,7 +1516,7 @@
   {
    "file": "internal/portmigrate/verify.go",
    "key": "a9105743e3b47a2c",
-   "line": 644,
+   "line": 662,
    "count": 1,
    "disposition": "pending-portmigrate",
    "note": "plan step 7: dynamic identifiers, the compatibility matrix is not proven"
@@ -1420,7 +1532,7 @@
   {
    "file": "internal/server/endpoints/admin_performance.go",
    "key": "774981e35f5d6c62",
-   "line": 14,
+   "line": 6,
    "count": 1,
    "disposition": "pgx-api",
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
@@ -1428,7 +1540,7 @@
   {
    "file": "internal/server/endpoints/admin_queue.go",
    "key": "27fe48793904d3f2",
-   "line": 66,
+   "line": 71,
    "count": 1,
    "disposition": "queue-enqueue",
    "note": "the enqueue of the job queue"
@@ -1516,7 +1628,7 @@
   {
    "file": "internal/server/federation/documents.go",
    "key": "e02ee6d2eee4ccb3",
-   "line": 616,
+   "line": 617,
    "count": 5,
    "disposition": "url-query",
    "note": "URL query parsing"
@@ -1620,7 +1732,7 @@
   {
    "file": "internal/server/server.go",
    "key": "e02ee6d2eee4ccb3",
-   "line": 1143,
+   "line": 1182,
    "count": 2,
    "disposition": "url-query",
    "note": "URL query parsing"
@@ -1628,7 +1740,7 @@
   {
    "file": "internal/server/streaming/server.go",
    "key": "e02ee6d2eee4ccb3",
-   "line": 465,
+   "line": 496,
    "count": 2,
    "disposition": "url-query",
    "note": "URL query parsing"
@@ -1660,7 +1772,7 @@
   {
    "file": "tools/metagen/main.go",
    "key": "9e31bb1f50eeefc3",
-   "line": 70,
+   "line": 80,
    "count": 1,
    "disposition": "generator-source",
    "note": "the query template that the build writes into sql/meta.sql, gated by sqlc-diff"
@@ -1668,7 +1780,7 @@
   {
    "file": "tools/metagen/main.go",
    "key": "63ecddf61e2ecdc9",
-   "line": 91,
+   "line": 114,
    "count": 1,
    "disposition": "generator-source",
    "note": "the query template that the build writes into sql/meta.sql, gated by sqlc-diff"
@@ -1676,7 +1788,7 @@
   {
    "file": "tools/metagen/main.go",
    "key": "c8865a2990a31c6e",
-   "line": 197,
+   "line": 220,
    "count": 1,
    "disposition": "parser",
    "note": "a regular expression that reads the DDL of the meta table, no execution"
@@ -1691,24 +1803,8 @@
   },
   {
    "file": "tools/perfseed/main.go",
-   "key": "446a2ac70fd70d4e",
-   "line": 183,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "a28c499cc71cb953",
-   "line": 183,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
    "key": "cd6d2c2367ac0c48",
-   "line": 222,
+   "line": 264,
    "count": 1,
    "disposition": "pending-tools",
    "note": "performance seed validates the built-in system-account-only starting state"
@@ -1716,7 +1812,7 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "d668204117abc265",
-   "line": 222,
+   "line": 264,
    "count": 1,
    "disposition": "pending-tools",
    "note": "performance seed validates the built-in system-account-only starting state"
@@ -1724,7 +1820,7 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "0ef29d682e31ee2b",
-   "line": 237,
+   "line": 279,
    "count": 1,
    "disposition": "pending-tools",
    "note": "performance seed validates the built-in system-account-only starting state"
@@ -1732,15 +1828,31 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "54f401c706cf9841",
-   "line": 237,
+   "line": 279,
    "count": 1,
    "disposition": "pending-tools",
    "note": "performance seed validates the built-in system-account-only starting state"
   },
   {
    "file": "tools/perfseed/main.go",
+   "key": "446a2ac70fd70d4e",
+   "line": 290,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "a28c499cc71cb953",
+   "line": 290,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
    "key": "2bb7e6416fef5b96",
-   "line": 306,
+   "line": 402,
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
@@ -1748,95 +1860,15 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "927af7b0142f136f",
-   "line": 306,
+   "line": 402,
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "38a307e65805a954",
-   "line": 504,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "c8718f98a7ae60e1",
-   "line": 504,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "3a74882295b580cf",
-   "line": 518,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "be20e44a8f5885e9",
-   "line": 518,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "91829ea715452813",
-   "line": 550,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "eed8b8dcd54613f0",
-   "line": 550,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "4dfad8ccd5d799ef",
-   "line": 566,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "57c11266faf2f72e",
-   "line": 566,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed builds SQL for synthetic data, plan step 8"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "51177194af28d49d",
-   "line": 603,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
-  },
-  {
-   "file": "tools/perfseed/main.go",
-   "key": "da190723732f4c4f",
-   "line": 603,
-   "count": 1,
-   "disposition": "pending-tools",
-   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
   },
   {
    "file": "tools/perfseed/main.go",
    "key": "00a01cab72f52b0b",
-   "line": 623,
+   "line": 622,
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
@@ -1844,7 +1876,87 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "b5a9b8f964d160e9",
-   "line": 623,
+   "line": 622,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "51177194af28d49d",
+   "line": 720,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "da190723732f4c4f",
+   "line": 720,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed inserts a local synthetic file fixture using parameterized values"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "38a307e65805a954",
+   "line": 790,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "c8718f98a7ae60e1",
+   "line": 790,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "3a74882295b580cf",
+   "line": 804,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "be20e44a8f5885e9",
+   "line": 804,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "91829ea715452813",
+   "line": 836,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "eed8b8dcd54613f0",
+   "line": 836,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "4dfad8ccd5d799ef",
+   "line": 852,
+   "count": 1,
+   "disposition": "pending-tools",
+   "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/perfseed/main.go",
+   "key": "57c11266faf2f72e",
+   "line": 852,
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
@@ -1852,7 +1964,7 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "9b9937157fb2eea2",
-   "line": 658,
+   "line": 944,
    "count": 1,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
@@ -1860,7 +1972,7 @@
   {
    "file": "tools/perfseed/main.go",
    "key": "14abc5c672c0cbe7",
-   "line": 715,
+   "line": 1001,
    "count": 2,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
@@ -1868,7 +1980,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "774981e35f5d6c62",
-   "line": 18,
+   "line": 16,
    "count": 1,
    "disposition": "driver-impl",
    "note": "schemadump holds the pool that runs the controlled assets"
@@ -1876,7 +1988,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "aae29e3a7b6c9263",
-   "line": 292,
+   "line": 181,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1884,7 +1996,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "ae1e5b4ba80018bd",
-   "line": 292,
+   "line": 181,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1892,7 +2004,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "2d1bd5a71e6d5706",
-   "line": 316,
+   "line": 205,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1900,7 +2012,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "8652a89da2a0dc82",
-   "line": 317,
+   "line": 206,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1908,7 +2020,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "0e392b86196b9de2",
-   "line": 326,
+   "line": 215,
    "count": 1,
    "disposition": "sql-asset",
    "note": "the marker and the existence check of a database, controlled assets"
@@ -1916,7 +2028,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "5e36722eadec9027",
-   "line": 370,
+   "line": 259,
    "count": 1,
    "disposition": "sql-asset",
    "note": "the marker and the existence check of a database, controlled assets"
@@ -1924,7 +2036,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "d340c2d25e9a6dad",
-   "line": 378,
+   "line": 267,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1932,7 +2044,7 @@
   {
    "file": "tools/schemadump/main.go",
    "key": "e84685e4cf54a867",
-   "line": 378,
+   "line": 267,
    "count": 1,
    "disposition": "pending-dbadmin",
    "note": "the dynamic create and drop of a database, plan step 6"
@@ -1940,7 +2052,7 @@
   {
    "file": "tools/schemadump/target.go",
    "key": "1bab8bf6c36fb1af",
-   "line": 251,
+   "line": 219,
    "count": 1,
    "disposition": "url-query",
    "note": "URL query parsing"
