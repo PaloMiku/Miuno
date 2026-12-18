@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="[$style.root, { [$style.iconOnly]: iconOnly, [$style.drawer]: props.asDrawer }]">
-	<div :class="$style.body">
+	<div :class="[$style.body, { [$style.paper]: prefer.r.usePaperTexture.value }]">
 		<div :class="$style.top">
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" :aria-label="instance.name ?? i18n.ts.instance" @click="openInstanceMenu">
 				<img :src="instance.iconUrl || MIUNO_SYMBOL_URL" alt="" :class="$style.instanceIcon" style="view-transition-name: navbar-serverIcon;"/>
@@ -190,6 +190,11 @@ function menuEdit() {
 	/* 画面が縦に長い、設置している項目数が少ないなどの環境においても確実にbottomを最下部に表示するため */
 	display: flex;
 	flex-direction: column;
+
+	&.paper {
+		background-image: url('./paper.png');
+		background-size: 144px 144px;
+	}
 
 	&::-webkit-scrollbar {
 		display: none;

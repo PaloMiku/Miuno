@@ -50,6 +50,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 
+		<SearchMarker :keywords="['paper', 'texture']">
+			<MkSwitch v-model="usePaperTexture">
+				<template #label><SearchLabel>{{ i18n.ts.usePaperTexture }}</SearchLabel></template>
+			</MkSwitch>
+		</SearchMarker>
+
 		<MkInfo v-if="isSafeMode" warn>{{ i18n.ts.themeIsDefaultBecauseSafeMode }}</MkInfo>
 
 		<div v-else class="_gaps">
@@ -293,6 +299,7 @@ const lightThemeId = computed({
 	},
 });
 
+const usePaperTexture = prefer.model('usePaperTexture');
 const syncDeviceDarkMode = prefer.model('syncDeviceDarkMode');
 const themesCount = installedThemes.value.length;
 

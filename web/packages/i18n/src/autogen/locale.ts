@@ -1357,6 +1357,10 @@ export interface Locale extends ILocale {
      */
     "syncDeviceDarkMode": string;
     /**
+     * サイドバーの紙の質感
+     */
+    "usePaperTexture": string;
+    /**
      * 「{x}」がオンになっています。同期をオフにして手動でモードを切り替えますか？
      */
     "switchDarkModeManuallyWhenSyncEnabledConfirm": ParameterizedString<"x">;
