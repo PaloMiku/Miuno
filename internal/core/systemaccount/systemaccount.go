@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/keypair"
@@ -96,7 +97,22 @@ func (s *Service) Fetch(ctx context.Context, kind string) (*sqlc.User, error) {
 		return account, nil
 	}
 
-	return s.create(ctx, kind)
+	account, err = s.create(ctx, kind)
+	if err != nil {
+		// Another request may have made the account of the kind first.
+		var pgErr *pgconn.PgError
+		if errors.Is(err, ErrNoSuchAccount) || (errors.As(err, &pgErr) && pgErr.Code == "23505") {
+			created, findErr := s.find(ctx, kind)
+			if findErr != nil {
+				return nil, findErr
+			}
+			if created != nil {
+				return created, nil
+			}
+		}
+		return nil, err
+	}
+	return account, nil
 }
 
 // UpdateProfile changes the description of the account of the kind.
