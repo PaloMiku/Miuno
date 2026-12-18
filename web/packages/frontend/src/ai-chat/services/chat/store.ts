@@ -985,6 +985,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 				throw new Error(translate('toolCallLimitExceeded'));
 			}
 			messages.push(toToolAssistantParam(roundBlocks, initial.thinking ?? false));
+			persist(sessionId);
 			const results: ClientToolResultPart[] = [];
 			for (const tool of toolUses) {
 				const result = await executeClientTool(selected, tool.name, tool.input, {

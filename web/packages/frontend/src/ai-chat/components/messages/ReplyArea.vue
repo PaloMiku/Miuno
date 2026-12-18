@@ -45,6 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:onToAssistant="onToAssistant"
 				/>
 			</div>
+			<QuestionStep v-else-if="step.type === 'question'" :step="step"/>
 			<PluginConfirmStep v-else-if="step.type === 'confirm'" :step="step"/>
 			<SearchRow
 				v-else-if="step.type === 'search'"
@@ -198,6 +199,7 @@ import {
 import Tooltip from '../base/Tooltip.vue';
 import Markdown from '../markdown/Markdown.vue';
 import { toggleSearchPanel } from '../search/searchPanelState.js';
+import QuestionStep from './QuestionStep.vue';
 import PluginConfirmStep from './PluginConfirmStep.vue';
 import SearchRow from './SearchRow.vue';
 import styles from './ReplyArea.module.css';
@@ -266,14 +268,17 @@ const title = computed(() => {
 	return getAreaTitle(props.view, props.streaming, Date.now(), props.hasResponse);
 });
 const stopped = computed(() => !props.streaming && !props.hasResponse);
-const hasPendingConfirm = computed(() =>
-	props.view.steps.some((step) => step.type === 'confirm' && step.status === 'pending'),
+const hasPendingQuestion = computed(() =>
+	props.view.steps.some(
+		(step) =>
+			(step.type === 'question' || step.type === 'confirm') && step.status === 'pending',
+	),
 );
 const showSteps = computed(
 	() =>
 		open.value ||
 		!title.value ||
-		hasPendingConfirm.value ||
+		hasPendingQuestion.value ||
 		(thinkingDisplay.value === 'brief' &&
 			props.view.steps.some((step) => step.type !== 'thinking')),
 );

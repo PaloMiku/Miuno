@@ -5,7 +5,9 @@
 
 import { translate } from '../../i18n/index.js';
 import { isWebUrl } from '../../utils/url.js';
+import { parseAskUserInput, parseAskUserResult } from '../tools/askUser.js';
 import { parsePluginConfirmOutcome, pluginConfirmAction } from '../tools/pluginConfirm.js';
+import type { AskUserAnswer, AskUserQuestion } from '../tools/askUser.js';
 import type { PluginConfirmAction, PluginConfirmStatus } from '../tools/pluginConfirm.js';
 import type {
 	ServerToolKind,
@@ -83,6 +85,17 @@ export type MiunoToolItem = {
 
 export type MiunoToolStep = { type: 'miuno'; key: string; items: MiunoToolItem[] };
 
+export type QuestionStatus = 'pending' | 'answered' | 'skipped' | 'failed' | 'expired';
+
+export type QuestionStep = {
+	type: 'question'
+	key: string
+	callId: string
+	questions: AskUserQuestion[]
+	answers?: AskUserAnswer[]
+	status: QuestionStatus
+};
+
 export type PluginConfirmStep = {
 	type: 'confirm'
 	key: string
@@ -101,6 +114,7 @@ export type Step =
   | ThinkingStep
   | PreambleStep
   | MiunoToolStep
+  | QuestionStep
   | PluginConfirmStep;
 
 export type ReplyView = {
@@ -356,6 +370,37 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 					status,
 					...(pluginName ? { pluginName } : {}),
 					...(message ? { message } : {}),
+				});
+				return;
+			}
+			if (block.name === 'ask_user') {
+				const questions = parseAskUserInput(block.input) ?? [];
+				let status: QuestionStatus;
+				let answers: AskUserAnswer[] | undefined;
+				if (questions.length === 0) {
+					status = 'failed';
+				} else if (!result || result.type !== 'tool_result') {
+					status = streaming ? 'pending' : 'expired';
+				} else if (result.is_error) {
+					status = 'failed';
+				} else {
+					const parsed = parseAskUserResult(result.content);
+					if (!parsed) {
+						status = 'failed';
+					} else if ('skipped' in parsed) {
+						status = 'skipped';
+					} else {
+						status = 'answered';
+						answers = parsed.answers;
+					}
+				}
+				steps.push({
+					type: 'question',
+					key: `question-${block.id}`,
+					callId: block.id,
+					questions,
+					answers,
+					status,
 				});
 				return;
 			}

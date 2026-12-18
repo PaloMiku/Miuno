@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { ASK_USER_TOOLS, executeAskUserTool } from './askUser.js';
 import { DATETIME_TOOLS, executeDatetimeTool } from './datetime.js';
 import { executePluginTool, MIUNO_PLUGIN_TOOLS } from './plugins.js';
 import {
@@ -44,6 +45,12 @@ export const createClientToolGroups = (capabilities: {
 	miunoEmojis: boolean
 	miunoPlugins: boolean
 }): ClientToolGroup[] => [
+	{
+		id: 'ask-user',
+		enabled: true,
+		tools: ASK_USER_TOOLS,
+		execute: (name, input, context) => executeAskUserTool(name, input, context),
+	},
 	{
 		id: 'datetime',
 		enabled: true,
