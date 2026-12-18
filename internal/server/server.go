@@ -58,6 +58,14 @@ const (
 	writeTimeout   = 60 * time.Second
 	idleTimeout    = 2 * time.Minute
 	maxHeaderBytes = 32 << 10
+
+	// uploadTimeout replaces the read and the write deadline of a request
+	// that carries a file. The half-minute body limit of the API is written
+	// for the JSON calls the upstream uses it for; a file of the drive may
+	// be tens of megabytes over a slow line, and the server that closed the
+	// connection halfway through the upload left the client with a reset
+	// connection instead of an answer.
+	uploadTimeout = 10 * time.Minute
 )
 
 // Middleware wraps an HTTP handler.
@@ -687,6 +695,13 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 				return
 			}
 			defer release()
+
+			// The file of a request is read and answered within uploadTimeout
+			// instead of the readTimeout and the writeTimeout of the server.
+			if controller := http.NewResponseController(w); controller != nil {
+				_ = controller.SetReadDeadline(time.Now().Add(uploadTimeout))
+				_ = controller.SetWriteDeadline(time.Now().Add(uploadTimeout))
+			}
 
 			file, params, err = s.decodeMultipart(r, spec.MaxFileSize)
 			if err != nil {
