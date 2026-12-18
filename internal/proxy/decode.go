@@ -21,11 +21,12 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/kolesa-team/go-webp/v2/decoder"
+	"github.com/kolesa-team/go-webp/v2/webp"
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
-	"golang.org/x/image/webp"
 )
 
 // maximumSVGSide is the biggest side of the picture the port draws of a
@@ -73,7 +74,7 @@ func decode(ctx context.Context, file *File) (image.Image, error) {
 	case "image/tiff":
 		picture, err = tiff.Decode(reader)
 	case "image/webp":
-		picture, err = webp.Decode(reader)
+		picture, err = webp.Decode(reader, &decoder.Options{})
 	case "image/svg+xml":
 		return decodeSVG(file.Data)
 	case "image/avif", "image/x-icon", "image/vnd.microsoft.icon":

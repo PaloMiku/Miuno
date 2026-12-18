@@ -67,7 +67,11 @@ func convertToBadge(ctx context.Context, file *File) (*Result, error) {
 		out.Pix[i*4+3] = 0xff
 	}
 
-	return write(out, "image/png")
+	data, kind, err := imageproc.PNG(out)
+	if err != nil {
+		return nil, err
+	}
+	return &Result{Data: data, Mime: kind, Ext: extensionOf(kind)}, nil
 }
 
 // squareOf puts a picture in the middle of a square.

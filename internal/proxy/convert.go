@@ -102,7 +102,7 @@ func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		return write(imageproc.Resize(picture, maximumSVGSide, maximumSVGSide, false), file.Mime)
+		return write(imageproc.Resize(picture, maximumSVGSide, maximumSVGSide, false))
 	}
 
 	if !strings.HasPrefix(file.Mime, "image/") || !isBrowserSafe(file.Mime) {
@@ -125,10 +125,10 @@ func Convert(ctx context.Context, file *File, query Query) (*Result, error) {
 // is answered as it is.
 //
 // The upstream backend turns an animated picture into an animated picture of
-// the WebP, which the standard library of Go cannot write. The port answers the
-// picture of an animation as it is instead, because the picture it can write is
-// the first frame of the animation and a frame of an animation is a picture
-// that does not move.
+// the WebP, which the encoder of the port does not support. The port answers
+// the picture of an animation as it is instead, because the picture it can
+// write is the first frame of the animation and a frame of an animation is a
+// picture that does not move.
 func convertEmojiOrAvatar(ctx context.Context, file *File, query Query) (*Result, error) {
 	if !query.Static && isAnimated(file) {
 		return &Result{Data: file.Data, Mime: file.Mime, Ext: file.Ext, Raw: true}, nil
@@ -158,7 +158,7 @@ func convertToBox(ctx context.Context, file *File, width, height int) (*Result, 
 		return nil, err
 	}
 
-	return write(imageproc.Resize(picture, width, height, false), file.Mime)
+	return write(imageproc.Resize(picture, width, height, false))
 }
 
 // convertToHeight makes a picture fit inside a height.
@@ -173,17 +173,15 @@ func convertToHeight(ctx context.Context, file *File, height int) (*Result, erro
 		return nil, err
 	}
 
-	return write(imageproc.Resize(picture, 0, height, false), file.Mime)
+	return write(imageproc.Resize(picture, 0, height, false))
 }
 
 // write writes a picture down.
 //
-// The upstream backend writes its pictures of the WebP, which the standard
-// library of Go cannot write. The port writes them down in the format of the
-// PNG when the picture holds a transparency, and in the format of the JPEG
-// when it does not, the way the port writes the pictures of the drive.
-func write(picture *image.NRGBA, mime string) (*Result, error) {
-	data, kind, err := imageproc.Encode(picture, mime)
+// The upstream backend writes its pictures of the WebP, and the port writes
+// them down in the format of the WebP too.
+func write(picture *image.NRGBA) (*Result, error) {
+	data, kind, err := imageproc.Encode(picture)
 	if err != nil {
 		return nil, err
 	}

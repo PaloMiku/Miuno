@@ -80,7 +80,7 @@ func (s *Service) makeAltsWithPicture(ctx context.Context, path, mime string, pi
 		return nil, nil
 	}
 
-	thumbnail, thumbnailType, err := imageproc.Thumbnail(picture, mime)
+	thumbnail, thumbnailType, err := imageproc.Thumbnail(picture)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (s *Service) makeAltsWithPicture(ctx context.Context, path, mime string, pi
 	}
 
 	if imageproc.NeedsWebpublic(picture) {
-		webpublic, webpublicType, err := imageproc.Webpublic(picture, mime)
+		webpublic, webpublicType, err := imageproc.Webpublic(picture)
 		if err != nil {
 			return nil, err
 		}

@@ -30,7 +30,7 @@ import (
 	_ "image/jpeg" // the decoder of the size of a JPEG
 	_ "image/png"  // the decoder of the size of a PNG
 
-	_ "golang.org/x/image/webp" // the decoder of the size of a WebP
+	_ "github.com/kolesa-team/go-webp/v2/webp" // the decoder of the size of a WebP
 
 	"github.com/jackc/pgx/v5"
 

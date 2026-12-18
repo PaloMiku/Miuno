@@ -135,10 +135,7 @@ func Thumbnail(ctx context.Context, path string) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("videoproc: decode the frame: %w", err)
 	}
 
-	// The frame of a video holds no transparency, so the thumbnail of it is
-	// written as a picture of the JPEG, which is smaller than the picture of
-	// the PNG the frame came in.
-	return imageproc.Thumbnail(picture, "image/jpeg")
+	return imageproc.Thumbnail(picture)
 }
 
 // frameTimeout is the time the extraction of the frames of a video may take.

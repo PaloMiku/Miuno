@@ -9,15 +9,17 @@
 // Node, which makes a thumbnail of every picture and, when the picture is too
 // big for the public preview, a copy of it. This port scales the pictures with
 // the kernel of the three lobes, the way that library scales them, and writes
-// the pictures down in the formats the standard library of Go knows.
+// the pictures down in the format of the WebP.
 package imageproc
 
 import (
 	"bytes"
 	"fmt"
 	"image"
-	"image/jpeg"
 	"image/png"
+
+	"github.com/kolesa-team/go-webp/v2/encoder"
+	"github.com/kolesa-team/go-webp/v2/webp"
 )
 
 // The size of the thumbnail.
@@ -39,11 +41,11 @@ const (
 	webpublicHeight = 2048
 )
 
-// The quality of the pictures of the JPEG.
+// The quality of the pictures of the WebP.
 //
 // The rules are the ones of the upstream backend, which writes its pictures of
 // the WebP with the quality of seventy seven.
-const jpegQuality = 85
+const webpQuality = 77
 
 // Thumbnail makes the thumbnail of a picture.
 //
@@ -51,14 +53,9 @@ const jpegQuality = 85
 // inside the size of the thumbnail, and it is not made bigger when it is
 // smaller than that.
 //
-// The upstream backend writes the thumbnail down in the format of the WebP,
-// which the standard library of Go cannot write. The port writes it down in the
-// format of the PNG when the picture holds a transparency, and in the format
-// of the JPEG when it does not.
-//
 // It returns the contents of the thumbnail and the kind of them.
-func Thumbnail(picture image.Image, mime string) ([]byte, string, error) {
-	return Encode(Resize(picture, thumbnailWidth, thumbnailHeight, false), mime)
+func Thumbnail(picture image.Image) ([]byte, string, error) {
+	return Encode(Resize(picture, thumbnailWidth, thumbnailHeight, false))
 }
 
 // Webpublic makes the copy of a picture for the public preview.
@@ -68,8 +65,8 @@ func Thumbnail(picture image.Image, mime string) ([]byte, string, error) {
 // is smaller than that.
 //
 // It returns the contents of the copy and the kind of them.
-func Webpublic(picture image.Image, mime string) ([]byte, string, error) {
-	return Encode(Resize(picture, webpublicWidth, webpublicHeight, false), mime)
+func Webpublic(picture image.Image) ([]byte, string, error) {
+	return Encode(Resize(picture, webpublicWidth, webpublicHeight, false))
 }
 
 // NeedsWebpublic reports whether a picture needs a copy for the public
@@ -87,39 +84,25 @@ func NeedsWebpublic(picture image.Image) bool {
 	return bounds.Dx() > webpublicWidth || bounds.Dy() > webpublicHeight
 }
 
-// Encode writes a picture down.
-//
-// The kind of the picture follows the kind of the source: a picture of the PNG
-// and a picture that holds a transparency are written down as a picture of the
-// PNG, and any other picture is written down as a picture of the JPEG.
-func Encode(picture *image.NRGBA, mime string) ([]byte, string, error) {
-	if mime == "image/png" || hasTransparency(picture) {
-		var buffer bytes.Buffer
-		if err := png.Encode(&buffer, picture); err != nil {
-			return nil, "", fmt.Errorf("imageproc: write the picture: %w", err)
-		}
-		return buffer.Bytes(), "image/png", nil
+// Encode writes a picture down as a picture of the WebP.
+func Encode(picture *image.NRGBA) ([]byte, string, error) {
+	options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, webpQuality)
+	if err != nil {
+		return nil, "", fmt.Errorf("imageproc: prepare the WebP options: %w", err)
 	}
 
 	var buffer bytes.Buffer
-	if err := jpeg.Encode(&buffer, picture, &jpeg.Options{Quality: jpegQuality}); err != nil {
+	if err := webp.Encode(&buffer, picture, options); err != nil {
 		return nil, "", fmt.Errorf("imageproc: write the picture: %w", err)
 	}
-	return buffer.Bytes(), "image/jpeg", nil
+	return buffer.Bytes(), "image/webp", nil
 }
 
-// hasTransparency reports whether a picture holds a transparency.
-//
-// A picture of the PNG is written as a picture of the PNG: the format keeps
-// the transparency of the source, and the JPEG does not. The pixels of a
-// picture of eight bits per channel hold a byte of the transparency after
-// every three bytes of the colour, so the check walks the buffer rather than
-// the picture, and it walks it once rather than twice.
-func hasTransparency(picture *image.NRGBA) bool {
-	for i := 3; i < len(picture.Pix); i += 4 {
-		if picture.Pix[i] != 0xff {
-			return true
-		}
+// PNG writes a picture down as a picture of the PNG.
+func PNG(picture *image.NRGBA) ([]byte, string, error) {
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, picture); err != nil {
+		return nil, "", fmt.Errorf("imageproc: write the picture: %w", err)
 	}
-	return false
+	return buffer.Bytes(), "image/png", nil
 }
