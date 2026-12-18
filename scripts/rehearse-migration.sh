@@ -320,8 +320,19 @@ rehearse() {
         printf '== the rows of every table ==\n'
         counts "$source" >"$directory/counts-source.txt"
         counts "$target" >"$directory/counts-target.txt"
+        target_counts=$directory/counts-target.txt
+        if [ "$profile" = "firefish" ]; then
+            # The drafts that -move-scheduled wrote are rows the source never
+            # held, so the comparison reads the target without them.
+            moved=$(run "$source" -t -A -c \
+                "SELECT count(*) FROM note WHERE \"scheduledAt\" > now()
+                   AND id NOT IN (SELECT id FROM note_draft)")
+            awk -v moved="$moved" '$1 == "note_draft" { $2 = $2 - moved } { print }' \
+                "$directory/counts-target.txt" >"$directory/counts-target-adjusted.txt"
+            target_counts=$directory/counts-target-adjusted.txt
+        fi
         awk 'NR==FNR { s[$1]=$2; next } ($1 in s) { printf "%s %s %s\n", $1, s[$1], $2 }' \
-            "$directory/counts-source.txt" "$directory/counts-target.txt" |
+            "$directory/counts-source.txt" "$target_counts" |
             sort >"$directory/counts-common.txt"
         if awk '$2 != $3 { print; bad=1 } END { exit bad }' \
             "$directory/counts-common.txt" >"$directory/counts-diff.txt"; then

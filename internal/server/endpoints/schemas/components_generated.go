@@ -493,7 +493,7 @@ func registerComponents(r *api.Registry) {
 		"enableTurnstile":                 api.Boolean(),
 		"enableUrlPreview":                api.Boolean(),
 		"federation":                      api.String().WithEnum("all", "specified", "none"),
-		"feedbackUrl":                     api.String().WithNullable().WithDefault("https://github.com/misskey-dev/misskey/issues/new"),
+		"feedbackUrl":                     api.String().WithNullable().WithDefault("https://github.com/PaloMiku/Miuno/issues/new"),
 		"githubOAuthAvailable":            api.Boolean(),
 		"googleAnalyticsMeasurementId":    api.String().WithNullable(),
 		"googleOAuthAvailable":            api.Boolean(),
@@ -519,7 +519,7 @@ func registerComponents(r *api.Registry) {
 		"privacyPolicyUrl":                api.String().WithNullable(),
 		"providesTarball":                 api.Boolean(),
 		"recaptchaSiteKey":                api.String().WithNullable(),
-		"repositoryUrl":                   api.String().WithNullable().WithDefault("https://github.com/misskey-dev/misskey"),
+		"repositoryUrl":                   api.String().WithNullable().WithDefault("https://github.com/PaloMiku/Miuno"),
 		"sentryForFrontend": api.Object(map[string]api.Schema{
 			"browserTracingIntegration": api.ObjectMap(api.Any()).WithNullable(),
 			"options": api.Object(map[string]api.Schema{

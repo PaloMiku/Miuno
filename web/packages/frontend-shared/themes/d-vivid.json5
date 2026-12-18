@@ -1,0 +1,40 @@
+{
+	id: 'f6c6ca39-9e53-4646-9f19-3af1ad4f76b9',
+
+	name: 'DeepSeek Dark',
+	author: 'Miuno',
+
+	base: 'dark',
+
+	props: {
+		accent: '#6e8bff',
+		bg: '#141622',
+		fg: '#e8eaf2',
+		fgOnAccent: '#ffffff',
+		fgOnWhite: '#6e8bff',
+		navBg: '#1c1f2e',
+		panel: '#1a1d2b',
+		panelHighlight: '#252a3d',
+		popup: '#222638',
+		link: '#8ea4ff',
+		hashtag: '#b49cff',
+		love: '#ff7b80',
+		renote: '#4dd6e8',
+		buttonGradateB: '#b49cff',
+		badge: '#b49cff',
+		success: '#4ade80',
+		warn: '#fbbf24',
+		error: '#ff7b80',
+		mentionMe: '@hashtag',
+		indicator: '@accent',
+		divider: ':alpha<0.14<@fg',
+		shadow: 'rgba(5, 7, 18, 0.4)',
+		inputBorder: ':alpha<0.24<@fg',
+		inputBorderHover: '@accent',
+		panelHeaderBg: '@panelHighlight',
+	},
+
+	codeHighlighter: {
+		base: 'catppuccin-mocha',
+	},
+}

@@ -1,0 +1,38 @@
+{
+	id: 'bd6afbe2-6259-4742-8999-c9a0d56dfa9b',
+	name: 'Hatsune Miku Dark',
+	author: 'Miuno',
+	base: 'dark',
+
+	props: {
+		accent: '#39c5bb',
+		bg: '#101f22',
+		fg: '#e8f7f5',
+		fgOnAccent: '#06201e',
+		fgOnWhite: '#0f8f86',
+		navBg: '#162b2e',
+		panel: '#16292c',
+		panelHighlight: '#1f3a3e',
+		popup: '#1c3438',
+		link: '#7fe3dc',
+		hashtag: '#ff9ec4',
+		love: '#ff8fb5',
+		renote: '#6ee7c8',
+		buttonGradateB: '#ff9ec4',
+		badge: '#ff9ec4',
+		success: '#6ee7c8',
+		warn: '#ffd18c',
+		error: '#ff8fae',
+		mentionMe: '@hashtag',
+		indicator: '@hashtag',
+		divider: ':alpha<0.13<@fg',
+		shadow: 'rgba(4, 18, 19, 0.34)',
+		inputBorder: ':alpha<0.28<@fg',
+		inputBorderHover: '@accent',
+		panelHeaderBg: '@panelHighlight',
+	},
+
+	codeHighlighter: {
+		base: 'catppuccin-mocha',
+	},
+}

@@ -1,0 +1,38 @@
+{
+	id: '54bb92e9-7c21-4f6f-9616-670abfda8b3f',
+	name: 'Hatsune Miku Light',
+	author: 'Miuno',
+	base: 'light',
+
+	props: {
+		accent: '#0f8f86',
+		bg: '#f2fbfa',
+		fg: '#1f3b3a',
+		fgOnAccent: '#ffffff',
+		fgOnWhite: '#0d6f6a',
+		navBg: '#dff4f1',
+		panel: '#ffffff',
+		panelHighlight: '#eaf9f7',
+		popup: '#ffffff',
+		link: '#0b6f78',
+		hashtag: '#0e7f7a',
+		love: '#d94f7a',
+		renote: '#14857a',
+		buttonGradateB: '#39c5bb',
+		badge: '#0e7f7a',
+		success: '#14857a',
+		warn: '#a06512',
+		error: '#c2345e',
+		mentionMe: '@hashtag',
+		indicator: '@hashtag',
+		divider: ':alpha<0.13<@fg',
+		shadow: 'rgba(15, 79, 75, 0.09)',
+		inputBorder: ':alpha<0.28<@fg',
+		inputBorderHover: '@accent',
+		panelHeaderBg: '@panelHighlight',
+	},
+
+	codeHighlighter: {
+		base: 'catppuccin-latte',
+	},
+}

@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</FormLink>
 					</div>
 				</FormSection>
-				<FormSection v-if="instance.repositoryUrl !== 'https://github.com/misskey-dev/misskey'">
+				<FormSection v-if="instance.repositoryUrl !== 'https://github.com/PaloMiku/Miuno'">
 					<div class="_gaps_s">
 						<MkInfo>
 							{{ i18n.tsx._aboutMisskey.thisIsModifiedVersion({ name: instance.name ?? host }) }}
@@ -65,6 +65,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<a href="https://github.com/PaloMiku" target="_blank" :class="$style.contributor">
 							<img src="https://github.com/PaloMiku.png" :class="$style.contributorAvatar">
 							<span :class="$style.contributorUsername">@PaloMiku</span>
+						</a>
+						<a href="https://github.com/Satou456" target="_blank" :class="$style.contributor">
+							<img src="https://github.com/Satou456.png" :class="$style.contributorAvatar">
+							<span :class="$style.contributorUsername">@Satou456</span>
 						</a>
 					</div>
 				</FormSection>
