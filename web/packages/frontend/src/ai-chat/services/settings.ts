@@ -13,6 +13,9 @@ import type { TtsVoice } from './api/speech.js';
 export const DEFAULT_CONTEXT_WINDOW = 500_000;
 export const CONTEXT_WINDOW_OPTIONS = [128_000, 256_000, 500_000, 1_000_000] as const;
 
+/** 思考显示：简略默认折叠思考内容并显示用时，详细展开思考过程 */
+export type ThinkingDisplay = 'brief' | 'detailed';
+
 /** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
 type Settings = {
 	apiKey: string | null
@@ -21,6 +24,7 @@ type Settings = {
 	miuPosition: number | null
 	showMiu: boolean
 	contextWindow: number
+	thinkingDisplay: ThinkingDisplay
 	ttsVoice: TtsVoice
 	effort: ThinkingEffort
 	search: boolean
@@ -43,6 +47,7 @@ const KEYS = {
 	miuPosition: 'miu-position',
 	showMiu: 'show-miu',
 	contextWindow: 'context-window',
+	thinkingDisplay: 'thinking-display',
 	ttsVoice: 'tts-voice',
 	effort: 'effort',
 	search: 'search',
@@ -111,6 +116,9 @@ const initialContextWindow = (): number => {
 		: DEFAULT_CONTEXT_WINDOW;
 };
 
+const initialThinkingDisplay = (): ThinkingDisplay =>
+	read(KEYS.thinkingDisplay) === 'detailed' ? 'detailed' : 'brief';
+
 export const useSettings = createStore<Settings>(() => {
 	const position = Number(read(KEYS.miuPosition) ?? NaN);
 	const miunoRead = initialMiunoRead();
@@ -122,6 +130,7 @@ export const useSettings = createStore<Settings>(() => {
 		miuPosition: position >= 0 && position <= 100 ? position : null,
 		showMiu: read(KEYS.showMiu) !== 'false',
 		contextWindow: initialContextWindow(),
+		thinkingDisplay: initialThinkingDisplay(),
 		ttsVoice: initialTtsVoice(),
 		effort: initialEffort(),
 		search: read(KEYS.search) === 'true',
@@ -159,6 +168,11 @@ export const setContextWindow = (contextWindow: number) => {
 export const setTtsVoice = (ttsVoice: TtsVoice) => {
 	write(KEYS.ttsVoice, ttsVoice);
 	useSettings.setState({ ttsVoice });
+};
+
+export const setThinkingDisplay = (thinkingDisplay: ThinkingDisplay) => {
+	write(KEYS.thinkingDisplay, thinkingDisplay);
+	useSettings.setState({ thinkingDisplay });
 };
 
 export const setApiKey = (apiKey: string | null) => {

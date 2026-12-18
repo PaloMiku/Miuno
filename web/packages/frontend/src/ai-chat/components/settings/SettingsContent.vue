@@ -39,6 +39,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
+					<div :class="styles.label">{{ t('settingsThinkingDisplay') }}</div>
+					<div :class="styles.description">{{ t('settingsThinkingDisplayDescription') }}</div>
+				</div>
+				<MkRadios
+					v-model="thinkingDisplayModel"
+					:options="thinkingDisplayOptions"
+					:aria-label="t('settingsThinkingDisplay')"
+				/>
+			</div>
+			<div :class="[styles.cell, styles.row]">
+				<div :class="styles.text">
 					<div :class="styles.label">{{ t('settingsContextWindow') }}</div>
 					<div :class="styles.description">{{ t('settingsContextWindowDescription') }}</div>
 				</div>
@@ -386,6 +397,7 @@ import {
 	setMiunoSettings,
 	setSafetyCheck,
 	setShowMiu,
+	setThinkingDisplay,
 	setTtsVoice,
 	useSettings,
 } from '../../services/settings.js';
@@ -463,6 +475,15 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
 ];
 
 const showMiu = useSettings((state) => state.showMiu);
+const thinkingDisplay = useSettings((state) => state.thinkingDisplay);
+const thinkingDisplayModel = computed({
+	get: () => thinkingDisplay.value,
+	set: (value: string) => setThinkingDisplay(value === 'detailed' ? 'detailed' : 'brief'),
+});
+const thinkingDisplayOptions = computed(() => [
+	{ value: 'brief', label: t('thinkingDisplayBrief') },
+	{ value: 'detailed', label: t('thinkingDisplayDetailed') },
+]);
 const contextWindow = useSettings((state) => state.contextWindow);
 const contextWindowModel = computed({
 	get: () => String(contextWindow.value),

@@ -13,10 +13,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<IconChevronDownOutline14 v-if="open"/>
 		<IconChevronRightOutline14 v-else/>
 	</div>
-	<div v-if="open || !title || hasPendingConfirm" :class="styles.steps">
+	<div v-if="showSteps" :class="styles.steps">
 		<template v-for="(step, index) in view.steps" :key="stepKey(step, index)">
 			<div
-				v-if="step.type === 'thinking' || step.type === 'text'"
+				v-if="(step.type === 'thinking' && showThinkingContent) || step.type === 'text'"
 				:class="[styles.content, 'ds-think-content', index === view.steps.length - 1 && styles.lastItem]"
 			>
 				<span :class="styles.dot">
@@ -178,8 +178,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import {
 	getAreaTitle,
-  
+	getTotalThinkingSeconds,
 } from '../../services/chat/view.js';
+import { useSettings } from '../../services/settings.js';
 import {
 	IconBrowseOutline16,
 	IconBrowseWarningOutline16,
@@ -219,7 +220,14 @@ const props = defineProps<{
 }>();
 
 const t = useTranslate();
-const open = ref(true);
+const thinkingDisplay = useSettings((state) => state.thinkingDisplay);
+const open = ref(thinkingDisplay.value === 'detailed');
+const showThinkingContent = computed(
+	() => thinkingDisplay.value === 'detailed' || open.value,
+);
+watch(thinkingDisplay, (mode) => {
+	open.value = mode === 'detailed';
+});
 const titleActive = computed(() => props.streaming && !props.hasResponse);
 const now = ref(Date.now());
 let timer: number | undefined;
@@ -245,11 +253,26 @@ const thinking = computed(
 const title = computed(() => {
 	if (!thinking.value) return null;
 	void now.value;
+	if (thinkingDisplay.value === 'brief') {
+		const count = getTotalThinkingSeconds(props.view.steps, Date.now());
+		if (count === null) return t('messageThinking');
+		return t(count === 1 ? 'messageDeepThinkDuration' : 'messageDeepThinkDurationPlural', {
+			count,
+		});
+	}
 	return getAreaTitle(props.view, props.streaming, Date.now(), props.hasResponse);
 });
 const stopped = computed(() => !props.streaming && !props.hasResponse);
 const hasPendingConfirm = computed(() =>
 	props.view.steps.some((step) => step.type === 'confirm' && step.status === 'pending'),
+);
+const showSteps = computed(
+	() =>
+		open.value ||
+		!title.value ||
+		hasPendingConfirm.value ||
+		(thinkingDisplay.value === 'brief' &&
+			props.view.steps.some((step) => step.type !== 'thinking')),
 );
 
 const stepKey = (step: Step, index: number) =>
