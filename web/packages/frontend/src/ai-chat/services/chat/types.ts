@@ -166,11 +166,12 @@ export type Session = {
 	rootMessageId?: string | null
 	/** 临时聊天：只存在内存里，不写入会话列表与本地数据库。 */
 	temporary?: boolean
+	pinned?: boolean
 	contextSummary?: ContextSummary
 };
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
-export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>;
+export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt' | 'pinned'>;
 
 /** 显式提取字段，避免将完整会话的消息带进列表。 */
 export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
@@ -178,4 +179,5 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
 	title: session.title,
 	createdAt: session.createdAt,
 	updatedAt: session.updatedAt,
+	pinned: session.pinned === true,
 });

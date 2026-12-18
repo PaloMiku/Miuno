@@ -18,6 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:class="[styles.item, active && styles.active]"
 	@click="onSelect"
 >
+	<i v-if="session.pinned" class="ti ti-pin" :class="styles.pinIcon" aria-hidden="true"></i>
 	<div :class="styles.title">{{ displayTitle }}</div>
 	<div :class="styles.action" @click.stop>
 		<Menu :options="menuOptions">
@@ -32,8 +33,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
-import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '../base/icons.js';
-import { renameSession, selectSession } from '../../services/chat/store.js';
+import { IconEditOutline16, IconEllipsisOutline16, IconPinOutline16, IconTrashOutline16 } from '../base/icons.js';
+import { renameSession, selectSession, setSessionPinned } from '../../services/chat/store.js';
 import IconButton from '../base/IconButton.vue';
 import Menu from '../base/Menu.vue';
 import { closeMobileSider } from './mobileSiderState.js';
@@ -75,6 +76,14 @@ const menuOptions = computed(() => [
 		icon: IconEditOutline16,
 		onSelect: () => {
 			editing.value = true;
+		},
+	},
+	{
+		key: 'pin',
+		label: t(props.session.pinned ? 'unpin' : 'pin'),
+		icon: IconPinOutline16,
+		onSelect: () => {
+			setSessionPinned(props.session.id, !props.session.pinned);
 		},
 	},
 	{

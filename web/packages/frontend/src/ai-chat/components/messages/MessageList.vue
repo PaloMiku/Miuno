@@ -22,6 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					v-else
 					:sessionId="session.id"
 					:message="message"
+					:question="questionBefore(index)"
 					:isLast="index === lastIndex"
 					:streaming="streaming && index === lastIndex"
 					:busy="streaming"
@@ -71,6 +72,10 @@ let scrollTop = 0;
 let restoreScroll: { messageId: string; top: number } | null = null;
 
 const messages = computed(() => getVisibleMessages(props.session));
+const questionBefore = (index: number): string | undefined => {
+	const previous = messages.value[index - 1];
+	return previous?.role === 'user' ? previous.content : undefined;
+};
 const phase = computed<'thinking' | 'replying' | null>(() => {
 	if (!props.streaming) return null;
 	const last = messages.value.at(-1);

@@ -70,6 +70,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<BranchSwitcher :versions="versions" :disabled="busy" :onSelect="onSelectVersion"/>
 		<div :class="[styles.actions, isLast && styles.alwaysShow]">
 			<CopyButton v-if="copyContent" :text="copyContent"/>
+			<IconButton
+				v-if="shareMarkdown"
+				:icon="IconShareOutline16"
+				:tooltip="t('shareAsImage')"
+				tooltipPlacement="bottom"
+				:disabled="busy"
+				@click="shareOpened = true"
+			/>
 			<ReadAloudButton v-if="responseText && !refused" :messageId="message.id" :text="responseText"/>
 			<IconButton
 				:icon="IconRefreshOutline16"
@@ -90,13 +98,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			{{ t('continueGenerating') }}
 		</Button>
 	</div>
+	<ShareDialog
+		v-if="shareOpened"
+		:markdown="shareMarkdown"
+		:question="question"
+		:sources="view.sources"
+		@close="shareOpened = false"
+	/>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
-import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js';
+import { IconRefreshOutline16, IconShareOutline16, IconWarningOutline16 } from '../base/icons.js';
 import { describeReply } from '../../services/chat/describe.js';
 import { topUpUrl } from '../../services/deepseekUrls.js';
 import { useSettings } from '../../services/settings.js';
@@ -110,6 +125,7 @@ import Button from '../base/Button.vue';
 import Markdown from '../markdown/Markdown.vue';
 import SiteThumbnails from '../search/SiteThumbnails.vue';
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js';
+import ShareDialog from '../share/ShareDialog.vue';
 import ReadAloudButton from './ReadAloudButton.vue';
 import CopyButton from './CopyButton.vue';
 import ReplyArea from './ReplyArea.vue';
@@ -123,6 +139,7 @@ import type { AssistantMessage as AssistantMessageType } from '../../services/ch
 const props = defineProps<{
 	sessionId: string
 	message: AssistantMessageType
+	question?: string
 	isLast: boolean
 	streaming: boolean
 	busy: boolean
@@ -153,6 +170,10 @@ const responseText = computed(() =>
 		.join('\n\n'),
 );
 const copyContent = computed(() => responseText.value || notice.value?.text);
+const shareOpened = ref(false);
+const shareMarkdown = computed(
+	() => answer.value?.markdown ? answer.value.markdown : notice.value?.presentation === 'response' ? notice.value.text : '',
+);
 const waiting = computed(
 	() =>
 		props.streaming &&
