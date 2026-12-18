@@ -1163,6 +1163,10 @@ func (b *Backend) Info(ctx context.Context) (queue.DBInfo, error) {
 		value, _ := strconv.ParseInt(info[key], 10, 64)
 		return value
 	}
+	infoInt32 := func(key string) int {
+		value, _ := strconv.ParseInt(info[key], 10, 32)
+		return int(value)
+	}
 	infoFloat := func(key string) float64 {
 		value, _ := strconv.ParseFloat(info[key], 64)
 		return value
@@ -1187,15 +1191,15 @@ func (b *Backend) Info(ctx context.Context) (queue.DBInfo, error) {
 		Mode:                     mode,
 		RunID:                    info["run_id"],
 		ProcessID:                info["process_id"],
-		Port:                     int(infoInt("tcp_port")),
+		Port:                     infoInt32("tcp_port"),
 		OS:                       info["os"],
 		Uptime:                   infoInt("uptime_in_seconds"),
 		MemoryTotal:              total,
 		MemoryUsed:               infoInt("used_memory"),
 		MemoryFragmentationRatio: infoFloat("mem_fragmentation_ratio"),
 		MemoryPeak:               infoInt("used_memory_peak"),
-		ClientsConnected:         int(infoInt("connected_clients")),
-		ClientsBlocked:           int(infoInt("blocked_clients")),
+		ClientsConnected:         infoInt32("connected_clients"),
+		ClientsBlocked:           infoInt32("blocked_clients"),
 	}, nil
 }
 
