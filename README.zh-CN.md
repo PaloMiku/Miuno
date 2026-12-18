@@ -31,7 +31,7 @@ Miuno 是一款自带网页客户端的开源联邦社交服务器。你可以�
 ## 快速开始
 
 > [!IMPORTANT]
-> **v0.1.3 支持全新安装与从 v0.1.2 升级。** 全新安装请使用空的 PostgreSQL 数据库；已有 v0.1.2 数据库可直接保留，Miuno 会在启动时应用迁移。不支持从更早的 Miuno 构建升级。
+> **v0.1.4 支持全新安装与从 v0.1.3 升级。** 全新安装请使用空的 PostgreSQL 数据库；已有 v0.1.3 数据库可直接保留，Miuno 会在启动时应用迁移。不支持从更早的 Miuno 构建升级。
 
 准备好 **PostgreSQL**，为 Miuno 创建一个拥有该数据库的专用账号，再启动 **Redis 或 Valkey**。Linux 发布构建面向 **AMD64** 和 **ARM64**。下面两种安装方式任选一种，完成后继续「启动实例」。
 
@@ -39,11 +39,11 @@ Miuno 是一款自带网页客户端的开源联邦社交服务器。你可以�
 
 在 [GitHub Releases](https://github.com/PaloMiku/Miuno/releases) 下载对应架构的**完整包（Full Bundle）**和同一版本的 `SHA256SUMS`，放进一个空目录。完整包包含服务端和网页客户端。如果你会自行提供配套的网页资源，也可以选择仅含服务端的 Core Binary。
 
-以 Linux AMD64 的 v0.1.3 为例，其他版本或架构请替换为实际下载的文件名。
+以 Linux AMD64 的 v0.1.4 为例，其他版本或架构请替换为实际下载的文件名。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf miuno-v0.1.3-linux-amd64-full.tar.gz &&
+tar -xzf miuno-v0.1.4-linux-amd64-full.tar.gz &&
 ./bin/miuno config
 ```
 
