@@ -8,41 +8,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button v-if="copyButton" :class="[$style.codeBlockCopyButton, { [$style.withOuterStyle]: withOuterStyle }]" class="_button" @click="copy">
 		<i class="ti ti-copy"></i>
 	</button>
-	<Suspense>
-		<template #fallback>
-			<pre
-				class="_selectable"
-				:class="[$style.codeBlockFallbackRoot, {
-					[$style.outerStyle]: withOuterStyle,
-				}]"
-			><code :class="$style.codeBlockFallbackCode">Loading...</code></pre>
-		</template>
-		<XCode
-			v-if="show && lang"
-			class="_selectable"
-			:code="code"
-			:lang="lang"
-			:withOuterStyle="withOuterStyle"
-		/>
-		<pre
-			v-else-if="show"
-			class="_selectable"
-			:class="[$style.codeBlockFallbackRoot, {
-				[$style.outerStyle]: withOuterStyle,
-			}]"
-		><code :class="$style.codeBlockFallbackCode">{{ code }}</code></pre>
-		<button v-else :class="$style.codePlaceholderRoot" @click="show = true">
-			<div :class="$style.codePlaceholderContainer">
-				<div><i class="ti ti-code"></i> {{ i18n.ts.code }}</div>
-				<div>{{ i18n.ts.clickToShow }}</div>
-			</div>
-		</button>
-	</Suspense>
+	<XCode
+		v-if="show && lang && XCode"
+		class="_selectable"
+		:code="code"
+		:lang="lang"
+		:withOuterStyle="withOuterStyle"
+	/>
+	<pre
+		v-else-if="show"
+		class="_selectable"
+		:class="[$style.codeBlockFallbackRoot, {
+			[$style.outerStyle]: withOuterStyle,
+		}]"
+	><code :class="$style.codeBlockFallbackCode">{{ code }}</code></pre>
+	<button v-else :class="$style.codePlaceholderRoot" @click="show = true">
+		<div :class="$style.codePlaceholderContainer">
+			<div><i class="ti ti-code"></i> {{ i18n.ts.code }}</div>
+			<div>{{ i18n.ts.clickToShow }}</div>
+		</div>
+	</button>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, ref } from 'vue';
+import { ref, shallowRef, watch } from 'vue';
+import type { Component } from 'vue';
 import { i18n } from '@/i18n.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { prefer } from '@/preferences.js';
@@ -60,8 +51,25 @@ const props = withDefaults(defineProps<{
 });
 
 const show = ref(props.forceShow === true ? true : !prefer.s.dataSaver.code);
+const XCode = shallowRef<Component>();
+let codeLoading = false;
 
-const XCode = defineAsyncComponent(() => import('@/components/MkCode.core.vue'));
+async function loadCode(): Promise<void> {
+	if (XCode.value || codeLoading) return;
+	codeLoading = true;
+	try {
+		const module = await import('@/components/MkCode.core.vue');
+		XCode.value = module.default;
+	} catch (error) {
+		console.error(error);
+	} finally {
+		codeLoading = false;
+	}
+}
+
+watch([show, () => props.lang], ([visible, lang]) => {
+	if (visible && lang) void loadCode();
+}, { immediate: true });
 
 function copy() {
 	copyToClipboard(props.code);
