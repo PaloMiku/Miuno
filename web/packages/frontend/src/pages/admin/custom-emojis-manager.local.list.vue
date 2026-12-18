@@ -5,9 +5,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkStickyContainer>
-	<template #header>
-		<MkPageHeader :overridePageMetadata="headerPageMetadata" :actions="headerActions"/>
-	</template>
 	<template #default>
 		<div class="_gaps" :class="$style.main">
 			<div v-if="gridItems.length > 0 || !initialLoading" :class="$style.toolbar">
@@ -1152,11 +1149,6 @@ onBeforeUnmount(() => {
 	listAbortController?.abort();
 });
 
-const headerPageMetadata = computed(() => ({
-	title: i18n.ts._customEmojisManager._local.tabTitleList,
-	icon: 'ti ti-icons',
-}));
-
 const headerActions = computed<PageHeaderItem[]>(() => {
 	const actions: PageHeaderItem[] = [{
 		icon: 'ti ti-search',
@@ -1225,6 +1217,10 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 	}
 
 	return actions;
+});
+
+defineExpose({
+	headerActions,
 });
 </script>
 

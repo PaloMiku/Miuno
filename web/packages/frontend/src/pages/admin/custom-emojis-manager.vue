@@ -4,15 +4,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader v-model:tab="headerTab" :tabs="headerTabs">
-	<XGridLocalComponent v-if="headerTab === 'local'" :class="$style.local"/>
+<PageWithHeader v-model:tab="headerTab" :tabs="headerTabs" :actions="headerActions">
+	<XGridLocalComponent v-if="headerTab === 'local'" ref="localList" :class="$style.local"/>
 	<XGridRemoteComponent v-else-if="headerTab === 'remote'"/>
 	<XRegisterComponent v-else-if="headerTab === 'register'"/>
 </PageWithHeader>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import XGridLocalComponent from '@/pages/admin/custom-emojis-manager.local.list.vue';
@@ -23,6 +23,9 @@ import { hasUnsavedDrafts } from '@/pages/admin/custom-emojis-manager.guard.js';
 type PageMode = 'local' | 'remote' | 'register';
 
 const headerTab = ref<PageMode>('local');
+const localList = useTemplateRef<InstanceType<typeof XGridLocalComponent>>('localList');
+
+const headerActions = computed(() => headerTab.value === 'local' ? localList.value?.headerActions ?? null : null);
 
 const headerTabs = computed(() => [{
 	key: 'local',
