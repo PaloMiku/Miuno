@@ -206,3 +206,25 @@
 .iui-warning-message {margin: 0; color: var(--iui-content-muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere;}
 :is(.iui-title-md, .iui-title-lg, .iui-title-xl, .iui-title-2xl, .iui-title-3xl).iui-title-cjk.iui-title {letter-spacing: normal;}.iui-list-body { min-width: 0; }
 .iui-unsupported { padding: 8px 10px; border: 1px dashed var(--iui-border-strong); border-radius: var(--iui-radius-md); color: var(--iui-content-muted); font-size: 12px; line-height: 1.5; }
+
+.iui-chart { position: relative; width: 100%; min-width: 0; margin: 0; }
+.iui-chart-plot { position: relative; }
+.iui-chart svg { display: block; overflow: visible; touch-action: pan-y; }
+.iui-chart-grid { stroke: var(--iui-border); }
+.iui-chart-tick { fill: var(--iui-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.iui-chart-category { fill: var(--iui-muted); font-size: 12px; }
+.iui-chart-hover { fill: var(--iui-surface); }
+.iui-chart-guide { stroke: var(--iui-border-strong); stroke-dasharray: 3 3; }
+.iui-chart-tooltip { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 3px; min-width: 110px; padding: 10px 12px; transform: translateX(-50%); border: 1px solid var(--iui-border); border-radius: var(--iui-radius-lg); background: var(--iui-canvas); box-shadow: var(--iui-shadow); font-size: 12px; pointer-events: none; }
+.iui-chart-tooltip > strong { font-weight: 640; }
+.iui-chart-tooltip > span { display: flex; align-items: center; gap: 6px; color: var(--iui-muted); }
+.iui-chart-tooltip b { margin-left: auto; padding-left: 8px; color: var(--iui-ink); font-weight: 560; font-variant-numeric: tabular-nums; }
+.iui-chart-tooltip i, .iui-chart-legend i, .iui-pie-legend i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.iui-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--iui-muted); font-size: 12px; }
+.iui-chart-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.iui-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.iui-pie-legend { display: flex; flex-direction: column; gap: 9px; flex: 1 1 160px; min-width: 0; font-size: 13px; }
+.iui-pie-legend > div { display: flex; align-items: center; gap: 8px; }
+.iui-pie-legend span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.iui-pie-legend b { font-weight: 560; font-variant-numeric: tabular-nums; }
+.iui-svg { display: block; max-width: 100%; height: auto; margin-inline: auto; overflow: visible; color: var(--iui-ink); }

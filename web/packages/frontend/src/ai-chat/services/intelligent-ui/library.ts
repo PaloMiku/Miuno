@@ -305,6 +305,139 @@ export const Math = defineComponent({
 	component: 'Math',
 });
 
+const svgPaint = {
+	fill: color.optional(),
+	stroke: color.optional(),
+	strokeWidth: z.number().optional(),
+	opacity: z.number().optional(),
+};
+
+export const Chart = defineComponent({
+	name: 'Chart',
+	props: z.object({
+		type: z.enum(['bar', 'line', 'area', 'pie', 'donut', 'scatter']),
+		data: z.array(z.record(z.string(), z.union([z.string(), z.number()]))),
+		x: z.string().optional(),
+		series: z.array(z.string()).optional(),
+		format: z.enum(['number', 'currency', 'percent']).optional(),
+		currency: z.string().optional(),
+		stacked: z.union([z.boolean(), z.number()]).optional(),
+		height: z.number().optional(),
+	}),
+	description:
+		'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key); format is number, currency or percent; currency is a code like "EUR"; stacked is a boolean; height is a number. Use null placeholders when skipping optional middle arguments. A number placed in stacked is treated as height.',
+	component: 'Chart',
+});
+
+export const Svg = defineComponent({
+	name: 'Svg',
+	props: z.object({
+		children,
+		viewBox: z.string(),
+		width: length.optional(),
+		height: length.optional(),
+	}),
+	description:
+		'A drawing for steps, parts, mechanisms, diagrams and layouts. Scales to its width; its shapes take expressions, so state can move them.',
+	component: 'Svg',
+});
+
+export const Circle = defineComponent({
+	name: 'Circle',
+	props: z.object({ cx: z.number(), cy: z.number(), r: z.number(), ...svgPaint }),
+	description: '',
+	component: 'Circle',
+});
+
+export const Ellipse = defineComponent({
+	name: 'Ellipse',
+	props: z.object({ cx: z.number(), cy: z.number(), rx: z.number(), ry: z.number(), ...svgPaint }),
+	description: '',
+	component: 'Ellipse',
+});
+
+export const Rect = defineComponent({
+	name: 'Rect',
+	props: z.object({
+		x: z.number(),
+		y: z.number(),
+		width: z.number(),
+		height: z.number(),
+		...svgPaint,
+		rx: z.number().optional(),
+	}),
+	description: '',
+	component: 'Rect',
+});
+
+export const Line = defineComponent({
+	name: 'Line',
+	props: z.object({
+		x1: z.number(),
+		y1: z.number(),
+		x2: z.number(),
+		y2: z.number(),
+		stroke: color.optional(),
+		strokeWidth: z.number().optional(),
+		opacity: z.number().optional(),
+	}),
+	description: '',
+	component: 'Line',
+});
+
+export const Path = defineComponent({
+	name: 'Path',
+	props: z.object({ d: z.string(), ...svgPaint }),
+	description: '',
+	component: 'Path',
+});
+
+export const Polyline = defineComponent({
+	name: 'Polyline',
+	props: z.object({
+		points: z.string(),
+		stroke: color.optional(),
+		strokeWidth: z.number().optional(),
+		fill: color.optional(),
+		opacity: z.number().optional(),
+	}),
+	description: 'points like "0,0 10,5 20,0".',
+	component: 'Polyline',
+});
+
+export const Polygon = defineComponent({
+	name: 'Polygon',
+	props: z.object({ points: z.string(), ...svgPaint }),
+	description: '',
+	component: 'Polygon',
+});
+
+export const G = defineComponent({
+	name: 'G',
+	props: z.object({
+		children,
+		transform: z.string().optional(),
+		opacity: z.number().optional(),
+	}),
+	description: 'Group; transform like "rotate(30 50 50)" or "translate(10 0)".',
+	component: 'G',
+});
+
+export const SvgText = defineComponent({
+	name: 'SvgText',
+	props: z.object({
+		text: z.string(),
+		x: z.number(),
+		y: z.number(),
+		size: z.number().optional(),
+		fill: color.optional(),
+		anchor: z.enum(['start', 'middle', 'end']).optional(),
+		weight: z.enum(['normal', 'medium', 'semibold']).optional(),
+	}),
+	description: '',
+	component: 'SvgText',
+});
+
 const components = [
 	Col,
 	Row,
@@ -332,6 +465,17 @@ const components = [
 	RadioGroup,
 	Table,
 	Math,
+	Chart,
+	Svg,
+	G,
+	Circle,
+	Ellipse,
+	Rect,
+	Line,
+	Path,
+	Polyline,
+	Polygon,
+	SvgText,
 ];
 
 const componentGroups = [
@@ -357,7 +501,18 @@ const componentGroups = [
 	},
 	{
 		name: 'Data and math',
-		components: ['Table', 'Math'],
+		components: ['Table', 'Math', 'Chart'],
+		notes: [
+			'- Chart draws bar, line, area, pie, donut and scatter charts from rows; pass x as the category key and series as value keys.',
+		],
+	},
+	{
+		name: 'Drawing',
+		components: ['Svg', 'G', 'Circle', 'Ellipse', 'Rect', 'Line', 'Path', 'Polyline', 'Polygon', 'SvgText'],
+		notes: [
+			'- Svg viewBox is "x y width height"; shapes take expressions, so state can move them.',
+			'- Shape fill/stroke accept the same color tokens as other components; opacity is 0 to 1.',
+		],
 	},
 ];
 

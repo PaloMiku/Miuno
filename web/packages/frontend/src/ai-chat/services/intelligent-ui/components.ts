@@ -11,6 +11,7 @@ import { resolveStateField } from '@openuidev/lang-core';
 import { bg, cx, fg, hasCjk, onColor, radius, size, space, textFg, webUrl } from './style.js';
 import MarkdownView from '../../components/markdown/Markdown.vue';
 import MathFormula from '../../components/markdown/MathFormula.vue';
+import ChartView from './ChartView.vue';
 import type { ElementNode } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import type { VNodeChild } from 'vue';
@@ -102,6 +103,55 @@ const renderListItem = (props: Props, ctx: RenderContext): VNodeChild => [
 		props.children ? h('div', { class: 'iui-list-children' }, ctx.renderNode(props.children)) : null,
 	]),
 ];
+
+const svgNumber = (value: unknown): number | undefined =>
+	typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const svgOpacity = (value: unknown): number | undefined => {
+	const number = svgNumber(value);
+	return number === undefined ? undefined : Math.min(1, Math.max(0, number));
+};
+const SVG_POINTS = /^[\d\s,.eE+-]*$/;
+const SVG_PATH = /^[MmLlHhVvCcSsQqTtAaZz\d\s,.eE+-]*$/;
+const SVG_VIEWBOX = /^\s*[-\d.]+(\s*[\s,]\s*[-\d.]+){3}\s*$/;
+const SVG_TRANSFORM_ARGS: Record<string, number[]> = {
+	translate: [1, 2],
+	rotate: [1, 3],
+	scale: [1, 2],
+	skewX: [1],
+	skewY: [1],
+	matrix: [6],
+};
+const svgText = (value: unknown, pattern: RegExp): string | undefined =>
+	typeof value === 'string' && value.length < 20000 && pattern.test(value) ? value : undefined;
+const svgTransform = (value: unknown): string | undefined => {
+	if (typeof value !== 'string' || value.length > 500) return undefined;
+	const parts: Array<[string, string, string]> = [];
+	for (const match of value.matchAll(/\s*([a-zA-Z]+)\(([^()]*)\)\s*/g)) {
+		parts.push([match[0], match[1]!, match[2]!]);
+	}
+	if (!parts.length || parts.map(([whole]) => whole).join('') !== value) return undefined;
+	const valid = parts.every(([, name, args]) => {
+		const numbers = args.trim().split(/\s*,\s*|\s+/).filter(Boolean);
+		return (
+			(SVG_TRANSFORM_ARGS[name]?.includes(numbers.length) ?? false) &&
+			numbers.every((item) => Number.isFinite(Number(item)))
+		);
+	});
+	return valid ? value.trim() : undefined;
+};
+const svgPaintAttrs = (props: Props, filled: boolean) => ({
+	fill:
+		props.fill !== undefined
+			? (fg(props.fill) ?? 'none')
+			: filled && props.stroke === undefined
+				? 'currentColor'
+				: 'none',
+	stroke: props.stroke !== undefined ? fg(props.stroke) : filled ? undefined : 'currentColor',
+	'stroke-width': svgNumber(props.strokeWidth) ?? (filled ? undefined : 2),
+	opacity: svgOpacity(props.opacity),
+	'stroke-linecap': 'round',
+	'stroke-linejoin': 'round',
+});
 
 const renderers: Record<string, Renderer> = {
 	Box(props, ctx) {
@@ -486,6 +536,124 @@ const renderers: Record<string, Renderer> = {
 	},
 	Math(props) {
 		return h(MathFormula, { value: S(props.tex), inline: props.inline === true });
+	},
+	Chart(props) {
+		return h(ChartView, {
+			type: S(props.type),
+			data: props.data,
+			x: typeof props.x === 'string' ? props.x : undefined,
+			series: Array.isArray(props.series) ? props.series : undefined,
+			format: typeof props.format === 'string' ? props.format : undefined,
+			currency: typeof props.currency === 'string' ? props.currency : undefined,
+			stacked: props.stacked === true,
+			height: svgNumber(props.height),
+		});
+	},
+	Svg(props, ctx) {
+		const viewBox = svgText(props.viewBox, SVG_VIEWBOX) ?? '0 0 100 100';
+		const natural = Number(viewBox.trim().split(/[\s,]+/)[2]);
+		const maxWidth =
+			props.width == null && natural > 0 ? `${Math.max(280, natural * 1.5)}px` : undefined;
+		return h(
+			'svg',
+			{
+				class: 'iui-svg',
+				viewBox,
+				preserveAspectRatio: 'xMidYMid meet',
+				role: 'img',
+				style: {
+					width: size(props.width) ?? '100%',
+					maxWidth,
+					height: size(props.height),
+				},
+			},
+			ctx.renderNode(props.children),
+		);
+	},
+	Circle(props) {
+		return h('circle', {
+			cx: svgNumber(props.cx),
+			cy: svgNumber(props.cy),
+			r: Math.max(0, svgNumber(props.r) ?? 0),
+			...svgPaintAttrs(props, true),
+		});
+	},
+	Ellipse(props) {
+		return h('ellipse', {
+			cx: svgNumber(props.cx),
+			cy: svgNumber(props.cy),
+			rx: Math.max(0, svgNumber(props.rx) ?? 0),
+			ry: Math.max(0, svgNumber(props.ry) ?? 0),
+			...svgPaintAttrs(props, true),
+		});
+	},
+	Rect(props) {
+		return h('rect', {
+			x: svgNumber(props.x),
+			y: svgNumber(props.y),
+			width: Math.max(0, svgNumber(props.width) ?? 0),
+			height: Math.max(0, svgNumber(props.height) ?? 0),
+			rx: svgNumber(props.rx),
+			...svgPaintAttrs(props, true),
+		});
+	},
+	Line(props) {
+		return h('line', {
+			x1: svgNumber(props.x1),
+			y1: svgNumber(props.y1),
+			x2: svgNumber(props.x2),
+			y2: svgNumber(props.y2),
+			...svgPaintAttrs(props, false),
+		});
+	},
+	Path(props) {
+		return h('path', {
+			d: svgText(props.d, SVG_PATH),
+			...svgPaintAttrs(props, props.fill !== undefined),
+		});
+	},
+	Polyline(props) {
+		return h('polyline', {
+			points: svgText(props.points, SVG_POINTS),
+			...svgPaintAttrs(props, false),
+		});
+	},
+	Polygon(props) {
+		return h('polygon', {
+			points: svgText(props.points, SVG_POINTS),
+			...svgPaintAttrs(props, true),
+		});
+	},
+	G(props, ctx) {
+		return h(
+			'g',
+			{
+				transform: svgTransform(props.transform),
+				opacity: svgOpacity(props.opacity),
+			},
+			ctx.renderNode(props.children),
+		);
+	},
+	SvgText(props) {
+		const anchor =
+			props.anchor === 'start' || props.anchor === 'middle' || props.anchor === 'end'
+				? props.anchor
+				: 'start';
+		const weight =
+			props.weight === 'semibold' ? 640 : props.weight === 'medium' ? 560 : 440;
+		return h(
+			'text',
+			{
+				x: svgNumber(props.x),
+				y: svgNumber(props.y),
+				'font-size': svgNumber(props.size) ?? 12,
+				fill: fg(props.fill) ?? 'currentColor',
+				'text-anchor': anchor,
+				'font-weight': weight,
+				'font-family': 'var(--iui-font)',
+			},
+			S(props.text),
+		);
 	},
 };
 
