@@ -15,16 +15,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-tooltip="i18n.ts.poll" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: hasPoll }]" @click="emit('togglePoll')">
 				<i class="ti ti-chart-arrows"></i>
 			</button>
-			<button
-				v-if="showLottery"
-				v-tooltip="canToggleLottery ? i18n.ts._noteLottery.enable : i18n.ts._noteLottery.editorHint"
-				class="_button"
-				:class="[$style.footerButton, { [$style.footerButtonActive]: hasLottery }]"
-				:aria-disabled="!canToggleLottery && !hasLottery"
-				@click="emit('toggleLottery')"
-			>
-				<i class="ti ti-ticket"></i>
-			</button>
 			<button v-tooltip="i18n.ts.useCw" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: useCw }]" @click="emit('toggleCw')">
 				<i class="ti ti-eye-off"></i>
 			</button>
@@ -48,9 +38,6 @@ import { i18n } from '@/i18n.js';
 
 defineProps<{
 	hasPoll: boolean;
-	hasLottery: boolean;
-	showLottery: boolean;
-	canToggleLottery: boolean;
 	useCw: boolean;
 	withHashtags: boolean;
 	showHashtags: boolean;
@@ -62,7 +49,6 @@ const emit = defineEmits<{
 	(ev: 'chooseFileFromPc', event: PointerEvent): void;
 	(ev: 'chooseFileFromDrive', event: PointerEvent): void;
 	(ev: 'togglePoll'): void;
-	(ev: 'toggleLottery'): void;
 	(ev: 'toggleCw'): void;
 	(ev: 'toggleHashtags'): void;
 	(ev: 'insertMention'): void;

@@ -64,16 +64,11 @@ var Default = map[string]any{
 		"video/*",
 		"audio/*",
 	},
-	"noteDraftLimit":           10,
-	"scheduledNoteLimit":       1,
-	"watermarkAvailable":       true,
-	"canPublishToMarket":       false,
-	"canInstallFromMarket":     true,
-	"canCreateNoteLottery":     true,
-	"noteLotteryLimit":         5,
-	"noteLotteryMaxDuration":   30 * 24 * 60 * 60,
-	"noteLotteryMaxWinners":    100,
-	"noteLotteryMinAccountAge": 7 * 24 * 60 * 60,
+	"noteDraftLimit":       10,
+	"scheduledNoteLimit":   1,
+	"watermarkAvailable":   true,
+	"canPublishToMarket":   false,
+	"canInstallFromMarket": true,
 
 	// The policy is not one of the upstream TypeScript, which has no
 	// translator that is paid by the token: it is the guard of the instance
@@ -132,11 +127,6 @@ var Names = []string{
 	"watermarkAvailable",
 	"canPublishToMarket",
 	"canInstallFromMarket",
-	"canCreateNoteLottery",
-	"noteLotteryLimit",
-	"noteLotteryMaxDuration",
-	"noteLotteryMaxWinners",
-	"noteLotteryMinAccountAge",
 	// The policy of this port comes after the ones of the upstream type, so
 	// that the order of the upstream list is kept.
 	"canUseAiTranslate",

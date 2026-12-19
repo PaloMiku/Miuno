@@ -8,7 +8,7 @@ import type { OperationInputs } from '../../../../../sdk/typescript/src/miuno.js
 import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
 import type { ComposerEditRequest } from './publication.js';
 
-export function createNote(request: Misskey.entities.NotesCreateRequest & { lottery?: import('./publication.js').NoteLotteryOptions }, token?: string) {
+export function createNote(request: Misskey.entities.NotesCreateRequest, token?: string) {
 	return misskeyApi('notes/create', request, token);
 }
 

@@ -39,7 +39,6 @@
 		"compare-versions": "6.1.1",
 		"cropperjs": "2.3.0",
 		"date-fns": "4.4.0",
-		"drand-client": "1.4.2",
 		"eventemitter3": "5.0.4",
 		"exifreader": "4.48.0",
 		"fflate": "0.8.3",

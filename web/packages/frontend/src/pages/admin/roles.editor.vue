@@ -110,21 +110,13 @@ import { instance } from '@/instance.js';
 import { deepClone } from '@/utility/clone.js';
 import type { PolicyMeta } from './roles.policy-editor.vue';
 
-const noteLotteryPolicyNames = ['canCreateNoteLottery', 'noteLotteryLimit', 'noteLotteryMaxDuration', 'noteLotteryMaxWinners', 'noteLotteryMinAccountAge'] as const;
-const noteLotteryPolicyDefaults = {
-	canCreateNoteLottery: true,
-	noteLotteryLimit: 5,
-	noteLotteryMaxDuration: 30 * 24 * 60 * 60,
-	noteLotteryMaxWinners: 100,
-	noteLotteryMinAccountAge: 7 * 24 * 60 * 60,
-};
 const aiPolicyNames = ['canUseAiTranslate', 'canUseAiSummary'] as const;
 const aiPolicyDefaults = {
 	canUseAiTranslate: false,
 	canUseAiSummary: false,
 };
-const customPolicyNames = [...noteLotteryPolicyNames, ...aiPolicyNames];
-const customPolicyDefaults = { ...noteLotteryPolicyDefaults, ...aiPolicyDefaults };
+const customPolicyNames = [...aiPolicyNames];
+const customPolicyDefaults = { ...aiPolicyDefaults };
 
 type RoleLike = Pick<Misskey.entities.Role, 'name' | 'description' | 'isAdministrator' | 'isModerator' | 'color' | 'iconUrl' | 'target' | 'isPublic' | 'isExplorable' | 'asBadge' | 'canEditMembersByModerator' | 'displayOrder' | 'preserveAssignmentOnMoveAccount'> & {
 	id?: Misskey.entities.Role['id'] | null;

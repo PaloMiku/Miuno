@@ -484,15 +484,6 @@ func adminRolesUpdateDefaultPolicies(ctx context.Context, req *api.Request) (any
 	}
 
 	policies = policy.Filter(policies)
-	if len(before.Policies) > 0 {
-		var instancePolicies map[string]any
-		if err := json.Unmarshal(before.Policies, &instancePolicies); err != nil {
-			return nil, err
-		}
-		if enabled, ok := instancePolicies["enableNoteLottery"].(bool); ok {
-			policies["enableNoteLottery"] = enabled
-		}
-	}
 
 	raw, err := json.Marshal(policies)
 	if err != nil {

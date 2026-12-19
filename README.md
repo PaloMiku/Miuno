@@ -22,7 +22,6 @@
 | Follow a topic | Set keywords and exclusions in an antenna to collect related posts in a custom timeline. |
 | Share work | Open a channel for an ongoing discussion, publish photos in the gallery and chat with members. |
 | Make it yours | Upload custom emoji, react to posts and add decorations to avatars. |
-| Run a local lottery | Set a deadline and a winner count on a post. Only local accounts can enter. Verify the draw in your browser or download the proof. [Lottery rules in Chinese](docs/note-lottery.md) |
 | Moderate the instance | Issue invitations, assign roles, handle reports and review actions in the audit log. |
 
 ## Quick start

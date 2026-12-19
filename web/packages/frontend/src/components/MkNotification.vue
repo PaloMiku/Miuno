@@ -78,9 +78,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="notification.type === 'reaction:grouped' && notification.note.reactionAcceptance === 'likeOnly'">{{ i18n.tsx._notification.likedBySomeUsers({ n: getActualReactedUsersCount(notification) }) }}</span>
 			<span v-else-if="notification.type === 'reaction:grouped'">{{ i18n.tsx._notification.reactedBySomeUsers({ n: getActualReactedUsersCount(notification) }) }}</span>
 			<span v-else-if="notification.type === 'renote:grouped'">{{ i18n.tsx._notification.renotedBySomeUsers({ n: notification.users.length }) }}</span>
-			<span v-else-if="notification.type === 'app' && lotteryNotification">
-				{{ lotteryNotification.kind === 'winner' ? i18n.ts._noteLottery.winnerNotification : i18n.ts._noteLottery.cancelledNotification }}
-			</span>
 			<span v-else-if="notification.type === 'app'">{{ notification.header }}</span>
 			<MkTime v-if="withTime" :time="notification.createdAt" :class="$style.headerTime"/>
 		</header>
@@ -151,10 +148,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</template>
 			<span v-else-if="notification.type === 'test'" :class="$style.text">{{ i18n.ts._notification.notificationWillBeDisplayedLikeThis }}</span>
-			<MkA v-if="lotteryNotification" :class="$style.text" :to="`/lotteries/${lotteryNotification.lotteryId}`">
-				{{ i18n.ts._noteLottery.openDetails }}
-			</MkA>
-			<span v-else-if="notification.type === 'app'" :class="$style.text">
+			<span v-if="notification.type === 'app'" :class="$style.text">
 				<Mfm :text="notification.body" :nowrap="false"/>
 			</span>
 
@@ -193,7 +187,6 @@ import { userPage } from '@@/js/user.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { ensureSignin } from '@/i.js';
-import { parseNoteLotteryNotification } from '@/utility/note-lottery-notification.js';
 
 const $i = ensureSignin();
 
@@ -206,12 +199,6 @@ const props = withDefaults(defineProps<{
 	withTime: false,
 	full: false,
 	contentVisibilityAuto: true,
-});
-
-const lotteryNotification = computed(() => {
-	const notification = props.notification;
-	if (notification.type !== 'app' || notification.header === null) return null;
-	return parseNoteLotteryNotification(notification.header, notification.body);
 });
 
 type ExportCompletedNotification = Misskey.entities.Notification & { type: 'exportCompleted' };

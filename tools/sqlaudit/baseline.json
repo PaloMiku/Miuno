@@ -522,22 +522,6 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
-   "file": "internal/core/notelottery/notelottery.go",
-   "key": "774981e35f5d6c62",
-   "line": 7,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx for transaction callbacks and ErrNoRows only"
-  },
-  {
-   "file": "internal/core/notelottery/worker.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx import used for ErrNoRows classification only"
-  },
-  {
    "file": "internal/core/notification/endedpoll.go",
    "key": "774981e35f5d6c62",
    "line": 6,
@@ -1592,14 +1576,6 @@
    "count": 1,
    "disposition": "pgx-api",
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
-  },
-  {
-   "file": "internal/server/endpoints/note_lottery.go",
-   "key": "774981e35f5d6c62",
-   "line": 6,
-   "count": 1,
-   "disposition": "pgx-api",
-   "note": "pgx import used for ErrNoRows classification only"
   },
   {
    "file": "internal/server/endpoints/two_factor.go",

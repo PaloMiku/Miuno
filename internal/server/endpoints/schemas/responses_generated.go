@@ -223,7 +223,6 @@ var responses = map[string]*api.Response{
 		"disableRegistration":                       api.Boolean(),
 		"email":                                     api.String().WithNullable(),
 		"emailRequiredForSignup":                    api.Boolean(),
-		"enableNoteLottery":                         api.Boolean(),
 		"enableActiveEmailValidation":               api.Boolean(),
 		"enableCap":                                 api.Boolean(),
 		"enableChartsForFederatedInstances":         api.Boolean(),

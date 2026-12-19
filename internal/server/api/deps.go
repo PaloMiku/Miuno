@@ -42,7 +42,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/muting"
 	"github.com/PaloMiku/miuno/internal/core/note"
-	"github.com/PaloMiku/miuno/internal/core/notelottery"
 	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
@@ -227,9 +226,6 @@ type Deps struct {
 	// Notes is the service of the note package, built once by the
 	// composition root.
 	Notes *note.Service
-	// NoteLotteries is the service of the notelottery package, built once by
-	// the composition root.
-	NoteLotteries *notelottery.Service
 	// Notifications is the service of the notification package, built once by the
 	// composition root.
 	Notifications *notification.Service

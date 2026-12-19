@@ -573,7 +573,6 @@ func registerComponents(r *api.Registry) {
 		"isClosed":     api.Boolean(),
 		"isHidden":     api.Boolean(),
 		"localOnly":    api.Boolean(),
-		"lottery":      api.Ref("NoteLottery").WithNullable(),
 		"mentions":     api.ArrayOf(api.String().WithFormat("id")),
 		"myReaction":   api.String().WithNullable(),
 		"poll": api.Object(map[string]api.Schema{
@@ -1004,7 +1003,6 @@ func registerComponents(r *api.Registry) {
 		"antennaLimit":               api.Integer(),
 		"avatarDecorationLimit":      api.Integer(),
 		"canCreateChannel":           api.Boolean(),
-		"canCreateNoteLottery":       api.Boolean(),
 		"canHideAds":                 api.Boolean(),
 		"canImportAntennas":          api.Boolean(),
 		"canImportBlocking":          api.Boolean(),
@@ -1034,10 +1032,6 @@ func registerComponents(r *api.Registry) {
 		"mentionLimit":               api.Integer(),
 		"noteDraftLimit":             api.Integer(),
 		"noteEachClipsLimit":         api.Integer(),
-		"noteLotteryLimit":           api.Integer(),
-		"noteLotteryMaxDuration":     api.Integer(),
-		"noteLotteryMaxWinners":      api.Integer(),
-		"noteLotteryMinAccountAge":   api.Integer(),
 		"pinLimit":                   api.Integer(),
 		"rateLimitFactor":            api.Integer(),
 		"scheduledNoteLimit":         api.Integer(),
@@ -1047,7 +1041,7 @@ func registerComponents(r *api.Registry) {
 		"watermarkAvailable":         api.Boolean(),
 		"webhookLimit":               api.Integer(),
 		"wordMuteLimit":              api.Integer(),
-	}, "gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "maxFileSizeMb", "uploadableFileTypes", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "wordMuteLimit", "webhookLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportBlocking", "canImportFollowing", "canImportMuting", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canPublishToMarket", "canInstallFromMarket", "canUseAiTranslate", "canUseAiSummary", "canCreateNoteLottery", "noteLotteryLimit", "noteLotteryMaxDuration", "noteLotteryMaxWinners", "noteLotteryMinAccountAge"))
+	}, "gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "maxFileSizeMb", "uploadableFileTypes", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "wordMuteLimit", "webhookLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportBlocking", "canImportFollowing", "canImportMuting", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canPublishToMarket", "canInstallFromMarket", "canUseAiTranslate", "canUseAiSummary"))
 	r.RegisterComponent("Signin", api.Object(map[string]api.Schema{
 		"createdAt": api.String().WithFormat("date-time"),
 		"headers":   api.ObjectMap(api.Any()),

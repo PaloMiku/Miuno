@@ -641,7 +641,6 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	schedulerCtx, schedulerCancel := context.WithCancel(ctx)
 	workersCtx, workersCancel := context.WithCancel(ctx)
 	streamCtx, streamCancel := context.WithCancel(ctx)
-	lotteryCtx, lotteryCancel := context.WithCancel(ctx)
 	perfCtx, perfCancel := context.WithCancel(ctx)
 	outboxCtx, outboxCancel := context.WithCancel(ctx)
 
@@ -652,10 +651,6 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		return deps.Drives.RunStorageRecovery(ctx, logger)
 	})
 	components = append(components, "drive-storage-recovery")
-	lotteryDone := lifecycle.Go("note-lottery-draw", lotteryCtx, logger, func(ctx context.Context) error {
-		return application.NoteLotteries.RunDueWorker(ctx, logger)
-	})
-	components = append(components, "note-lottery-draw")
 	perfConfigDone := lifecycle.Go("perf-config-sync", perfCtx, logger, func(ctx context.Context) error {
 		return application.PerfConfig.Run(ctx)
 	})
@@ -745,12 +740,10 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	// other nodes goes after them, and the Redis of the queues closes last
 	// of the four. The pool of the database closes in the defer, after all
 	// of them.
-	lotteryCancel()
 	schedulerCancel()
 	workersCancel()
 	perfCancel()
 	outboxCancel()
-	awaitComponent(logger, "note-lottery-draw", lotteryDone, 15*time.Second)
 	awaitComponent(logger, "drive-storage-recovery", storageDone, 10*time.Second)
 	awaitComponent(logger, "system-scheduler", schedulerDone, 10*time.Second)
 	awaitComponent(logger, "draft-scheduled-notes", draftScheduleDone, 10*time.Second)

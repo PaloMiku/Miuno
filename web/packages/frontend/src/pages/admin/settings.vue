@@ -96,18 +96,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
-				<SearchMarker v-slot="slotProps" :keywords="['lottery', 'raffle', '抽奖']">
-					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #icon><SearchIcon><i class="ti ti-confetti"></i></SearchIcon></template>
-						<template #label><SearchLabel>{{ i18n.ts._noteLottery.manage }}</SearchLabel></template>
-						<template v-if="noteLotteryForm.modified.value" #footer><MkFormFooter :form="noteLotteryForm"/></template>
-						<MkSwitch v-model="noteLotteryForm.state.enableNoteLottery">
-							<template #label>{{ i18n.ts._noteLottery.instanceEnabled }}</template>
-							<template #caption>{{ i18n.ts._noteLottery.instanceEnabledDescription }}</template>
-						</MkSwitch>
-					</MkFolder>
-				</SearchMarker>
-
 				<SearchMarker v-slot="slotProps" :keywords="['pinned', 'users']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #icon><SearchIcon><i class="ti ti-user-star"></i></SearchIcon></template>
@@ -451,13 +439,6 @@ const pinnedUsersForm = useForm({
 	await os.apiWithDialog('admin/update-meta', {
 		pinnedUsers: state.pinnedUsers.split('\n'),
 	});
-	fetchInstance(true);
-});
-
-const noteLotteryForm = useForm({
-	enableNoteLottery: meta.enableNoteLottery ?? true,
-}, async (state) => {
-	await miunoApi('admin/update-meta', { enableNoteLottery: state.enableNoteLottery });
 	fetchInstance(true);
 });
 

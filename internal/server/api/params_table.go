@@ -384,15 +384,6 @@ var EndpointParams = map[string][]Param{
 	},
 	"admin/meta":        {},
 	"admin/performance": {},
-	"admin/notes/lotteries/cancel": {
-		{Name: "lotteryId", Type: "String", Required: true},
-		{Name: "reason", Type: "String", Required: true, MinLength: 1, MaxLength: 500},
-	},
-	"admin/notes/lotteries/list": {
-		{Name: "state", Type: "String", Enum: []string{"open", "frozen", "drawn", "cancelled"}},
-		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "50", HasDefault: true},
-		{Name: "beforeId", Type: "String"},
-	},
 	"admin/promo/create": {
 		{Name: "noteId", Type: "String", Required: true},
 		{Name: "expiresAt", Type: "Integer", Required: true},
@@ -603,7 +594,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "moderationNote", Type: "String"},
 	},
 	"admin/update-meta": {
-		{Name: "enableNoteLottery", Type: "Boolean"},
 		{Name: "disableRegistration", Type: "Boolean", Nullable: true},
 		{Name: "pinnedUsers", Type: "Array", Nullable: true},
 		{Name: "hiddenTags", Type: "Array", Nullable: true},
@@ -2036,28 +2026,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "fileIds", Type: "Array"},
 		{Name: "mediaIds", Type: "Array"},
 		{Name: "poll", Type: "Object", Nullable: true},
-		{Name: "lottery", Type: "Object", Nullable: true, Properties: []Param{
-			{Name: "endsAt", Type: "Integer", Required: true},
-			{Name: "winnerCount", Type: "Integer", Required: true, Minimum: 1, HasMinimum: true, Maximum: 1000, HasMaximum: true},
-		}},
-	},
-	"notes/lotteries/cancel": {
-		{Name: "lotteryId", Type: "String", Required: true},
-	},
-	"notes/lotteries/join": {
-		{Name: "lotteryId", Type: "String", Required: true},
-	},
-	"notes/lotteries/leave": {
-		{Name: "lotteryId", Type: "String", Required: true},
-	},
-	"notes/lotteries/my-participation": {
-		{Name: "lotteryId", Type: "String", Required: true},
-	},
-	"notes/lotteries/participants": {
-		{Name: "lotteryId", Type: "String", Required: true},
-	},
-	"notes/lotteries/show": {
-		{Name: "lotteryId", Type: "String", Required: true},
 	},
 	"notes/delete": {
 		{Name: "noteId", Type: "String", Required: true},

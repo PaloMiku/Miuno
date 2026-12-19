@@ -351,5 +351,4 @@ func registerNotes(r *api.Registry) {
 		Handler:           notesDraftsUpdate,
 	})
 
-	registerNoteLotteries(r)
 }

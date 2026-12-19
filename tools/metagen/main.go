@@ -91,19 +91,6 @@ UPDATE meta SET
 		if i == len(columns)-1 {
 			sep = ""
 		}
-		if c.Name == "policies" {
-			b.WriteString(`  "policies" = CASE
-    WHEN sqlc.arg('given_enable_note_lottery')::boolean AND sqlc.arg('given_Policies')::boolean
-      THEN jsonb_set(COALESCE(sqlc.narg('Policies')::jsonb, '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
-    WHEN sqlc.arg('given_enable_note_lottery')::boolean
-      THEN jsonb_set(COALESCE("policies", '{}'::jsonb), '{enableNoteLottery}', to_jsonb(sqlc.narg('enable_note_lottery')::boolean), true)
-    WHEN sqlc.arg('given_Policies')::boolean THEN sqlc.narg('Policies')::jsonb
-    ELSE "policies"
-  END`)
-			b.WriteString(sep)
-			b.WriteString("\n")
-			continue
-		}
 		cast := c.Kind
 		if c.Enum != "" {
 			cast = c.Enum

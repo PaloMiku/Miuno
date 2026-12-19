@@ -205,30 +205,6 @@ func (s *Service) create(ctx context.Context, notifieeID string, n sqlc.Notifica
 	return nil
 }
 
-// CreateNoteLotteryNotification adds a durable lottery result or cancellation
-// notification to an account's existing notification stream.
-func (s *Service) CreateNoteLotteryNotification(ctx context.Context, recipientID, notificationID, eventType, lotteryID string) error {
-	var header string
-	switch eventType {
-	case "winner":
-		header = "You won a note lottery"
-	case "cancelled":
-		header = "A note lottery was cancelled"
-	default:
-		return fmt.Errorf("notification: unsupported note lottery event %q", eventType)
-	}
-	body := fmt.Sprintf("[View lottery](/lotteries/%s)", lotteryID)
-	icon := "/favicon.ico"
-	return s.CreateIdempotent(ctx, recipientID, sqlc.Notification{
-		ID:           notificationID,
-		CreatedAt:    time.Now().UTC(),
-		Type:         "app",
-		CustomHeader: &header,
-		CustomBody:   body,
-		CustomIcon:   &icon,
-	})
-}
-
 // push sends a message to the browsers of an account.
 //
 // The rules are the ones of the upstream NotificationService, which sends the
