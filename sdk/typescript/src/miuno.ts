@@ -4219,7 +4219,8 @@ export class MiunoClient {
       }
     }
 
-    const url = this.origin + MIUNO_API_BASE + path + (query.size > 0 ? `?${query.toString()}` : "");
+    const queryString = query.toString();
+    const url = this.origin + MIUNO_API_BASE + path + (queryString ? "?" + queryString : "");
 
     const init: RequestInit = { method: spec.method, headers };
     if (body !== undefined) {

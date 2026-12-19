@@ -261,6 +261,7 @@ export class Paginator<
 		if (!this.canFetchOlder.value || this.fetching.value || this.fetchingOlder.value || this.items.value.length === 0) return;
 		this.fetchingOlder.value = true;
 
+		const untilId = this.offsetMode ? undefined : this.getOldestId();
 		const data: E['req'] = {
 			...(typeof this.params === 'function' ? this.params() : this.params),
 			...(this.computedParams ? this.computedParams.value : {}),
@@ -269,7 +270,7 @@ export class Paginator<
 			...(this.offsetMode ? {
 				offset: this.items.value.length,
 			} : {
-				untilId: this.getOldestId(),
+				untilId,
 			}),
 		};
 
@@ -283,15 +284,26 @@ export class Paginator<
 			return;
 		}
 
-		for (let i = 0; i < apiRes.length; i++) {
-			const item = apiRes[i];
-			if (i === 10) item._shouldInsertAd_ = true;
+		let older = apiRes;
+		if (untilId != null) {
+			const seen = new Set(this.items.value.map(item => item.id));
+			older = apiRes.filter(item => {
+				if (seen.has(item.id)) return false;
+				seen.add(item.id);
+				return true;
+			});
+			if (!older.some(item => item.id < untilId)) {
+				this.canFetchOlder.value = false;
+				return;
+			}
 		}
 
+		if (older.length > 10) older[10]._shouldInsertAd_ = true;
+
 		if (this.order.value === 'oldest') {
-			this.unshiftItems(apiRes.toReversed(), false);
+			this.unshiftItems(older.toReversed(), false);
 		} else {
-			this.pushItems(apiRes);
+			this.pushItems(older);
 		}
 
 		if (this.canFetchDetection === 'limit') {
