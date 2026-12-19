@@ -4,80 +4,74 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="styles.cell">
-	<div :class="styles.apiKey">
-		<div :class="styles.label">{{ t('apiKeyStart') }}</div>
-		<div v-if="apiKey && !editing" :class="styles.apiKeySaved">
-			<span :class="styles.apiKeyMask">{{ '•'.repeat(Math.min(apiKey.length, 16)) }}</span>
-			<IconButton
-				tone="primary"
-				:icon="IconEditOutline16"
-				:tooltip="t('apiKeyEdit')"
-				@click="setEditing(true)"
-			/>
-			<IconButton
-				:icon="IconTrashOutline16"
-				:tooltip="t('removeApiKey')"
-				@click="setApiKey(null)"
-			/>
-		</div>
-		<div v-else :class="styles.apiKeyInput">
-			<input
-				type="password"
-				:placeholder="t('apiKeyPlaceholder')"
-				autocomplete="off"
-				spellcheck="false"
-				:autofocus="!isMobile || editing"
-				:value="form.value.value"
-				@input="onInput"
-				@keydown="onKeyDown"
-				@blur="onBlur"
-			/>
-			<template v-if="!isMobile && form.value.value.trim()">
-				<span :class="styles.divider"></span>
-				<button
-					type="button"
-					:class="styles.confirm"
-					:disabled="form.verifying.value"
-					@mousedown.prevent
-					@click="form.submit"
-				>
-					{{ form.verifying.value ? t('apiKeyVerifying') : t('confirm') }}
-				</button>
-			</template>
-		</div>
-		<div v-if="showInput && form.error.value" :class="styles.error">{{ form.error.value }}</div>
+<div :class="styles.apiKey">
+	<div :class="styles.keyHeader">
+		<span :class="styles.label"><i class="ti ti-key" aria-hidden="true"></i> {{ apiKey ? 'API Key' : t('apiKeyStart') }}</span>
+		<a :href="keysUrl" target="_blank" rel="noreferrer">{{ t('getApiKey') }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
 	</div>
+	<div v-if="apiKey && !editing" :class="styles.apiKeySaved">
+		<span :class="styles.apiKeyMask" aria-hidden="true">•••• •••• •••• ••••</span>
+		<IconButton size="m" tone="primary" :icon="IconEditOutline16" :tooltip="t('apiKeyEdit')" @click="editing = true"/>
+		<IconButton size="m" :icon="IconTrashOutline16" :tooltip="t('removeApiKey')" @click="removing = true"/>
+	</div>
+	<template v-else>
+		<div :class="styles.keyControls">
+			<div :class="styles.apiKeyInput">
+				<input
+					v-model="form.value.value"
+					type="password"
+					:aria-label="t('apiKeyPlaceholder')"
+					:aria-invalid="!!form.error.value"
+					:placeholder="t('apiKeyPlaceholder')"
+					autocomplete="off"
+					spellcheck="false"
+					:autofocus="editing"
+					:readonly="form.verifying.value"
+					@keydown.enter="!$event.isComposing && form.submit()"
+					@keydown.esc="cancel"
+				/>
+			</div>
+			<Button v-if="editing" size="m" variant="outlined" :disabled="form.verifying.value" @click="cancel">{{ t('cancel') }}</Button>
+			<Button size="m" :disabled="form.verifying.value || !form.value.value.trim()" @click="form.submit">
+				{{ form.verifying.value ? t('apiKeyVerifying') : t('verifyAndSave') }}
+			</Button>
+		</div>
+		<div v-if="form.error.value" role="alert" :class="styles.error">{{ form.error.value }}</div>
+	</template>
 </div>
+<Modal v-if="removing" :title="t('removeApiKey')" @close="removing = false">
+	{{ t('removeKeyNotice') }}
+	<template #footer>
+		<Button variant="outlined" size="m" autofocus @click="removing = false">{{ t('cancel') }}</Button>
+		<Button variant="danger" size="m" @click="remove">{{ t('delete') }}</Button>
+	</template>
+</Modal>
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue';
 import { IconEditOutline16, IconTrashOutline16 } from '../base/icons.js';
 import { setApiKey } from '../../services/settings.js';
-import { useIsMobile } from '../../app/viewport.js';
+import Button from '../base/Button.vue';
+import Modal from '../base/Modal.vue';
 import IconButton from '../base/IconButton.vue';
 import { useTranslate } from '../../i18n/index.js';
 import styles from './Settings.module.css';
 import type { ApiKeyEditor } from './useApiKeyEditor.js';
 
-const props = defineProps<{ editor: ApiKeyEditor }>();
-
+const props = defineProps<{ editor: ApiKeyEditor; keysUrl: string }>();
 const t = useTranslate();
-const isMobile = useIsMobile();
-const { apiKey, editing, setEditing, form, showInput } = props.editor;
+const removing = ref(false);
+const { apiKey, editing, form } = props.editor;
 
-const onInput = (event: Event) => {
-	form.value.value = (event.target as HTMLInputElement).value;
-};
-const onKeyDown = (event: KeyboardEvent) => {
-	if (event.key === 'Enter' && !event.isComposing) {
-		void form.submit();
-	}
-};
-const onBlur = () => {
-	// 修改时没输入就离开，回到已保存的状态
-	if (apiKey.value && !form.value.value.trim()) {
-		setEditing(false);
-	}
-};
+function cancel() {
+	if (form.verifying.value) return;
+	form.reset();
+	editing.value = false;
+}
+
+function remove() {
+	setApiKey(null);
+	removing.value = false;
+}
 </script>

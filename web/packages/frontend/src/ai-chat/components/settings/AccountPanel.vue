@@ -5,9 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="styles.panel">
-	<section :class="styles.balanceCard">
+	<section v-if="apiKeyEditor.apiKey.value" :class="styles.balanceCard">
 		<div :class="styles.balanceHead">
-			<span>{{ t('accountBalanceTitle') }}</span>
+			<span><i class="ti ti-wallet" aria-hidden="true"></i> {{ t('accountBalanceTitle') }}</span>
 			<IconButton
 				:icon="IconRefreshOutline16"
 				:tooltip="t('accountRefresh')"
@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="status === 'loading'" :class="styles.loadingValue"></span>
 			<template v-else>--</template>
 		</div>
-		<div :class="styles.balanceMeta">{{ balanceMeta }}</div>
+		<div role="status" :class="styles.balanceMeta">{{ balanceMeta }}</div>
 		<div :class="styles.balanceActions">
 			<a :class="styles.primaryLink" :href="topUpLink" target="_blank" rel="noreferrer">{{ t('topUp') }}</a>
 			<a :class="styles.secondaryLink" :href="usageLink" target="_blank" rel="noreferrer">{{ t('accountUsage') }}</a>
@@ -29,40 +29,42 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<section :class="styles.sourceCard">
 		<div :class="styles.sourceText">
-			<div :class="styles.label">{{ t('aiSource') }}</div>
+			<div :class="styles.label"><i class="ti ti-world" aria-hidden="true"></i> {{ t('aiSource') }}</div>
 			<div :class="styles.description">{{ t('aiSourceDescription') }}</div>
 		</div>
-		<MkRadios v-model="sourceModel" :options="sourceOptions" :aria-label="t('aiSource')"/>
+		<div role="radiogroup" :aria-label="t('aiSource')" :class="styles.sources">
+			<label v-for="option in sourceOptions" :key="option.value" :class="styles.sourceOption">
+				<input v-model="sourceModel" type="radio" :name="sourceName" :value="option.value"/>
+				<span>{{ option.label }}</span>
+				<small>{{ option.caption }}</small>
+			</label>
+		</div>
 	</section>
 
 	<section :class="styles.keyCard">
-		<ApiKeyField :editor="apiKeyEditor"/>
-		<ApiKeyConfirm v-if="isMobile" :editor="apiKeyEditor"/>
-		<div :class="styles.notice">{{ t('apiKeySavedLocally') }}</div>
+		<ApiKeyField :editor="apiKeyEditor" :keysUrl="apiKeysUrl(source)"/>
+		<div :class="styles.notice"><i class="ti ti-lock" aria-hidden="true"></i>{{ t('apiKeySavedLocally') }}</div>
 	</section>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
-import { useIsMobile } from '../../app/viewport.js';
+import { computed, ref, useId } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
-import { topUpUrl, usageUrl } from '../../services/deepseekUrls.js';
+import { apiKeysUrl, topUpUrl, usageUrl } from '../../services/deepseekUrls.js';
+import { getSourceConfig } from '../../services/aiSource.js';
 import { setAISource, useSettings } from '../../services/settings.js';
 import { IconRefreshOutline16 } from '../base/icons.js';
 import IconButton from '../base/IconButton.vue';
-import ApiKeyConfirm from './ApiKeyConfirm.vue';
 import ApiKeyField from './ApiKeyField.vue';
 import styles from './AccountPanel.module.css';
 import type { AISource } from '../../services/aiSource.js';
 import type { ApiKeyEditor } from './useApiKeyEditor.js';
-import MkRadios from '@/components/MkRadios.vue';
 
 defineProps<{ apiKeyEditor: ApiKeyEditor }>();
 
 const t = useTranslate();
-const isMobile = useIsMobile();
 const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);
@@ -72,10 +74,11 @@ const sourceModel = computed({
 	get: () => source.value,
 	set: (value: AISource) => setAISource(value),
 });
+const sourceName = useId();
 const sourceOptions = computed(() => [
-	{ value: 'cn', label: t('aiSourceCn') },
-	{ value: 'intl', label: t('aiSourceIntl') },
-]);
+	{ value: 'cn', label: t('aiSourceCn'), caption: getSourceConfig('cn').currency },
+	{ value: 'intl', label: t('aiSourceIntl'), caption: getSourceConfig('intl').currency },
+] as const);
 const topUpLink = computed(() => topUpUrl(source.value));
 const usageLink = computed(() => usageUrl(source.value));
 

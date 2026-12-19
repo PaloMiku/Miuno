@@ -7,10 +7,10 @@
 .keyCard,
 .balanceCard,
 .sourceCard {
-  padding: 12px 14px;
+  padding: var(--settings-padding);
   background: var(--MI_THEME-panel);
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .keyCard {
@@ -32,21 +32,21 @@
 }
 
 .sourceText .label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 18px;
 }
 
 .sourceText .description {
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .balanceCard {
   background:
-    linear-gradient(135deg, var(--dsw-alias-button-ghost-active-fill), transparent 62%),
-    var(--dsw-alias-bg-layer-2);
+    linear-gradient(135deg, var(--MI_THEME-accentedBg), transparent 62%),
+    var(--MI_THEME-panel);
 }
 
 .balanceHead {
@@ -54,15 +54,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 18px;
 }
 
 .balanceAmount {
   margin-top: 0;
-  font-size: 22px;
-  line-height: 27px;
+  font-size: 30px;
+  line-height: 1.4;
   font-weight: 600;
   letter-spacing: -0.6px;
   color: var(--dsw-alias-label-primary);
@@ -86,9 +86,9 @@
 
 .balanceMeta {
   margin-top: 0;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .balanceActions {
@@ -96,17 +96,17 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 14px;
 }
 
 .primaryLink,
 .secondaryLink {
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  font-size: 11px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-size: 13px;
   line-height: 16px;
   font-weight: 500;
   text-decoration: none;
@@ -135,26 +135,60 @@
 }
 
 .notice {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--MI_THEME-divider);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-secondary);
+
+  i { margin-top: 3px; }
 }
 
-@container (max-width: 560px) {
-  .panel { gap: 10px; }
+.label i,
+.balanceHead i {
+  color: var(--MI_THEME-accent);
+  margin-inline-end: 4px;
+  font-size: 17px;
+  vertical-align: -2px;
+}
 
-  .keyCard,
-  .balanceCard,
-  .sourceCard {
-    padding: 11px 12px;
-    border-radius: 11px;
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sourceOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--MI_THEME-divider);
+  cursor: pointer;
+  font-size: 14px;
+
+  input {
+    margin: 0;
+    accent-color: var(--MI_THEME-accent);
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
   }
 
-  .keyCard,
-  .sourceCard { gap: 8px; }
+  small {
+    margin-inline-start: auto;
+    font-weight: 600;
+  }
 
-  .balanceAmount {
-    font-size: 21px;
-    line-height: 26px;
+  &:hover { border-color: var(--MI_THEME-accent); }
+
+  &:has(:checked) {
+    background: var(--MI_THEME-accentedBg);
+    border-color: var(--MI_THEME-accent);
+    font-weight: 600;
   }
 }

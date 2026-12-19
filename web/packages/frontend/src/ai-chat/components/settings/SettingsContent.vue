@@ -5,26 +5,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="miuno-ai-chat" :class="[styles.settings, theme]">
-	<div role="tablist" :class="styles.navigation">
+	<div role="tablist" :aria-label="t('settings')" :class="styles.navigation">
 		<button
-			v-for="item in sections"
+			v-for="(item, index) in sections"
+			:id="tabId + item.value"
 			:key="item.value"
 			type="button"
 			role="tab"
+			:aria-controls="tabId"
+			:tabindex="section === item.value ? 0 : -1"
 			:aria-selected="section === item.value"
 			:class="[styles.navItem, section === item.value && styles.navItemActive]"
+			@keydown="navigate($event, index)"
 			@click="section = item.value"
 		>
 			<component :is="item.icon"/>
 			{{ t(item.label) }}
 		</button>
 	</div>
-	<div role="tabpanel" :class="styles.content">
+	<div :id="tabId" role="tabpanel" :aria-labelledby="tabId + section" :class="styles.content">
 		<AccountPanel v-if="section === 'account'" :apiKeyEditor="apiKeyEditor"/>
 		<template v-else-if="section === 'general'">
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsShowMiu') }}</div>
+					<div :class="styles.label"><i class="ti ti-sparkles" aria-hidden="true"></i> {{ t('settingsShowMiu') }}</div>
 				</div>
 				<button
 					type="button"
@@ -39,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsThinkingDisplay') }}</div>
+					<div :class="styles.label"><i class="ti ti-bulb" aria-hidden="true"></i> {{ t('settingsThinkingDisplay') }}</div>
 					<div :class="styles.description">{{ t('settingsThinkingDisplayDescription') }}</div>
 				</div>
 				<MkRadios
@@ -50,7 +54,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsContextWindow') }}</div>
+					<div :class="styles.label"><i class="ti ti-messages" aria-hidden="true"></i> {{ t('settingsContextWindow') }}</div>
 					<div :class="styles.description">{{ t('settingsContextWindowDescription') }}</div>
 				</div>
 				<MkRadios
@@ -61,7 +65,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsTtsVoice') }}</div>
+					<div :class="styles.label"><i class="ti ti-volume" aria-hidden="true"></i> {{ t('settingsTtsVoice') }}</div>
 				</div>
 				<MkRadios
 					v-model="ttsVoiceModel"
@@ -74,7 +78,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="[styles.cell, styles.row, styles.group]">
 				<div :class="[styles.row, styles.groupHeader]">
 					<div :class="styles.text">
-						<div :class="styles.label">{{ t('capabilityMiunoExtra') }}</div>
+						<div :class="styles.label"><i class="ti ti-adjustments" aria-hidden="true"></i> {{ t('capabilityMiunoExtra') }}</div>
 						<div :class="styles.description">{{ t('capabilityMiunoExtraDescription') }}</div>
 					</div>
 					<button
@@ -179,7 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('capabilitySafetyCheck') }}</div>
+					<div :class="styles.label"><i class="ti ti-shield-check" aria-hidden="true"></i> {{ t('capabilitySafetyCheck') }}</div>
 					<div :class="styles.description">{{ t('capabilitySafetyCheckDescription') }}</div>
 				</div>
 				<button
@@ -197,8 +201,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else>
 			<div :class="[styles.cell, styles.row, progress && styles.importing]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('historyImport') }}</div>
-					<div :class="[styles.description, status?.error && styles.error]">
+					<div :class="styles.label"><i class="ti ti-upload" aria-hidden="true"></i> {{ t('historyImport') }}</div>
+					<div role="status" :class="[styles.description, status?.error && styles.error]">
 						{{
 							status
 								? t(status.key, status.reason ? { message: t(status.reason) } : status.params)
@@ -213,7 +217,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:class="[styles.cellButton, styles.uploadButton]"
 						:aria-busy="historyImport.busy()"
 						:aria-label="historyImport.busy() ? t('historyImport') : undefined"
-						:disabled="historyBusy"
+						:disabled="historyBusy || exportBusy"
 						@click="inputRef?.click()"
 					>
 						<IconLoadingOutline16 v-if="progress"/>
@@ -250,8 +254,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('exportAllLabel') }}</div>
-					<div :class="[styles.description, exportStatus?.error && styles.error]">
+					<div :class="styles.label"><i class="ti ti-download" aria-hidden="true"></i> {{ t('exportAllLabel') }}</div>
+					<div role="status" :class="[styles.description, exportStatus?.error && styles.error]">
 						{{
 							exportStatus
 								? t(
@@ -273,21 +277,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 					{{ t('exportAllDownload') }}
 				</Button>
 			</div>
-			<div :class="[styles.cell, styles.row]">
+			<SessionStoragePanel :disabled="historyBusy || exportBusy"/>
+			<div :class="[styles.cell, styles.row, styles.dangerRow]">
 				<div :class="styles.text">
-					<div :class="styles.label">{{ t('deleteAllSessions') }}</div>
+					<div :class="styles.label"><i class="ti ti-trash" aria-hidden="true"></i> {{ t('deleteAllSessions') }}</div>
 				</div>
 				<Button
 					variant="dangerOutlined"
 					size="m"
 					:class="styles.cellButton"
-					:disabled="historyBusy"
+					:disabled="historyBusy || exportBusy || empty"
 					@click="deleteOpened = true"
 				>
 					{{ t('delete') }}
 				</Button>
 			</div>
-			<SessionStoragePanel :disabled="historyBusy || exportBusy"/>
 		</template>
 	</div>
 	<Toast/>
@@ -330,7 +334,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import '../../app/global.css';
 import '../../app/theme.css';
 import { useTheme } from '../../app/theme.js';
@@ -391,6 +395,7 @@ const theme = useTheme();
 const historyImport = useHistoryImport();
 
 const t = useTranslate();
+const tabId = useId();
 const section = ref<SettingsSection>('account');
 watch(section, (value) => {
 	if (value === 'data') void initChat();
@@ -439,6 +444,20 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
 	{ value: 'capabilities', label: 'settingDialogAsideCapabilityOptionLabel', icon: IconBrowseOutline16 },
 	{ value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: IconDataOutline16 },
 ];
+
+function navigate(event: KeyboardEvent, index: number) {
+	const count = sections.length;
+	switch (event.key) {
+		case 'ArrowLeft': index = (index + count - 1) % count; break;
+		case 'ArrowRight': index = (index + 1) % count; break;
+		case 'Home': index = 0; break;
+		case 'End': index = count - 1; break;
+		default: return;
+	}
+	event.preventDefault();
+	section.value = sections[index]!.value;
+	window.document.getElementById(tabId + section.value)?.focus();
+}
 
 const showMiu = useSettings((state) => state.showMiu);
 const thinkingDisplay = useSettings((state) => state.thinkingDisplay);

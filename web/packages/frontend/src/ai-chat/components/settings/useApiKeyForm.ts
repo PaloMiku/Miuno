@@ -53,5 +53,10 @@ export const useApiKeyForm = (onSaved?: () => void) => {
 		}
 	};
 
-	return { value, verifying, error, submit };
+	const reset = () => {
+		value.value = '';
+		failure.value = null;
+	};
+
+	return { value, verifying, error, submit, reset };
 };
