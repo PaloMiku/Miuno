@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:src="url"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
-			:class="$style.image"
+			:class="[$style.image, cover ? $style.imageCover : null]"
 			:data-marker="marker"
 		/>
 	</component>
@@ -265,5 +265,9 @@ html[data-color-scheme=light] .visible {
 	height: 100%;
 	object-fit: contain;
 	object-position: center;
+}
+
+.imageCover {
+	object-fit: cover;
 }
 </style>

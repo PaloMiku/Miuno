@@ -391,6 +391,7 @@ onBeforeUnmount(() => {
 	justify-content: center;
 	gap: 6px;
 	width: 100%;
+	box-sizing: border-box;
 	padding: 8px;
 	border: none;
 	border-radius: var(--MI-radiusControl);
@@ -444,6 +445,7 @@ onBeforeUnmount(() => {
 	flex-direction: column;
 	gap: 2px;
 	width: 100%;
+	box-sizing: border-box;
 	padding: 8px 10px;
 	border-radius: 8px;
 	color: var(--MI_THEME-fg);

@@ -19,11 +19,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				}] : count === 2 ? $style.n2 : count === 3 ? $style.n3 : count === 4 ? $style.n4 : $style.nMany,
 			]"
 		>
-			<template v-for="media in medias.previewable">
+			<div
+				v-for="(media, index) in medias.displayed"
+				:key="media.id"
+				:class="$style.media"
+			>
 				<XAudio
 					v-if="media.type.startsWith('audio')"
 					:key="`audio:${media.id}`"
-					:class="$style.media"
 					:audio="media"
 					@mediaClick="onMediaClick(media)"
 				/>
@@ -31,7 +34,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					v-if="media.type.startsWith('video')"
 					:key="`video:${media.id}`"
 					:ref="(comp) => { mediaComponents.set(media.id, comp as InstanceType<typeof XVideo> | null); }"
-					:class="$style.media"
 					:video="media"
 					@mediaClick="onMediaClick(media)"
 				/>
@@ -41,12 +43,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:ref="(comp) => { mediaComponents.set(media.id, comp as InstanceType<typeof XImage> | null); }"
 					:marker="`${markerId}:${media.id}`"
 					:disableImageLink="true"
-					:class="$style.media"
 					:image="media"
 					:raw="raw"
+					:cover="count > 1"
 					@mediaClick="onMediaClick(media)"
 				/>
-			</template>
+				<div v-if="index === medias.displayed.length - 1 && medias.hiddenCount > 0" :class="$style.moreOverlay" aria-hidden="true">
+					<span>+{{ medias.hiddenCount }}</span>
+				</div>
+			</div>
 		</div>
 	</div>
 </div>
@@ -73,6 +78,8 @@ const props = defineProps<{
 }>();
 
 const gallery = useTemplateRef('gallery');
+const MAX_PREVIEW_COUNT = 4;
+
 const medias = computed(() => {
 	const previewable: Misskey.entities.DriveFile[] = [];
 	const nonPreviewable: Misskey.entities.DriveFile[] = [];
@@ -84,9 +91,13 @@ const medias = computed(() => {
 		}
 	}
 
+	const displayed = previewable.slice(0, MAX_PREVIEW_COUNT);
+
 	return {
 		previewable,
 		nonPreviewable,
+		displayed,
+		hiddenCount: previewable.length - displayed.length,
 	};
 });
 const mediaComponents = new Map<string, MediaComponentExposes | null>();
@@ -262,18 +273,38 @@ defineExpose({
 	}
 
 	&.nMany {
+		aspect-ratio: 16/9;
 		grid-template-columns: 1fr 1fr;
-
-		> .media {
-			aspect-ratio: 16/9;
-		}
+		grid-template-rows: 1fr 1fr;
 	}
 }
 
 .media {
+	position: relative;
+	display: flex;
 	overflow: hidden; // clipにするとバグる
 	border-radius: 8px;
 	cursor: zoom-in;
+
+	> * {
+		width: 100%;
+		height: 100%;
+	}
+}
+
+.moreOverlay {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgb(0 0 0 / 45%);
+	color: #fff;
+	font-size: 2em;
+	font-weight: 700;
+	line-height: 1;
+	pointer-events: none;
 }
 
 @container (min-width: 500px) {
