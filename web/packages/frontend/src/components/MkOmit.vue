@@ -27,8 +27,11 @@ const omitted = ref(false);
 const ignoreOmit = ref(false);
 
 const calcOmit = () => {
-	if (omitted.value || ignoreOmit.value || content.value == null) return;
-	omitted.value = content.value.offsetHeight > props.maxHeight;
+	if (ignoreOmit.value || content.value == null) return;
+	// 幅が0のレイアウト確定前は折り返しが過剰になるため測定しない
+	if (content.value.offsetWidth === 0) return;
+	// omitted中もoffsetHeightはmaxHeightに切り詰められるのでscrollHeightで判定する
+	omitted.value = content.value.scrollHeight > props.maxHeight;
 };
 
 const omitObserver = new ResizeObserver((entries, observer) => {
