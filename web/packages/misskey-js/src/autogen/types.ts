@@ -4454,6 +4454,8 @@ export type components = {
             createdAt: string;
             /** Format: date-time */
             deletedAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
             text: string | null;
             cw?: string | null;
             /** Format: id */

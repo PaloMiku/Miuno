@@ -135,6 +135,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkA :to="notePage(appearNote)">
 						<MkTime :time="appearNote.createdAt" mode="detail" colored/>
 					</MkA>
+					<span v-if="appearNote.updatedAt != null" :class="$style.edited" :title="i18n.ts.edited">{{ i18n.ts.edited }}</span>
 					<span style="margin-left: 0.5em;">
 						<span style="border: 1px solid var(--MI_THEME-divider); margin-right: 0.5em;"></span>
 						<i v-if="appearNote.visibility === 'public'" class="ti ti-world"></i>
@@ -621,6 +622,11 @@ const keymap = {
 	margin: 16px 0;
 	opacity: 0.7;
 	font-size: 0.9em;
+}
+
+.edited {
+	margin-left: 0.35em;
+	opacity: 0.75;
 }
 
 .noteFooterButton {

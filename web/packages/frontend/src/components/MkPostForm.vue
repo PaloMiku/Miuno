@@ -15,13 +15,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<header :class="$style.header">
 		<div :class="$style.headerLeft">
 			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
-			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" class="_button" @click="openAccountMenu">
+			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" class="_button" :disabled="isEditing" @click="openAccountMenu">
 				<img :class="$style.avatar" :src="(postAccount ?? $i).avatarUrl" style="border-radius: 100%;"/>
 			</button>
 		</div>
 		<div :class="$style.headerRight">
 			<template v-if="!(targetChannel != null && fixed)">
-				<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
+				<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="isEditing" @click="setVisibility">
 					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
 					<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
-			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
+			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="isEditing || targetChannel != null" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
 			</button>
@@ -56,9 +56,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.visibleUsers">
 			<span v-for="u in visibleUsers" :key="u.id" :class="$style.visibleUser">
 				<MkAcct :user="u"/>
-				<button class="_button" style="padding: 4px 8px;" @click="removeVisibleUser(u.id)"><i class="ti ti-x"></i></button>
+				<button v-if="!isEditing" class="_button" style="padding: 4px 8px;" @click="removeVisibleUser(u.id)"><i class="ti ti-x"></i></button>
 			</span>
-			<button class="_buttonPrimary" style="padding: 4px; border-radius: 8px;" @click="addVisibleUser"><i class="ti ti-plus ti-fw"></i></button>
+			<button v-if="!isEditing" class="_buttonPrimary" style="padding: 4px; border-radius: 8px;" @click="addVisibleUser"><i class="ti ti-plus ti-fw"></i></button>
 		</div>
 	</div>
 	<MkInfo v-if="!store.r.tips.value.postForm" :class="$style.showHowToUse" closable @close="closeTip('postForm')">
@@ -81,7 +81,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<textarea ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-testid="post-form-text" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"></textarea>
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
-	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
+	<input v-show="withHashtags && !isEditing" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
 	<XPostFormAttaches
 		:modelValue="files"
 		@update:modelValue="media.replaceFiles"
@@ -97,6 +97,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</MkTip>
 		<MkUploaderItems :items="uploader.items.value" @showMenu="(item, ev) => showPerUploadItemMenu(item, ev)" @showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"/>
 	</div>
+	<MkInfo v-if="isEditing && poll != null" warn :class="$style.pollEditNotice">{{ i18n.ts.noteEditPollResetNotice }}</MkInfo>
 	<MkPollEditor v-if="poll" v-model="poll" @destroyed="poll = null"/>
 	<div v-if="lotteryEnabled" :class="$style.lottery">
 		<div :class="$style.lotteryFields">
@@ -118,10 +119,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkPostFormToolbar
 			:hasPoll="poll != null"
 			:hasLottery="lotteryEnabled"
-			:showLottery="lotteryFeatureEnabled || lotteryEnabled"
+			:showLottery="!isEditing && (lotteryFeatureEnabled || lotteryEnabled)"
 			:canToggleLottery="lotteryEligible"
 			:useCw="useCw"
 			:withHashtags="withHashtags"
+			:showHashtags="!isEditing"
 			:showAddMfmFunction="showAddMfmFunction"
 			:hasActions="postFormActions.length > 0"
 			@chooseFileFromPc="chooseFileFromPc"
@@ -182,6 +184,7 @@ import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { DI } from '@/di.js';
 import { globalEvents } from '@/events.js';
+import type { NoteEditedPatch } from '@/events.js';
 import { checkDragDataType, getDragData } from '@/drag-and-drop.js';
 import { startTour } from '@/utility/tour.js';
 import { closeTip } from '@/tips.js';
@@ -189,10 +192,10 @@ import { clearComposerText } from '@/composer/session.js';
 import { createLocalComposerDraftRepository, getComposerDraftKeys } from '@/composer/draft.js';
 import type { ComposerDraftV1 } from '@/composer/draft.js';
 import { hasBlockingComposerIssues, validateComposer } from '@/composer/validation.js';
-import { buildComposerPostRequest, createPublishLifecycle } from '@/composer/publication.js';
+import { buildComposerEditRequest, buildComposerPostRequest, createPublishLifecycle } from '@/composer/publication.js';
 import type { NoteLotteryOptions } from '@/composer/publication.js';
 import type { PublishPhase } from '@/composer/publication.js';
-import { createNote } from '@/composer/publication-infrastructure.js';
+import { createNote, editNote } from '@/composer/publication-infrastructure.js';
 import { addVisibleUserToList, hasMissingSpecifiedMention, removeVisibleUserFromList, resolveInitialVisibility } from '@/composer/visibility.js';
 import { useComposerMedia } from '@/composer/use-media.js';
 import { useComposerSession } from '@/composer/use-session.js';
@@ -218,6 +221,8 @@ const props = withDefaults(defineProps<PostFormProps & {
 
 provide(DI.mock, props.mock);
 
+const isEditing = computed(() => props.editNote != null);
+
 const emit = defineEmits<{
 	(ev: 'posted'): void;
 	(ev: 'cancel'): void;
@@ -242,13 +247,13 @@ const composerSession = useComposerSession({
 	renote: props.renote ?? null,
 	quoteId: null as string | null,
 	channel: props.channel ?? null,
-	editNote: props.initialNote ?? null,
+	editNote: props.editNote ?? props.initialNote ?? null,
 }, {
 	text: props.initialText ?? '',
 	useCw: !!props.initialCw,
 	cw: props.initialCw ?? null,
-	visibility: props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility),
-	localOnly: props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly),
+	visibility: props.editNote?.visibility ?? props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility),
+	localOnly: props.editNote?.localOnly ?? props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly),
 	files: props.initialFiles ?? [],
 });
 
@@ -340,17 +345,19 @@ const placeholder = computed((): string => {
 });
 
 const submitText = computed((): string => {
-	return scheduledAt.value != null
-		? i18n.ts.schedule
-		: renoteTargetNote.value
-			? i18n.ts.quote
-			: replyTargetNote.value
-				? i18n.ts.reply
-				: i18n.ts.note;
+	return isEditing.value
+		? i18n.ts.save
+		: scheduledAt.value != null
+			? i18n.ts.schedule
+			: renoteTargetNote.value
+				? i18n.ts.quote
+				: replyTargetNote.value
+					? i18n.ts.reply
+					: i18n.ts.note;
 });
 
 const submitIcon = computed((): string => {
-	return posted.value ? 'ti ti-check' : scheduledAt.value != null ? 'ti ti-calendar-time' : replyTargetNote.value ? 'ti ti-arrow-back-up' : renoteTargetNote.value ? 'ti ti-quote' : 'ti ti-send';
+	return posted.value ? 'ti ti-check' : isEditing.value ? 'ti ti-check' : scheduledAt.value != null ? 'ti ti-calendar-time' : replyTargetNote.value ? 'ti ti-arrow-back-up' : renoteTargetNote.value ? 'ti ti-quote' : 'ti ti-send';
 });
 
 const textLength = computed((): number => {
@@ -375,7 +382,7 @@ const validationIssues = computed(() => validateComposer({
 	hasPoll: poll.value != null,
 	hasLottery: lotteryEnabled.value,
 	pollChoiceCount: poll.value?.choices.length ?? null,
-	hasRenote: renoteTargetNote.value != null,
+	hasRenote: renoteTargetNote.value != null || (isEditing.value && props.editNote?.renoteId != null),
 	hasQuote: quoteId.value != null,
 	useCw: useCw.value,
 	cw: cw.value,
@@ -394,7 +401,7 @@ const lotteryFeatureEnabled = computed(() =>
 	(instance as typeof instance & { enableNoteLottery?: boolean }).enableNoteLottery !== false &&
 	($i.policies as typeof $i.policies & NoteLotteryPolicy).canCreateNoteLottery !== false,
 );
-const lotteryEligible = computed(() => lotteryFeatureEnabled.value && !props.initialNote &&
+const lotteryEligible = computed(() => lotteryFeatureEnabled.value && !props.initialNote && !props.editNote &&
 	visibility.value === 'public' && targetChannel.value == null && replyTargetNote.value == null &&
 	renoteTargetNote.value == null && quoteId.value == null && scheduledAt.value == null && poll.value == null,
 );
@@ -475,7 +482,7 @@ if (targetChannel.value) {
 	localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
 }
 
-visibility.value = resolveInitialVisibility({
+visibility.value = isEditing.value ? visibility.value : resolveInitialVisibility({
 	current: visibility.value,
 	isSilenced: $i.isSilenced,
 	isChannel: targetChannel.value != null,
@@ -606,6 +613,7 @@ async function updateFileSensitive(file: Misskey.entities.DriveFile, isSensitive
 }
 
 function setVisibility() {
+	if (isEditing.value) return;
 	if (targetChannel.value) {
 		visibility.value = 'public';
 		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
@@ -629,6 +637,7 @@ function setVisibility() {
 }
 
 async function toggleLocalOnly() {
+	if (isEditing.value) return;
 	if (targetChannel.value) {
 		visibility.value = 'public';
 		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
@@ -691,6 +700,24 @@ async function toggleReactionAcceptance() {
 
 //#region その他の設定メニューpopup
 function showOtherSettings() {
+	if (isEditing.value) {
+		const editMenuItems = [{
+			type: 'component',
+			component: XTextCounter,
+			props: {
+				textLength: textLength,
+			},
+		}, { type: 'divider' }, {
+			type: 'switch',
+			icon: 'ti ti-eye',
+			text: i18n.ts.preview,
+			ref: showPreview,
+		}] satisfies MenuItem[];
+
+		os.popupMenu(editMenuItems, otherSettingsButton.value);
+		return;
+	}
+
 	let reactionAcceptanceIcon = 'ti ti-icons';
 	let reactionAcceptanceCaption = '';
 
@@ -946,7 +973,7 @@ function onDrop(ev: DragEvent): void {
 }
 
 function saveDraft() {
-	if (props.instant || props.mock || localDraftWriteBlocked || suppressDraftSave) return;
+	if (isEditing.value || props.instant || props.mock || localDraftWriteBlocked || suppressDraftSave) return;
 
 	const saved = localDrafts.save(draftKeys.value.key, sessionContext.accountId, composerSession.snapshot(), {
 		poll: poll.value,
@@ -1032,6 +1059,84 @@ async function saveServerDraft(options: {
 	});
 }
 
+function pollChanged(original: Misskey.entities.Note['poll'] | null | undefined, next: PollEditorModelValue | null): boolean {
+	if (original == null || next == null) return (original == null) !== (next == null);
+	if (original.multiple !== next.multiple) return true;
+	if (original.choices.length !== next.choices.length) return true;
+	if (original.choices.some((choice, i) => choice.text !== next.choices[i])) return true;
+	const expiresAt = original.expiresAt != null ? new Date(original.expiresAt).getTime() : null;
+	return expiresAt !== next.expiresAt;
+}
+
+function pollView(next: PollEditorModelValue | null): Misskey.entities.Note['poll'] {
+	if (next == null) return null;
+	return {
+		expiresAt: next.expiresAt != null ? new Date(next.expiresAt).toISOString() : null,
+		multiple: next.multiple,
+		choices: next.choices.map(text => ({ text, votes: 0, isVoted: false })),
+	};
+}
+
+async function submitEdit() {
+	try {
+		if (uploader.items.value.some(x => x.uploaded == null)) {
+			await uploadFiles();
+			if (uploader.items.value.some(x => x.uploaded == null)) return;
+		}
+
+		if (hasBlockingComposerIssues(validationIssues.value)) return;
+
+		const note = props.editNote;
+		if (note == null) return;
+		const fileIds = media.getFileIds();
+		const request = buildComposerEditRequest({
+			noteId: note.id,
+			text: text.value,
+			fileIds,
+			poll: poll.value == null ? null : {
+				choices: poll.value.choices,
+				multiple: poll.value.multiple,
+				expiresAt: poll.value.expiresAt,
+			},
+			useCw: useCw.value,
+			cw: cw.value,
+		});
+
+		posting.value = true;
+		publishLifecycle.transition('publishing');
+		await editNote(request);
+
+		const patch: NoteEditedPatch = {
+			text: request.text,
+			cw: request.cw,
+			fileIds,
+			files: files.value.map(file => ({ ...file })),
+			updatedAt: new Date().toISOString(),
+		};
+		if (pollChanged(note.poll, poll.value)) {
+			patch.poll = pollView(poll.value);
+		}
+		globalEvents.emit('noteEdited', note.id, patch);
+
+		posted.value = true;
+		publishLifecycle.transition('success');
+		nextTick(() => {
+			posting.value = false;
+			emit('posted');
+		});
+	} catch (err) {
+		posting.value = false;
+		publishLifecycle.transition('failure');
+		const error = err as { message: string; id?: string };
+		os.alert({
+			type: 'error',
+			text: error.message + '\n' + error.id,
+		});
+	} finally {
+		publishLifecycle.finish({ keepSuccess: posted.value });
+	}
+}
+
 function isAnnoying(text: string): boolean {
 	return text.includes('$[x2') ||
 		text.includes('$[x3') ||
@@ -1058,6 +1163,11 @@ async function post(ev?: PointerEvent) {
 				end: () => dispose(),
 			});
 		}
+	}
+
+	if (isEditing.value) {
+		await submitEdit();
+		return;
 	}
 
 	try {
@@ -1343,7 +1453,7 @@ function showActions(ev: PointerEvent) {
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 
 async function openAccountMenu(ev: PointerEvent) {
-	if (props.mock) return;
+	if (props.mock || isEditing.value) return;
 
 	function showDraftsDialog(scheduled: boolean) {
 		const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteDraftsDialog.vue')), {
@@ -1510,12 +1620,12 @@ onMounted(() => {
 
 	nextTick(async () => {
 		// 書きかけの投稿を復元
-		if (!props.instant && !props.mention && !props.specified && !props.mock) {
+		if (!isEditing.value && !props.instant && !props.mention && !props.specified && !props.mock) {
 			const draft = await restoreLocalDraft();
 			if (draft != null) applyLocalDraft(draft);
 		}
 
-		// 削除して編集
+		// 編集時の初期値
 		if (sessionContext.editNote) {
 			const init = sessionContext.editNote;
 			text.value = init.text ? init.text : '';
@@ -1541,7 +1651,7 @@ onMounted(() => {
 			reactionAcceptance.value = init.reactionAcceptance;
 		}
 
-		nextTick(() => watchForDraft());
+		if (!isEditing.value) watchForDraft();
 	});
 });
 
@@ -1724,6 +1834,10 @@ defineExpose({
 	max-height: 150px;
 	overflow: auto;
 	background-size: auto auto;
+}
+
+.pollEditNotice {
+	margin: 8px 16px 0;
 }
 
 html[data-color-scheme=dark] .preview {

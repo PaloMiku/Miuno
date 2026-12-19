@@ -16,6 +16,7 @@ import { store } from '@/store.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
 import { globalEvents } from '@/events.js';
+import type { NoteEditedPatch } from '@/events.js';
 
 export const noteEvents = new EventEmitter<{
 	[ev: `reacted:${string}`]: (ctx: { userId: Misskey.entities.User['id']; reaction: string; emoji?: { name: string; url: string; } | null; }) => void;
@@ -168,6 +169,18 @@ function realtimeSubscribe(props: {
 
 			case 'deleted': {
 				globalEvents.emit('noteDeleted', id);
+				break;
+			}
+
+			case 'updated': {
+				const patch: NoteEditedPatch = {};
+				if ('text' in body) patch.text = body.text ?? null;
+				if ('cw' in body) patch.cw = body.cw ?? null;
+				if ('fileIds' in body && body.fileIds != null) patch.fileIds = body.fileIds;
+				if ('files' in body && body.files != null) patch.files = body.files;
+				if ('poll' in body) patch.poll = body.poll ?? null;
+				if ('updatedAt' in body && body.updatedAt != null) patch.updatedAt = body.updatedAt;
+				globalEvents.emit('noteEdited', id, patch);
 				break;
 			}
 		}

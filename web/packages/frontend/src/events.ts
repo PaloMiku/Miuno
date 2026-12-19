@@ -10,6 +10,7 @@ import { onBeforeUnmount } from 'vue';
 type Events = {
 	clientNotification: (notification: Misskey.entities.Notification) => void;
 	notePosted: (note: Misskey.entities.Note) => void;
+	noteEdited: (noteId: Misskey.entities.Note['id'], patch: NoteEditedPatch) => void;
 	noteDeleted: (noteId: Misskey.entities.Note['id']) => void;
 	favoriteChanged: (noteId: string, favorited: boolean) => void;
 	noteRemovedFromClip: (clipId: string, noteId: string) => void;
@@ -20,6 +21,8 @@ type Events = {
 	driveFoldersUpdated: (folders: Misskey.entities.DriveFolder[]) => void;
 	driveFoldersDeleted: (folders: Misskey.entities.DriveFolder[]) => void;
 };
+
+export type NoteEditedPatch = Partial<Pick<Misskey.entities.Note, 'text' | 'cw' | 'fileIds' | 'files' | 'poll' | 'updatedAt'>>;
 
 export const globalEvents = new EventEmitter<Events>();
 

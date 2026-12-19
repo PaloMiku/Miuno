@@ -5213,6 +5213,26 @@ export interface Locale extends ILocale {
      */
     "edited": string;
     /**
+     * 編集履歴
+     */
+    "noteEditHistory": string;
+    /**
+     * 編集履歴はありません
+     */
+    "noteEditHistoryEmpty": string;
+    /**
+     * 編集履歴の読み込みに失敗しました
+     */
+    "noteEditHistoryLoadFailed": string;
+    /**
+     * この版から編集を続ける
+     */
+    "noteEditFromRevision": string;
+    /**
+     * 投票の選択肢や設定を変更すると、既存の投票は消去されます。
+     */
+    "noteEditPollResetNotice": string;
+    /**
      * 通知の受信設定
      */
     "notificationRecieveConfig": string;

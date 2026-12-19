@@ -58,6 +58,37 @@ export type BuildComposerPostInput = {
 	hashtags: string;
 };
 
+export type ComposerEditPoll = {
+	choices: string[];
+	multiple: boolean;
+	expiresAt: number | null;
+};
+
+export type ComposerEditRequest = {
+	noteId: string;
+	text: string | null;
+	cw: string | null;
+	fileIds: string[];
+	poll: ComposerEditPoll | null;
+};
+
+export function buildComposerEditRequest(input: {
+	noteId: string;
+	text: string;
+	fileIds: string[];
+	poll: ComposerEditPoll | null;
+	useCw: boolean;
+	cw: string | null;
+}): ComposerEditRequest {
+	return {
+		noteId: input.noteId,
+		text: input.text === '' ? null : input.text,
+		cw: input.useCw ? input.cw ?? '' : null,
+		fileIds: input.fileIds,
+		poll: input.poll,
+	};
+}
+
 export function buildComposerPostRequest(input: BuildComposerPostInput): Misskey.entities.NotesCreateRequest & { lottery?: NoteLotteryOptions } {
 	let text = input.text === '' ? null : input.text;
 

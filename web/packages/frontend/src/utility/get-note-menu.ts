@@ -137,6 +137,34 @@ export function getNoteMenu(props: {
 		});
 	}
 
+	function edit(): void {
+		os.post({ editNote: appearNote });
+	}
+
+	function openRevisions(): void {
+		let dispose = () => {};
+		void os.popupAsyncWithDialog(import('@/components/MkNoteRevisionsDialog.vue').then(x => x.default), {
+			noteId: appearNote.id,
+		}, {
+			edit: (revision) => {
+				os.post({
+					editNote: {
+						...appearNote,
+						text: revision.text,
+						cw: revision.cw,
+						fileIds: revision.fileIds,
+						files: revision.files as unknown as NonNullable<Misskey.entities.Note['files']>,
+					},
+				});
+			},
+			closed: () => {
+				dispose();
+			},
+		}).then(result => {
+			dispose = result.dispose;
+		}).catch(() => {});
+	}
+
 	function toggleThreadMute(mute: boolean): void {
 		os.apiWithDialog(mute ? 'notes/thread-muting/create' : 'notes/thread-muting/delete', {
 			noteId: appearNote.id,
@@ -410,6 +438,20 @@ export function getNoteMenu(props: {
 
 		if (appearNote.userId === $i.id || $i.isModerator || $i.isAdmin) {
 			menuItems.push({ type: 'divider' });
+			if (appearNote.userId === $i.id && appearNote.user.host == null && appearNote.uri == null) {
+				menuItems.push({
+					icon: 'ti ti-edit',
+					text: i18n.ts.edit,
+					action: edit,
+				});
+				if (appearNote.updatedAt != null) {
+					menuItems.push({
+						icon: 'ti ti-history',
+						text: i18n.ts.noteEditHistory,
+						action: openRevisions,
+					});
+				}
+			}
 			if (appearNote.userId === $i.id) {
 				menuItems.push({
 					icon: 'ti ti-edit',

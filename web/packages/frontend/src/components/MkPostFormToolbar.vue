@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-tooltip="i18n.ts.useCw" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: useCw }]" @click="emit('toggleCw')">
 				<i class="ti ti-eye-off"></i>
 			</button>
-			<button v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="emit('toggleHashtags')">
+			<button v-if="showHashtags" v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="emit('toggleHashtags')">
 				<i class="ti ti-hash"></i>
 			</button>
 			<button v-tooltip="i18n.ts.mention" class="_button" :class="$style.footerButton" @click="emit('insertMention')"><i class="ti ti-at"></i></button>
@@ -53,6 +53,7 @@ defineProps<{
 	canToggleLottery: boolean;
 	useCw: boolean;
 	withHashtags: boolean;
+	showHashtags: boolean;
 	showAddMfmFunction: boolean;
 	hasActions: boolean;
 }>();
