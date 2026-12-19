@@ -164,16 +164,22 @@ func Summaly(ctx context.Context, rawURL string, opts Options) (*Result, error) 
 
 	f := newFetcher(opts)
 
-	actualURL := rawURL
-	if opts.FollowRedirects {
-		if resolved, err := f.resolve(ctx, rawURL); err == nil {
-			actualURL = resolved
-		}
-	}
-
-	target, err := url.Parse(actualURL)
+	target, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("urlpreview: the address is not a valid one: %w", err)
+	}
+
+	// A HEAD request can redirect a Bilibili video to a verification page
+	// and lose the ID needed for the metadata request.
+	actualURL := rawURL
+	if opts.FollowRedirects && !testBilibili(target) {
+		if resolved, err := f.resolve(ctx, rawURL); err == nil && resolved != rawURL {
+			target, err = url.Parse(resolved)
+			if err != nil {
+				return nil, fmt.Errorf("urlpreview: invalid redirect URL: %w", err)
+			}
+			actualURL = resolved
+		}
 	}
 
 	summary, err := summarize(ctx, f, target, opts)
@@ -260,8 +266,9 @@ type plugin struct {
 	summarize func(context.Context, *fetcher, *url.URL, Options) (*Result, error)
 }
 
-// The plugins of the upstream library, in the order of it.
+// Site-specific parsers run before the general HTML parser.
 var plugins = []plugin{
+	{test: testBilibili, summarize: summarizeBilibili},
 	{test: testAmazon, summarize: summarizeAmazon},
 	{test: testBluesky, summarize: summarizeBluesky},
 	{test: testWikipedia, summarize: summarizeWikipedia},
