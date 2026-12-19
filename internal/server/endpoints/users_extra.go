@@ -265,7 +265,7 @@ func readUsersLimitOffset(req *api.Request) (int, int, error) {
 	offset := 0
 	if raw, present := req.Params["offset"]; present {
 		value, ok := raw.(float64)
-		if !ok || value < 0 {
+		if !ok || !validOffset(value) {
 			return 0, 0, apierr.NewInvalidParam()
 		}
 		offset = int(value)

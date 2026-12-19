@@ -567,7 +567,7 @@ func readAdminUserListParams(req *api.Request) (adminUserListParams, error) {
 
 	if raw, present := req.Params["offset"]; present {
 		offset, ok := raw.(float64)
-		if !ok || offset < 0 {
+		if !ok || !validOffset(offset) {
 			return out, apierr.NewInvalidParam()
 		}
 		out.offset = int(offset)

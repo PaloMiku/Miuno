@@ -108,17 +108,17 @@ func (s *Service) AvatarDecorations(ctx context.Context, opts AvatarDecorationsO
 			}
 			fileName = fmt.Sprintf("avatar_decoration_%d%s", index+1, extension(kind))
 			if size > avatardecoration.ImportFileSizeLimit {
-				reader.Close()
+				_ = reader.Close()
 				fail("the image of the decoration is bigger than the import accepts")
 				break
 			}
 			if readTotal+size > avatardecoration.ImportImageTotalLimit {
-				reader.Close()
+				_ = reader.Close()
 				fail("the images of the archive are bigger than the import accepts")
 				break
 			}
 			if err := archive.add(fileName, reader, size); err != nil {
-				reader.Close()
+				_ = reader.Close()
 				return nil, err
 			}
 			if err := reader.Close(); err != nil {

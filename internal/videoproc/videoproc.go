@@ -115,6 +115,7 @@ func Thumbnail(ctx context.Context, path string) ([]byte, string, error) {
 		// The length of the video is read from the head of the file, so
 		// that the program does not decode the whole of it to reach the
 		// place of the frame.
+		"-protocol_whitelist", "file",
 		"-ss", strconv.FormatFloat(seekOf(ctx, path), 'f', 3, 64),
 		"-i", path,
 		"-frames:v", "1",
@@ -181,6 +182,7 @@ func Frames(ctx context.Context, path string) ([][]byte, error) {
 		"-y",
 		"-skip_frame", "nokey",
 		"-lowres", "3",
+		"-protocol_whitelist", "file",
 		"-i", path,
 		"-an",
 		"-vf", filter,
@@ -282,6 +284,7 @@ func HasVideoTrack(ctx context.Context, path string) bool {
 		"-select_streams", "v",
 		"-show_entries", "stream=codec_type",
 		"-of", "default=nw=1:nk=1",
+		"-protocol_whitelist", "file",
 		path)
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
@@ -333,6 +336,7 @@ func lengthOf(ctx context.Context, path string) (float64, error) {
 		"-v", "error",
 		"-show_entries", "format=duration",
 		"-of", "default=nw=1:nk=1",
+		"-protocol_whitelist", "file",
 		path)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -366,7 +370,7 @@ func lengthOfFromFFmpeg(ctx context.Context, path string) (float64, error) {
 	// anything, so the status of it says nothing about the length of the
 	// video.
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "info", "-i", path)
+	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "info", "-protocol_whitelist", "file", "-i", path)
 	cmd.Stderr = &stderr
 	_ = cmd.Run()
 

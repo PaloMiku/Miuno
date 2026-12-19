@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 )
@@ -59,7 +58,7 @@ func (g *google) Translate(ctx context.Context, targetLang, text string) (*Resul
 	}
 	defer res.Body.Close()
 
-	body, err := io.ReadAll(res.Body)
+	body, err := readAnswer(res.Body)
 	if err != nil {
 		return nil, fmt.Errorf("translate: read the answer: %w", err)
 	}

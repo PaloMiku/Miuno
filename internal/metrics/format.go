@@ -84,17 +84,17 @@ func writeDocument(buf *buffer, scrape *scrapeState) {
 	for _, name := range names {
 		entry := metrics[name]
 
-		buf.WriteString("# HELP ")
-		buf.WriteString(name)
-		buf.WriteByte(' ')
+		_, _ = buf.WriteString("# HELP ")
+		_, _ = buf.WriteString(name)
+		_ = buf.WriteByte(' ')
 		writeHelp(&buf.Buffer, entry.help)
-		buf.WriteByte('\n')
+		_ = buf.WriteByte('\n')
 
-		buf.WriteString("# TYPE ")
-		buf.WriteString(name)
-		buf.WriteByte(' ')
-		buf.WriteString(entry.kind)
-		buf.WriteByte('\n')
+		_, _ = buf.WriteString("# TYPE ")
+		_, _ = buf.WriteString(name)
+		_ = buf.WriteByte(' ')
+		_, _ = buf.WriteString(entry.kind)
+		_ = buf.WriteByte('\n')
 
 		for _, s := range entry.series {
 			s.writeTo(buf)
@@ -108,11 +108,11 @@ func writeDocument(buf *buffer, scrape *scrapeState) {
 // as the same float, which is what the clients of the format write and what a
 // reader of the document expects of a measure that the instance counts.
 func (b *buffer) sample(name string, labels []Label, value float64) {
-	b.WriteString(name)
+	_, _ = b.WriteString(name)
 	b.labels(labels, "", "")
-	b.WriteByte(' ')
+	_ = b.WriteByte(' ')
 	writeValue(&b.Buffer, -1, value)
-	b.WriteByte('\n')
+	_ = b.WriteByte('\n')
 }
 
 // histogram writes the samples of a histogram.
@@ -135,19 +135,19 @@ func (b *buffer) histogram(name string, labels []Label, h *Histogram) {
 	}
 	b.writeBucket(name, labels, "+Inf", float64(count))
 
-	b.WriteString(name)
-	b.WriteString("_sum")
+	_, _ = b.WriteString(name)
+	_, _ = b.WriteString("_sum")
 	b.labels(labels, "", "")
-	b.WriteByte(' ')
+	_ = b.WriteByte(' ')
 	writeValue(&b.Buffer, -1, sum)
-	b.WriteByte('\n')
+	_ = b.WriteByte('\n')
 
-	b.WriteString(name)
-	b.WriteString("_count")
+	_, _ = b.WriteString(name)
+	_, _ = b.WriteString("_count")
 	b.labels(labels, "", "")
-	b.WriteByte(' ')
+	_ = b.WriteByte(' ')
 	writeValue(&b.Buffer, -1, float64(count))
-	b.WriteByte('\n')
+	_ = b.WriteByte('\n')
 }
 
 // labels writes the labels of a sample, sorted by the name of the label, and
@@ -162,25 +162,25 @@ func (b *buffer) labels(labels []Label, extraName, extraValue string) {
 		return
 	}
 
-	b.WriteByte('{')
+	_ = b.WriteByte('{')
 
 	first := true
 	write := func(name, value string) {
 		if !first {
-			b.WriteByte(',')
+			_ = b.WriteByte(',')
 		}
 		first = false
-		b.WriteString(name)
-		b.WriteString(`="`)
+		_, _ = b.WriteString(name)
+		_, _ = b.WriteString(`="`)
 		writeLabelValue(&b.Buffer, value)
-		b.WriteByte('"')
+		_ = b.WriteByte('"')
 	}
 
 	if extraName == "" {
 		for _, label := range labels {
 			write(label.Name, label.Value)
 		}
-		b.WriteByte('}')
+		_ = b.WriteByte('}')
 		return
 	}
 
@@ -198,17 +198,17 @@ func (b *buffer) labels(labels []Label, extraName, extraValue string) {
 		write(extraName, extraValue)
 	}
 
-	b.WriteByte('}')
+	_ = b.WriteByte('}')
 }
 
 // writeBucket writes the sample of one bucket of a histogram.
 func (b *buffer) writeBucket(name string, labels []Label, bound string, value float64) {
-	b.WriteString(name)
-	b.WriteString("_bucket")
+	_, _ = b.WriteString(name)
+	_, _ = b.WriteString("_bucket")
 	b.labels(labels, "le", bound)
-	b.WriteByte(' ')
+	_ = b.WriteByte(' ')
 	writeValue(&b.Buffer, -1, value)
-	b.WriteByte('\n')
+	_ = b.WriteByte('\n')
 }
 
 // writeHelp writes the help text of a name.

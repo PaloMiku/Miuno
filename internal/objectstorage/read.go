@@ -54,11 +54,11 @@ func (c *Client) read(ctx context.Context, method, key, byteRange string, succes
 		return nil, err
 	}
 	if byteRange != "" && resp.StatusCode == http.StatusOK {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, ErrRangeUnsupported
 	}
 	if resp.StatusCode != successStatus {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, StatusError(resp.StatusCode)
 	}
 	return resp, nil

@@ -1388,7 +1388,7 @@ func driveDownload(ctx context.Context, req *api.Request, address string) (strin
 	sha256Hash := sha256.New()
 	written, err := io.Copy(io.MultiWriter(out, md5Hash, sha256Hash), io.LimitReader(response.Body, limit+1))
 	if err != nil {
-		out.Close()
+		_ = out.Close()
 		_ = os.Remove(out.Name())
 		return "", "", drive.ContentDigests{}, nil, fmt.Errorf("drive: download the file: %w", err)
 	}

@@ -74,7 +74,7 @@ func (s *S3) OpenRange(ctx context.Context, key string, start, length int64) (io
 	}
 	size, err := parseContentRange(response.Header.Get("Content-Range"), start, length)
 	if err != nil {
-		response.Body.Close()
+		_ = response.Body.Close()
 		return nil, Info{}, err
 	}
 	return &mappedReadCloser{ReadCloser: response.Body, mapError: func(err error) error { return s3Error(err, "read object range") }},

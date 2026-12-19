@@ -217,7 +217,7 @@ func writePartToTemp(part *multipart.Part, maxSize int64) (string, string, strin
 	sha256Hash := sha256.New()
 	written, err := io.Copy(io.MultiWriter(out, md5Hash, sha256Hash), io.LimitReader(part, maxSize+1))
 	if err != nil {
-		out.Close()
+		_ = out.Close()
 		_ = os.Remove(out.Name())
 		return "", "", "", fmt.Errorf("server: write the temporary file: %w", err)
 	}

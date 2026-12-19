@@ -561,13 +561,13 @@ func writeImportFile(_ string, content []byte) (string, error) {
 	}
 
 	if _, err := file.Write(content); err != nil {
-		file.Close()
-		os.Remove(file.Name())
+		_ = file.Close()
+		_ = os.Remove(file.Name())
 		return "", fmt.Errorf("emoji: write the file of the image: %w", err)
 	}
 
 	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
+		_ = os.Remove(file.Name())
 		return "", fmt.Errorf("emoji: close the file of the image: %w", err)
 	}
 

@@ -292,9 +292,13 @@ func (s *Server) pictureOfDrive(ctx context.Context, key string) (*proxy.File, b
 		return nil, false, err
 	}
 	defer reader.Close()
-	contents, err := io.ReadAll(reader)
+	limit := s.maxFileSize()
+	contents, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {
 		return nil, false, err
+	}
+	if int64(len(contents)) > limit {
+		return nil, false, proxy.ErrTooLarge
 	}
 
 	mime, ext := "", ""

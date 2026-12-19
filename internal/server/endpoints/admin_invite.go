@@ -176,7 +176,7 @@ func readAdminInviteListParams(req *api.Request) (invite.AdminListOptions, error
 
 	if raw, present := req.Params["offset"]; present {
 		offset, ok := raw.(float64)
-		if !ok || offset < 0 {
+		if !ok || !validOffset(offset) {
 			return out, apierr.NewInvalidParam()
 		}
 		out.Offset = int(offset)

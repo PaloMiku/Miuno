@@ -233,7 +233,7 @@ func openSource(ctx context.Context, dsn string) (*pgx.Conn, error) {
 	// may not write: a statement that changes the source would be a change
 	// of an instance that the operator did not ask the command to touch.
 	if _, err := conn.Exec(ctx, migrateReadOnlySQL); err != nil {
-		conn.Close(ctx)
+		_ = conn.Close(ctx)
 		return nil, fmt.Errorf("migrate-from: make the source read only: %w", err)
 	}
 

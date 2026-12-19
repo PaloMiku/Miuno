@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -31,6 +32,22 @@ import (
 
 // Timeout is the time the translator may take to answer.
 const Timeout = 30 * time.Second
+
+// maxAnswerBytes bounds the answer of a translator that is read into memory.
+const maxAnswerBytes = 1 << 20
+
+// readAnswer reads the answer of a translator and refuses one that is larger
+// than the bound.
+func readAnswer(body io.Reader) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, maxAnswerBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxAnswerBytes {
+		return nil, fmt.Errorf("the answer is larger than %d bytes", maxAnswerBytes)
+	}
+	return raw, nil
+}
 
 // ErrUnavailable is the answer of an instance that holds no translator.
 var ErrUnavailable = errors.New("translate: the instance holds no translator")

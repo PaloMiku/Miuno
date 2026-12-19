@@ -192,7 +192,7 @@ func marketList(ctx context.Context, req *api.Request) (any, error) {
 	}
 	if raw, present := req.Params["offset"]; present {
 		offset, ok := raw.(float64)
-		if !ok || offset < 0 {
+		if !ok || !validOffset(offset) {
 			return nil, apierr.NewInvalidParam()
 		}
 		opts.Offset = int(offset)

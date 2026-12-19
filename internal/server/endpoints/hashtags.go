@@ -106,7 +106,7 @@ func hashtagsSearch(ctx context.Context, req *api.Request) (any, error) {
 	offset := 0
 	if raw, present := req.Params["offset"]; present {
 		value, ok := raw.(float64)
-		if !ok || value < 0 {
+		if !ok || !validOffset(value) {
 			return nil, apierr.NewInvalidParam()
 		}
 		offset = int(value)
@@ -209,7 +209,7 @@ func hashtagsUsers(ctx context.Context, req *api.Request) (any, error) {
 
 	if raw, present := req.Params["offset"]; present {
 		value, ok := raw.(float64)
-		if !ok || value < 0 {
+		if !ok || !validOffset(value) {
 			return nil, apierr.NewInvalidParam()
 		}
 		opts.Offset = int(value)

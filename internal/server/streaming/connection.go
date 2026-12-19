@@ -849,7 +849,7 @@ func (c *connection) writeLoop(ctx context.Context) {
 			idle := time.Since(c.lastSeen())
 			if idle > idleTimeout {
 				c.server.logger.Info("close a stream that was not heard from", "idle", idle)
-				c.conn.Close(websocket.StatusNormalClosure, "Connection timed out")
+				_ = c.conn.Close(websocket.StatusNormalClosure, "Connection timed out")
 				return
 			}
 

@@ -113,7 +113,7 @@ func (s *WebDAV) Put(ctx context.Context, key string, src io.ReadSeeker, opts Op
 		_ = s.remove(ctx, &temp)
 		return err
 	}
-	response.Body.Close()
+	_ = response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		_ = s.remove(ctx, &temp)
 		return webdavStatus(response.StatusCode)
@@ -135,7 +135,7 @@ func (s *WebDAV) Open(ctx context.Context, key string) (io.ReadCloser, Info, err
 		return nil, Info{}, err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		response.Body.Close()
+		_ = response.Body.Close()
 		return nil, Info{}, webdavStatus(response.StatusCode)
 	}
 	return &mappedReadCloser{ReadCloser: response.Body, mapError: func(err error) error {
@@ -161,16 +161,16 @@ func (s *WebDAV) OpenRange(ctx context.Context, key string, start, length int64)
 		return nil, Info{}, err
 	}
 	if response.StatusCode == http.StatusOK {
-		response.Body.Close()
+		_ = response.Body.Close()
 		return nil, Info{}, ErrUnsupported
 	}
 	if response.StatusCode != http.StatusPartialContent {
-		response.Body.Close()
+		_ = response.Body.Close()
 		return nil, Info{}, webdavStatus(response.StatusCode)
 	}
 	size, err := parseContentRange(response.Header.Get("Content-Range"), start, length)
 	if err != nil {
-		response.Body.Close()
+		_ = response.Body.Close()
 		return nil, Info{}, err
 	}
 	return &mappedReadCloser{ReadCloser: response.Body, mapError: func(err error) error {
@@ -279,7 +279,7 @@ func (s *WebDAV) makeCollections(ctx context.Context, target string) error {
 		if err != nil {
 			return err
 		}
-		response.Body.Close()
+		_ = response.Body.Close()
 		if response.StatusCode >= 200 && response.StatusCode < 300 || response.StatusCode == http.StatusMethodNotAllowed {
 			continue
 		}

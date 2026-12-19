@@ -301,7 +301,7 @@ func flashesFeatured(ctx context.Context, req *api.Request) (any, error) {
 	offset := 0
 	if value, ok := req.Params["offset"]; ok && value != nil {
 		number, ok := value.(float64)
-		if !ok || number < 0 {
+		if !ok || !validOffset(number) {
 			return nil, apierr.NewInvalidParam()
 		}
 		offset = int(number)

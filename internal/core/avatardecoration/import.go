@@ -441,12 +441,12 @@ func writeImportFile(content []byte) (string, error) {
 		return "", fmt.Errorf("avatardecoration: create the file of the image: %w", err)
 	}
 	if _, err := file.Write(content); err != nil {
-		file.Close()
-		os.Remove(file.Name())
+		_ = file.Close()
+		_ = os.Remove(file.Name())
 		return "", fmt.Errorf("avatardecoration: write the file of the image: %w", err)
 	}
 	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
+		_ = os.Remove(file.Name())
 		return "", fmt.Errorf("avatardecoration: close the file of the image: %w", err)
 	}
 	return file.Name(), nil

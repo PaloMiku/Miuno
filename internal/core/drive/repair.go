@@ -422,12 +422,12 @@ func writeTempContent(content []byte) (string, error) {
 		return "", err
 	}
 	if _, err := file.Write(content); err != nil {
-		file.Close()
-		os.Remove(file.Name())
+		_ = file.Close()
+		_ = os.Remove(file.Name())
 		return "", err
 	}
 	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
+		_ = os.Remove(file.Name())
 		return "", err
 	}
 	return file.Name(), nil

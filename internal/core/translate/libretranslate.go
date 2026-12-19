@@ -10,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 )
@@ -61,7 +60,7 @@ func (l *libreTranslate) Translate(ctx context.Context, targetLang, text string)
 	}
 	defer res.Body.Close()
 
-	body, err := io.ReadAll(res.Body)
+	body, err := readAnswer(res.Body)
 	if err != nil {
 		return nil, fmt.Errorf("translate: read the answer: %w", err)
 	}

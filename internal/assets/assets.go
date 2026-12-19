@@ -400,14 +400,14 @@ func open(tree fs.FS, name string) (fs.File, fs.FileInfo, error) {
 
 	info, err := file.Stat()
 	if err != nil {
-		file.Close()
+		_ = file.Close()
 		return nil, nil, err
 	}
 
 	// A directory is not a file, and the upstream backend answers a directory
 	// with the not found of it.
 	if info.IsDir() {
-		file.Close()
+		_ = file.Close()
 		return nil, nil, fs.ErrNotExist
 	}
 

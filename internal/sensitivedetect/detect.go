@@ -32,6 +32,9 @@ import (
 // asks the service at this path.
 const detectImagesPath = "v1/detect-images"
 
+// maxAnswerBytes bounds the answer of the service that is read into memory.
+const maxAnswerBytes = 1 << 20
+
 // The threshold of the pictures that hold something porn.
 //
 // The rules are the ones of the upstream FileInfoService, which holds this
@@ -217,8 +220,8 @@ func (c *Client) detectChunk(ctx context.Context, url string, pictures [][]byte)
 		return emptyPredictions(len(pictures))
 	}
 
-	contents, err := io.ReadAll(response.Body)
-	if err != nil {
+	contents, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes+1))
+	if err != nil || len(contents) > maxAnswerBytes {
 		return emptyPredictions(len(pictures))
 	}
 

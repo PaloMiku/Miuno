@@ -92,6 +92,23 @@ const (
 // seconds for the answer of a provider.
 const timeout = 5 * time.Second
 
+// maxAnswerBytes bounds the answer of a provider of the captcha that is read
+// into memory.
+const maxAnswerBytes = 64 << 10
+
+// readAnswer reads the answer of a provider and refuses one that is larger
+// than the bound.
+func readAnswer(body io.Reader) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, maxAnswerBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxAnswerBytes {
+		return nil, fmt.Errorf("the answer is larger than %d bytes", maxAnswerBytes)
+	}
+	return raw, nil
+}
+
 // Error is a failure of the captcha.
 type Error struct {
 	// Code is the name of the failure.
@@ -450,7 +467,7 @@ func (s *Service) verifyMcaptcha(ctx context.Context, secret, siteKey, instanceU
 		}
 	}
 
-	contents, err := io.ReadAll(response2.Body)
+	contents, err := readAnswer(response2.Body)
 	if err != nil {
 		return &Error{Code: CodeRequestFailed, Message: "mcaptcha-failed: " + err.Error()}
 	}
@@ -509,7 +526,7 @@ func (s *Service) verifyCap(ctx context.Context, secret, siteKey, instanceURL st
 	}
 	defer result.Body.Close()
 
-	contents, err := io.ReadAll(result.Body)
+	contents, err := readAnswer(result.Body)
 	if err != nil {
 		return &Error{Code: CodeRequestFailed, Message: "cap-failed: " + err.Error()}
 	}
@@ -569,7 +586,7 @@ func (s *Service) form(ctx context.Context, address, secret, response string) (a
 		return answer{}, fmt.Errorf("%d", result.StatusCode)
 	}
 
-	contents, err := io.ReadAll(result.Body)
+	contents, err := readAnswer(result.Body)
 	if err != nil {
 		return answer{}, err
 	}

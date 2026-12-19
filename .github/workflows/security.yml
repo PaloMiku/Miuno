@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: Miuno
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The scheduled security baseline of the repository. The gate of every push
+# runs govulncheck, and CodeQL on a schedule reads the code; this workflow
+# adds the dependency audits of the client and a scheduled run of both the
+# reachable vulnerabilities and the static scan of the Go tree, so that an
+# advisory published after the last push is still seen.
+#
+# The Gosec rule set leaves out the rules whose findings were triaged and
+# accepted in the tree: the UUIDs and endpoint addresses that look like
+# credentials (G101), integer narrowing that the queries and the validators
+# bound (G115), contextual goroutines (G118), the escaped HTML templates and
+# the marked template values (G203), environment- and config-named
+# subprocesses and paths (G204, G304), generated repository tooling
+# permissions (G301, G306), MD5 and SHA-1 used for compatibility hashes and
+# TOTP (G401, G501, G505), non-cryptographic randomness (G404), and the
+# guarded command, path, federation fetch and redirect sinks that the manual
+# scan triaged (G702, G703, G704, G705, G710).
+#
+name: security
+
+on:
+  schedule:
+    - cron: '43 3 * * 2'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+
+      - name: Check reachable Go vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./cmd/... ./internal/... ./tools/...
+
+      - name: Audit the client dependencies
+        working-directory: web
+        run: pnpm audit --audit-level=high
+
+  gosec:
+    name: static security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Scan the Go tree
+        run: |
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet -severity medium \
+            -exclude=G101,G115,G118,G203,G204,G301,G304,G306,G401,G404,G501,G505,G702,G703,G704,G705,G710 \
+            ./cmd/... ./internal/... ./pkg/... ./tools/...

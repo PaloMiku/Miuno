@@ -164,17 +164,17 @@ func (s *Service) CustomEmojis(ctx context.Context, opts CustomEmojisOptions) (*
 				break
 			}
 			if size > emoji.ImportFileSizeLimit {
-				reader.Close()
+				_ = reader.Close()
 				fail("the image of the emoji is bigger than the import accepts")
 				break
 			}
 			if readTotal+size > emoji.ImportImageTotalLimit {
-				reader.Close()
+				_ = reader.Close()
 				fail("the images of the archive are bigger than the import accepts")
 				break
 			}
 			if err := archive.add(fileName, reader, size); err != nil {
-				reader.Close()
+				_ = reader.Close()
 				return nil, err
 			}
 			if err := reader.Close(); err != nil {
@@ -281,25 +281,25 @@ func (s *Service) openImage(ctx context.Context, url string) (io.ReadCloser, int
 	// the import are checked before an entry is written.
 	temp, err := os.CreateTemp("", "miuno-emoji-image-*")
 	if err != nil {
-		reader.Close()
+		_ = reader.Close()
 		return nil, 0, nil, fmt.Errorf("export: buffer the image %q: %w", url, err)
 	}
 	tempPath := temp.Name()
 	written, copyErr := io.Copy(temp, io.LimitReader(reader, emoji.ImportFileSizeLimit+1))
-	reader.Close()
+	_ = reader.Close()
 	if copyErr != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return nil, 0, nil, copyErr
 	}
 	if written > emoji.ImportFileSizeLimit {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return nil, 0, nil, fmt.Errorf("the image of the emoji is bigger than the import accepts")
 	}
 	if _, err := temp.Seek(0, io.SeekStart); err != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return nil, 0, nil, fmt.Errorf("export: buffer the image %q: %w", url, err)
 	}
 	return &tempReadCloser{File: temp, path: tempPath}, written, &kind, nil
@@ -314,7 +314,7 @@ type tempReadCloser struct {
 // Close closes and removes the temporary file.
 func (t *tempReadCloser) Close() error {
 	err := t.File.Close()
-	os.Remove(t.path)
+	_ = os.Remove(t.path)
 	return err
 }
 
@@ -480,7 +480,7 @@ func (a *archiveWriter) close() error {
 
 // discard closes and removes the unfinished archive.
 func (a *archiveWriter) discard() {
-	a.zip.Close()
-	a.file.Close()
-	os.Remove(a.path)
+	_ = a.zip.Close()
+	_ = a.file.Close()
+	_ = os.Remove(a.path)
 }

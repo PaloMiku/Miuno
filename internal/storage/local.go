@@ -87,7 +87,7 @@ func (s *Local) Put(ctx context.Context, key string, src io.ReadSeeker, _ Option
 	if _, err := s.Path(key); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.folder, 0o755); err != nil {
+	if err := os.MkdirAll(s.folder, 0o750); err != nil {
 		return localError("create storage directory", err)
 	}
 	root, err := os.OpenRoot(s.folder)
@@ -170,11 +170,11 @@ func (s *Local) openRegular(ctx context.Context, key string) (*os.File, os.FileI
 	}
 	info, err := file.Stat()
 	if err != nil {
-		file.Close()
+		_ = file.Close()
 		return nil, nil, localError("read object metadata", err)
 	}
 	if !info.Mode().IsRegular() {
-		file.Close()
+		_ = file.Close()
 		return nil, nil, ErrInvalidKey
 	}
 	return file, info, nil
