@@ -144,11 +144,10 @@ export function openInstanceMenu(ev: PointerEvent) {
 	}
 
 	menuItems.push({
-		type: 'a',
+		type: 'link',
 		text: i18n.ts.document,
-		icon: 'ti ti-bulb',
-		href: 'https://misskey-hub.net/docs/for-users/',
-		target: '_blank',
+		icon: 'ti ti-book',
+		to: '/docs',
 	});
 
 	if ($i) {
