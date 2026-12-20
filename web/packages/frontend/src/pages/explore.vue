@@ -9,7 +9,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkInput v-model="draft" type="search" large :placeholder="i18n.ts.search" :autofocus="initialTab === 'search'" @keydown.esc="clear">
 			<template #prefix><i class="ti ti-search"></i></template>
 		</MkInput>
-		<MkButton type="submit" primary :disabled="!draft.trim()">{{ i18n.ts.search }}</MkButton>
 		<MkButton v-if="submitted" transparent @click="clear">{{ i18n.ts.cancel }}</MkButton>
 	</form>
 	<div v-if="submitted" class="_spacer" style="--MI_SPACER-w: 800px;">

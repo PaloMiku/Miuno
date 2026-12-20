@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
+<PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true" :hideTitle="true">
 	<div class="_spacer" style="--MI_SPACER-w: 700px;">
 		<div v-if="channel && tab === 'overview'" class="_gaps">
 			<div class="_panel" :class="$style.bannerContainer">
@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="channel.isSensitive" :class="$style.sensitiveIndicator">{{ i18n.ts.sensitive }}</div>
 					<div :class="$style.bannerFade"></div>
 				</div>
+				<div :class="$style.title">{{ channel.name }}</div>
 				<div v-if="channel.description" :class="$style.description">
 					<Mfm :text="channel.description" :isNote="false"/>
 				</div>
@@ -37,6 +38,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<!-- スマホ・タブレットの場合、キーボードが表示されると投稿が見づらくなるので、デスクトップ場合のみ自動でフォーカスを当てる -->
 			<MkPostForm v-if="$i && prefer.r.showFixedPostFormInChannel.value" :channel="channel" class="post-form _panel" fixed :autofocus="deviceKind === 'desktop'"/>
+
+			<div v-if="$i && !channel.isArchived && !prefer.r.showFixedPostFormInChannel.value" :class="$style.floatingPost">
+				<MkButton rounded primary gradate @click="openPostForm()"><i class="ti ti-pencil"></i> {{ i18n.ts.postToTheChannel }}</MkButton>
+			</div>
 
 			<MkStreamingNotesTimeline :key="channelId" src="channel" :channel="channelId"/>
 		</div>
@@ -58,15 +63,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
-	<template #footer>
-		<div :class="$style.footer">
-			<div class="_spacer" style="--MI_SPACER-w: 700px; --MI_SPACER-min: 16px; --MI_SPACER-max: 16px;">
-				<div class="_buttonsCenter">
-					<MkButton inline rounded primary gradate @click="openPostForm()"><i class="ti ti-pencil"></i> {{ i18n.ts.postToTheChannel }}</MkButton>
-				</div>
-			</div>
-		</div>
-	</template>
 </PageWithHeader>
 </template>
 
@@ -348,11 +344,12 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
-.footer {
-	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
-	backdrop-filter: var(--MI-blur, blur(15px));
-	background: color(from var(--MI_THEME-bg) srgb r g b / 0.5);
-	border-top: solid 0.5px var(--MI_THEME-divider);
+.floatingPost {
+	position: fixed;
+	z-index: 100;
+	right: 16px;
+	bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .bannerContainer {
@@ -433,6 +430,13 @@ definePage(() => ({
 	background: rgba(0, 0, 0, 0.7);
 	border-radius: 6px;
 	color: #fff;
+}
+
+.title {
+	padding: 16px 16px 0;
+	font-size: 1.3em;
+	font-weight: bold;
+	word-break: break-word;
 }
 
 .description {
