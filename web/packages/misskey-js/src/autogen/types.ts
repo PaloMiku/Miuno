@@ -3289,15 +3289,6 @@ export type paths = {
          */
         post: operations['notes___timeline'];
     };
-    '/notes/translate': {
-        /**
-         * notes/translate
-         * @description No description provided.
-         *
-         *     **Credential required**: *Yes* / **Permission**: *read:account*
-         */
-        post: operations['notes___translate'];
-    };
     '/notes/unrenote': {
         /**
          * notes/unrenote
@@ -5534,7 +5525,6 @@ export type components = {
             notesPerOneAd: number;
             enableEmail: boolean;
             enableServiceWorker: boolean;
-            translatorAvailable: boolean;
             sentryForFrontend: {
                 options: {
                     dsn: string;
@@ -9473,7 +9463,6 @@ export interface operations {
                         app512IconUrl: string | null;
                         enableEmail: boolean;
                         enableServiceWorker: boolean;
-                        translatorAvailable: boolean;
                         silencedHosts?: string[];
                         mediaSilencedHosts: string[];
                         pinnedUsers: string[];
@@ -31787,82 +31776,6 @@ export interface operations {
                 };
                 content: {
                     'application/json': components['schemas']['Note'][];
-                };
-            };
-            /** @description Client error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Authentication error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Forbidden error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description I'm Ai */
-            418: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Error'];
-                };
-            };
-        };
-    };
-    notes___translate: {
-        requestBody: {
-            content: {
-                'application/json': {
-                    /** Format: misskey:id */
-                    noteId: string;
-                    targetLang: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK (with results) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': {
-                        sourceLang: string;
-                        text: string;
-                    };
-                };
-            };
-            /** @description OK (without any results) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
                 };
             };
             /** @description Client error */

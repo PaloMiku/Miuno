@@ -25,6 +25,7 @@ import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { globalEvents } from '@/events.js';
 import { translateText } from '@/utility/translate.js';
+import type { TranslationResult } from '@/utility/translate.js';
 
 export async function setNoteFavorite(noteId: string, add: boolean) {
 	await misskeyApi(add ? 'notes/favorites/create' : 'notes/favorites/delete', { noteId });
@@ -85,7 +86,7 @@ function getNoteEmbedCodeMenu(note: Misskey.entities.Note, text: string): MenuIt
 
 export function getNoteMenu(props: {
 	note: Misskey.entities.Note;
-	translation: Ref<Misskey.entities.NotesTranslateResponse | null>;
+	translation: Ref<TranslationResult | null>;
 	translating: Ref<boolean>;
 	currentClip?: Misskey.entities.Clip | null;
 	currentAntenna?: Misskey.entities.Antenna | null;

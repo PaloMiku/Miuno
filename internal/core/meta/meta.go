@@ -22,7 +22,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/ad"
 	"github.com/PaloMiku/miuno/internal/core/perfcache"
 	"github.com/PaloMiku/miuno/internal/core/policy"
-	"github.com/PaloMiku/miuno/internal/core/translate"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
@@ -925,8 +924,6 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 
-	translatorAvailable := s.translatorAvailable(ctx)
-
 	packedAds := make([]any, 0, len(ads))
 	for _, a := range ads {
 		packedAds = append(packedAds, ad.Pack(a))
@@ -986,7 +983,6 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"notesPerOneAd":                   m.NotesPerOneAd,
 		"enableEmail":                     m.EnableEmail,
 		"enableServiceWorker":             m.EnableServiceWorker,
-		"translatorAvailable":             translatorAvailable,
 		"serverRules":                     stringSlice(m.ServerRules),
 		"policies":                        policies,
 		"sentryForFrontend":               s.sentryForFrontend(),
@@ -1004,24 +1000,6 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 	}
 
 	return out, nil
-}
-
-// translatorAvailable reports whether the instance holds a translator it may
-// ask.
-//
-// The port holds two translators, and they are named in the configuration of
-// the instance, so the answer asks the configuration rather than the settings.
-func (s *Service) translatorAvailable(_ context.Context) bool {
-	if s == nil || s.cfg == nil {
-		return false
-	}
-
-	translator, err := translate.FromConfig(s.cfg)
-	if err != nil {
-		return false
-	}
-
-	return translator != nil
 }
 
 // PackDetailed renders the settings of the instance in the detailed packed

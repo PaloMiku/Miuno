@@ -18,6 +18,7 @@ import * as sound from '@/utility/sound.js';
 import * as os from '@/os.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
 import { extractUrlFromMfm } from '@/utility/extract-url-from-mfm.js';
+import type { TranslationResult } from '@/utility/translate.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 import { findCustomEmoji } from '@/custom-emojis.js';
 import { openNoteFolderPicker, setNoteFavorite, getNoteMenu, getRenoteMenu, getAbuseNoteMenu, getCopyNoteLinkMenu } from '@/utility/get-note-menu.js';
@@ -148,7 +149,7 @@ export function useNote(
 	const showContent = ref(false);
 	const isDeleted = ref(false);
 	const translating = ref(false);
-	const translation = ref<Misskey.entities.NotesTranslateResponse | null>(null);
+	const translation = ref<TranslationResult | null>(null);
 
 	// ミュート判定
 	// mutedはミュート解除の操作で書き換わるのでrefだが、hardMutedは解除できないのでリアクティブにしない

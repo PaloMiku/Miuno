@@ -185,44 +185,6 @@ const (
 	FulltextSearchMeilisearch = "meilisearch"
 )
 
-// TranslateConfig describes the translator of the notes.
-//
-// The port reads the translator out of this section, because the translators
-// are the settings of an operator rather than the settings of an instance: they
-// name a service that the operator runs or pays for.
-type TranslateConfig struct {
-	// Provider is the name of the translator.
-	//
-	// The default is google, which asks the free web endpoint of Google
-	// Translate.
-	Provider string `yaml:"provider"`
-
-	// LibreTranslate names the server of LibreTranslate.
-	LibreTranslate LibreTranslateConfig `yaml:"libreTranslate"`
-}
-
-// LibreTranslateConfig describes a server of LibreTranslate.
-//
-// LibreTranslate is free software that an operator runs, so the instance asks
-// the address of the server rather than a name of a service: the server may be
-// the one of the operator, next to the instance, and it may ask for a key.
-type LibreTranslateConfig struct {
-	// URL is the address of the server, without the path of the endpoint.
-	URL string `yaml:"url"`
-	// APIKey is the key of the server, and an empty value asks for none.
-	APIKey string `yaml:"apiKey"`
-}
-
-// The translators that the port supports.
-const (
-	// TranslateGoogle translates the notes with the free web endpoint of
-	// Google Translate, which asks for no key.
-	TranslateGoogle = "google"
-	// TranslateLibreTranslate translates the notes with a server of
-	// LibreTranslate that the operator runs.
-	TranslateLibreTranslate = "libreTranslate"
-)
-
 // The types of the external services an account may sign in with.
 const (
 	OAuthTypeGithub = "github"
@@ -414,9 +376,6 @@ type Config struct {
 	// FulltextSearch says how the text of the notes is searched.
 	FulltextSearch FulltextSearchConfig `yaml:"fulltextSearch"`
 
-	// Translate says which service translates the notes.
-	Translate TranslateConfig `yaml:"translate"`
-
 	// OAuth names the external services an account may sign in with.
 	OAuth OAuthConfig `yaml:"oauth"`
 
@@ -603,12 +562,6 @@ func (c *Config) applyDefaults() {
 	if c.FulltextSearch.Provider == "" {
 		c.FulltextSearch.Provider = FulltextSearchSQLLike
 	}
-
-	// Google is the translator of the port, so an instance that names no
-	// translator translates with the free web endpoint of Google Translate.
-	if c.Translate.Provider == "" {
-		c.Translate.Provider = TranslateGoogle
-	}
 }
 
 // Validate reports whether the configuration is usable.
@@ -639,9 +592,6 @@ func (c *Config) Validate() error {
 			c.FulltextSearch.Provider, FulltextSearchSQLLike, FulltextSearchSQLPgroonga, FulltextSearchMeilisearch)
 	}
 
-	if err := c.validateTranslate(); err != nil {
-		return err
-	}
 	if err := c.validateOAuth(); err != nil {
 		return err
 	}
@@ -808,32 +758,6 @@ func (c *Config) validateDrive() error {
 			return fmt.Errorf("config: drive.storageConfig: %w", err)
 		}
 	}
-	return nil
-}
-
-// validateTranslate reports whether the configuration of the translator is
-// usable.
-//
-// The rules are the same as the ones of the search: a translator that the port
-// cannot serve is refused rather than read as one of the ones it has, and the
-// section of a translator is required when it is named, because an instance
-// that translated the notes with a service it did not name would translate
-// nothing.
-//
-// Google is the exception: its endpoint asks for no key, so this file says
-// nothing about it.
-func (c *Config) validateTranslate() error {
-	switch c.Translate.Provider {
-	case TranslateGoogle:
-	case TranslateLibreTranslate:
-		if c.Translate.LibreTranslate.URL == "" {
-			return errors.New("config: translate.provider libreTranslate: translate.libreTranslate.url is required")
-		}
-	default:
-		return fmt.Errorf("config: translate.provider %q: name %s or %s",
-			c.Translate.Provider, TranslateGoogle, TranslateLibreTranslate)
-	}
-
 	return nil
 }
 

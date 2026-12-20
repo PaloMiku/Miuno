@@ -537,12 +537,11 @@ func registerComponents(r *api.Registry) {
 		"swPublickey":         api.String().WithNullable(),
 		"themeColor":          api.String().WithNullable(),
 		"tosUrl":              api.String().WithNullable(),
-		"translatorAvailable": api.Boolean(),
 		"turnstileSiteKey":    api.String().WithNullable(),
 		"twoFactorPolicy":     api.String().WithNullable(),
 		"uri":                 api.String().WithFormat("url"),
 		"version":             api.String(),
-	}, "maintainerName", "maintainerEmail", "version", "providesTarball", "name", "shortName", "uri", "description", "langs", "tosUrl", "repositoryUrl", "feedbackUrl", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "disableRegistration", "emailRequiredForSignup", "enableCap", "capSiteKey", "capInstanceUrl", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "maxNoteTextLength", "ads", "notesPerOneAd", "enableEmail", "enableServiceWorker", "translatorAvailable", "sentryForFrontend", "mediaProxy", "enableUrlPreview", "backgroundImageUrl", "impressumUrl", "logoImageUrl", "privacyPolicyUrl", "inquiryUrl", "serverRules", "themeColor", "policies", "noteSearchableScope", "maxFileSize", "federation", "approvalRequiredForRegistration"))
+	}, "maintainerName", "maintainerEmail", "version", "providesTarball", "name", "shortName", "uri", "description", "langs", "tosUrl", "repositoryUrl", "feedbackUrl", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "disableRegistration", "emailRequiredForSignup", "enableCap", "capSiteKey", "capInstanceUrl", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "maxNoteTextLength", "ads", "notesPerOneAd", "enableEmail", "enableServiceWorker", "sentryForFrontend", "mediaProxy", "enableUrlPreview", "backgroundImageUrl", "impressumUrl", "logoImageUrl", "privacyPolicyUrl", "inquiryUrl", "serverRules", "themeColor", "policies", "noteSearchableScope", "maxFileSize", "federation", "approvalRequiredForRegistration"))
 	r.RegisterComponent("Muting", api.Object(map[string]api.Schema{
 		"createdAt": api.String().WithFormat("date-time"),
 		"expiresAt": api.String().WithNullable().WithFormat("date-time"),

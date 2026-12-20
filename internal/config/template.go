@@ -154,23 +154,6 @@ redis:
 # fulltextSearch:
 #   provider: sqlLike
 
-# The service that translates the notes.
-#
-# google (the default) asks the free web endpoint of Google Translate. It needs
-# no key, and it is not an endpoint that Google documents or promises: an
-# instance that names it translates the notes as long as the endpoint answers,
-# and stops translating them when it does not.
-#
-# libreTranslate asks a server of LibreTranslate, which is free software that the
-# operator runs. The url is the address of the server, without the path of the
-# endpoint, and apiKey is empty for a server that asks for no key.
-#
-# translate:
-#   provider: google
-#   libreTranslate:
-#     url: http://127.0.0.1:5000
-#     apiKey: ""
-
 # The external services an account may sign in with or bind itself to.
 #
 # The type names the protocol: github and google use the built-in endpoint
@@ -242,17 +225,16 @@ func WriteTemplate(path string) error {
 // port, and the ones of the sections that the upstream backend reads with
 // their own names are named with the section in front of them.
 var secretSettings = map[string]bool{
-	"db.pass":                         true,
-	"redis.pass":                      true,
-	"redisForPubsub.pass":             true,
-	"redisForJobQueue.pass":           true,
-	"redisForTimelines.pass":          true,
-	"redisForReactions.pass":          true,
-	"meilisearch.apiKey":              true,
-	"setupPassword":                   true,
-	"translate.libreTranslate.apiKey": true,
-	"drive.objectStorage.accessKey":   true,
-	"drive.objectStorage.secretKey":   true,
+	"db.pass":                       true,
+	"redis.pass":                    true,
+	"redisForPubsub.pass":           true,
+	"redisForJobQueue.pass":         true,
+	"redisForTimelines.pass":        true,
+	"redisForReactions.pass":        true,
+	"meilisearch.apiKey":            true,
+	"setupPassword":                 true,
+	"drive.objectStorage.accessKey": true,
+	"drive.objectStorage.secretKey": true,
 }
 
 // The settings that hold a value of their own even when it is the value that
@@ -427,13 +409,6 @@ func (c *Config) effective() map[string]any {
 	// search of the notes reads the whole table or the index of it.
 	set("fulltextSearch", map[string]any{"provider": c.FulltextSearch.Provider})
 
-	// The translator is written out the same way: the operator needs to see
-	// which service translates the notes and at what address, and the keys of
-	// it are left out of the rendering with the other secrets.
-	if translate := translateSettings(c.Translate); len(translate) > 0 {
-		set("translate", translate)
-	}
-
 	if oauth := oauthSettings(c.OAuth); len(oauth) > 0 {
 		set("oauth", oauth)
 	}
@@ -547,21 +522,6 @@ func redisSettings(redis RedisConfig) map[string]any {
 	}
 	if redis.Unsecure {
 		settings["unsecure"] = true
-	}
-
-	return settings
-}
-
-// translateSettings returns the settings of the section of the translator.
-//
-// The provider is always written out, because an instance that translates the
-// notes with another service than the one of the upstream backend has to say
-// so, and the operator has to be able to read it back.
-func translateSettings(translate TranslateConfig) map[string]any {
-	settings := map[string]any{"provider": translate.Provider}
-
-	if libre := translate.LibreTranslate; libre.URL != "" || libre.APIKey != "" {
-		settings["libreTranslate"] = libre
 	}
 
 	return settings
@@ -736,7 +696,6 @@ var settingOrder = []string{
 	"db", "dbReplications", "dbSlaves",
 	"redis", "redisForPubsub", "redisForJobQueue", "redisForTimelines", "redisForReactions",
 	"fulltextSearch", "meilisearch",
-	"translate",
 	"oauth",
 	"drive",
 	"frontend",

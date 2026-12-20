@@ -44,15 +44,6 @@ func registerNotes(r *api.Registry) {
 	})
 
 	r.Register(api.Spec{
-		Name:              "notes/translate",
-		Tags:              []string{"notes"},
-		AppPermission:     "read:account",
-		RequireCredential: true,
-		Description:       "Translate a note.",
-		Handler:           notesTranslate,
-	})
-
-	r.Register(api.Spec{
 		Name:              "notes/timeline",
 		Tags:              []string{"notes"},
 		AppPermission:     "read:account",

@@ -2226,10 +2226,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "withRenotes", Type: "Boolean", Default: "true", HasDefault: true},
 		{Name: "withFiles", Type: "Boolean", Default: "false", HasDefault: true},
 	},
-	"notes/translate": {
-		{Name: "noteId", Type: "String", Required: true},
-		{Name: "targetLang", Type: "String", Required: true},
-	},
 	"notes/unrenote": {
 		{Name: "noteId", Type: "String", Required: true},
 	},

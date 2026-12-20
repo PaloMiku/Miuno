@@ -342,7 +342,6 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"notes/thread-muting/create", http.MethodPost, "/notes/{noteId}/thread-mute"},
 		{"notes/thread-muting/delete", http.MethodDelete, "/notes/{noteId}/thread-mute"},
 		{"notes/timeline", http.MethodGet, "/timelines/home"},
-		{"notes/translate", http.MethodPost, "/notes/{noteId}/translations"},
 
 		{"notifications/flush", http.MethodDelete, "/me/notifications"},
 		{"notifications/mark-all-as-read", http.MethodPost, "/me/notifications/read"},
