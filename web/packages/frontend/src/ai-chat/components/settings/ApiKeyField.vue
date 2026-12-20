@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="styles.apiKey">
 	<div :class="styles.keyHeader">
-		<span :class="styles.label"><i class="ti ti-key" aria-hidden="true"></i> {{ apiKey ? 'API Key' : t('apiKeyStart') }}</span>
+		<span :class="styles.label">{{ apiKey ? 'API Key' : t('apiKeyStart') }}</span>
 		<a :href="keysUrl" target="_blank" rel="noreferrer">{{ t('getApiKey') }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
 	</div>
 	<div v-if="apiKey && !editing" :class="styles.apiKeySaved">

@@ -28,7 +28,7 @@ export type ClientToolContext = {
 	sessionId: string
 	messageId: string
 	toolUseId: string
-	signal?: AbortSignal
+	signal: AbortSignal
 };
 
 export type ClientToolGroup = {
@@ -61,25 +61,25 @@ export const createClientToolGroups = (capabilities: {
 		id: 'miuno-read',
 		enabled: capabilities.miunoRead,
 		tools: MIUNO_READ_TOOLS,
-		execute: (name, input) => executeMiunoTool(name, input),
+		execute: (name, input, context) => executeMiunoTool(name, input, context.signal),
 	},
 	{
 		id: 'miuno-notifications',
 		enabled: capabilities.miunoNotifications,
 		tools: MIUNO_NOTIFICATION_TOOLS,
-		execute: (name, input) => executeMiunoTool(name, input),
+		execute: (name, input, context) => executeMiunoTool(name, input, context.signal),
 	},
 	{
 		id: 'miuno-settings',
 		enabled: capabilities.miunoSettings,
 		tools: MIUNO_SETTING_TOOLS,
-		execute: (name, input) => executeMiunoTool(name, input),
+		execute: (name, input, context) => executeMiunoTool(name, input, context.signal),
 	},
 	{
 		id: 'miuno-emojis',
 		enabled: capabilities.miunoEmojis,
 		tools: MIUNO_EMOJI_TOOLS,
-		execute: (name, input) => executeMiunoTool(name, input),
+		execute: (name, input, context) => executeMiunoTool(name, input, context.signal),
 	},
 	{
 		id: 'miuno-plugins',
@@ -108,6 +108,7 @@ export const executeClientTool = async (
 	input: unknown,
 	context: ClientToolContext,
 ): Promise<ClientToolResult> => {
+	context.signal.throwIfAborted();
 	for (const group of selected.groups) {
 		if (group.tools.some((tool) => tool.name === name)) {
 			return group.execute(name, input, context);

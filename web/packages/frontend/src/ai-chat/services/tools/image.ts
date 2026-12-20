@@ -63,6 +63,7 @@ const encodeCanvas = (canvas: HTMLCanvasElement) =>
 const prepareImage = async (
 	blob: Blob,
 	fallbackType: string,
+	signal: AbortSignal,
 ): Promise<{ mediaType: ImageMediaType; data: string } | null> => {
 	const mime = normalizeMime(blob.type) || fallbackType;
 	if (!ALLOWED_MIME.has(mime) || blob.size > MAX_SOURCE_BYTES) {
@@ -75,6 +76,7 @@ const prepareImage = async (
 		return null;
 	}
 	try {
+		signal.throwIfAborted();
 		const longest = Math.max(bitmap.width, bitmap.height);
 		if (longest <= MAX_SIDE && blob.size <= MAX_EMBED_BYTES) {
 			return { mediaType: mime as ImageMediaType, data: await toBase64(blob) };
@@ -94,13 +96,14 @@ const prepareImage = async (
 		context.fillRect(0, 0, width, height);
 		context.drawImage(bitmap, 0, 0, width, height);
 		const encoded = await encodeCanvas(canvas);
+		signal.throwIfAborted();
 		return { mediaType: 'image/jpeg', data: await toBase64(encoded) };
 	} finally {
 		bitmap.close();
 	}
 };
 
-const fetchImage = async (rawUrl: string, fallbackType: string) => {
+const fetchImage = async (rawUrl: string, fallbackType: string, signal: AbortSignal) => {
 	let absolute: string;
 	try {
 		absolute = new URL(rawUrl, window.location.origin).href;
@@ -110,6 +113,8 @@ const fetchImage = async (rawUrl: string, fallbackType: string) => {
 	// 走本站代理读取，既能读取远端图片，也避免跨站图片缺少 CORS 头。
 	const url = getProxiedImageUrl(absolute, undefined, true, true);
 	const controller = new AbortController();
+	const onAbort = () => controller.abort();
+	signal.addEventListener('abort', onAbort, { once: true });
 	const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 	try {
 		const response = await window.fetch(url, {
@@ -120,8 +125,10 @@ const fetchImage = async (rawUrl: string, fallbackType: string) => {
 			return null;
 		}
 		const blob = await response.blob();
-		return await prepareImage(blob, normalizeMime(blob.type) || fallbackType);
+		signal.throwIfAborted();
+		return await prepareImage(blob, normalizeMime(blob.type) || fallbackType, signal);
 	} finally {
+		signal.removeEventListener('abort', onAbort);
 		window.clearTimeout(timer);
 	}
 };
@@ -129,10 +136,12 @@ const fetchImage = async (rawUrl: string, fallbackType: string) => {
 /** 顺序读取附带的图片；单张失败直接跳过，不影响其余文本结果。 */
 export const loadNoteImages = async (
 	candidates: NoteImageCandidate[],
+	signal: AbortSignal,
 ): Promise<ToolResultImage[]> => {
 	const images: ToolResultImage[] = [];
 	const seen = new Set<string>();
 	for (const candidate of candidates) {
+		signal.throwIfAborted();
 		if (images.length >= MAX_IMAGES) {
 			break;
 		}
@@ -143,7 +152,7 @@ export const loadNoteImages = async (
 		}
 		seen.add(rawUrl);
 		try {
-			const prepared = await fetchImage(rawUrl, type);
+			const prepared = await fetchImage(rawUrl, type, signal);
 			if (!prepared) {
 				continue;
 			}
@@ -153,6 +162,7 @@ export const loadNoteImages = async (
 				...prepared,
 			});
 		} catch {
+			signal.throwIfAborted();
 			// 网络超时或解码失败时忽略该图片。
 		}
 	}

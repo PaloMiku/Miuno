@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="styles.panel">
 	<section v-if="apiKeyEditor.apiKey.value" :class="styles.balanceCard">
 		<div :class="styles.balanceHead">
-			<span><i class="ti ti-wallet" aria-hidden="true"></i> {{ t('accountBalanceTitle') }}</span>
+			<span>{{ t('accountBalanceTitle') }}</span>
 			<IconButton
 				:icon="IconRefreshOutline16"
 				:tooltip="t('accountRefresh')"
@@ -29,7 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<section :class="styles.sourceCard">
 		<div :class="styles.sourceText">
-			<div :class="styles.label"><i class="ti ti-world" aria-hidden="true"></i> {{ t('aiSource') }}</div>
+			<div :class="styles.label">{{ t('aiSource') }}</div>
 			<div :class="styles.description">{{ t('aiSourceDescription') }}</div>
 		</div>
 		<div role="radiogroup" :aria-label="t('aiSource')" :class="styles.sources">
@@ -43,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<section :class="styles.keyCard">
 		<ApiKeyField :editor="apiKeyEditor" :keysUrl="apiKeysUrl(source)"/>
-		<div :class="styles.notice"><i class="ti ti-lock" aria-hidden="true"></i>{{ t('apiKeySavedLocally') }}</div>
+		<div :class="styles.notice">{{ t('apiKeySavedLocally') }}</div>
 	</section>
 </div>
 </template>

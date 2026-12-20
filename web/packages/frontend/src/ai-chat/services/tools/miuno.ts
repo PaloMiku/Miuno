@@ -614,7 +614,7 @@ const describeApiError = (error: unknown): string => {
 	return String(error);
 };
 
-const readTimeline = async (input: Record<string, unknown>) => {
+const readTimeline = async (input: Record<string, unknown>, signal: AbortSignal) => {
 	const requested = typeof input.timeline === 'string' ? input.timeline : 'home';
 	if (!TIMELINE_KINDS.includes(requested as TimelineKind)) {
 		return toolError(`timeline 必须是 ${TIMELINE_KINDS.join('、')} 之一`);
@@ -628,13 +628,13 @@ const readTimeline = async (input: Record<string, unknown>) => {
 	const notes = await (() => {
 		switch (kind) {
 			case 'local':
-				return miunoApi('notes/local-timeline', { limit });
+				return miunoApi('notes/local-timeline', { limit }, undefined, signal);
 			case 'social':
-				return miunoApi('notes/hybrid-timeline', { limit });
+				return miunoApi('notes/hybrid-timeline', { limit }, undefined, signal);
 			case 'global':
-				return miunoApi('notes/global-timeline', { limit });
+				return miunoApi('notes/global-timeline', { limit }, undefined, signal);
 			default:
-				return miunoApi('notes/timeline', { limit });
+				return miunoApi('notes/timeline', { limit }, undefined, signal);
 		}
 	})();
 	const list = (Array.isArray(notes) ? notes : []) as unknown as MiunoNote[];
@@ -642,7 +642,7 @@ const readTimeline = async (input: Record<string, unknown>) => {
 	for (const note of list) {
 		collectNoteImages(note, candidates);
 	}
-	const images = await loadNoteImages(candidates);
+	const images = await loadNoteImages(candidates, signal);
 	return {
 		content: JSON.stringify({
 			timeline: kind,
@@ -652,24 +652,24 @@ const readTimeline = async (input: Record<string, unknown>) => {
 	};
 };
 
-const readNote = async (input: Record<string, unknown>) => {
+const readNote = async (input: Record<string, unknown>, signal: AbortSignal) => {
 	const noteId = typeof input.noteId === 'string' ? input.noteId.trim() : '';
 	if (!noteId) {
 		return toolError('noteId 不能为空');
 	}
-	const note = (await miunoApi('notes/show', { noteId })) as unknown as MiunoNote;
+	const note = (await miunoApi('notes/show', { noteId }, undefined, signal)) as unknown as MiunoNote;
 	const candidates: NoteImageCandidate[] = [];
 	if (isRecord(note)) {
 		collectNoteImages(note, candidates);
 	}
-	const images = await loadNoteImages(candidates);
+	const images = await loadNoteImages(candidates, signal);
 	return {
 		content: JSON.stringify(summarizeNote(note)),
 		images,
 	};
 };
 
-const readNotifications = async (input: Record<string, unknown>) => {
+const readNotifications = async (input: Record<string, unknown>, signal: AbortSignal) => {
 	const rawLimit = typeof input.limit === 'number' ? input.limit : DEFAULT_LIMIT;
 	if (!Number.isFinite(rawLimit)) {
 		return toolError('limit 必须是数字');
@@ -696,7 +696,7 @@ const readNotifications = async (input: Record<string, unknown>) => {
 		limit,
 		markAsRead: false,
 		...(includeTypes ? { includeTypes } : {}),
-	})) as unknown as MiunoNotification[];
+	}, undefined, signal)) as unknown as MiunoNotification[];
 	const list = Array.isArray(notifications) ? notifications : [];
 	return {
 		content: JSON.stringify({
@@ -715,14 +715,14 @@ type MiunoEmoji = {
 	url?: string
 };
 
-const readEmojis = async (input: Record<string, unknown>) => {
+const readEmojis = async (input: Record<string, unknown>, signal: AbortSignal) => {
 	const rawLimit = typeof input.limit === 'number' ? input.limit : EMOJI_DEFAULT_LIMIT;
 	if (!Number.isFinite(rawLimit)) {
 		return toolError('limit 必须是数字');
 	}
 	const limit = Math.min(EMOJI_MAX_LIMIT, Math.max(1, Math.floor(rawLimit)));
 	const query = typeof input.query === 'string' ? input.query.trim().toLowerCase() : '';
-	const response = (await miunoApi('emojis', {})) as unknown as { emojis?: MiunoEmoji[] };
+	const response = (await miunoApi('emojis', {}, undefined, signal)) as unknown as { emojis?: MiunoEmoji[] };
 	const all = Array.isArray(response?.emojis) ? response.emojis : [];
 	const matched = query
 		? all.filter((emoji) => {
@@ -748,26 +748,28 @@ const readEmojis = async (input: Record<string, unknown>) => {
 export const executeMiunoTool = async (
 	name: string,
 	input: unknown,
+	signal: AbortSignal,
 ): Promise<{ content: string; images?: ToolResultImage[]; isError?: boolean }> => {
 	const args = isRecord(input) ? input : {};
 	try {
 		switch (name) {
 			case 'miuno_get_timeline':
-				return await readTimeline(args);
+				return await readTimeline(args, signal);
 			case 'miuno_get_note':
-				return await readNote(args);
+				return await readNote(args, signal);
 			case 'miuno_get_notifications':
-				return await readNotifications(args);
+				return await readNotifications(args, signal);
 			case 'miuno_get_setting':
 				return readSetting(args);
 			case 'miuno_set_setting':
 				return writeSetting(args);
 			case 'miuno_get_emojis':
-				return await readEmojis(args);
+				return await readEmojis(args, signal);
 			default:
 				return toolError(`未知工具：${name}`);
 		}
 	} catch (error) {
+		signal.throwIfAborted();
 		return toolError(`Miuno API 调用失败：${describeApiError(error)}`);
 	}
 };

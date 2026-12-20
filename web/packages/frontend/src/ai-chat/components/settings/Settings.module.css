@@ -22,7 +22,6 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   min-height: 42px;
   padding: 6px 8px;
   border: none;
@@ -34,8 +33,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
   cursor: pointer;
-
-  svg { flex-shrink: 0; }
 
   &:hover { background: var(--MI_THEME-buttonHoverBg); }
 
@@ -180,18 +177,9 @@
   gap: 6px;
 }
 
-.label i {
-  color: var(--MI_THEME-accent);
-  font-size: 17px;
-  margin-inline-end: 4px;
-  vertical-align: -2px;
-}
-
 .dangerRow {
   margin-top: 20px;
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent);
-
-  .label i { color: var(--dsw-alias-state-error-primary); }
 }
 
 .keyHeader,
@@ -294,10 +282,6 @@
   .apiKeySaved svg {
     width: 20px;
     height: 20px;
-  }
-
-  .cellButton svg {
-    display: none;
   }
 }
 

@@ -281,20 +281,27 @@ export const bindChatPersistence = () => {
 	};
 };
 
+const permissionKeys = [
+	'miunoRead', 'miunoNotifications', 'miunoSettings', 'miunoEmojis', 'miunoPlugins',
+] as const;
+
+// 续写只能沿用仍获授权的工具，旧消息没有记录的权限按当前设置处理。
+const replyPermissions = (previous?: AssistantMessage) => {
+	const settings = useSettings.getState();
+	const allowed = (key: typeof permissionKeys[number]) =>
+		settings.miunoCapabilities && settings[key] && (previous?.[key] ?? true);
+	return {
+		miunoRead: allowed('miunoRead'),
+		miunoNotifications: allowed('miunoNotifications'),
+		miunoSettings: allowed('miunoSettings'),
+		miunoEmojis: allowed('miunoEmojis'),
+		miunoPlugins: allowed('miunoPlugins'),
+	};
+};
+
 /** 按当前开关创建回复：模型、推理强度、智能搜索与能力开关都取自设置。 */
 const createReply = (): AssistantMessage => {
-	const {
-		effort,
-		search,
-		model,
-		miunoCapabilities,
-		miunoRead: miunoReadEnabled,
-		miunoNotifications: miunoNotificationsEnabled,
-		miunoSettings: miunoSettingsEnabled,
-		miunoEmojis: miunoEmojisEnabled,
-		miunoPlugins: miunoPluginsEnabled,
-		safetyCheck: safetyCheckEnabled,
-	} = useSettings.getState();
+	const { effort, search, model, safetyCheck: safetyCheckEnabled } = useSettings.getState();
 	return {
 		id: createId(),
 		role: 'assistant',
@@ -303,11 +310,7 @@ const createReply = (): AssistantMessage => {
 		thinking: effort !== 'none',
 		effort,
 		search,
-		miunoRead: miunoCapabilities && miunoReadEnabled,
-		miunoNotifications: miunoCapabilities && miunoNotificationsEnabled,
-		miunoSettings: miunoCapabilities && miunoSettingsEnabled,
-		miunoEmojis: miunoCapabilities && miunoEmojisEnabled,
-		miunoPlugins: miunoCapabilities && miunoPluginsEnabled,
+		...replyPermissions(),
 		safetyCheck: safetyCheckEnabled,
 		prefix: true,
 		status: 'pending',
@@ -857,17 +860,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 	) {
 		return;
 	}
-	const {
-		effort,
-		search,
-		miunoCapabilities,
-		miunoRead: miunoReadEnabled,
-		miunoNotifications: miunoNotificationsEnabled,
-		miunoSettings: miunoSettingsEnabled,
-		miunoEmojis: miunoEmojisEnabled,
-		miunoPlugins: miunoPluginsEnabled,
-		safetyCheck: safetyCheckEnabled,
-	} = useSettings.getState();
+	const { effort, search, safetyCheck: safetyCheckEnabled } = useSettings.getState();
 	const reply: AssistantMessage = {
 		...previous,
 		// 未记录请求配置的回复，续写时使用默认模型和当前开关。
@@ -875,12 +868,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		thinking: previous.thinking ?? effort !== 'none',
 		effort: previous.effort ?? effort,
 		search: previous.search ?? search,
-		miunoRead: previous.miunoRead ?? (miunoCapabilities && miunoReadEnabled),
-		miunoNotifications:
-			previous.miunoNotifications ?? (miunoCapabilities && miunoNotificationsEnabled),
-		miunoSettings: previous.miunoSettings ?? (miunoCapabilities && miunoSettingsEnabled),
-		miunoEmojis: previous.miunoEmojis ?? (miunoCapabilities && miunoEmojisEnabled),
-		miunoPlugins: previous.miunoPlugins ?? (miunoCapabilities && miunoPluginsEnabled),
+		...replyPermissions(previous),
 		safetyCheck: previous.safetyCheck ?? safetyCheckEnabled,
 		status: 'pending',
 		stopReason: undefined,
@@ -945,6 +933,12 @@ const notifyReplyCompleted = (sessionId: string) => {
 
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
 	const controller = new AbortController();
+	// 撤权时停止整个生成任务，避免已取得的工具结果随下一轮请求发出。
+	const unsubscribe = useSettings.subscribe((settings) => {
+		if (permissionKeys.some((key) => initial[key] && (!settings.miunoCapabilities || !settings[key]))) {
+			controller.abort();
+		}
+	});
 	// 临时聊天不需要生成标题，也不应把标题写回任何列表。
 	if (!getSession(sessionId)?.title && !getSession(sessionId)?.temporary) {
 		titleRequests.add(controller);
@@ -994,6 +988,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		const systemPrompt = buildSystemPrompt(summary?.text);
 
 		for (let round = 0; ; round++) {
+			controller.signal.throwIfAborted();
+			// 新请求可能在首个事件前断流，不能沿用上一轮的结束原因。
+			reply = { ...reply, stopReason: undefined, stopDetails: undefined };
 			const roundStart = reply.blocks.length;
 			const events = streamMessage(
 				getCredential() ?? { token: '' },
@@ -1011,6 +1008,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			);
 			const blockIndexes = new Map<number, number>();
 			for await (const event of events) {
+				controller.signal.throwIfAborted();
 				if (
 					event.type === 'message_delta' &&
           (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
@@ -1027,6 +1025,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 				scheduleFlush();
 			}
 
+			controller.signal.throwIfAborted();
 			const roundBlocks = reply.blocks.slice(roundStart);
 			const toolUses = roundBlocks.filter(
 				(block): block is ClientToolUsePart => block.type === 'tool_use',
@@ -1047,9 +1046,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 					toolUseId: tool.id,
 					signal: controller.signal,
 				});
-				if (controller.signal.aborted) {
-					throw new DOMException('Aborted', 'AbortError');
-				}
+				controller.signal.throwIfAborted();
 				results.push({
 					type: 'tool_result',
 					tool_use_id: tool.id,
@@ -1071,7 +1068,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 	} catch (error) {
 		if (controller.signal.aborted) {
 			reply = settleReply(reply, 'stopped', Date.now());
-		} else if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
+		} else if (
+			error instanceof ApiError && error.kind === 'interrupted' &&
+			reply.stopReason && reply.stopReason !== 'tool_use'
+		) {
 			// 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop
 			reply = settleReply(reply, 'done', Date.now());
 		} else if (error instanceof ApiError) {
@@ -1088,6 +1088,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			});
 		}
 	} finally {
+		unsubscribe();
 		titleRequests.delete(controller);
 		streamFlushes.delete(sessionId);
 		cancelAnimationFrame(frame);

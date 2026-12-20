@@ -456,7 +456,7 @@ const installPluginTool = async (
 		...describeMetaDetails(meta),
 		translate('pluginConfirmHintInstall'),
 	]);
-	if (!confirmed) return cancelledResult(meta.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(meta.name);
 	try {
 		await installPlugin(source, meta);
 	} catch (error) {
@@ -509,7 +509,7 @@ const updatePlugin = async (
 		...describeMetaDetails(meta),
 		translate('pluginConfirmHintUpdate'),
 	]);
-	if (!confirmed) return cancelledResult(plugin.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(plugin.name);
 	const updated: Plugin = {
 		...plugin,
 		name: meta.name,
@@ -553,7 +553,7 @@ const uninstallPluginTool = async (
 		...describePluginDetails(plugin),
 		translate('pluginConfirmHintUninstall'),
 	]);
-	if (!confirmed) return cancelledResult(plugin.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(plugin.name);
 	try {
 		await uninstallPlugin(plugin);
 	} catch (error) {
@@ -590,7 +590,7 @@ const setPluginActive = async (
 		translate(active ? 'pluginConfirmLineActiveOn' : 'pluginConfirmLineActiveOff'),
 		translate('pluginConfirmHintActive'),
 	]);
-	if (!confirmed) return cancelledResult(plugin.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(plugin.name);
 	let launchError: string | null = null;
 	try {
 		await changePluginActive(plugin, active);
@@ -620,7 +620,7 @@ const reloadPluginTool = async (
 		...describePluginDetails(plugin),
 		translate('pluginConfirmHintReload'),
 	]);
-	if (!confirmed) return cancelledResult(plugin.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(plugin.name);
 	let launchError: string | null = null;
 	try {
 		await reloadPlugin(plugin);
@@ -704,7 +704,7 @@ const configurePlugin = async (
 		translate('pluginConfirmLineConfig', { config: JSON.stringify(input.config) }),
 		translate('pluginConfirmHintConfigure'),
 	]);
-	if (!confirmed) return cancelledResult(plugin.name);
+	if (!confirmed || context.signal.aborted) return cancelledResult(plugin.name);
 	prefer.commit(
 		'plugins',
 		prefer.s.plugins.map((item) =>

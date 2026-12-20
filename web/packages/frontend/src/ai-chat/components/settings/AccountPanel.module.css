@@ -135,23 +135,11 @@
 }
 
 .notice {
-  display: flex;
-  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--MI_THEME-divider);
   font-size: 13px;
   line-height: 1.6;
   color: var(--dsw-alias-label-secondary);
-
-  i { margin-top: 3px; }
-}
-
-.label i,
-.balanceHead i {
-  color: var(--MI_THEME-accent);
-  margin-inline-end: 4px;
-  font-size: 17px;
-  vertical-align: -2px;
 }
 
 .sources {

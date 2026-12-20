@@ -19,7 +19,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@keydown="navigate($event, index)"
 			@click="section = item.value"
 		>
-			<component :is="item.icon"/>
 			{{ t(item.label) }}
 		</button>
 	</div>
@@ -28,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else-if="section === 'general'">
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-sparkles" aria-hidden="true"></i> {{ t('settingsShowMiu') }}</div>
+					<div :class="styles.label">{{ t('settingsShowMiu') }}</div>
 				</div>
 				<button
 					type="button"
@@ -43,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-bulb" aria-hidden="true"></i> {{ t('settingsThinkingDisplay') }}</div>
+					<div :class="styles.label">{{ t('settingsThinkingDisplay') }}</div>
 					<div :class="styles.description">{{ t('settingsThinkingDisplayDescription') }}</div>
 				</div>
 				<MkRadios
@@ -54,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-messages" aria-hidden="true"></i> {{ t('settingsContextWindow') }}</div>
+					<div :class="styles.label">{{ t('settingsContextWindow') }}</div>
 					<div :class="styles.description">{{ t('settingsContextWindowDescription') }}</div>
 				</div>
 				<MkRadios
@@ -65,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-volume" aria-hidden="true"></i> {{ t('settingsTtsVoice') }}</div>
+					<div :class="styles.label">{{ t('settingsTtsVoice') }}</div>
 				</div>
 				<MkRadios
 					v-model="ttsVoiceModel"
@@ -78,7 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="[styles.cell, styles.row, styles.group]">
 				<div :class="[styles.row, styles.groupHeader]">
 					<div :class="styles.text">
-						<div :class="styles.label"><i class="ti ti-adjustments" aria-hidden="true"></i> {{ t('capabilityMiunoExtra') }}</div>
+						<div :class="styles.label">{{ t('capabilityMiunoExtra') }}</div>
 						<div :class="styles.description">{{ t('capabilityMiunoExtraDescription') }}</div>
 					</div>
 					<button
@@ -183,7 +182,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-shield-check" aria-hidden="true"></i> {{ t('capabilitySafetyCheck') }}</div>
+					<div :class="styles.label">{{ t('capabilitySafetyCheck') }}</div>
 					<div :class="styles.description">{{ t('capabilitySafetyCheckDescription') }}</div>
 				</div>
 				<button
@@ -201,7 +200,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else>
 			<div :class="[styles.cell, styles.row, progress && styles.importing]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-upload" aria-hidden="true"></i> {{ t('historyImport') }}</div>
+					<div :class="styles.label">{{ t('historyImport') }}</div>
 					<div role="status" :class="[styles.description, status?.error && styles.error]">
 						{{
 							status
@@ -221,10 +220,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						@click="inputRef?.click()"
 					>
 						<IconLoadingOutline16 v-if="progress"/>
-						<template v-else>
-							<IconUploadOutline14/>
-							{{ t('upload') }}
-						</template>
+						<template v-else>{{ t('upload') }}</template>
 					</Button>
 					<input
 						ref="inputRef"
@@ -254,7 +250,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-download" aria-hidden="true"></i> {{ t('exportAllLabel') }}</div>
+					<div :class="styles.label">{{ t('exportAllLabel') }}</div>
 					<div role="status" :class="[styles.description, exportStatus?.error && styles.error]">
 						{{
 							exportStatus
@@ -273,14 +269,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:disabled="historyBusy || exportBusy || empty"
 					@click="onExport"
 				>
-					<IconDownloadOutline16/>
 					{{ t('exportAllDownload') }}
 				</Button>
 			</div>
 			<SessionStoragePanel :disabled="historyBusy || exportBusy"/>
 			<div :class="[styles.cell, styles.row, styles.dangerRow]">
 				<div :class="styles.text">
-					<div :class="styles.label"><i class="ti ti-trash" aria-hidden="true"></i> {{ t('deleteAllSessions') }}</div>
+					<div :class="styles.label">{{ t('deleteAllSessions') }}</div>
 				</div>
 				<Button
 					variant="dangerOutlined"
@@ -341,15 +336,7 @@ import { useTheme } from '../../app/theme.js';
 import { refreshBalance } from '../../services/balance.js';
 import { providePortalTarget } from '../base/portal.js';
 import Toast from '../base/Toast.vue';
-import {
-	IconBrowseOutline16,
-	IconDataOutline16,
-	IconDownloadOutline16,
-	IconLoadingOutline16,
-	IconSettingsOutline16,
-	IconUploadOutline14,
-	IconUserOutline16,
-} from '../base/icons.js';
+import { IconLoadingOutline16 } from '../base/icons.js';
 import {
 	BackupError,
 	clearHistory,
@@ -384,7 +371,6 @@ import { useHistoryImport } from './useHistoryImport.js';
 import styles from './Settings.module.css';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { Status } from './useHistoryImport.js';
-import type { Component } from 'vue';
 import type { TtsVoice } from '../../services/api/speech.js';
 
 type SettingsSection = 'account' | 'general' | 'capabilities' | 'data';
@@ -438,11 +424,11 @@ const deleteConfirm = async () => {
 	}
 };
 
-const sections: { value: SettingsSection; label: TranslationKey; icon: Component }[] = [
-	{ value: 'account', label: 'settingDialogAsideAccountOptionLabel', icon: IconUserOutline16 },
-	{ value: 'general', label: 'settingDialogAsideGeneralOptionLabel', icon: IconSettingsOutline16 },
-	{ value: 'capabilities', label: 'settingDialogAsideCapabilityOptionLabel', icon: IconBrowseOutline16 },
-	{ value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: IconDataOutline16 },
+const sections: { value: SettingsSection; label: TranslationKey }[] = [
+	{ value: 'account', label: 'settingDialogAsideAccountOptionLabel' },
+	{ value: 'general', label: 'settingDialogAsideGeneralOptionLabel' },
+	{ value: 'capabilities', label: 'settingDialogAsideCapabilityOptionLabel' },
+	{ value: 'data', label: 'settingDialogAsideDataOptionLabel' },
 ];
 
 function navigate(event: KeyboardEvent, index: number) {
