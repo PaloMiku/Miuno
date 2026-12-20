@@ -34,7 +34,6 @@ sql:
         rename:
           "acceptedAnswerId": AcceptedAnswerID
           "announcementId": AnnouncementID
-          "apiKey": APIKey
           "app192IconUrl": App192IconURL
           "app512IconUrl": App512IconURL
           "appId": AppID
@@ -47,7 +46,6 @@ sql:
           "backgroundImageUrl": BackgroundImageURL
           "bannerId": BannerID
           "bannerUrl": BannerURL
-          "baseUrl": BaseURL
           "blockeeId": BlockeeID
           "blockerId": BlockerID
           "bw": BW
@@ -115,7 +113,6 @@ sql:
           "pinnedPageId": PinnedPageID
           "postId": PostID
           "privacyPolicyUrl": PrivacyPolicyURL
-          "providerId": ProviderID
           "providerUserId": ProviderUserID
           "publicUrl": PublicURL
           "public_urls": PublicURLs

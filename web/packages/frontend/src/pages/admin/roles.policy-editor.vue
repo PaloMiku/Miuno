@@ -161,26 +161,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</XFolder>
 
-		<XFolder v-if="matchQuery([i18n.ts._role._options.canUseAiTranslate, 'canUseAiTranslate'])" v-model:policyMeta="policyMetaModel.canUseAiTranslate" :isBaseRole="isBaseRole" :readonly="readonly">
-			<template #label>{{ i18n.ts._role._options.canUseAiTranslate }}</template>
-			<template #valueText>{{ valuesModel.canUseAiTranslate ? i18n.ts.yes : i18n.ts.no }}</template>
-			<template #default="{ disabled }">
-				<MkSwitch v-model="valuesModel.canUseAiTranslate" :disabled="disabled">
-					<template #label>{{ i18n.ts.enable }}</template>
-				</MkSwitch>
-			</template>
-		</XFolder>
-
-		<XFolder v-if="matchQuery([i18n.ts._role._options.canUseAiSummary, 'canUseAiSummary'])" v-model:policyMeta="policyMetaModel.canUseAiSummary" :isBaseRole="isBaseRole" :readonly="readonly">
-			<template #label>{{ i18n.ts._role._options.canUseAiSummary }}</template>
-			<template #valueText>{{ valuesModel.canUseAiSummary ? i18n.ts.yes : i18n.ts.no }}</template>
-			<template #default="{ disabled }">
-				<MkSwitch v-model="valuesModel.canUseAiSummary" :disabled="disabled">
-					<template #label>{{ i18n.ts.enable }}</template>
-				</MkSwitch>
-			</template>
-		</XFolder>
-
 		<XFolder v-if="matchQuery([i18n.ts._role._options.canCreateChannel, 'canCreateChannel'])" v-model:policyMeta="policyMetaModel.canCreateChannel" :isBaseRole="isBaseRole" :readonly="readonly">
 			<template #label>{{ i18n.ts._role._options.canCreateChannel }}</template>
 			<template #valueText>{{ valuesModel.canCreateChannel ? i18n.ts.yes : i18n.ts.no }}</template>
@@ -430,14 +410,8 @@ export type PolicyMeta = {
 	priority: number;
 };
 
-type AiPolicyKey = 'canUseAiTranslate' | 'canUseAiSummary';
-type AiPolicies = {
-	canUseAiTranslate: boolean;
-	canUseAiSummary: boolean;
-};
-
 type PolicyMetaRecord = {
-	[K in keyof Misskey.entities.RolePolicies | AiPolicyKey]: PolicyMeta;
+	[K in keyof Misskey.entities.RolePolicies]: PolicyMeta;
 };
 </script>
 
@@ -465,18 +439,17 @@ const emit = defineEmits<{
 	(event: 'update:policiesMeta', value: PolicyMetaRecord): void;
 }>();
 
-const valuesModel = ref(props.rolePolicies as Misskey.entities.RolePolicies & AiPolicies);
+const valuesModel = ref(props.rolePolicies);
 watch(valuesModel, (newVal) => {
 	emit('update:rolePolicies', newVal);
 }, { deep: true });
 watch(() => props.rolePolicies, () => {
-		valuesModel.value = props.rolePolicies as Misskey.entities.RolePolicies & AiPolicies;
+		valuesModel.value = props.rolePolicies;
 }, { deep: true });
 
 function setPolicyMeta(incoming: Partial<PolicyMetaRecord> | undefined): PolicyMetaRecord {
 	const meta: PolicyMetaRecord = {} as PolicyMetaRecord;
-	const policyNames = [...Misskey.rolePolicies, 'canUseAiTranslate', 'canUseAiSummary'] as (keyof PolicyMetaRecord)[];
-	for (const ROLE_POLICY of policyNames) {
+	for (const ROLE_POLICY of Misskey.rolePolicies) {
 		meta[ROLE_POLICY] = incoming?.[ROLE_POLICY] ?? {
 			useDefault: true,
 			priority: 0,

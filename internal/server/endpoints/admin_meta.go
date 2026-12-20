@@ -16,7 +16,6 @@ import (
 	"strings"
 
 	"github.com/PaloMiku/miuno/internal/appinfo"
-	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/mail"
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/moderationlog"
@@ -102,26 +101,6 @@ func adminMeta(ctx context.Context, req *api.Request) (any, error) {
 	out["translatorAvailable"] = false
 	if translator, err := translate.FromConfig(req.Deps.Config); err == nil && translator != nil {
 		out["translatorAvailable"] = true
-	}
-	if req.Deps.AI != nil {
-		configured, err := req.Deps.AI.TranslateConfigured(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if configured {
-			features, err := req.Deps.AI.FeatureList(ctx)
-			if err != nil {
-				return nil, err
-			}
-			available := false
-			for _, feature := range features {
-				if feature.Feature == ai.FeatureTranslate {
-					available = feature.Enabled && len(feature.Routes) > 0
-					break
-				}
-			}
-			out["translatorAvailable"] = available
-		}
 	}
 
 	// The policies of the instance are the policies of the default role

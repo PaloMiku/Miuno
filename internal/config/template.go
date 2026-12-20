@@ -165,21 +165,11 @@ redis:
 # operator runs. The url is the address of the server, without the path of the
 # endpoint, and apiKey is empty for a server that asks for no key.
 #
-# ai asks a service of a language model that speaks the API of OpenAI. The model
-# is paid by the token, so the role policy canUseAiTranslate decides who may ask
-# for a translation at all, and limitPerHour caps what one user may ask for in an
-# hour.
-#
 # translate:
 #   provider: google
 #   libreTranslate:
 #     url: http://127.0.0.1:5000
 #     apiKey: ""
-#   ai:
-#     baseUrl: https://api.openai.com/v1
-#     model: gpt-4o-mini
-#     apiKey: ""
-#     limitPerHour: 10
 
 # The external services an account may sign in with or bind itself to.
 #
@@ -260,7 +250,6 @@ var secretSettings = map[string]bool{
 	"redisForReactions.pass":          true,
 	"meilisearch.apiKey":              true,
 	"setupPassword":                   true,
-	"translate.ai.apiKey":             true,
 	"translate.libreTranslate.apiKey": true,
 	"drive.objectStorage.accessKey":   true,
 	"drive.objectStorage.secretKey":   true,
@@ -573,9 +562,6 @@ func translateSettings(translate TranslateConfig) map[string]any {
 
 	if libre := translate.LibreTranslate; libre.URL != "" || libre.APIKey != "" {
 		settings["libreTranslate"] = libre
-	}
-	if ai := translate.AI; ai.BaseURL != "" || ai.Model != "" || ai.APIKey != "" {
-		settings["ai"] = ai
 	}
 
 	return settings

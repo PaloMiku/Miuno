@@ -3925,10 +3925,6 @@ export interface Locale extends ILocale {
      */
     "translatedFrom": ParameterizedString<"x">;
     /**
-     * 要約
-     */
-    "summarize": string;
-    /**
      * アカウントの削除が進行中です
      */
     "accountDeletionInProgress": string;
@@ -5280,10 +5276,6 @@ export interface Locale extends ILocale {
      * 外部サービス
      */
     "externalServices": string;
-    /**
-     * AI 機能
-     */
-    "aiSettings": string;
     /**
      * ソースコード
      */
@@ -8804,14 +8796,6 @@ export interface Locale extends ILocale {
              * 翻訳機能の利用
              */
             "canUseTranslator": string;
-            /**
-             * AI翻訳機能の利用
-             */
-            "canUseAiTranslate": string;
-            /**
-             * AI要約機能の利用
-             */
-            "canUseAiSummary": string;
             /**
              * チャンネルの作成
              */
@@ -13124,88 +13108,6 @@ export interface Locale extends ILocale {
              * 測定ID
              */
             "measurementId": string;
-        };
-        "_ai": {
-            /**
-             * プロバイダー名
-             */
-            "providerName": string;
-            /**
-             * Base URL
-             */
-            "baseUrl": string;
-            /**
-             * APIキー
-             */
-            "apiKey": string;
-            /**
-             * 空欄のままにすると現在のキーを保持します
-             */
-            "apiKeyKeep": string;
-            /**
-             * 接続をテスト
-             */
-            "testConnection": string;
-            /**
-             * AIプロバイダーを追加
-             */
-            "addAiProvider": string;
-            /**
-             * 有効
-             */
-            "featureEnabled": string;
-            /**
-             * 1時間あたりの上限
-             */
-            "limitPerHour": string;
-            /**
-             * 最大入力文字数
-             */
-            "maxInputChars": string;
-            /**
-             * ルート
-             */
-            "routes": string;
-            /**
-             * プロバイダー
-             */
-            "provider": string;
-            /**
-             * モデル
-             */
-            "model": string;
-            /**
-             * ルートを追加
-             */
-            "addRoute": string;
-            /**
-             * 接続に成功しました
-             */
-            "connectionOk": string;
-            /**
-             * AIプロバイダー
-             */
-            "providers": string;
-            /**
-             * AI機能
-             */
-            "features": string;
-            /**
-             * ノート要約
-             */
-            "featureSummary": string;
-            /**
-             * 翻訳
-             */
-            "featureTranslate": string;
-            /**
-             * 上へ
-             */
-            "moveUp": string;
-            /**
-             * 下へ
-             */
-            "moveDown": string;
         };
         "_security": {
             /**

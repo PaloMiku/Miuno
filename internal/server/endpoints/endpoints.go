@@ -83,7 +83,6 @@ func Register(r *api.Registry) {
 	registerAp(r)
 	registerFederation(r)
 	registerAdminStorage(r)
-	registerAdminAI(r)
 	registerNativeRoutes(r)
 
 	// The shapes of the entities and of the answers are the description of

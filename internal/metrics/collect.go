@@ -55,8 +55,6 @@ const (
 
 	queueJobsName = prefix + "queue_jobs"
 
-	aiRequestsName = prefix + "ai_requests_total"
-
 	// The help texts. The format writes one of them for every name and for
 	// every series of that name, so they are declared once.
 	helpBuild             = "The build of the instance, with a value of one."
@@ -75,7 +73,6 @@ const (
 	helpClosed            = "The connections of the stream that ended, by the code of the close frame."
 	helpQueue             = "The jobs of the queues of the instance, by queue and by state."
 	helpRateLimitFailOpen = "The checks of the limits that were answered without the count of them, because the Redis of the limits did not answer."
-	helpAIRequests        = "The requests of the AI features of the instance, by feature and by outcome."
 )
 
 // durationBuckets are the buckets of the measure of the time a request takes.
@@ -224,38 +221,7 @@ var (
 	// document whose reader cannot tell an instance that fails open from an
 	// instance that holds no limit at all.
 	rateLimitFailOpen = Add(rateLimitFailOpenName, helpRateLimitFailOpen)
-
-	aiRequestSuccess = addAIRequests("success")
-	aiRequestFailure = addAIRequests("failure")
 )
-
-// aiFeatureNames names the AI features whose requests the instance measures.
-//
-// The values are a closed set, so that the series of the measures are a set
-// that an instance holds from the start and not a set that grows with what a
-// request asks for.
-var aiFeatureNames = []string{"translate", "summary"}
-
-func addAIRequests(result string) map[string]*typed[*Counter] {
-	out := make(map[string]*typed[*Counter], len(aiFeatureNames))
-	for _, feature := range aiFeatureNames {
-		out[feature] = Add(aiRequestsName, helpAIRequests, L("feature", feature), L("result", result))
-	}
-	return out
-}
-
-// AIRecord records the outcome of one request of an AI feature.
-func AIRecord(feature string, succeeded bool) {
-	if succeeded {
-		if c, ok := aiRequestSuccess[feature]; ok {
-			c.value.Inc()
-		}
-		return
-	}
-	if c, ok := aiRequestFailure[feature]; ok {
-		c.value.Inc()
-	}
-}
 
 // registerStream binds the gauges of the stream to their series.
 //

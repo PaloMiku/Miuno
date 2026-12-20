@@ -503,10 +503,6 @@ export const ROUTE_DEF = [{
 		name: 'external-services',
 		component: page(() => import('@/pages/admin/external-services.vue')),
 	}, {
-		path: '/ai',
-		name: 'ai',
-		component: page(() => import('@/pages/admin/ai.vue')),
-	}, {
 		path: '/performance',
 		name: 'performance',
 		component: page(() => import('@/pages/admin/performance.vue')),

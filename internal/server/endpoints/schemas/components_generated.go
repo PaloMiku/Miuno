@@ -1019,8 +1019,6 @@ func registerComponents(r *api.Registry) {
 		"canSearchUsers":             api.Boolean(),
 		"canUpdateBioMedia":          api.Boolean(),
 		"canUseTranslator":           api.Boolean(),
-		"canUseAiTranslate":          api.Boolean(),
-		"canUseAiSummary":            api.Boolean(),
 		"clipLimit":                  api.Integer(),
 		"driveCapacityMb":            api.Integer(),
 		"gtlAvailable":               api.Boolean(),
@@ -1041,7 +1039,7 @@ func registerComponents(r *api.Registry) {
 		"watermarkAvailable":         api.Boolean(),
 		"webhookLimit":               api.Integer(),
 		"wordMuteLimit":              api.Integer(),
-	}, "gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "maxFileSizeMb", "uploadableFileTypes", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "wordMuteLimit", "webhookLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportBlocking", "canImportFollowing", "canImportMuting", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canPublishToMarket", "canInstallFromMarket", "canUseAiTranslate", "canUseAiSummary"))
+	}, "gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "maxFileSizeMb", "uploadableFileTypes", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "wordMuteLimit", "webhookLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportBlocking", "canImportFollowing", "canImportMuting", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canPublishToMarket", "canInstallFromMarket"))
 	r.RegisterComponent("Signin", api.Object(map[string]api.Schema{
 		"createdAt": api.String().WithFormat("date-time"),
 		"headers":   api.ObjectMap(api.Any()),

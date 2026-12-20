@@ -20,7 +20,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/ad"
-	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/perfcache"
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/translate"
@@ -1010,23 +1009,11 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 // translatorAvailable reports whether the instance holds a translator it may
 // ask.
 //
-// The port holds four translators, and they are named in the configuration of
+// The port holds two translators, and they are named in the configuration of
 // the instance, so the answer asks the configuration rather than the settings.
-func (s *Service) translatorAvailable(ctx context.Context) bool {
+func (s *Service) translatorAvailable(_ context.Context) bool {
 	if s == nil || s.cfg == nil {
 		return false
-	}
-
-	if s.queries != nil {
-		routes, err := s.queries.AIFeatureRouteListByFeature(ctx, ai.FeatureTranslate)
-		if err != nil {
-			return false
-		}
-		setting, settingErr := s.queries.AIFeatureSettingGet(ctx, ai.FeatureTranslate)
-		hasSetting := settingErr == nil
-		if hasSetting || len(routes) > 0 {
-			return hasSetting && setting.Enabled && len(routes) > 0
-		}
 	}
 
 	translator, err := translate.FromConfig(s.cfg)

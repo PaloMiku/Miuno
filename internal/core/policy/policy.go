@@ -69,19 +69,6 @@ var Default = map[string]any{
 	"watermarkAvailable":   true,
 	"canPublishToMarket":   false,
 	"canInstallFromMarket": true,
-
-	// The policy is not one of the upstream TypeScript, which has no
-	// translator that is paid by the token: it is the guard of the instance
-	// against a user who translates the timeline through a service of a
-	// language model. It is false by default and it is separate from
-	// canUseTranslator, so that an instance that lets everybody translate a
-	// note with a free service lets nobody spend the budget of the model.
-	"canUseAiTranslate": false,
-
-	// The summary of a note is paid by the token of the model as well, and
-	// the policy of it is kept apart from the translation so that a role may
-	// allow one of the two features and refuse the other.
-	"canUseAiSummary": false,
 }
 
 // Names lists every policy, in the order of the upstream type.
@@ -127,10 +114,6 @@ var Names = []string{
 	"watermarkAvailable",
 	"canPublishToMarket",
 	"canInstallFromMarket",
-	// The policy of this port comes after the ones of the upstream type, so
-	// that the order of the upstream list is kept.
-	"canUseAiTranslate",
-	"canUseAiSummary",
 }
 
 // Merge returns the policies of the instance.

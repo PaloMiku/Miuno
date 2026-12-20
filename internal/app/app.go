@@ -27,7 +27,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/accountmove"
 	"github.com/PaloMiku/miuno/internal/core/achievement"
 	"github.com/PaloMiku/miuno/internal/core/activitypub"
-	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/announcement"
 	"github.com/PaloMiku/miuno/internal/core/antenna"
 	"github.com/PaloMiku/miuno/internal/core/apps"
@@ -245,7 +244,6 @@ func Build(
 		note.WithWebhooks(webhookService),
 	).WithCache(perfCache, func() perfconfig.Settings { return perfConfig.Current() })
 	accounts := users.NewService(pool, queries, cfg)
-	aiService := ai.NewService(pool, queries, cfg, logger)
 	followingService := following.NewService(pool, queries, cfg,
 		following.WithDeliverer(followingDeliverer),
 		following.WithQueue(queueBackend),
@@ -288,7 +286,6 @@ func Build(
 		Abuses:             abuse.NewService(pool, queries, cfg, abuse.WithDeliverer(abuseDeliverer), abuse.WithQueue(queueBackend)),
 		AccountMoves:       accountmove.NewService(pool, queries, cfg, accountmove.WithDeliverer(accountmoveDeliverer), accountmove.WithQueue(queueBackend)),
 		Achievements:       achievement.NewService(pool, queries, cfg),
-		AI:                 aiService,
 		Announcements:      announcement.NewService(pool, queries, cfg),
 		Antennas:           antenna.NewService(pool, queries, cfg),
 		Apps:               apps.NewService(pool, queries, cfg),

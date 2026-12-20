@@ -97,32 +97,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "dayOfWeek", Type: "Integer"},
 		{Name: "isSensitive", Type: "Boolean"},
 	},
-	"admin/ai/providers": {},
-	"admin/ai/providers/create": {
-		{Name: "name", Type: "String", Required: true, MinLength: 1, MaxLength: 128},
-		{Name: "baseUrl", Type: "String", Required: true, MinLength: 1, MaxLength: 1024},
-		{Name: "apiKey", Type: "String", MaxLength: 1024},
-	},
-	"admin/ai/providers/update": {
-		{Name: "providerId", Type: "String", Required: true},
-		{Name: "name", Type: "String", MinLength: 1, MaxLength: 128},
-		{Name: "baseUrl", Type: "String", MinLength: 1, MaxLength: 1024},
-		{Name: "apiKey", Type: "String", MaxLength: 1024},
-	},
-	"admin/ai/providers/delete": {
-		{Name: "providerId", Type: "String", Required: true},
-	},
-	"admin/ai/providers/test": {
-		{Name: "providerId", Type: "String", Required: true},
-	},
-	"admin/ai/features": {},
-	"admin/ai/features/update": {
-		{Name: "feature", Type: "String", Required: true, Enum: []string{"translate", "summary"}},
-		{Name: "enabled", Type: "Boolean", Required: true},
-		{Name: "limitPerHour", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 100000, HasMaximum: true},
-		{Name: "maxInputChars", Type: "Integer", Required: true, Minimum: 1, HasMinimum: true, Maximum: 100000, HasMaximum: true},
-		{Name: "routes", Type: "Array", Required: true},
-	},
 	"admin/announcements/create": {
 		{Name: "title", Type: "String", Required: true, MinLength: 1},
 		{Name: "text", Type: "String", Required: true, MinLength: 1},
@@ -2251,9 +2225,6 @@ var EndpointParams = map[string][]Param{
 		{Name: "includeLocalRenotes", Type: "Boolean", Default: "true", HasDefault: true},
 		{Name: "withRenotes", Type: "Boolean", Default: "true", HasDefault: true},
 		{Name: "withFiles", Type: "Boolean", Default: "false", HasDefault: true},
-	},
-	"notes/summary": {
-		{Name: "noteId", Type: "String", Required: true},
 	},
 	"notes/translate": {
 		{Name: "noteId", Type: "String", Required: true},

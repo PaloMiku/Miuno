@@ -199,9 +199,6 @@ type TranslateConfig struct {
 
 	// LibreTranslate names the server of LibreTranslate.
 	LibreTranslate LibreTranslateConfig `yaml:"libreTranslate"`
-
-	// AI names the service of a language model that translates.
-	AI AITranslateConfig `yaml:"ai"`
 }
 
 // LibreTranslateConfig describes a server of LibreTranslate.
@@ -216,26 +213,6 @@ type LibreTranslateConfig struct {
 	APIKey string `yaml:"apiKey"`
 }
 
-// AITranslateConfig describes the service of a language model that translates.
-//
-// The service is any service that speaks the API of OpenAI, so the model and
-// the address are named here and the port holds no list of them.
-type AITranslateConfig struct {
-	// BaseURL is the address of the service, with the version of its API.
-	BaseURL string `yaml:"baseUrl"`
-	// Model is the name of the model that translates.
-	Model string `yaml:"model"`
-	// APIKey is the key of the service.
-	APIKey string `yaml:"apiKey"`
-	// LimitPerHour is the number of the translations a user may ask for in an
-	// hour.
-	//
-	// The service is paid by the token, so the limit is the guard of the
-	// instance against a user who translates the whole timeline, and it is the
-	// limit of one user rather than of one instance.
-	LimitPerHour int `yaml:"limitPerHour"`
-}
-
 // The translators that the port supports.
 const (
 	// TranslateGoogle translates the notes with the free web endpoint of
@@ -244,16 +221,7 @@ const (
 	// TranslateLibreTranslate translates the notes with a server of
 	// LibreTranslate that the operator runs.
 	TranslateLibreTranslate = "libreTranslate"
-	// TranslateAI translates the notes with a service of a language model.
-	TranslateAI = "ai"
 )
-
-// DefaultAITranslateLimitPerHour is the number of the AI translations a user
-// may ask for in an hour when the configuration names none.
-//
-// The number is the one the guard was designed with: ten translations of a note
-// in an hour is more than a reader needs and far less than a script wants.
-const DefaultAITranslateLimitPerHour = 10
 
 // The types of the external services an account may sign in with.
 const (
@@ -641,9 +609,6 @@ func (c *Config) applyDefaults() {
 	if c.Translate.Provider == "" {
 		c.Translate.Provider = TranslateGoogle
 	}
-	if c.Translate.AI.LimitPerHour == 0 {
-		c.Translate.AI.LimitPerHour = DefaultAITranslateLimitPerHour
-	}
 }
 
 // Validate reports whether the configuration is usable.
@@ -864,24 +829,9 @@ func (c *Config) validateTranslate() error {
 		if c.Translate.LibreTranslate.URL == "" {
 			return errors.New("config: translate.provider libreTranslate: translate.libreTranslate.url is required")
 		}
-	case TranslateAI:
-		if c.Translate.AI.BaseURL == "" {
-			return errors.New("config: translate.provider ai: translate.ai.baseUrl is required")
-		}
-		if c.Translate.AI.Model == "" {
-			return errors.New("config: translate.provider ai: translate.ai.model is required")
-		}
-		if c.Translate.AI.APIKey == "" {
-			return errors.New("config: translate.provider ai: translate.ai.apiKey is required")
-		}
 	default:
-		return fmt.Errorf("config: translate.provider %q: name %s, %s or %s",
-			c.Translate.Provider, TranslateGoogle, TranslateLibreTranslate, TranslateAI)
-	}
-
-	if c.Translate.AI.LimitPerHour < 0 {
-		return fmt.Errorf("config: translate.ai.limitPerHour %d: name a number of translations per hour",
-			c.Translate.AI.LimitPerHour)
+		return fmt.Errorf("config: translate.provider %q: name %s or %s",
+			c.Translate.Provider, TranslateGoogle, TranslateLibreTranslate)
 	}
 
 	return nil

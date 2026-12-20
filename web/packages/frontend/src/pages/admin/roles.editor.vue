@@ -110,14 +110,6 @@ import { instance } from '@/instance.js';
 import { deepClone } from '@/utility/clone.js';
 import type { PolicyMeta } from './roles.policy-editor.vue';
 
-const aiPolicyNames = ['canUseAiTranslate', 'canUseAiSummary'] as const;
-const aiPolicyDefaults = {
-	canUseAiTranslate: false,
-	canUseAiSummary: false,
-};
-const customPolicyNames = [...aiPolicyNames];
-const customPolicyDefaults = { ...aiPolicyDefaults };
-
 type RoleLike = Pick<Misskey.entities.Role, 'name' | 'description' | 'isAdministrator' | 'isModerator' | 'color' | 'iconUrl' | 'target' | 'isPublic' | 'isExplorable' | 'asBadge' | 'canEditMembersByModerator' | 'displayOrder' | 'preserveAssignmentOnMoveAccount'> & {
 	id?: Misskey.entities.Role['id'] | null;
 	condFormula: any;
@@ -136,14 +128,12 @@ const props = defineProps<{
 const role = ref((() => {
 	const base = deepClone(props.modelValue);
 	// fill missing policy
-	const policyNames = [...Misskey.rolePolicies, ...customPolicyNames];
-	for (const policyName of policyNames) {
+	for (const policyName of Misskey.rolePolicies) {
 		if (base.policies[policyName] == null) {
 			base.policies[policyName] = {
 				useDefault: true,
 				priority: 0,
-				value: (instance.policies as unknown as Record<string, unknown>)[policyName]
-					?? customPolicyDefaults[policyName as keyof typeof customPolicyDefaults],
+				value: (instance.policies as unknown as Record<string, unknown>)[policyName],
 			};
 		}
 	}

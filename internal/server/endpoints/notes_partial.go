@@ -7,26 +7,14 @@ package endpoints
 
 import (
 	"context"
-	"errors"
 	"strings"
 
-	"github.com/PaloMiku/miuno/internal/config"
-	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
-	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/core/translate"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 )
-
-// noteTranslateLimiter counts the AI translations of an instance that names no
-// Redis.
-//
-// It is the counterpart of the limiter of the request, the way the limiter of
-// the sign in route is: the limiter of the request counts in the Redis of the
-// instance when it names one, and this one counts in the process otherwise.
-var noteTranslateLimiter = ratelimit.NewLimiter()
 
 // The errors of the endpoints that are left of the notes.
 //
@@ -143,40 +131,6 @@ func notesTranslate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, nil
 	}
 
-	// The administration configures the translation feature in the database
-	// with OpenAI-compatible providers and a fallback chain. An instance that
-	// holds no such setting keeps the translator of its configuration file,
-	// which is the way it translated before the feature existed.
-	if req.Deps.AI != nil {
-		configured, err := req.Deps.AI.TranslateConfigured(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if configured {
-			if allowed, ok := policies["canUseAiTranslate"].(bool); !ok || !allowed {
-				return nil, newNoteError("AI translation is not available to you.", "UNAVAILABLE", errIDTranslateUnavailable)
-			}
-			result, err := req.Deps.AI.Translate(ctx, ai.TranslateRequest{
-				TargetLang: targetLang,
-				Text:       text,
-				UserID:     me.ID,
-				Limiter:    limiterOf(req, noteTranslateLimiter),
-			})
-			switch {
-			case errors.Is(err, ai.ErrQuotaExceeded):
-				return nil, apierr.NewRateLimitExceeded()
-			case errors.Is(err, ai.ErrFeatureDisabled), errors.Is(err, ai.ErrUnavailable):
-				return nil, newNoteError("AI translation is not available.", "UNAVAILABLE", errIDTranslateUnavailable)
-			case err != nil:
-				return nil, err
-			}
-			return map[string]any{
-				"sourceLang": result.SourceLang,
-				"text":       result.Text,
-			}, nil
-		}
-	}
-
 	translator, err := translate.FromConfig(req.Deps.Config)
 	if err != nil {
 		return nil, err
@@ -185,33 +139,10 @@ func notesTranslate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newNoteError("Translate of notes unavailable.", "UNAVAILABLE", errIDTranslateUnavailable)
 	}
 
-	// A service of a language model is paid by the token, so the role of the
-	// caller has to allow it on its own: an instance that lets everybody
-	// translate a note with a free service lets nobody spend the budget of a
-	// model.
-	if translator.IsAI() {
-		if allowed, ok := policies["canUseAiTranslate"].(bool); !ok || !allowed {
-			return nil, newNoteError("AI translation is not available to you.", "UNAVAILABLE", errIDTranslateUnavailable)
-		}
-	}
-
-	// The quota is the number of the translations of one user in an hour, and
-	// the configuration names it beside the model that spends it.
-	perHour := config.DefaultAITranslateLimitPerHour
-	if cfg := req.Deps.Config; cfg != nil && cfg.Translate.AI.LimitPerHour > 0 {
-		perHour = cfg.Translate.AI.LimitPerHour
-	}
-
 	result, err := translator.Translate(ctx, translate.Request{
 		TargetLang: targetLang,
 		Text:       text,
-		UserID:     me.ID,
-		Limiter:    limiterOf(req, noteTranslateLimiter),
-		MaxPerHour: perHour,
 	})
-	if errors.Is(err, translate.ErrQuotaExceeded) {
-		return nil, apierr.NewRateLimitExceeded()
-	}
 	if err != nil {
 		return nil, err
 	}

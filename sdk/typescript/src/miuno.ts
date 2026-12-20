@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 499 operations, 74 components.
+// 491 operations, 74 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -36,13 +36,6 @@ export type OperationName =
   | "admin/ad/delete"
   | "admin/ad/list"
   | "admin/ad/update"
-  | "admin/ai/features"
-  | "admin/ai/features/update"
-  | "admin/ai/providers"
-  | "admin/ai/providers/create"
-  | "admin/ai/providers/delete"
-  | "admin/ai/providers/test"
-  | "admin/ai/providers/update"
   | "admin/announcements/create"
   | "admin/announcements/delete"
   | "admin/announcements/list"
@@ -436,7 +429,6 @@ export type OperationName =
   | "notes/show"
   | "notes/show-partial-bulk"
   | "notes/state"
-  | "notes/summary"
   | "notes/thread-muting/create"
   | "notes/thread-muting/delete"
   | "notes/timeline"
@@ -537,13 +529,6 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/ad/delete": { method: "DELETE", path: "/admin/ads/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
   "admin/ad/list": { method: "GET", path: "/admin/ads", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "publishing"], bodyParams: [], multipart: false },
   "admin/ad/update": { method: "PATCH", path: "/admin/ads/{id}", pathParams: ["id"], queryParams: [], bodyParams: ["dayOfWeek", "expiresAt", "imageUrl", "isSensitive", "memo", "place", "priority", "ratio", "startsAt", "url"], multipart: false },
-  "admin/ai/features": { method: "GET", path: "/admin/ai/features", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
-  "admin/ai/features/update": { method: "PUT", path: "/admin/ai/features/{feature}", pathParams: ["feature"], queryParams: [], bodyParams: ["enabled", "limitPerHour", "maxInputChars", "routes"], multipart: false },
-  "admin/ai/providers": { method: "GET", path: "/admin/ai/providers", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
-  "admin/ai/providers/create": { method: "POST", path: "/admin/ai/providers", pathParams: [], queryParams: [], bodyParams: ["apiKey", "baseUrl", "name"], multipart: false },
-  "admin/ai/providers/delete": { method: "DELETE", path: "/admin/ai/providers/{providerId}", pathParams: ["providerId"], queryParams: [], bodyParams: [], multipart: false },
-  "admin/ai/providers/test": { method: "POST", path: "/admin/ai/providers/{providerId}/test", pathParams: ["providerId"], queryParams: [], bodyParams: [], multipart: false },
-  "admin/ai/providers/update": { method: "PATCH", path: "/admin/ai/providers/{providerId}", pathParams: ["providerId"], queryParams: [], bodyParams: ["apiKey", "baseUrl", "name"], multipart: false },
   "admin/announcements/create": { method: "POST", path: "/admin/announcements", pathParams: [], queryParams: [], bodyParams: ["autoArchiveAt", "display", "forExistingUsers", "icon", "imageUrl", "needConfirmationToRead", "silence", "text", "title", "userId"], multipart: false },
   "admin/announcements/delete": { method: "DELETE", path: "/admin/announcements/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
   "admin/announcements/list": { method: "POST", path: "/admin/announcements/search", pathParams: [], queryParams: [], bodyParams: ["limit", "sinceDate", "sinceId", "status", "untilDate", "untilId", "userId"], multipart: false },
@@ -937,7 +922,6 @@ export const operations: Record<OperationName, OperationSpec> = {
   "notes/show": { method: "GET", path: "/notes/{noteId}", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/show-partial-bulk": { method: "POST", path: "/notes/lookup/bulk", pathParams: [], queryParams: [], bodyParams: ["noteIds"], multipart: false },
   "notes/state": { method: "GET", path: "/notes/{noteId}/viewer-state", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
-  "notes/summary": { method: "POST", path: "/notes/{noteId}/summaries", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/thread-muting/create": { method: "POST", path: "/notes/{noteId}/thread-mute", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/thread-muting/delete": { method: "DELETE", path: "/notes/{noteId}/thread-mute", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/timeline": { method: "GET", path: "/timelines/home", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "allowPartial", "includeMyRenotes", "includeRenotedMyNotes", "includeLocalRenotes", "withFiles", "withRenotes"], bodyParams: [], multipart: false },
@@ -1039,13 +1023,6 @@ export interface OperationInputs {
   "admin/ad/delete": { "id": string; };
   "admin/ad/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "publishing"?: boolean | null; };
   "admin/ad/update": { "id": string; "dayOfWeek"?: number; "expiresAt"?: number; "imageUrl"?: string; "isSensitive"?: boolean; "memo"?: string; "place"?: string; "priority"?: string; "ratio"?: number; "startsAt"?: number; "url"?: string; };
-  "admin/ai/features": Record<string, never>;
-  "admin/ai/features/update": { "feature": "summary" | "translate"; "enabled": boolean; "limitPerHour": number; "maxInputChars": number; "routes": Array<unknown>; };
-  "admin/ai/providers": Record<string, never>;
-  "admin/ai/providers/create": { "apiKey"?: string; "baseUrl": string; "name": string; };
-  "admin/ai/providers/delete": { "providerId": string; };
-  "admin/ai/providers/test": { "providerId": string; };
-  "admin/ai/providers/update": { "providerId": string; "apiKey"?: string; "baseUrl"?: string; "name"?: string; };
   "admin/announcements/create": { "autoArchiveAt"?: number | null; "display"?: "banner" | "dialog" | "normal"; "forExistingUsers"?: boolean; "icon"?: "error" | "info" | "success" | "warning"; "imageUrl": string | null; "needConfirmationToRead"?: boolean; "silence"?: boolean; "text": string; "title": string; "userId"?: string | null; };
   "admin/announcements/delete": { "id": string; };
   "admin/announcements/list": { "limit"?: number; "sinceDate"?: number; "sinceId"?: string; "status"?: "active" | "all" | "archived"; "untilDate"?: number; "untilId"?: string; "userId"?: string | null; };
@@ -1439,7 +1416,6 @@ export interface OperationInputs {
   "notes/show": { "noteId": string; };
   "notes/show-partial-bulk": { "noteIds": Array<unknown>; };
   "notes/state": { "noteId": string; };
-  "notes/summary": { "noteId": string; };
   "notes/thread-muting/create": { "noteId": string; };
   "notes/thread-muting/delete": { "noteId": string; };
   "notes/timeline": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "allowPartial"?: boolean; "includeMyRenotes"?: boolean; "includeRenotedMyNotes"?: boolean; "includeLocalRenotes"?: boolean; "withFiles"?: boolean; "withRenotes"?: boolean; };
@@ -1541,13 +1517,6 @@ export interface OperationOutputs {
   "admin/ad/delete": void;
   "admin/ad/list": Array<Ad>;
   "admin/ad/update": void;
-  "admin/ai/features": Array<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>;
-  "admin/ai/features/update": { "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; };
-  "admin/ai/providers": Array<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
-  "admin/ai/providers/create": { "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; };
-  "admin/ai/providers/delete": { "deleted": boolean; };
-  "admin/ai/providers/test": { "error"?: string; "ok": boolean; };
-  "admin/ai/providers/update": { "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; };
   "admin/announcements/create": { "createdAt": string; "id": string; "imageUrl": string | null; "text": string; "title": string; "updatedAt": string | null; };
   "admin/announcements/delete": void;
   "admin/announcements/list": Array<{ "autoArchiveAt": string | null; "createdAt": string; "display": "banner" | "dialog" | "normal"; "forExistingUsers": boolean; "icon": "error" | "info" | "success" | "warning"; "id": string; "imageUrl": string | null; "isActive": boolean; "needConfirmationToRead": boolean; "reads": number; "silence": boolean; "text": string; "title": string; "updatedAt": string | null; "userId": string | null; }>;
@@ -1941,7 +1910,6 @@ export interface OperationOutputs {
   "notes/show": Note;
   "notes/show-partial-bulk": Array<{ "id": string; "poll"?: { "choices": Array<{ "isVoted": boolean; "text": string; "votes": number; }>; "expiresAt"?: string | null; "multiple": boolean; }; "reactionEmojis": Record<string, string>; "reactions": Record<string, number>; }>;
   "notes/state": { "isFavorited": boolean; "isMutedThread": boolean; };
-  "notes/summary": { "summary": string; };
   "notes/thread-muting/create": void;
   "notes/thread-muting/delete": void;
   "notes/timeline": Array<Note>;
@@ -2153,7 +2121,7 @@ export type RoleCondFormulaValueUserSettingBooleanSchema = { "id": string; "type
 
 export type RoleLite = { "color": string | null; "description": string; "displayOrder": number; "iconUrl": string | null; "id": string; "isAdministrator": boolean; "isModerator": boolean; "name": string; };
 
-export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "canCreateChannel": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseAiSummary": boolean; "canUseAiTranslate": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
+export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "canCreateChannel": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
 
 export type Signin = { "createdAt": string; "headers": Record<string, unknown>; "id": string; "ip": string; "success": boolean; };
 
@@ -2204,20 +2172,6 @@ export interface AdminOperations {
   adList(input?: OperationInputs["admin/ad/list"]): Promise<Array<Ad>>;
   /** Update an advertisement. */
   adUpdate(input: OperationInputs["admin/ad/update"]): Promise<void>;
-  /** Show the AI features with their settings and fallback routes. */
-  aiFeatures(): Promise<Array<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>>;
-  /** Change the settings and the fallback routes of an AI feature. */
-  aiFeaturesUpdate(input: OperationInputs["admin/ai/features/update"]): Promise<{ "enabled": boolean; "feature": "summary" | "translate"; "limitPerHour": number; "maxInputChars": number; "routes": Array<{ "model": string; "providerId": string; }>; }>;
-  /** List the configured AI providers without exposing their keys. */
-  aiProviders(): Promise<Array<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>>;
-  /** Add an OpenAI-compatible AI provider. */
-  aiProvidersCreate(input: OperationInputs["admin/ai/providers/create"]): Promise<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
-  /** Remove an AI provider and the routes that name it. */
-  aiProvidersDelete(input: OperationInputs["admin/ai/providers/delete"]): Promise<{ "deleted": boolean; }>;
-  /** Ask the models endpoint of an AI provider. */
-  aiProvidersTest(input: OperationInputs["admin/ai/providers/test"]): Promise<{ "error"?: string; "ok": boolean; }>;
-  /** Change the name, address or key of an AI provider. */
-  aiProvidersUpdate(input: OperationInputs["admin/ai/providers/update"]): Promise<{ "baseUrl": string; "createdAt": string; "hasApiKey": boolean; "id": string; "name": string; "updatedAt": string; }>;
   /** Make an announcement. */
   announcementsCreate(input: OperationInputs["admin/announcements/create"]): Promise<{ "createdAt": string; "id": string; "imageUrl": string | null; "text": string; "title": string; "updatedAt": string | null; }>;
   /** Delete an announcement. */
@@ -3109,8 +3063,6 @@ export interface NotesOperations {
   showPartialBulk(input: OperationInputs["notes/show-partial-bulk"]): Promise<Array<{ "id": string; "poll"?: { "choices": Array<{ "isVoted": boolean; "text": string; "votes": number; }>; "expiresAt"?: string | null; "multiple": boolean; }; "reactionEmojis": Record<string, string>; "reactions": Record<string, number>; }>>;
   /** Show the state of a note for the authenticated user. */
   state(input: OperationInputs["notes/state"]): Promise<{ "isFavorited": boolean; "isMutedThread": boolean; }>;
-  /** Summarize a note. */
-  summary(input: OperationInputs["notes/summary"]): Promise<{ "summary": string; }>;
   /** Mute a thread for the account. */
   threadMutingCreate(input: OperationInputs["notes/thread-muting/create"]): Promise<void>;
   /** Unmute a thread for the account. */
@@ -3428,13 +3380,6 @@ export class MiunoClient {
     adDelete: (input) => this.request("admin/ad/delete", input),
     adList: (input) => this.request("admin/ad/list", input),
     adUpdate: (input) => this.request("admin/ad/update", input),
-    aiFeatures: () => this.request("admin/ai/features"),
-    aiFeaturesUpdate: (input) => this.request("admin/ai/features/update", input),
-    aiProviders: () => this.request("admin/ai/providers"),
-    aiProvidersCreate: (input) => this.request("admin/ai/providers/create", input),
-    aiProvidersDelete: (input) => this.request("admin/ai/providers/delete", input),
-    aiProvidersTest: (input) => this.request("admin/ai/providers/test", input),
-    aiProvidersUpdate: (input) => this.request("admin/ai/providers/update", input),
     announcementsCreate: (input) => this.request("admin/announcements/create", input),
     announcementsDelete: (input) => this.request("admin/announcements/delete", input),
     announcementsList: (input) => this.request("admin/announcements/list", input),
@@ -3933,7 +3878,6 @@ export class MiunoClient {
     show: (input) => this.request("notes/show", input),
     showPartialBulk: (input) => this.request("notes/show-partial-bulk", input),
     state: (input) => this.request("notes/state", input),
-    summary: (input) => this.request("notes/summary", input),
     threadMutingCreate: (input) => this.request("notes/thread-muting/create", input),
     threadMutingDelete: (input) => this.request("notes/thread-muting/delete", input),
     timeline: (input) => this.request("notes/timeline", input),

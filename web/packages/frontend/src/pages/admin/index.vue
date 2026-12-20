@@ -220,11 +220,6 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/external-services',
 		active: currentPage.value?.route.name === 'external-services',
 	}, {
-		icon: 'ti ti-robot',
-		text: i18n.ts.aiSettings,
-		to: '/admin/ai',
-		active: currentPage.value?.route.name === 'ai',
-	}, {
 		icon: 'ti ti-webhook',
 		text: i18n.ts._settings.webhook,
 		to: '/admin/system-webhook',

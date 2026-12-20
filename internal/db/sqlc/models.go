@@ -824,30 +824,6 @@ type Ad struct {
 	IsSensitive bool
 }
 
-type AiFeatureRoute struct {
-	Feature    string
-	Position   int32
-	ProviderID string
-	Model      string
-}
-
-type AiFeatureSetting struct {
-	Feature       string
-	Enabled       bool
-	LimitPerHour  int32
-	MaxInputChars int32
-	UpdatedAt     pgtype.Timestamptz
-}
-
-type AiProvider struct {
-	ID        string
-	Name      string
-	BaseURL   string
-	APIKey    string
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-}
-
 type Announcement struct {
 	ID       string
 	Text     string

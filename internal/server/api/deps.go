@@ -12,7 +12,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/abuse"
 	"github.com/PaloMiku/miuno/internal/core/accountmove"
 	"github.com/PaloMiku/miuno/internal/core/achievement"
-	"github.com/PaloMiku/miuno/internal/core/ai"
 	"github.com/PaloMiku/miuno/internal/core/announcement"
 	"github.com/PaloMiku/miuno/internal/core/antenna"
 	"github.com/PaloMiku/miuno/internal/core/apps"
@@ -137,9 +136,6 @@ type Deps struct {
 	// Announcements is the service of the announcement package, built once by the
 	// composition root.
 	Announcements *announcement.Service
-	// AI serves the AI features of the instance with the configured
-	// providers, built once by the composition root.
-	AI *ai.Service
 	// Antennas is the service of the antenna package, built once by the
 	// composition root.
 	Antennas *antenna.Service

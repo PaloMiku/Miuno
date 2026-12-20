@@ -27,7 +27,7 @@ import (
 // than a crash of the endpoint.
 //
 // An instance that needs a translation it can count on names a server of
-// LibreTranslate or a service of a language model instead.
+// LibreTranslate instead.
 const GoogleAddress = "https://translate.googleapis.com/translate_a/single"
 
 // google translates with the free web endpoint of Google Translate.
