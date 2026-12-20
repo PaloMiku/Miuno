@@ -1,6 +1,6 @@
 (async () => {
 	const msg = document.getElementById('msg');
-	const successText = `\nSuccess Flush! <a href="/">Back to Miuno</a>\n成功しました。<a href="/">Miunoを開き直してください。</a>`;
+	const successText = `\nPreferences and cache cleared. <a href="/">Back to Miuno</a>\n成功しました。<a href="/">Miunoを開き直してください。</a>`;
 
 	if (!document.cookie) {
 		message('Your site data is fully cleared by your browser.');
@@ -30,7 +30,7 @@
 
 			message(successText);
 		} catch (e) {
-			message(`\n${e}\n\nFlush Failed. <a href="/flush">Please retry.</a>\n失敗しました。<a href="/flush">もう一度試してみてください。</a>`);
+			message(`\n${e}\n\nCould not clear all data. <a href="/flush">Please retry.</a>\n失敗しました。<a href="/flush">もう一度試してみてください。</a>`);
 			message(`\nIf you retry more than 3 times, try manually clearing the browser cache or contact to instance admin.\n3回以上試しても失敗する場合、ブラウザのキャッシュを手動で消去し、それでもだめならインスタンス管理者に連絡してみてください。\n`)
 
 			console.error(e);
@@ -41,6 +41,6 @@
 	}
 
 	function message(text) {
-		msg.insertAdjacentHTML('beforeend', `<p>[${(new Date()).toString()}] ${text.replace(/\n/g,'<br>')}</p>`)
+		msg.insertAdjacentHTML('beforeend', `<p><time>${new Date().toLocaleTimeString()}</time> ${text.replace(/\n/g,'<br>')}</p>`)
 	}
 })();

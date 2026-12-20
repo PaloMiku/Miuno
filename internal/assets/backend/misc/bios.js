@@ -5,37 +5,7 @@
 
 'use strict';
 
-window.onload = async () => {
-	const account = JSON.parse(localStorage.getItem('account'));
-	const i = account.token;
-
-	const _api = (endpoint, data = {}) => {
-		const promise = new Promise((resolve, reject) => {
-			// Append a credential
-			if (i) data.i = i;
-
-			// Send request
-			window.fetch(endpoint.indexOf('://') > -1 ? endpoint : `/api/${endpoint}`, {
-				method: 'POST',
-				body: JSON.stringify(data),
-				credentials: 'omit',
-				cache: 'no-cache'
-			}).then(async (res) => {
-				const body = res.status === 204 ? null : await res.json();
-
-				if (res.status === 200) {
-					resolve(body);
-				} else if (res.status === 204) {
-					resolve();
-				} else {
-					reject(body.error);
-				}
-			}).catch(reject);
-		});
-
-		return promise;
-	};
-
+window.onload = () => {
 	const content = document.getElementById('content');
 
 	document.getElementById('ls').addEventListener('click', () => {
@@ -49,7 +19,11 @@ window.onload = async () => {
 		const addKeyInput = document.createElement('input');
 		const addValueTextarea = document.createElement('textarea');
 		const addButton = document.createElement('button');
-		addButton.textContent = 'add';
+		addKeyInput.placeholder = 'Key';
+		addKeyInput.setAttribute('aria-label', 'Key');
+		addValueTextarea.placeholder = 'Value';
+		addValueTextarea.setAttribute('aria-label', 'Value');
+		addButton.textContent = 'Add';
 		addButton.addEventListener('click', () => {
 			localStorage.setItem(addKeyInput.value, addValueTextarea.value);
 			location.reload();
@@ -67,15 +41,17 @@ window.onload = async () => {
 			const header = document.createElement('header');
 			header.textContent = k;
 			const textarea = document.createElement('textarea');
+			textarea.setAttribute('aria-label', k);
 			textarea.textContent = localStorage.getItem(k);
 			const saveButton = document.createElement('button');
-			saveButton.textContent = 'save';
+			saveButton.textContent = 'Save';
 			saveButton.addEventListener('click', () => {
 				localStorage.setItem(k, textarea.value);
 				location.reload();
 			});
 			const removeButton = document.createElement('button');
-			removeButton.textContent = 'remove';
+			removeButton.className = 'remove';
+			removeButton.textContent = 'Remove';
 			removeButton.addEventListener('click', () => {
 				localStorage.removeItem(k);
 				location.reload();

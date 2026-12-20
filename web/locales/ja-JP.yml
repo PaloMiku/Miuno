@@ -1058,6 +1058,7 @@ isSystemAccount: "システムにより自動で作成・管理されている�
 typeToConfirm: "この操作を行うには {x} と入力してください"
 deleteAccount: "アカウント削除"
 document: "ドキュメント"
+errorDetails: "エラー詳細"
 numberOfPageCache: "ページキャッシュ数"
 numberOfPageCacheDescription: "多くすると利便性が向上しますが、負荷とメモリ使用量が増えます。"
 logoutConfirm: "ログアウトしますか？"
@@ -3358,6 +3359,8 @@ _reversi:
 _offlineScreen:
   title: "オフライン - サーバーに接続できません"
   header: "サーバーに接続できません"
+  description: "サーバーから応答がありませんでした。ネットワーク接続を確認して、もう一度お試しください。"
+  hint: "インターネットに接続している場合、サーバーが一時的に利用できない可能性があります。"
 
 _urlPreviewSetting:
   title: "URLプレビューの設定"
@@ -3716,6 +3719,14 @@ _bootErrors:
   otherOption2: "簡易クライアントを起動"
   otherOption3: "修復ツールを起動"
   otherOption4: "Miunoをセーフモードで起動"
+  otherOption1Description: "この端末のクライアント設定とキャッシュを削除します。"
+  otherOption2Description: "通常のクライアントを使わずに軽量な画面を開きます。"
+  otherOption3Description: "内蔵の診断・修復ツールを開きます。"
+  otherOption4Description: "ローカル設定とカスタマイズを無効にして起動します。"
+  errorCode: "エラーコード"
+  details: "エラー詳細"
+  copyErrorInfo: "エラー詳細をコピー"
+  copied: "コピーしました"
 
 _search:
   searchScopeAll: "全て"

@@ -4,9 +4,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
-	<p :class="$style.text"><i class="ti ti-alert-triangle"></i> {{ i18n.ts.somethingHappened }}</p>
-	<button class="_buttonGray _buttonRounded" :class="$style.button" @click="() => emit('retry')">{{ i18n.ts.retry }}</button>
+<div :class="$style.root" role="alert">
+	<i class="ti ti-cloud-off" :class="$style.icon" aria-hidden="true"></i>
+	<p :class="$style.text">{{ i18n.ts.somethingHappened }}</p>
+	<button type="button" class="_buttonPrimary _buttonRounded" :class="$style.button" @click="() => emit('retry')">
+		<i class="ti ti-refresh"></i>
+		<span>{{ i18n.ts.retry }}</span>
+	</button>
 </div>
 </template>
 
@@ -20,24 +24,24 @@ const emit = defineEmits<{
 
 <style lang="scss" module>
 .root {
-	padding: 32px;
+	padding: 24px 16px;
 	text-align: center;
-  align-items: center;
+}
+
+.icon {
+	font-size: 2em;
+	opacity: 0.6;
 }
 
 .text {
-	margin: 0 0 8px 0;
+	margin: 10px 0 16px;
+	line-height: 1.5;
 }
 
 .button {
-	margin: 0 auto;
-}
-
-.img {
-	vertical-align: bottom;
-  width: 128px;
-	height: 128px;
-	margin-bottom: 16px;
-	border-radius: 16px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	text-decoration: none;
 }
 </style>

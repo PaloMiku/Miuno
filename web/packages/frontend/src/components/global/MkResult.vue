@@ -6,21 +6,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <Transition :name="prefer.s.animation ? '_transition_zoom' : ''" appear>
 	<div :class="$style.root" class="_gaps">
-		<img v-if="type === 'empty' && instance.infoImageUrl" :src="instance.infoImageUrl" draggable="false" :class="$style.img"/>
-		<MkSystemIcon v-else-if="type === 'empty'" type="info" :class="$style.icon"/>
-		<img v-if="type === 'notFound' && instance.notFoundImageUrl" :src="instance.notFoundImageUrl" draggable="false" :class="$style.img"/>
-		<MkSystemIcon v-else-if="type === 'notFound'" type="question" :class="$style.icon"/>
-		<img v-if="type === 'error' && instance.serverErrorImageUrl" :src="instance.serverErrorImageUrl" draggable="false" :class="$style.img"/>
-		<MkSystemIcon v-else-if="type === 'error'" type="error" :class="$style.icon"/>
+		<img v-if="imageUrl" :src="imageUrl" alt="" draggable="false" :class="$style.img"/>
+		<MkSystemIcon v-else :type="iconType" aria-hidden="true" :class="$style.icon"/>
 
-		<div style="opacity: 0.7;">{{ props.text ?? (type === 'empty' ? i18n.ts.nothing : type === 'notFound' ? i18n.ts.notFound : type === 'error' ? i18n.ts.somethingHappened : null) }}</div>
+		<div :class="$style.message">{{ props.text ?? (props.type === 'empty' ? i18n.ts.nothing : props.type === 'notFound' ? i18n.ts.notFound : props.type === 'error' ? i18n.ts.somethingHappened : null) }}</div>
 		<slot></slot>
 	</div>
 </Transition>
 </template>
 
 <script lang="ts" setup>
-import {} from 'vue';
+import { computed } from 'vue';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
@@ -29,25 +25,42 @@ const props = defineProps<{
 	type: 'empty' | 'notFound' | 'error';
 	text?: string;
 }>();
+
+const imageUrl = computed(() => {
+	if (props.type === 'empty') return instance.infoImageUrl;
+	if (props.type === 'notFound') return instance.notFoundImageUrl;
+	return instance.serverErrorImageUrl;
+});
+
+const iconType = computed(() => {
+	if (props.type === 'notFound') return 'question';
+	if (props.type === 'error') return 'error';
+	return 'info';
+});
 </script>
 
 <style lang="scss" module>
 .root {
-	position: relative;
+	padding: 32px 16px;
 	text-align: center;
-	padding: 32px;
+	overflow-wrap: anywhere;
 }
 
 .img {
-	vertical-align: bottom;
-	height: 128px;
-	margin: auto auto 16px;
-	border-radius: 16px;
+	max-width: 100%;
+	max-height: 144px;
+	margin: 0 auto;
+	border-radius: 12px;
 }
 
 .icon {
-	width: 65px;
-	height: 65px;
+	width: 56px;
+	height: 56px;
 	margin: 0 auto;
+}
+
+.message {
+	opacity: 0.8;
+	line-height: 1.6;
 }
 </style>

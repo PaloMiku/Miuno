@@ -13,6 +13,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { syncSwTheme } from '@/utility/initialize-sw.js';
 
 type ThemeManagerEvents = {
 	'themeChanging': () => void;
@@ -41,6 +42,7 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 		this.clearPreview();
 		miLocalStorage.setItem('theme', JSON.stringify(this.saved.compiled));
 		miLocalStorage.setItem('themeId', this.saved.theme.id);
+		syncSwTheme(this.saved.compiled);
 	}
 
 	public previewTheme(theme: Theme) {

@@ -29,6 +29,7 @@
 			return null;
 		}
 	};
+	const renderedErrors = [];
 
 	window.onerror = (e) => {
 		console.error(e);
@@ -241,10 +242,88 @@
 		}
 	}
 
-	async function addStyle(styleText) {
-		let css = document.createElement('style');
-		css.appendChild(document.createTextNode(styleText));
-		document.head.appendChild(css);
+	function applyStoredThemeForError() {
+		if (safeGet('isSafeMode') === 'true') return;
+
+		const theme = safeParseJson(safeGet('theme'));
+		if (theme != null && typeof theme === 'object') {
+			for (const [k, v] of Object.entries(theme)) {
+				if (v == null) continue;
+				document.documentElement.style.setProperty(`--MI_THEME-${k}`, v.toString());
+
+				if (k === 'htmlThemeColor') {
+					for (const tag of document.head.children) {
+						if (tag.tagName === 'META' && tag.getAttribute('name') === 'theme-color') {
+							tag.setAttribute('content', v.toString());
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		const colorScheme = safeGet('colorScheme');
+		if (colorScheme) {
+			document.documentElement.style.setProperty('color-scheme', colorScheme);
+		}
+	}
+
+	function stringifyErrorDetails(details) {
+		if (details == null) return '';
+		if (details instanceof Error) return details.stack || details.message || String(details);
+		if (typeof details === 'string') return details;
+		if (typeof details === 'object') {
+			try {
+				return JSON.stringify(details, null, 2);
+			} catch {
+				// Fall through to a best-effort conversion.
+			}
+		}
+		try {
+			return String(details);
+		} catch {
+			return '[unserializable error details]';
+		}
+	}
+
+	function buildDiagnosticText(code, details) {
+		const lines = [
+			`Error code: ${code}`,
+			`Time: ${new Date().toISOString()}`,
+			`URL: ${window.location.href}`,
+			`User agent: ${navigator.userAgent}`,
+		];
+		if (typeof VERSION !== 'undefined' && VERSION) lines.push(`Version: ${VERSION}`);
+		const body = stringifyErrorDetails(details);
+		if (body) lines.push('', body);
+		return lines.join('\n');
+	}
+
+	async function copyTextToClipboard(text) {
+		if (navigator.clipboard?.writeText) {
+			try {
+				await navigator.clipboard.writeText(text);
+				return true;
+			} catch {
+				// Use the legacy fallback below.
+			}
+		}
+
+		try {
+			const textarea = document.createElement('textarea');
+			textarea.value = text;
+			textarea.setAttribute('readonly', '');
+			textarea.style.position = 'fixed';
+			textarea.style.opacity = '0';
+			textarea.style.pointerEvents = 'none';
+			document.body.appendChild(textarea);
+			textarea.select();
+			const ok = document.execCommand('copy');
+			textarea.remove();
+			return ok;
+		} catch {
+			return false;
+		}
 	}
 
 	async function renderError(code, details) {
@@ -274,187 +353,229 @@
 		if (!messages) messages = {};
 
 		messages = Object.assign({
-			title: 'Failed to initialize Misskey',
-			solution: 'The following actions may solve the problem.',
-			solution1: 'Update your os and browser',
-			solution2: 'Disable an adblocker',
+			title: 'Failed to load Miuno',
+			serverError: 'If the problem persists after waiting a moment and reloading, please contact the server administrator with the error details below.',
+			solution: 'The following may solve the problem.',
+			solution1: 'Update your browser and OS to the latest version',
+			solution2: 'Disable ad blocker',
 			solution3: 'Clear the browser cache',
-			solution4: '(Tor Browser) Set dom.webaudio.enabled to true',
+			solution4: 'Set the dom.webaudio.enabled to true for Tor Browser',
 			otherOption: 'Other options',
-			otherOption1: 'Clear preferences and cache',
+			otherOption1: 'Delete client settings and cache',
+			otherOption1Description: 'Reset local client settings and cached data on this device.',
 			otherOption2: 'Start the simple client',
-			otherOption3: 'Start the repair tool',
-			otherOption4: 'Start Misskey in safe mode',
+			otherOption2Description: 'Open the lightweight interface without the full client.',
+			otherOption3: 'Launch the repair tool',
+			otherOption3Description: 'Open the built-in diagnostics and repair tools.',
+			otherOption4: 'Launch Miuno in safe mode',
+			otherOption4Description: 'Start with local settings and customizations disabled.',
+			errorCode: 'Error code',
+			details: 'Error details',
+			copyErrorInfo: 'Copy error details',
+			copied: 'Copied',
 			reload: 'Reload',
 		}, messages);
 
-		const safeModeUrl = new URL(window.location.href);
-		safeModeUrl.searchParams.set('safemode', 'true');
+		renderedErrors.push({ code, diagnostic: buildDiagnosticText(code, details) });
 
-		let errorsElement = document.getElementById('errors');
+		let detailsPre = document.getElementById('miErrorDetailsText');
+		if (!detailsPre) {
+			applyStoredThemeForError();
 
-		if (!errorsElement) {
+			const safeModeUrl = new URL(window.location.href);
+			safeModeUrl.searchParams.set('safemode', 'true');
+
 			document.body.innerHTML = `
-			<svg class="icon-warning" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-				<path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-				<path d="M12 9v2m0 4v.01"></path>
-				<path d="M5 19h14a2 2 0 0 0 1.84 -2.75l-7.1 -12.25a2 2 0 0 0 -3.5 0l-7.1 12.25a2 2 0 0 0 1.75 2.75"></path>
-			</svg>
-			<h1>${messages.title}</h1>
-			<button class="button-big" onclick="location.reload(true);">
-				<span class="button-label-big">${messages?.reload}</span>
-			</button>
-			<p><b>${messages.solution}</b></p>
-			<p>${messages.solution1}</p>
-			<p>${messages.solution2}</p>
-			<p>${messages.solution3}</p>
-			<p>${messages.solution4}</p>
-			<details style="color: #86b300;">
-				<summary>${messages.otherOption}</summary>
-				<a href="${safeModeUrl}">
-					<button class="button-small">
-						<span class="button-label-small">${messages.otherOption4}</span>
-					</button>
-				</a>
-				<br>
-				<a href="/flush">
-					<button class="button-small">
-						<span class="button-label-small">${messages.otherOption1}</span>
-					</button>
-				</a>
-				<br>
-				<a href="/cli">
-					<button class="button-small">
-						<span class="button-label-small">${messages.otherOption2}</span>
-					</button>
-				</a>
-				<br>
-				<a href="/bios">
-					<button class="button-small">
-						<span class="button-label-small">${messages.otherOption3}</span>
-					</button>
-				</a>
-			</details>
-			<br>
-			<div id="errors"></div>
-			`;
-			errorsElement = document.getElementById('errors');
-		}
-		const detailsElement = document.createElement('details');
-		detailsElement.id = 'errorInfo';
-		detailsElement.innerHTML = `
-		<br>
-		<summary>
-			<code>ERROR CODE: ${code}</code>
-		</summary>
-		<code>${details.toString()} ${JSON.stringify(details)}</code>`;
-		errorsElement.appendChild(detailsElement);
-		addStyle(`
-		* {
-			font-family: BIZ UDGothic, Roboto, HelveticaNeue, Arial, sans-serif;
+			<main role="alert">
+				<h1 id="miErrorTitle"></h1>
+				<p id="miErrorDescription"></p>
+				<button type="button" id="miErrorReload"><span id="miErrorReloadLabel"></span></button>
+				<details>
+					<summary id="miErrorSolutionsTitle"></summary>
+					<ul>
+						<li id="miErrorSolution1"></li>
+						<li id="miErrorSolution2"></li>
+						<li id="miErrorSolution3"></li>
+						<li id="miErrorSolution4"></li>
+					</ul>
+				</details>
+				<details>
+					<summary id="miErrorOtherLabel"></summary>
+					<a id="miErrorSafeMode" href="#">
+						<span id="miErrorOption4Title"></span>
+						<small id="miErrorOption4Desc"></small>
+					</a>
+					<a href="/flush">
+						<span id="miErrorOption1Title"></span>
+						<small id="miErrorOption1Desc"></small>
+					</a>
+					<a href="/cli">
+						<span id="miErrorOption2Title"></span>
+						<small id="miErrorOption2Desc"></small>
+					</a>
+					<a href="/bios">
+						<span id="miErrorOption3Title"></span>
+						<small id="miErrorOption3Desc"></small>
+					</a>
+				</details>
+				<details>
+					<summary><span id="miErrorDetailsLabel"></span> · <code id="miErrorCode"></code></summary>
+					<pre id="miErrorDetailsText"></pre>
+					<button type="button" id="miErrorCopy"><span id="miErrorCopyLabel"></span></button>
+				</details>
+			</main>`;
+
+			const setText = (id, value) => {
+				const element = document.getElementById(id);
+				if (element) element.textContent = value ?? '';
+			};
+
+			setText('miErrorTitle', messages.title);
+			setText('miErrorDescription', messages.serverError);
+			setText('miErrorReloadLabel', messages.reload);
+			setText('miErrorSolutionsTitle', messages.solution);
+			setText('miErrorSolution1', messages.solution1);
+			setText('miErrorSolution2', messages.solution2);
+			setText('miErrorSolution3', messages.solution3);
+			setText('miErrorSolution4', messages.solution4);
+			setText('miErrorOtherLabel', messages.otherOption);
+			setText('miErrorOption1Title', messages.otherOption1);
+			setText('miErrorOption1Desc', messages.otherOption1Description);
+			setText('miErrorOption2Title', messages.otherOption2);
+			setText('miErrorOption2Desc', messages.otherOption2Description);
+			setText('miErrorOption3Title', messages.otherOption3);
+			setText('miErrorOption3Desc', messages.otherOption3Description);
+			setText('miErrorOption4Title', messages.otherOption4);
+			setText('miErrorOption4Desc', messages.otherOption4Description);
+			setText('miErrorDetailsLabel', messages.details);
+			setText('miErrorCopyLabel', messages.copyErrorInfo);
+
+			const safeModeLink = document.getElementById('miErrorSafeMode');
+			if (safeModeLink) safeModeLink.setAttribute('href', safeModeUrl.toString());
+
+			document.getElementById('miErrorReload')?.addEventListener('click', () => {
+				window.location.reload();
+			});
+
+			const copyButton = document.getElementById('miErrorCopy');
+			const copyLabel = document.getElementById('miErrorCopyLabel');
+			let copyTimer = null;
+			copyButton?.addEventListener('click', async () => {
+				const copied = await copyTextToClipboard(renderedErrors.map(entry => entry.diagnostic).join('\n\n'));
+				if (!copied || !copyLabel) return;
+				copyLabel.textContent = messages.copied;
+				if (copyTimer != null) window.clearTimeout(copyTimer);
+				copyTimer = window.setTimeout(() => {
+					copyLabel.textContent = messages.copyErrorInfo;
+				}, 2000);
+			});
+
+			const style = document.createElement('style');
+			style.appendChild(document.createTextNode(`
+				:root {
+					--bg: #fafafa;
+					--fg: #343438;
+					--accent: #684bc4;
+					--on-accent: white;
+				}
+				@media (prefers-color-scheme: dark) {
+					:root {
+						--bg: #1c1c20;
+						--fg: #ededee;
+						--accent: #b5a0ff;
+						--on-accent: #211c30;
+					}
+				}
+				html, body {
+					margin: 0;
+					padding: 0;
+				}
+				body {
+					background: var(--MI_THEME-bg, var(--bg));
+					color: var(--MI_THEME-fg, var(--fg));
+					font: 15px/1.65 system-ui, sans-serif;
+				}
+				main {
+					box-sizing: border-box;
+					width: min(100%, 32rem);
+					min-height: 100vh;
+					min-height: 100dvh;
+					margin: auto;
+					padding: 32px 24px;
+					display: flex;
+					flex-direction: column;
+					justify-content: center;
+					align-items: flex-start;
+					overflow-wrap: anywhere;
+				}
+				h1 {
+					margin: 0;
+					font-size: 1.45em;
+					line-height: 1.4;
+				}
+				p {
+					margin: 10px 0 0;
+					opacity: 0.8;
+				}
+				button {
+					border: 0;
+					border-radius: 8px;
+					padding: 8px 22px;
+					font: inherit;
+					font-weight: 600;
+					background: var(--MI_THEME-accent, var(--accent));
+					color: var(--MI_THEME-fgOnAccent, var(--on-accent));
+					cursor: pointer;
+				}
+				button:hover { filter: brightness(1.1); }
+				#misskey_app, #splash { display: none !important; }
+				#miErrorReload { margin: 22px 0 28px; }
+				details {
+					width: 100%;
+					border-top: 1px solid var(--MI_THEME-divider, color-mix(in srgb, currentColor 14%, transparent));
+					font-size: 0.94em;
+				}
+				summary {
+					padding: 12px 0;
+					cursor: pointer;
+				}
+				ul { margin: 0 0 16px; padding-inline-start: 1.5em; }
+				li + li { margin-top: 6px; }
+				details a {
+					display: block;
+					margin-bottom: 14px;
+					color: inherit;
+					text-decoration: none;
+				}
+				details a span { color: var(--MI_THEME-link, var(--accent)); }
+				details a:hover span { text-decoration: underline; }
+				small { display: block; opacity: 0.75; font-size: 0.92em; }
+				code { opacity: 0.65; }
+				pre {
+					margin: 0;
+					max-height: 16em;
+					overflow: auto;
+					font-size: 0.9em;
+					white-space: pre-wrap;
+					user-select: text;
+				}
+				#miErrorCopy {
+					padding: 10px 0;
+					background: none;
+					color: var(--MI_THEME-link, var(--accent));
+				}
+			`));
+			document.head.appendChild(style);
 		}
 
-		#misskey_app,
-		#splash {
-			display: none !important;
+		detailsPre = document.getElementById('miErrorDetailsText');
+		if (detailsPre) {
+			detailsPre.textContent = renderedErrors.map(entry => entry.diagnostic).join('\n\n');
 		}
-
-		body,
-		html {
-			background-color: #222;
-			color: #dfddcc;
-			justify-content: center;
-			margin: auto;
-			padding: 10px;
-			text-align: center;
+		const codeElement = document.getElementById('miErrorCode');
+		if (codeElement) {
+			codeElement.textContent = renderedErrors.map(entry => entry.code).join(' · ');
 		}
-
-		button {
-			border-radius: 999px;
-			padding: 0px 12px 0px 12px;
-			border: none;
-			cursor: pointer;
-			margin-bottom: 12px;
-		}
-
-		.button-big {
-			background: linear-gradient(90deg, rgb(134, 179, 0), rgb(74, 179, 0));
-			line-height: 50px;
-		}
-
-		.button-big:hover {
-			background: rgb(153, 204, 0);
-		}
-
-		.button-small {
-			background: #444;
-			line-height: 40px;
-		}
-
-		.button-small:hover {
-			background: #555;
-		}
-
-		.button-label-big {
-			color: #222;
-			font-weight: bold;
-			font-size: 1.2em;
-			padding: 12px;
-		}
-
-		.button-label-small {
-			color: rgb(153, 204, 0);
-			font-size: 16px;
-			padding: 12px;
-		}
-
-		a {
-			color: rgb(134, 179, 0);
-			text-decoration: none;
-		}
-
-		p,
-		li {
-			font-size: 16px;
-		}
-
-		.icon-warning {
-			color: #dec340;
-			height: 4rem;
-			padding-top: 2rem;
-		}
-
-		h1 {
-			font-size: 1.5em;
-			margin: 1em;
-		}
-
-		code {
-			font-family: Fira, FiraCode, monospace;
-		}
-
-		#errorInfo {
-			background: #333;
-			margin-bottom: 2rem;
-			padding: 0.5rem 1rem;
-			width: 40rem;
-			border-radius: 10px;
-			justify-content: center;
-			margin: auto;
-		}
-
-		#errorInfo summary {
-			cursor: pointer;
-		}
-
-		#errorInfo summary > * {
-			display: inline;
-		}
-
-		@media screen and (max-width: 500px) {
-			#errorInfo {
-				width: 50%;
-			}
-		}`);
 	}
+
 })();

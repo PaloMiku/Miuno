@@ -30,6 +30,8 @@
 		}
 	};
 
+	let renderedError = false;
+
 	window.onerror = (e) => {
 		console.error(e);
 		renderError('SOMETHING_HAPPENED');
@@ -183,13 +185,10 @@
 	safeSet('lang', lang);
 	//#endregion
 
-	async function addStyle(styleText) {
-		let css = document.createElement('style');
-		css.appendChild(document.createTextNode(styleText));
-		document.head.appendChild(css);
-	}
+	async function renderError(code, detail) {
+		if (renderedError) return;
+		renderedError = true;
 
-	async function renderError(code) {
 		// Cannot set property 'innerHTML' of null を回避
 		if (document.readyState === 'loading') {
 			await new Promise(resolve => window.addEventListener('DOMContentLoaded', resolve));
@@ -201,7 +200,7 @@
 			messages = safeParseJson(bootloaderLocales);
 		}
 		if (!messages) {
-			// older version of misskey does not store bootloaderLocales, stores locale as a whole
+			// older version does not store bootloaderLocales, stores locale as a whole
 			const legacyLocale = safeGet('locale');
 			if (legacyLocale) {
 				const parsed = safeParseJson(legacyLocale);
@@ -215,107 +214,124 @@
 		}
 		if (!messages) messages = {};
 
-		const title = messages?.title || 'Failed to initialize Misskey';
-		const reload = messages?.reload || 'Reload';
+		const title = messages.title || 'Failed to initialize Miuno';
+		const reload = messages.reload || 'Reload';
+		const errorCodeLabel = messages.errorCode || 'Error Code';
+		const copyLabel = messages.copyErrorInfo || 'Copy error details';
+		const copiedLabel = messages.copied || 'Copied';
+		const detailText = detail || '';
+		const diagnosticText = [`Error Code: ${code}`, detailText ? `Details: ${detailText}` : null, `Location: ${location.href}`].filter(Boolean).join('\n');
 
-		document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M12 9v4" /><path d="M12 16v.01" /></svg>
-		<div class="message">${title}</div>
-		<div class="submessage">Error Code: ${code}</div>
-		<button onclick="location.reload(!0)">
-			<div>${reload}</div>
-		</button>`;
-		addStyle(`
-		#misskey_app,
-		#splash {
-			display: none !important;
-		}
+		const query = new URLSearchParams(location.search);
+		const colorMode = query.get('colorMode');
+		const dark = colorMode === 'dark' || (colorMode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+		document.documentElement.dataset.miColorMode = dark ? 'dark' : 'light';
 
-		html,
-		body {
-			margin: 0;
-		}
+		document.body.innerHTML = `<main role="alert">
+			<h1 id="miEmbedErrorTitle"></h1>
+			<p id="miEmbedErrorDetail"></p>
+			<p><span id="miEmbedErrorCodeLabel"></span> · <code id="miEmbedErrorCode"></code></p>
+			<div class="actions">
+				<button type="button" id="miEmbedReload"><span id="miEmbedReloadLabel"></span></button>
+				<button type="button" id="miEmbedCopy"><span id="miEmbedCopyLabel"></span></button>
+			</div>
+		</main>`;
 
-		body {
-			position: relative;
-			color: #dee7e4;
-			font-family: Hiragino Maru Gothic Pro, BIZ UDGothic, Roboto, HelveticaNeue, Arial, sans-serif;
-			line-height: 1.35;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			min-height: 100vh;
-			margin: 0;
-			padding: 24px;
-			box-sizing: border-box;
-			overflow: hidden;
+		document.getElementById('miEmbedErrorTitle').textContent = title;
+		document.getElementById('miEmbedErrorDetail').textContent = detailText;
+		document.getElementById('miEmbedErrorCodeLabel').textContent = errorCodeLabel;
+		document.getElementById('miEmbedErrorCode').textContent = code;
+		document.getElementById('miEmbedReloadLabel').textContent = reload;
+		const copyButtonLabel = document.getElementById('miEmbedCopyLabel');
+		copyButtonLabel.textContent = copyLabel;
+		document.getElementById('miEmbedReload').addEventListener('click', () => location.reload());
+		document.getElementById('miEmbedCopy').addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(diagnosticText);
+			} catch {
+				const textarea = document.createElement('textarea');
+				textarea.value = diagnosticText;
+				textarea.style.position = 'fixed';
+				textarea.style.opacity = '0';
+				document.body.appendChild(textarea);
+				textarea.select();
+				try { document.execCommand('copy'); } catch {}
+				textarea.remove();
+			}
+			copyButtonLabel.textContent = copiedLabel;
+			setTimeout(() => { copyButtonLabel.textContent = copyLabel; }, 2000);
+		});
 
-			border-radius: var(--radius, 12px);
-			border: 1px solid rgba(231, 255, 251, 0.14);
-		}
-
-		body::before {
-			content: '';
-			position: fixed;
-			top: 0;
-			left: 0;
-			width: 100%;
-			height: 100%;
-			background: #192320;
-			border-radius: var(--radius, 12px);
-			z-index: -1;
-		}
-
-		html.embed.norounded body,
-		html.embed.norounded body::before {
-			border-radius: 0;
-		}
-
-		html.embed.noborder body {
-			border: none;
-		}
-
-		.icon {
-			max-width: 60px;
-			width: 100%;
-			height: auto;
-			margin-bottom: 20px;
-			color: #dec340;
-		}
-
-		.message {
-			text-align: center;
-			font-size: 20px;
-			font-weight: 700;
-			margin-bottom: 20px;
-		}
-
-		.submessage {
-			text-align: center;
-			font-size: 90%;
-			margin-bottom: 7.5px;
-		}
-
-		.submessage:last-of-type {
-			margin-bottom: 20px;
-		}
-
-		button {
-			padding: 7px 14px;
-			min-width: 100px;
-			font-weight: 700;
-			font-family: Hiragino Maru Gothic Pro, BIZ UDGothic, Roboto, HelveticaNeue, Arial, sans-serif;
-			line-height: 1.35;
-			border-radius: 99rem;
-			background-color: #b4e900;
-			color: #192320;
-			border: none;
-			cursor: pointer;
-			-webkit-tap-highlight-color: transparent;
-		}
-
-		button:hover {
-			background-color: #c6ff03;
-		}`);
+		const style = document.createElement('style');
+		style.textContent = `
+			:root {
+				--bg: #fafafa;
+				--fg: #343438;
+				--accent: #684bc4;
+				--on-accent: white;
+			}
+			:root[data-mi-color-mode="dark"] {
+				--bg: #1c1c20;
+				--fg: #ededee;
+				--accent: #b5a0ff;
+				--on-accent: #211c30;
+			}
+			html, body {
+				margin: 0;
+				padding: 0;
+			}
+			body {
+				background: var(--MI_THEME-bg, var(--bg));
+				color: var(--MI_THEME-fg, var(--fg));
+				font: 15px/1.65 system-ui, sans-serif;
+			}
+			main {
+				box-sizing: border-box;
+				width: min(100%, 32rem);
+				min-height: 100vh;
+				min-height: 100dvh;
+				margin: auto;
+				padding: 20px;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				align-items: flex-start;
+				overflow-wrap: anywhere;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.2em;
+				line-height: 1.4;
+			}
+			p {
+				margin: 10px 0 0;
+				opacity: 0.8;
+			}
+			button {
+				border: 0;
+				border-radius: 8px;
+				padding: 8px 22px;
+				font: inherit;
+				font-weight: 600;
+				background: var(--MI_THEME-accent, var(--accent));
+				color: var(--MI_THEME-fgOnAccent, var(--on-accent));
+				cursor: pointer;
+			}
+			button:hover { filter: brightness(1.1); }
+			#misskey_app, #splash { display: none !important; }
+			p:empty { display: none; }
+			.actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px 16px;
+				margin-top: 18px;
+			}
+			#miEmbedCopy {
+				background: none;
+				color: var(--accent);
+				padding-inline: 0;
+			}
+		`;
+		document.head.appendChild(style);
 	}
 })();

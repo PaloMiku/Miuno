@@ -4245,6 +4245,10 @@ export interface Locale extends ILocale {
      */
     "document": string;
     /**
+     * エラー詳細
+     */
+    "errorDetails": string;
+    /**
      * ページキャッシュ数
      */
     "numberOfPageCache": string;
@@ -12647,6 +12651,14 @@ export interface Locale extends ILocale {
          * サーバーに接続できません
          */
         "header": string;
+        /**
+         * サーバーから応答がありませんでした。ネットワーク接続を確認して、もう一度お試しください。
+         */
+        "description": string;
+        /**
+         * インターネットに接続している場合、サーバーが一時的に利用できない可能性があります。
+         */
+        "hint": string;
     };
     "_urlPreviewSetting": {
         /**
@@ -13946,6 +13958,38 @@ export interface Locale extends ILocale {
          * Miunoをセーフモードで起動
          */
         "otherOption4": string;
+        /**
+         * この端末のクライアント設定とキャッシュを削除します。
+         */
+        "otherOption1Description": string;
+        /**
+         * 通常のクライアントを使わずに軽量な画面を開きます。
+         */
+        "otherOption2Description": string;
+        /**
+         * 内蔵の診断・修復ツールを開きます。
+         */
+        "otherOption3Description": string;
+        /**
+         * ローカル設定とカスタマイズを無効にして起動します。
+         */
+        "otherOption4Description": string;
+        /**
+         * エラーコード
+         */
+        "errorCode": string;
+        /**
+         * エラー詳細
+         */
+        "details": string;
+        /**
+         * エラー詳細をコピー
+         */
+        "copyErrorInfo": string;
+        /**
+         * コピーしました
+         */
+        "copied": string;
     };
     "_search": {
         /**

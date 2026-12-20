@@ -16,3 +16,16 @@ export async function initializeSw() {
 		});
 	});
 }
+
+export function syncSwTheme(theme: Record<string, string> | null) {
+	if (!('serviceWorker' in navigator)) return;
+
+	navigator.serviceWorker.ready.then(registration => {
+		registration.active?.postMessage({
+			msg: 'theme',
+			theme,
+		});
+	}).catch(() => {
+		// The service worker may be unavailable in private windows or restricted contexts.
+	});
+}

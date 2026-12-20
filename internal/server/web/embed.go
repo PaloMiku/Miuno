@@ -212,6 +212,12 @@ func (s *Service) serveInfoCardPage(w http.ResponseWriter, r *http.Request) {
 	s.writeHTML(w, out.String())
 }
 
+const toolPageHead = `<!DOCTYPE html><html lang="en"><head>` +
+	`<meta charset="UTF-8" />` +
+	`<meta name="viewport" content="width=device-width, initial-scale=1" />` +
+	`<meta name="application-name" content="` + appinfo.Name + `" />` +
+	`<link rel="stylesheet" href="/static-assets/misc/tools.css" />`
+
 // serveBiosPage answers with the tool that repairs the state of the browser.
 //
 // Source: packages/backend/src/server/web/ClientServerService.ts
@@ -225,13 +231,12 @@ func (s *Service) serveBiosPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body := `<!DOCTYPE html><html><head>` +
-		`<meta charset="UTF-8" />` +
-		`<meta name="application-name" content="` + appinfo.Name + `" />` +
-		`<title>` + appinfo.Name + ` Repair Tool</title>` +
-		`<link rel="stylesheet" href="/static-assets/misc/bios.css" />` +
-		`</head><body><header><h1>` + appinfo.Name + ` Repair Tool ` + template.HTMLEscapeString(page.Data.Version) + `</h1></header>` +
-		`<main><div class="tabs"><button id="ls">edit local storage</button></div><div id="content"></div></main>` +
+	body := toolPageHead +
+		`<title>Repair tool · ` + appinfo.Name + `</title></head><body>` +
+		`<header><a href="/">` + appinfo.Name + `</a> <small>` + template.HTMLEscapeString(page.Data.Version) + `</small></header>` +
+		`<main><h1>Repair tool</h1>
+		<p>Local storage can contain sign-in tokens. Keep the values private.</p>
+		<button id="ls">Edit local storage</button><div id="content"></div></main>` +
 		`<script src="/static-assets/misc/bios.js"></script></body></html>`
 
 	s.writeHTML(w, body)
@@ -250,13 +255,13 @@ func (s *Service) serveCliPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body := `<!DOCTYPE html><html><head>` +
-		`<meta charset="UTF-8" />` +
-		`<meta name="application-name" content="` + appinfo.Name + `" />` +
-		`<title>` + appinfo.Name + ` CLI Tool</title>` +
-		`<link rel="stylesheet" href="/static-assets/misc/cli.css" />` +
-		`</head><body><header><h1>` + appinfo.Name + ` CLI ` + template.HTMLEscapeString(page.Data.Version) + `</h1></header>` +
-		`<main><div id="form"><textarea id="text"></textarea><button id="submit">Submit</button></div><div id="tl"></div></main>` +
+	body := toolPageHead +
+		`<title>Simple client · ` + appinfo.Name + `</title></head><body>` +
+		`<header><a href="/">` + appinfo.Name + `</a> <small>` + template.HTMLEscapeString(page.Data.Version) + `</small></header>` +
+		`<main><h1>Simple client</h1>
+		<div id="form"><label for="text">New note</label>
+		<textarea id="text" rows="4"></textarea><button id="submit">Post</button></div>
+		<div id="tl"></div></main>` +
 		`<script src="/static-assets/misc/cli.js"></script></body></html>`
 
 	s.writeHTML(w, body)
@@ -278,11 +283,11 @@ func (s *Service) serveFlushPage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Set-Cookie", "http-flush-failed=1; Path=/flush; Max-Age=60")
 
-	body := `<!DOCTYPE html><html><head>` +
-		`<meta charset="UTF-8" />` +
-		`<meta name="application-name" content="` + appinfo.Name + `" />` +
-		`<title>Clear preferences and cache</title>` +
-		`</head><body><div id="msg"></div>` +
+	body := toolPageHead +
+		`<title>Clear preferences and cache · ` + appinfo.Name + `</title></head><body>` +
+		`<header><a href="/">` + appinfo.Name + `</a></header>` +
+		`<main><h1>Clear preferences and cache</h1>
+		<div id="msg" role="log"></div></main>` +
 		`<script src="/static-assets/misc/flush.js"></script></body></html>`
 
 	s.writeHTML(w, body)

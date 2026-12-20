@@ -5,7 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkResult type="error">
-	<MkButton :class="$style.button" rounded @click="() => emit('retry')">{{ i18n.ts.retry }}</MkButton>
+	<MkButton primary rounded :class="$style.button" @click="() => emit('retry')">
+		<span :class="$style.label"><i class="ti ti-refresh"></i><span>{{ i18n.ts.retry }}</span></span>
+	</MkButton>
 </MkResult>
 </template>
 
@@ -21,5 +23,11 @@ const emit = defineEmits<{
 <style lang="scss" module>
 .button {
 	margin: 0 auto;
+}
+
+.label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 }
 </style>
