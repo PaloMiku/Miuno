@@ -47,7 +47,16 @@ export function checkWordMute(note: Misskey.entities.Note, me: Misskey.entities.
 
 	if (mutedWords.length === 0) return false;
 
-	const text = ((note.cw ?? '') + '\n' + (note.text ?? '')).trim();
+	const parts = [note.cw ?? '', note.text ?? ''];
+	for (const choice of note.poll?.choices ?? []) {
+		parts.push(choice.text);
+	}
+	for (const file of note.files ?? []) {
+		if (file.comment != null) {
+			parts.push(file.comment);
+		}
+	}
+	const text = parts.join('\n').trim();
 
 	if (text !== '') {
 		const matched = mutedWords.filter(filter => {
