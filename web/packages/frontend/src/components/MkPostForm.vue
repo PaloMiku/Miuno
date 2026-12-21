@@ -79,7 +79,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<textarea ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-testid="post-form-text" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"></textarea>
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
-	<input v-show="withHashtags && !isEditing" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
+	<div v-show="withHashtags && !isEditing" :class="$style.hashtagsOuter">
+		<MkHashtagInput v-model="hashtags" :placeholder="i18n.ts.hashtags"/>
+	</div>
 	<XPostFormAttaches
 		:modelValue="files"
 		@update:modelValue="media.replaceFiles"
@@ -119,9 +121,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@insertEmoji="insertEmoji"
 		/>
 	</footer>
-	<datalist id="hashtags">
-		<option v-for="hashtag in recentHashtags" :key="hashtag" :value="hashtag"></option>
-	</datalist>
 </div>
 </template>
 
@@ -138,11 +137,11 @@ import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
 import type { UploaderItem } from '@/composables/use-uploader.js';
 import MkNotePreview from '@/components/MkNotePreview.vue';
 import MkPostFormToolbar from '@/components/MkPostFormToolbar.vue';
+import MkHashtagInput from '@/components/MkHashtagInput.vue';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
-import { unique } from '@/utility/array.js';
 import { extractMentions } from '@/utility/extract-mentions.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
@@ -174,6 +173,7 @@ import { createLocalComposerDraftRepository, getComposerDraftKeys } from '@/comp
 import type { ComposerDraftV1 } from '@/composer/draft.js';
 import { hasBlockingComposerIssues, validateComposer } from '@/composer/validation.js';
 import { buildComposerEditRequest, buildComposerPostRequest, createPublishLifecycle } from '@/composer/publication.js';
+import { extractHashtagsFromText, recordRecentHashtags } from '@/composer/hashtags.js';
 import type { PublishPhase } from '@/composer/publication.js';
 import { createNote, editNote } from '@/composer/publication-infrastructure.js';
 import { addVisibleUserToList, hasMissingSpecifiedMention, removeVisibleUserFromList, resolveInitialVisibility } from '@/composer/visibility.js';
@@ -210,7 +210,6 @@ const emit = defineEmits<{
 
 const textareaEl = useTemplateRef('textareaEl');
 const cwInputEl = useTemplateRef('cwInputEl');
-const hashtagsInputEl = useTemplateRef('hashtagsInputEl');
 const visibilityButton = useTemplateRef('visibilityButton');
 const otherSettingsButton = useTemplateRef('otherSettingsButton');
 const accountMenuEl = useTemplateRef('accountMenuEl');
@@ -267,8 +266,6 @@ const reactionAcceptance = ref(store.s.reactionAcceptance);
 const scheduledAt = ref<number | null>(null);
 const draghover = ref(false);
 const hasNotSpecifiedMentions = ref(false);
-const storedHashtags = miLocalStorage.getItemAsJson('hashtags');
-const recentHashtags = ref<string[]>(Array.isArray(storedHashtags) ? storedHashtags.filter((tag): tag is string => typeof tag === 'string') : []);
 const imeText = ref('');
 const showingOptions = ref(false);
 const textAreaReadOnly = ref(false);
@@ -278,7 +275,6 @@ const postFormActions = getPluginHandlers('post_form_action');
 
 let textAutocomplete: Autocomplete | null = null;
 let cwAutocomplete: Autocomplete | null = null;
-let hashtagAutocomplete: Autocomplete | null = null;
 
 const uploader = media.uploader;
 
@@ -1219,10 +1215,7 @@ async function post(ev?: PointerEvent) {
 			deleteDraft();
 			emit('posted');
 			if (postData.text && postData.text !== '') {
-				const hashtags_ = mfm.parse(postData.text).map(x => x.type === 'hashtag' && x.props.hashtag).filter(x => x) as string[];
-				const storedHashtags = miLocalStorage.getItemAsJson('hashtags');
-				const history = Array.isArray(storedHashtags) ? storedHashtags.filter((tag): tag is string => typeof tag === 'string') : [];
-				miLocalStorage.setItem('hashtags', JSON.stringify(unique(hashtags_.concat(history))));
+				recordRecentHashtags(extractHashtagsFromText(postData.text));
 			}
 			posting.value = false;
 			postAccount.value = null;
@@ -1543,7 +1536,6 @@ onMounted(() => {
 
 	if (textareaEl.value) textAutocomplete = new Autocomplete(textareaEl.value, text);
 	if (cwInputEl.value) cwAutocomplete = new Autocomplete(cwInputEl.value, cw);
-	if (hashtagsInputEl.value) hashtagAutocomplete = new Autocomplete(hashtagsInputEl.value, hashtags);
 
 	nextTick(async () => {
 		// 書きかけの投稿を復元
@@ -1589,9 +1581,6 @@ onBeforeUnmount(() => {
 	}
 	if (cwAutocomplete) {
 		cwAutocomplete.detach();
-	}
-	if (hashtagAutocomplete) {
-		hashtagAutocomplete.detach();
 	}
 });
 
@@ -1828,7 +1817,6 @@ html[data-color-scheme=light] .preview {
 }
 
 .cw,
-.hashtags,
 .text {
 	display: block;
 	box-sizing: border-box;
@@ -1879,10 +1867,14 @@ html[data-color-scheme=light] .preview {
 	}
 }
 
-.hashtags {
+.hashtagsOuter {
+	position: relative;
 	z-index: 1;
-	padding-top: 8px;
-	padding-bottom: 8px;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 8px 24px;
+	font-size: 110%;
+	color: var(--MI_THEME-fg);
 	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
@@ -1955,9 +1947,13 @@ html[data-color-scheme=light] .preview {
 		padding: 16px 14px 0 14px;
 	}
 	.cw,
-	.hashtags,
 	.text {
 		padding: 0 16px;
+	}
+
+	.hashtagsOuter {
+		padding-left: 16px;
+		padding-right: 16px;
 	}
 
 	.text {

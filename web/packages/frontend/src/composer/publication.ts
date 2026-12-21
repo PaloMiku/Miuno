@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { extractHashtagsFromText, normalizeHashtag, parseHashtags } from './hashtags.js';
 import type * as Misskey from 'misskey-js';
 
 export type PublishPhase = 'idle' | 'validating' | 'publishing' | 'success' | 'failure';
@@ -89,14 +90,18 @@ export function buildComposerPostRequest(input: BuildComposerPostInput): Misskey
 	let text = input.text === '' ? null : input.text;
 
 	if (input.withHashtags && input.hashtags.trim() !== '') {
-		const hashtags = input.hashtags.trim().split(' ').map(tag => tag.startsWith('#') ? tag : `#${tag}`).join(' ');
-		if (!text) {
-			text = hashtags;
-		} else {
-			const postTextLines = text.split('\n');
-			const lastLine = postTextLines.length - 1;
-			postTextLines[lastLine] += postTextLines[lastLine].trim() === '' ? hashtags : ` ${hashtags}`;
-			text = postTextLines.join('\n');
+		const existing = new Set(extractHashtagsFromText(text ?? '').map(tag => normalizeHashtag(tag).toLowerCase()));
+		const tags = parseHashtags(input.hashtags).filter(tag => !existing.has(tag.toLowerCase()));
+		if (tags.length > 0) {
+			const hashtags = tags.map(tag => `#${tag}`).join(' ');
+			if (!text) {
+				text = hashtags;
+			} else {
+				const postTextLines = text.split('\n');
+				const lastLine = postTextLines.length - 1;
+				postTextLines[lastLine] += postTextLines[lastLine].trim() === '' ? hashtags : ` ${hashtags}`;
+				text = postTextLines.join('\n');
+			}
 		}
 	}
 
