@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="visible && portal" :to="portal">
 	<div
 		ref="floatingRef"
+		:popover="supportsPopover ? 'manual' : undefined"
 		role="tooltip"
 		:class="styles.tooltip"
 		:style="position ?? { top: 0, left: 0, visibility: 'hidden' }"
@@ -27,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, watch } from 'vue';
 import { useIsMobile } from '../../app/viewport.js';
-import { useAnchoredPosition, useDelayedOpen } from './anchored.js';
+import { supportsPopover, useAnchoredPosition, useDelayedOpen } from './anchored.js';
 import { usePortalTarget } from './portal.js';
 import styles from './Tooltip.module.css';
 import type { TooltipPlacement } from './types.js';

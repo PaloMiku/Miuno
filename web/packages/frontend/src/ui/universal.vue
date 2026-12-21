@@ -39,6 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				@updatePageUrl="updatePageUrl"
 				@update:width="panelWidth = $event"
 				@close="closePanel"
+				@closed="onPanelClosed"
 			/>
 		</div>
 	</div>
@@ -48,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, provide, computed, nextTick, ref, watch, useTemplateRef, onBeforeUnmount } from 'vue';
+import { defineAsyncComponent, provide, computed, ref, watch, useTemplateRef, onBeforeUnmount } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import { isLink } from '@@/js/is-link.js';
 import XCommon from './_common_/common.vue';
@@ -231,11 +232,13 @@ function openPanel(type?: ShellPanelPageType): void {
 function closePanel(): void {
 	if (!panelExpanded.value) return;
 	panelExpanded.value = false;
+}
+
+function onPanelClosed(): void {
+	if (panelExpanded.value) return;
 	const trigger = panelTrigger;
 	panelTrigger = null;
-	nextTick(() => {
-		trigger?.focus();
-	});
+	trigger?.focus();
 }
 
 function togglePanel(): void {

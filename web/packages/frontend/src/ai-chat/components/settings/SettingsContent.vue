@@ -29,16 +29,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="styles.text">
 					<div :class="styles.label">{{ t('settingsShowMiu') }}</div>
 				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="showMiu"
-					:aria-label="t('settingsShowMiu')"
+				<label
 					:class="[styles.switch, showMiu && styles.switchOn]"
-					@click="setShowMiu(!showMiu)"
 				>
+					<input
+						type="checkbox"
+						role="switch"
+						:checked="showMiu"
+						:aria-label="t('settingsShowMiu')"
+						:class="styles.switchInput"
+						@change="setShowMiu(!showMiu)"
+					>
 					<span :class="styles.switchKnob"></span>
-				</button>
+				</label>
 			</div>
 			<div :class="[styles.cell, styles.row]">
 				<div :class="styles.text">
@@ -80,16 +83,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="styles.label">{{ t('capabilityMiunoExtra') }}</div>
 						<div :class="styles.description">{{ t('capabilityMiunoExtraDescription') }}</div>
 					</div>
-					<button
-						type="button"
-						role="switch"
-						:aria-checked="miunoCapabilities"
-						:aria-label="t('capabilityMiunoExtra')"
+					<label
 						:class="[styles.switch, miunoCapabilities && styles.switchOn]"
-						@click="setMiunoCapabilities(!miunoCapabilities)"
 					>
+						<input
+							type="checkbox"
+							role="switch"
+							:checked="miunoCapabilities"
+							:aria-label="t('capabilityMiunoExtra')"
+							:class="styles.switchInput"
+							@change="setMiunoCapabilities(!miunoCapabilities)"
+						>
 						<span :class="styles.switchKnob"></span>
-					</button>
+					</label>
 				</div>
 				<div :class="[styles.subList, !miunoCapabilities && styles.subListDisabled]">
 					<div :class="[styles.subRow]">
@@ -97,51 +103,60 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="styles.subLabel">{{ t('capabilityMiunoRead') }}</div>
 							<div :class="styles.description">{{ t('capabilityMiunoReadDescription') }}</div>
 						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoRead"
-							:aria-label="t('capabilityMiunoRead')"
-							:disabled="!miunoCapabilities"
+						<label
 							:class="[styles.switch, miunoRead && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoRead(!miunoRead)"
 						>
+							<input
+								type="checkbox"
+								role="switch"
+								:checked="miunoRead"
+								:aria-label="t('capabilityMiunoRead')"
+								:disabled="!miunoCapabilities"
+								:class="styles.switchInput"
+								@change="setMiunoRead(!miunoRead)"
+							>
 							<span :class="styles.switchKnob"></span>
-						</button>
+						</label>
 					</div>
 					<div :class="[styles.subRow]">
 						<div :class="styles.text">
 							<div :class="styles.subLabel">{{ t('capabilityMiunoNotifications') }}</div>
 							<div :class="styles.description">{{ t('capabilityMiunoNotificationsDescription') }}</div>
 						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoNotifications"
-							:aria-label="t('capabilityMiunoNotifications')"
-							:disabled="!miunoCapabilities"
+						<label
 							:class="[styles.switch, miunoNotifications && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoNotifications(!miunoNotifications)"
 						>
+							<input
+								type="checkbox"
+								role="switch"
+								:checked="miunoNotifications"
+								:aria-label="t('capabilityMiunoNotifications')"
+								:disabled="!miunoCapabilities"
+								:class="styles.switchInput"
+								@change="setMiunoNotifications(!miunoNotifications)"
+							>
 							<span :class="styles.switchKnob"></span>
-						</button>
+						</label>
 					</div>
 					<div :class="[styles.subRow]">
 						<div :class="styles.text">
 							<div :class="styles.subLabel">{{ t('capabilityMiunoSettings') }}</div>
 							<div :class="styles.description">{{ t('capabilityMiunoSettingsDescription') }}</div>
 						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoSettings"
-							:aria-label="t('capabilityMiunoSettings')"
-							:disabled="!miunoCapabilities"
+						<label
 							:class="[styles.switch, miunoSettings && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoSettings(!miunoSettings)"
 						>
+							<input
+								type="checkbox"
+								role="switch"
+								:checked="miunoSettings"
+								:aria-label="t('capabilityMiunoSettings')"
+								:disabled="!miunoCapabilities"
+								:class="styles.switchInput"
+								@change="setMiunoSettings(!miunoSettings)"
+							>
 							<span :class="styles.switchKnob"></span>
-						</button>
+						</label>
 					</div>
 
 					<div :class="[styles.subRow]">
@@ -149,34 +164,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="styles.subLabel">{{ t('capabilityMiunoEmojis') }}</div>
 							<div :class="styles.description">{{ t('capabilityMiunoEmojisDescription') }}</div>
 						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoEmojis"
-							:aria-label="t('capabilityMiunoEmojis')"
-							:disabled="!miunoCapabilities"
+						<label
 							:class="[styles.switch, miunoEmojis && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoEmojis(!miunoEmojis)"
 						>
+							<input
+								type="checkbox"
+								role="switch"
+								:checked="miunoEmojis"
+								:aria-label="t('capabilityMiunoEmojis')"
+								:disabled="!miunoCapabilities"
+								:class="styles.switchInput"
+								@change="setMiunoEmojis(!miunoEmojis)"
+							>
 							<span :class="styles.switchKnob"></span>
-						</button>
+						</label>
 					</div>
 					<div :class="[styles.subRow]">
 						<div :class="styles.text">
 							<div :class="styles.subLabel">{{ t('capabilityMiunoPlugins') }}</div>
 							<div :class="styles.description">{{ t('capabilityMiunoPluginsDescription') }}</div>
 						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoPlugins"
-							:aria-label="t('capabilityMiunoPlugins')"
-							:disabled="!miunoCapabilities"
+						<label
 							:class="[styles.switch, miunoPlugins && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoPlugins(!miunoPlugins)"
 						>
+							<input
+								type="checkbox"
+								role="switch"
+								:checked="miunoPlugins"
+								:aria-label="t('capabilityMiunoPlugins')"
+								:disabled="!miunoCapabilities"
+								:class="styles.switchInput"
+								@change="setMiunoPlugins(!miunoPlugins)"
+							>
 							<span :class="styles.switchKnob"></span>
-						</button>
+						</label>
 					</div>
 				</div>
 			</div>
@@ -185,16 +206,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="styles.label">{{ t('capabilitySafetyCheck') }}</div>
 					<div :class="styles.description">{{ t('capabilitySafetyCheckDescription') }}</div>
 				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="safetyCheck"
-					:aria-label="t('capabilitySafetyCheck')"
+				<label
 					:class="[styles.switch, safetyCheck && styles.switchOn]"
-					@click="setSafetyCheck(!safetyCheck)"
 				>
+					<input
+						type="checkbox"
+						role="switch"
+						:checked="safetyCheck"
+						:aria-label="t('capabilitySafetyCheck')"
+						:class="styles.switchInput"
+						@change="setSafetyCheck(!safetyCheck)"
+					>
 					<span :class="styles.switchKnob"></span>
-				</button>
+				</label>
 			</div>
 		</template>
 		<template v-else>
@@ -230,20 +254,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 						@change="onSelectImportFile"
 					/>
 					<div v-if="progress?.total !== undefined" :class="styles.importProgress">
-						<div
+						<progress
 							:class="styles.importTrack"
-							role="progressbar"
 							:aria-label="t('historyImport')"
-							aria-valuemin="0"
-							:aria-valuemax="progress.total"
-							:aria-valuenow="progress.processed"
-						>
-							<span
-								:style="{
-									width: `${progress.total ? (progress.processed / progress.total) * 100 : 0}%`,
-								}"
-							></span>
-						</div>
+							:max="progressMax"
+							:value="progress.processed"
+						></progress>
 						<span>{{ progress.processed }} / {{ progress.total }}</span>
 					</div>
 				</div>
@@ -521,4 +537,5 @@ const onExport = async () => {
 
 const status = computed(() => historyImport.status.value);
 const progress = computed(() => historyImport.progress.value);
+const progressMax = computed(() => Math.max(progress.value?.total ?? 0, 1));
 </script>

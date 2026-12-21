@@ -4,26 +4,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="{ [$style.vertical]: vertical }">
+<div :class="{ [$style.vertical]: vertical }" role="radiogroup">
 	<div :class="$style.label">
 		<slot name="label"></slot>
 	</div>
 
 	<div :class="$style.body">
-		<div
+		<label
 			v-for="option in options"
 			:key="getKey(option.value)"
 			v-adaptive-border
 			:class="[$style.optionRoot, { [$style.disabled]: option.disabled, [$style.checked]: model === option.value }]"
-			:aria-checked="model === option.value"
-			:aria-disabled="option.disabled"
-			role="checkbox"
-			@click="toggle(option)"
 		>
 			<input
 				type="radio"
+				:name="groupName"
+				:value="option.value ?? undefined"
+				:checked="model === option.value"
 				:disabled="option.disabled"
 				:class="$style.optionInput"
+				@change="model = option.value"
 			>
 			<span :class="$style.optionButton">
 				<span></span>
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 				</div>
 			</div>
-		</div>
+		</label>
 	</div>
 
 	<div :class="$style.caption">
@@ -64,6 +64,8 @@ export type MkRadiosOption<T = OptionValue, S = string> = {
 </script>
 
 <script setup lang="ts" generic="const T extends MkRadiosOption">
+import { useId } from 'vue';
+
 defineProps<{
 	options: T[];
 	vertical?: boolean;
@@ -79,15 +81,11 @@ defineSlots<{
 }>();
 
 const model = defineModel<T['value']>({ required: true });
+const groupName = useId();
 
 function getKey(value: OptionValue): PropertyKey {
 	if (value === null) return '___null___';
 	return value;
-}
-
-function toggle(o: MkRadiosOption): void {
-	if (o.disabled) return;
-	model.value = o.value;
 }
 </script>
 

@@ -15,16 +15,16 @@
 
 	--MI-margin: var(--MI-marginFull);
 
-	// Fallbacks for light-dark(): iOS Safari before 17.5 does not support it.
-	--MI-overlay02: rgba(0, 0, 0, 0.02);
-	--MI-overlay05: rgba(0, 0, 0, 0.05);
-	--MI-overlay10: rgba(0, 0, 0, 0.1);
-	--MI-overlay15: rgba(0, 0, 0, 0.15);
-	--MI-overlay25: rgba(0, 0, 0, 0.25);
+	// Native replacements for light-dark(), which iOS Safari before 17.5 does not support.
+	--MI-overlay02: color-mix(in srgb, CanvasText 2%, transparent);
+	--MI-overlay05: color-mix(in srgb, CanvasText 5%, transparent);
+	--MI-overlay10: color-mix(in srgb, CanvasText 10%, transparent);
+	--MI-overlay15: color-mix(in srgb, CanvasText 15%, transparent);
+	--MI-overlay25: color-mix(in srgb, CanvasText 25%, transparent);
 	--MI-surfaceOverlay: rgba(0, 0, 0, 0.05);
 	--MI-surfaceOverlayStrong: rgba(0, 0, 0, 0.1);
-	--MI-headerFg: #000000bf;
-	--MI-headerShadow: #0002;
+	--MI-headerFg: color-mix(in srgb, CanvasText 75%, transparent);
+	--MI-headerShadow: color-mix(in srgb, CanvasText 13.33%, transparent);
 	--MI-navHoverFg: hsl(from var(--MI_THEME-navFg) h s calc(l - 17));
 
 	// universal shell
@@ -68,15 +68,9 @@
 }
 
 html[data-color-scheme=dark] {
-	--MI-overlay02: rgba(255, 255, 255, 0.02);
-	--MI-overlay05: rgba(255, 255, 255, 0.05);
-	--MI-overlay10: rgba(255, 255, 255, 0.1);
-	--MI-overlay15: rgba(255, 255, 255, 0.15);
-	--MI-overlay25: rgba(255, 255, 255, 0.15);
+	--MI-overlay25: color-mix(in srgb, CanvasText 15%, transparent);
 	--MI-surfaceOverlay: rgba(0, 0, 0, 0.15);
 	--MI-surfaceOverlayStrong: rgba(0, 0, 0, 0.3);
-	--MI-headerFg: #ffffffbf;
-	--MI-headerShadow: #fff2;
 	--MI-navHoverFg: hsl(from var(--MI_THEME-navFg) h s calc(l + 17));
 }
 

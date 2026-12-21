@@ -11,9 +11,15 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
+  border: 0;
   border-radius: 12px;
   background-color: var(--dsw-specific-menu);
   box-shadow: 0 0 0 1px var(--dsw-alias-border-l2), 0 12px 32px var(--MI_THEME-shadow);
+}
+
+.menu[popover] {
+  inset: auto;
+  margin: 0;
 }
 
 .option {

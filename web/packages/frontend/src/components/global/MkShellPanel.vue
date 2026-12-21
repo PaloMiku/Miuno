@@ -6,29 +6,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 	<Transition
-		:enterActiveClass="prefer.s.animation ? $style.backdropEnterActive : ''"
-		:leaveActiveClass="prefer.s.animation ? $style.backdropLeaveActive : ''"
-		:enterFromClass="prefer.s.animation ? $style.backdropEnterFrom : ''"
-		:leaveToClass="prefer.s.animation ? $style.backdropLeaveTo : ''"
-	>
-		<div v-if="!docked && available && expanded" :class="$style.backdrop" @click="emit('close')"></div>
-	</Transition>
-
-	<Transition
 		:enterActiveClass="!docked && prefer.s.animation ? $style.drawerEnterActive : ''"
 		:leaveActiveClass="!docked && prefer.s.animation ? $style.drawerLeaveActive : ''"
 		:enterFromClass="!docked && prefer.s.animation ? $style.drawerEnterFrom : ''"
 		:leaveToClass="!docked && prefer.s.animation ? $style.drawerLeaveTo : ''"
+		:duration="!docked && prefer.s.animation ? 220 : 0"
+		@afterLeave="onAfterLeave"
 	>
-		<aside
+		<component
+			:is="docked ? 'aside' : 'dialog'"
 			v-show="available && expanded"
 			id="miuno-shell-panel"
 			ref="panelEl"
-			:class="[$style.root, docked ? $style.docked : $style.drawer, mobile ? $style.mobile : null, prefer.r.usePaperTexture.value ? $style.paper : null]"
-			:style="panelStyle"
+			:class="[$style.root, docked ? $style.docked : $style.drawer, !docked && mobile ? $style.mobile : null]"
+			:style="docked ? panelStyle : undefined"
 			tabindex="-1"
 			aria-label="Miuno"
+			@cancel="onNativeCancel"
+			@click="onDrawerClick"
 		>
+			<div :class="[$style.surface, prefer.r.usePaperTexture.value ? $style.paper : null]" :style="docked ? undefined : panelStyle">
 			<MkTopBar :class="$style.tabs">
 				<div :class="$style.tabScroll" role="tablist">
 					<div
@@ -105,8 +102,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<div v-if="!docked" ref="popupHostEl" :class="$style.popupHost"></div>
+			</div>
 			<div v-if="docked" :class="$style.resizer" @pointerdown="onResizeStart" @pointermove="onResizeMove"></div>
-		</aside>
+		</component>
 	</Transition>
 </template>
 
@@ -139,9 +138,49 @@ const emit = defineEmits<{
 	(ev: 'updatePageUrl', id: string, url: string): void;
 	(ev: 'update:width', value: number): void;
 	(ev: 'close'): void;
+	(ev: 'closed'): void;
 }>();
 
-const panelEl = useTemplateRef('panelEl');
+const panelEl = useTemplateRef<HTMLElement>('panelEl');
+const popupHostEl = useTemplateRef('popupHostEl');
+
+let releasePopupPortalHost: (() => void) | null = null;
+
+function openNativeDialog(): void {
+	const el = panelEl.value;
+	if (props.docked || !(el instanceof HTMLDialogElement) || el.open || !el.isConnected || !(props.available && props.expanded)) return;
+	el.showModal();
+	if (popupHostEl.value != null) {
+		releasePopupPortalHost = os.pushPopupPortalTarget(popupHostEl.value);
+	}
+}
+
+function closeNativeDialog(): void {
+	const el = panelEl.value;
+	if (!props.docked && el instanceof HTMLDialogElement && el.open) {
+		el.close();
+	}
+	releasePopupPortalHost?.();
+	releasePopupPortalHost = null;
+}
+
+function onAfterLeave(): void {
+	closeNativeDialog();
+	emit('closed');
+}
+
+function onNativeCancel(ev: Event): void {
+	if (props.docked) return;
+	ev.preventDefault();
+	const focused = window.document.activeElement;
+	if (focused instanceof HTMLElement && focused.closest('textarea, input, [contenteditable="true"]') != null) return;
+	emit('close');
+}
+
+function onDrawerClick(ev: MouseEvent): void {
+	if (props.docked || ev.target !== ev.currentTarget) return;
+	emit('close');
+}
 
 const activePage = computed(() => props.pages.find(page => page.id === props.activePageId) ?? null);
 
@@ -227,18 +266,7 @@ function onResizeMove(ev: PointerEvent): void {
 }
 
 function onWindowKeydown(ev: KeyboardEvent): void {
-	if (!props.available || !props.expanded) return;
-
-	if (ev.key === 'Escape') {
-		const target = ev.target;
-		if (target instanceof HTMLElement && target.closest('textarea, input, [contenteditable="true"]') != null) return;
-		ev.preventDefault();
-		ev.stopPropagation();
-		emit('close');
-		return;
-	}
-
-	if (props.docked || ev.key !== 'Tab') return;
+	if (!props.docked || !props.available || !props.expanded || ev.key !== 'Tab') return;
 
 	const root = panelEl.value;
 	if (!root) return;
@@ -266,26 +294,32 @@ function onWindowKeydown(ev: KeyboardEvent): void {
 }
 
 watch(() => props.expanded && props.available && !props.docked, (open) => {
-	if (open) panelEl.value?.focus();
+	if (open) openNativeDialog();
 }, { flush: 'post' });
 
+watch(() => props.docked, (docked) => {
+	if (docked) closeNativeDialog();
+});
+
 onMounted(() => {
+	openNativeDialog();
 	window.addEventListener('keydown', onWindowKeydown);
 });
 
 onBeforeUnmount(() => {
+	closeNativeDialog();
 	window.removeEventListener('keydown', onWindowKeydown);
 });
 </script>
 
 <style lang="scss" module>
-.root {
+.surface {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	min-height: 0;
 	overflow: clip;
-	background: var(--MI_THEME-navBg);
+	background-color: var(--MI_THEME-navBg);
 	color: var(--MI_THEME-fg);
 	outline: none;
 }
@@ -293,8 +327,12 @@ onBeforeUnmount(() => {
 .docked {
 	position: relative;
 	flex: 0 0 auto;
+	height: 100%;
 	overflow: visible;
-	background-color: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
+
+	> .surface {
+		background-color: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
+	}
 
 	.tabs {
 		background: transparent;
@@ -313,46 +351,78 @@ onBeforeUnmount(() => {
 
 .drawer {
 	position: fixed;
-	inset: var(--MI-shellGap) var(--MI-shellGap) var(--MI-shellGap) auto;
-	z-index: 1002;
-	height: auto;
-	border-radius: var(--MI-shellRadius);
-	max-width: 90vw;
-	box-shadow: var(--MI-shellShadow);
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	overflow: visible;
+
+	&:not([open]) {
+		display: none;
+	}
+
+	&::backdrop {
+		background: var(--MI_THEME-modalBg);
+	}
+
+	> .surface {
+		position: fixed;
+		inset: var(--MI-shellGap) var(--MI-shellGap) var(--MI-shellGap) auto;
+		z-index: 1002;
+		height: auto;
+		border-radius: var(--MI-shellRadius);
+		max-width: 90vw;
+		box-shadow: var(--MI-shellShadow);
+	}
 }
 
 .mobile {
-	inset: 0;
-	border-radius: 0;
-	max-width: none;
+	> .surface {
+		inset: 0;
+		border-radius: 0;
+		max-width: none;
+	}
 }
 
-.backdrop {
+.popupHost {
 	position: fixed;
 	inset: 0;
-	z-index: 1001;
-	background: var(--MI_THEME-modalBg);
+	z-index: 2147483647;
+	pointer-events: none;
 }
 
-.backdropEnterActive,
-.backdropLeaveActive {
-	transition: opacity 180ms ease-out;
-}
-
-.backdropEnterFrom,
-.backdropLeaveTo {
-	opacity: 0;
+:where(.popupHost > *) {
+	pointer-events: auto;
 }
 
 .drawerEnterActive,
 .drawerLeaveActive {
-	transition: transform 220ms ease-out, opacity 220ms ease-out;
+	> .surface {
+		transition: transform 220ms ease-out, opacity 220ms ease-out;
+	}
+
+	&::backdrop {
+		transition: opacity 220ms ease-out;
+	}
 }
 
 .drawerEnterFrom,
 .drawerLeaveTo {
-	transform: translateX(24px);
-	opacity: 0;
+	> .surface {
+		transform: translateX(24px);
+		opacity: 0;
+	}
+
+	&::backdrop {
+		opacity: 0;
+	}
 }
 
 .tabs {
@@ -503,11 +573,12 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.backdropEnterActive,
-	.backdropLeaveActive,
 	.drawerEnterActive,
 	.drawerLeaveActive {
-		transition: none;
+		> .surface,
+		&::backdrop {
+			transition: none;
+		}
 	}
 }
 </style>

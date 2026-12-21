@@ -17,3 +17,8 @@
   line-height: 1.5;
   pointer-events: none;
 }
+
+.tooltip[popover] {
+  inset: auto;
+  margin: 0;
+}

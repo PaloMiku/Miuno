@@ -6,7 +6,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div>
 	<div :class="$style.label" @click="focus"><slot name="label"></slot></div>
+	<template v-if="isNative()">
+		<div :class="[$style.input, { [$style.inline]: inline, [$style.disabled]: disabled, [$style.focused]: focused }]">
+			<select
+				ref="nativeEl"
+				v-model="model"
+				v-adaptive-border
+				:class="$style.nativeSelect"
+				:disabled="disabled"
+				:required="required"
+				@focus="focused = true"
+				@blur="focused = false"
+			>
+				<template v-for="(item, itemIndex) in items" :key="itemIndex">
+					<optgroup v-if="item.type === 'group'" :label="item.label ?? ''">
+						<option v-for="(option, optionIndex) in item.items" :key="optionIndex" :value="option.value">{{ option.label }}</option>
+					</optgroup>
+					<option v-else :value="item.value">{{ item.label }}</option>
+				</template>
+			</select>
+			<div :class="$style.suffix"><i class="ti ti-chevron-down" :class="$style.chevron"></i></div>
+		</div>
+	</template>
 	<div
+		v-else
 		ref="container"
 		tabindex="0"
 		:class="[$style.input, { [$style.inline]: inline, [$style.disabled]: disabled, [$style.focused]: focused || opening }]"
@@ -69,7 +92,7 @@ export type GetMkSelectValueTypesFromDef<T extends MkSelectItem[]> = T[number] e
 </script>
 
 <script lang="ts" setup generic="const ITEMS extends MkSelectItem[], MODELT extends OptionValue">
-import { onMounted, onUnmounted, nextTick, ref, watch, computed, toRefs, useTemplateRef } from 'vue';
+import { onMounted, onUnmounted, nextTick, ref, watch, computed, toRefs, useTemplateRef, useSlots } from 'vue';
 import type { MenuItem } from '@/types/menu.js';
 import * as os from '@/os.js';
 
@@ -101,12 +124,24 @@ const inputEl = useTemplateRef('inputEl');
 const prefixEl = useTemplateRef('prefixEl');
 const suffixEl = useTemplateRef('suffixEl');
 const container = useTemplateRef('container');
+const nativeEl = useTemplateRef<HTMLSelectElement>('nativeEl');
+const slots = useSlots();
+const hasItemCaption = computed(() => props.items.some(item => item.type === 'group'
+	? item.items.some(option => option.caption != null)
+	: item.caption != null));
+const isNative = () => !props.readonly && !hasItemCaption.value && !slots.prefix;
 const height =
 	props.small ? 33 :
 	props.large ? 39 :
 	36;
 
-const focus = () => container.value?.focus();
+const focus = () => {
+	if (nativeEl.value) {
+		nativeEl.value.focus();
+	} else {
+		container.value?.focus();
+	}
+};
 
 // このコンポーネントが作成された時、非表示状態である場合がある
 // 非表示状態だと要素の幅などは0になってしまうので、ResizeObserverでサイズの変化を監視して計算する
@@ -243,7 +278,8 @@ function show() {
 	}
 
 	&.focused {
-		> .inputCore {
+		> .inputCore,
+		> .nativeSelect {
 			border-color: var(--MI_THEME-accent) !important;
 			//box-shadow: 0 0 0 4px var(--MI_THEME-focus);
 		}
@@ -253,7 +289,8 @@ function show() {
 		opacity: 0.7;
 
 		&,
-		> .inputCore {
+		> .inputCore,
+		> .nativeSelect {
 			cursor: not-allowed !important;
 		}
 	}
@@ -263,7 +300,8 @@ function show() {
 	}
 
 	&:hover {
-		> .inputCore {
+		> .inputCore,
+		> .nativeSelect {
 			border-color: var(--MI_THEME-inputBorderHover) !important;
 		}
 	}
@@ -292,6 +330,39 @@ function show() {
 	cursor: pointer;
 	pointer-events: none;
 	user-select: none;
+}
+
+.nativeSelect {
+	appearance: none;
+	-webkit-appearance: none;
+	display: block;
+	width: 100%;
+	height: v-bind("height + 'px'");
+	margin: 0;
+	padding: 0 36px 0 12px;
+	font: inherit;
+	font-weight: normal;
+	font-size: 1em;
+	color: var(--MI_THEME-fg);
+	background: var(--MI_THEME-panel);
+	border: solid 1px var(--MI_THEME-panel);
+	border-radius: 6px;
+	outline: none;
+	box-shadow: none;
+	box-sizing: border-box;
+	text-overflow: ellipsis;
+	transition: border-color 0.1s ease-out;
+	cursor: pointer;
+}
+
+.nativeSelect:disabled {
+	cursor: not-allowed;
+}
+
+.nativeSelect option,
+.nativeSelect optgroup {
+	color: var(--MI_THEME-fg);
+	background: var(--MI_THEME-panel);
 }
 
 .prefix,

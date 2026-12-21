@@ -5,13 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <Teleport v-if="portal" :to="portal">
-	<div :class="styles.overlay" @mousedown="onOverlayMouseDown">
-		<div
-			:class="[styles.content, className]"
-			role="dialog"
-			aria-modal="true"
-			:aria-labelledby="titleId"
-		>
+	<dialog
+		ref="dialogEl"
+		:class="styles.overlay"
+		:aria-labelledby="titleId"
+		tabindex="-1"
+		@mousedown="onOverlayMouseDown"
+		@cancel.prevent="onCancel"
+	>
+		<div :class="[styles.content, className]">
 			<div :class="styles.header">
 				<div :id="titleId" :class="styles.title">
 					<slot name="title">{{ title }}</slot>
@@ -32,20 +34,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<slot name="footer"></slot>
 			</div>
 		</div>
-	</div>
+		<div ref="layerPortalTarget" :class="styles.layerPortalTarget"></div>
+	</dialog>
 </Teleport>
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, useId } from 'vue';
+import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconCloseOutline16 } from './icons.js';
 import IconButton from './IconButton.vue';
-import { usePortalTarget } from './portal.js';
+import {
+	providePortalTarget,
+	registerTopLayerTarget,
+	usePortalTarget,
+} from './portal.js';
 import styles from './Modal.module.css';
-
-/** 当前打开的弹窗，后打开的在末尾；叠放时 Esc 只关闭最上层 */
-const openModals: object[] = [];
 
 const props = withDefaults(
 	defineProps<{
@@ -61,25 +65,45 @@ const emit = defineEmits<{ close: [] }>();
 
 const t = useTranslate();
 const portal = usePortalTarget();
+const dialogEl = useTemplateRef('dialogEl');
+const layerPortalTarget = useTemplateRef('layerPortalTarget');
+providePortalTarget(layerPortalTarget);
 const titleId = useId();
 
-const token = {};
-const onKeyDown = (event: KeyboardEvent) => {
-	if (event.key === 'Escape' && openModals.at(-1) === token) {
-		emit('close');
+let releaseTopLayerTarget: (() => void) | null = null;
+
+function openDialog() {
+	const el = dialogEl.value;
+	if (!(el instanceof HTMLDialogElement) || el.open || !el.isConnected) return;
+	el.showModal();
+	if (layerPortalTarget.value != null) {
+		releaseTopLayerTarget = registerTopLayerTarget(layerPortalTarget.value);
 	}
-};
+}
+
+function closeDialog() {
+	const el = dialogEl.value;
+	if (el instanceof HTMLDialogElement && el.open) {
+		el.close();
+	}
+	releaseTopLayerTarget?.();
+	releaseTopLayerTarget = null;
+}
+
+watch(dialogEl, (el) => {
+	if (el != null) openDialog();
+}, { flush: 'post' });
+
 onMounted(() => {
-	openModals.push(token);
-	window.document.addEventListener('keydown', onKeyDown);
+	openDialog();
 });
 onBeforeUnmount(() => {
-	const index = openModals.indexOf(token);
-	if (index >= 0) {
-		openModals.splice(index, 1);
-	}
-	window.document.removeEventListener('keydown', onKeyDown);
+	closeDialog();
 });
+
+const onCancel = () => {
+	emit('close');
+};
 
 const onOverlayMouseDown = (event: MouseEvent) => {
 	if (event.target === event.currentTarget) {
