@@ -298,10 +298,12 @@ func (s *Server) serveMCPOAuthAuthorize(w http.ResponseWriter, r *http.Request) 
 		writeMCPOAuthPage(w, http.StatusInternalServerError, "The authorization request could not be read.")
 		return
 	}
-	if !containsString(client.RedirectURIs, redirectURI) {
+	registeredRedirectURI, ok := registeredString(client.RedirectURIs, redirectURI)
+	if !ok {
 		writeMCPOAuthPage(w, http.StatusBadRequest, "The redirect_uri is not registered for this client.")
 		return
 	}
+	redirectURI = registeredRedirectURI
 
 	state := query.Get("state")
 	if len(state) > 1024 {
@@ -853,13 +855,13 @@ func pkceS256(verifier string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func containsString(values []string, target string) bool {
+func registeredString(values []string, target string) (string, bool) {
 	for _, value := range values {
 		if subtle.ConstantTimeCompare([]byte(value), []byte(target)) == 1 && len(value) == len(target) {
-			return true
+			return value, true
 		}
 	}
-	return false
+	return "", false
 }
 
 func hasControlChar(value string) bool {
