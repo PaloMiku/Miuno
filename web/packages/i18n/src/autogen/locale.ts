@@ -13158,6 +13158,22 @@ export interface Locale extends ILocale {
              * 測定ID
              */
             "measurementId": string;
+            /**
+             * Microsoft Clarity
+             */
+            "microsoftClarity": string;
+            /**
+             * プロジェクト ID
+             */
+            "projectId": string;
+            /**
+             * Cloudflare Web Analytics
+             */
+            "cloudflareAnalytics": string;
+            /**
+             * トークン
+             */
+            "token": string;
         };
         "_security": {
             /**

@@ -3403,6 +3403,10 @@ _adminPanel:
   _externalServices:
     googleAnalytics: "Google Analytics"
     measurementId: "衡量 ID"
+    microsoftClarity: "Microsoft Clarity"
+    projectId: "项目 ID"
+    cloudflareAnalytics: "Cloudflare Web Analytics"
+    token: "令牌"
   _security:
     activeEmailValidation: "主动邮箱验证"
     enable: "启用"

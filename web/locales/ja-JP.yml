@@ -3499,6 +3499,10 @@ _adminPanel:
   _externalServices:
     googleAnalytics: "Google Analytics"
     measurementId: "測定ID"
+    microsoftClarity: "Microsoft Clarity"
+    projectId: "プロジェクト ID"
+    cloudflareAnalytics: "Cloudflare Web Analytics"
+    token: "トークン"
   _security:
     activeEmailValidation: "アクティブなメール検証"
     enable: "有効にする"

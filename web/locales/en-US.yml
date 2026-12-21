@@ -3403,6 +3403,10 @@ _adminPanel:
   _externalServices:
     googleAnalytics: "Google Analytics"
     measurementId: "Measurement ID"
+    microsoftClarity: "Microsoft Clarity"
+    projectId: "Project ID"
+    cloudflareAnalytics: "Cloudflare Web Analytics"
+    token: "Token"
   _security:
     activeEmailValidation: "Active Email Validation"
     enable: "Enable"
