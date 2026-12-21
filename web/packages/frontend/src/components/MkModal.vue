@@ -37,7 +37,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		v-show="visible"
 		ref="modalRootEl"
 		v-hotkey.global="keymap"
-		:class="[$style.root, { [$style.drawer]: type === 'drawer', [$style.dialog]: type === 'dialog', [$style.popup]: type === 'popup' }]"
+		:popover="usesPopover ? 'manual' : undefined"
+		:class="[$style.root, { [$style.popoverRoot]: usesPopover, [$style.drawer]: type === 'drawer', [$style.dialog]: type === 'dialog', [$style.popup]: type === 'popup' }]"
 		:style="{ zIndex, pointerEvents: visible ? 'auto' : 'none', '--transformOrigin': transformOrigin }"
 		:tabindex="type === 'dialog' ? -1 : undefined"
 		@cancel="onNativeCancel"
@@ -60,6 +61,7 @@ import { deviceKind } from '@/utility/device-kind.js';
 import { focusTrap } from '@/utility/focus-trap.js';
 import { focusParent } from '@/utility/focus.js';
 import { prefer } from '@/preferences.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 import { DI } from '@/di.js';
 
 function getFixedContainer(el: Element | null): Element | null {
@@ -129,6 +131,7 @@ const type = computed<ModalTypes>(() => {
 	}
 });
 const isEnableBgTransparent = computed(() => props.transparentBg && (type.value === 'popup'));
+const usesPopover = computed(() => type.value !== 'dialog' && supportsPopover);
 const transitionName = computed((() =>
 	prefer.s.animation
 		? useSendAnime.value
@@ -365,6 +368,7 @@ const onOpened = () => {
 
 const onClosed = () => {
 	closeNativeDialog();
+	hidePopover(modalRootEl.value);
 	emit('closed');
 };
 
@@ -377,7 +381,7 @@ onMounted(() => {
 		if (props.anchorElement) {
 			props.anchorElement.style.pointerEvents = 'none';
 		}
-		fixed.value = (type.value === 'drawer') || (getFixedContainer(props.anchorElement) != null);
+		fixed.value = (type.value === 'drawer') || usesPopover.value || (getFixedContainer(props.anchorElement) != null);
 
 		await nextTick();
 
@@ -387,9 +391,11 @@ onMounted(() => {
 	watch(visible, (isVisible) => {
 		if (type.value === 'dialog') {
 			if (isVisible) openNativeDialog();
+			else closeNativeDialog();
 			return;
 		}
 		if (isVisible) {
+			showPopover(modalRootEl.value);
 			if (modalRootEl.value != null) {
 				const { release } = focusTrap(modalRootEl.value, props.hasInteractionWithOtherFocusTrappedEls);
 
@@ -405,14 +411,29 @@ onMounted(() => {
 
 	watch(type, (newType, oldType) => {
 		if (newType === 'dialog') {
+			hidePopover(modalRootEl.value);
 			openNativeDialog();
 		} else if (oldType === 'dialog') {
 			closeNativeDialog();
+		}
+		if (usesPopover.value && visible.value) {
+			nextTick(() => showPopover(modalRootEl.value));
+		}
+	}, { flush: 'post' });
+
+	watch(usesPopover, (enabled) => {
+		if (enabled && visible.value) {
+			nextTick(() => {
+				fixed.value = true;
+				showPopover(modalRootEl.value);
+			});
 		}
 	}, { flush: 'post' });
 
 	if (type.value === 'dialog' && visible.value) {
 		openNativeDialog();
+	} else if (visible.value) {
+		nextTick(() => showPopover(modalRootEl.value));
 	}
 
 	nextTick(() => {
@@ -422,6 +443,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	closeNativeDialog();
+	hidePopover(modalRootEl.value);
 	releaseFocusTrap?.();
 	releaseFocusTrap = null;
 });
@@ -541,6 +563,11 @@ defineExpose({
 }
 
 .root {
+	&.popoverRoot {
+		position: fixed;
+		inset: 0;
+	}
+
 	&.dialog {
 		position: fixed;
 		inset: 0;

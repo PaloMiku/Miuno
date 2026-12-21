@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" :class="$style.root" class="_popup _shadow" :style="{ zIndex }" @contextmenu.prevent="() => {}">
+<div ref="rootEl" :popover="supportsPopover ? 'manual' : undefined" :class="$style.root" class="_popup _shadow" :style="{ zIndex }" @contextmenu.prevent="() => {}">
 	<ol v-if="type === 'user'" ref="suggests" :class="$style.list">
 		<li v-for="user in users" tabindex="-1" :class="$style.item" @click="complete(type, user)" @keydown="onKeydown">
 			<img :class="$style.avatar" :src="user.avatarUrl"/>
@@ -62,6 +62,7 @@ import { customEmojis } from '@/custom-emojis.js';
 import { searchEmoji, searchEmojiExact } from '@/utility/search-emoji.js';
 import { prefer } from '@/preferences.js';
 import { createAutocompleteRequestGate } from '@/composer/autocomplete.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 import type { CompleteInfo } from '@/composer/autocomplete.js';
 
 const lib = emojilist.filter(x => x.category !== 'flags');
@@ -416,6 +417,7 @@ onUpdated(() => {
 });
 
 onMounted(() => {
+	showPopover(rootEl.value);
 	setPosition();
 
 	props.textarea.addEventListener('keydown', onKeydown);
@@ -432,6 +434,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+	hidePopover(rootEl.value);
 	if (queryDebounce != null) window.clearTimeout(queryDebounce);
 	requestGate.invalidate();
 	props.textarea.removeEventListener('keydown', onKeydown);

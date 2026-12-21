@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:enterFromClass="prefer.s.animation ? $style.transition_fade_enterFrom : ''"
 	:leaveToClass="prefer.s.animation ? $style.transition_fade_leaveTo : ''"
 >
-	<div ref="rootEl" :class="$style.root" :style="{ zIndex }" @contextmenu.prevent.stop="() => {}">
+	<div ref="rootEl" :popover="supportsPopover ? 'manual' : undefined" :class="$style.root" :style="{ zIndex }" @contextmenu.prevent.stop="() => {}">
 		<MkMenu :items="items" :align="'left'" @close="emit('closed')"/>
 	</div>
 </Transition>
@@ -24,6 +24,7 @@ import type { MenuItem } from '@/types/menu.js';
 import { elementContains } from '@/utility/element-contains.js';
 import { prefer } from '@/preferences.js';
 import * as os from '@/os.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 
 const props = defineProps<{
 	items: MenuItem[];
@@ -41,6 +42,8 @@ const zIndex = ref<number>(os.claimZIndex('high'));
 const SCROLLBAR_THICKNESS = 16;
 
 onMounted(() => {
+	showPopover(rootEl.value);
+
 	let left = props.ev.pageX + 1; // 間違って右ダブルクリックした場合に意図せずアイテムがクリックされるのを防ぐため + 1
 	let top = props.ev.pageY + 1; // 間違って右ダブルクリックした場合に意図せずアイテムがクリックされるのを防ぐため + 1
 
@@ -72,6 +75,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+	hidePopover(rootEl.value);
 	window.document.body.removeEventListener('mousedown', onMousedown);
 });
 

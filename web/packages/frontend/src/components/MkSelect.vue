@@ -6,57 +6,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div>
 	<div :class="$style.label" @click="focus"><slot name="label"></slot></div>
-	<template v-if="isNative()">
-		<div :class="[$style.input, { [$style.inline]: inline, [$style.disabled]: disabled, [$style.focused]: focused }]">
-			<select
-				ref="nativeEl"
-				v-model="model"
-				v-adaptive-border
-				:class="$style.nativeSelect"
-				:disabled="disabled"
-				:required="required"
-				@focus="focused = true"
-				@blur="focused = false"
-			>
-				<template v-for="(item, itemIndex) in items" :key="itemIndex">
-					<optgroup v-if="item.type === 'group'" :label="item.label ?? ''">
-						<option v-for="(option, optionIndex) in item.items" :key="optionIndex" :value="option.value">{{ option.label }}</option>
-					</optgroup>
-					<option v-else :value="item.value">{{ item.label }}</option>
-				</template>
-			</select>
-			<div :class="$style.suffix"><i class="ti ti-chevron-down" :class="$style.chevron"></i></div>
-		</div>
-	</template>
-	<div
-		v-else
-		ref="container"
-		tabindex="0"
-		:class="[$style.input, { [$style.inline]: inline, [$style.disabled]: disabled, [$style.focused]: focused || opening }]"
-		@focus="focused = true"
-		@blur="focused = false"
-		@mousedown.prevent="show"
-		@keydown.space.enter="show"
-	>
-		<div ref="prefixEl" :class="$style.prefix"><slot name="prefix"></slot></div>
-		<div
-			ref="inputEl"
+	<div :class="[$style.input, { [$style.inline]: inline, [$style.disabled]: disabled || readonly, [$style.focused]: focused }]">
+		<div :class="$style.prefix"><slot name="prefix"></slot></div>
+		<select
+			ref="nativeEl"
+			v-model="model"
 			v-adaptive-border
-			tabindex="-1"
-			:class="$style.inputCore"
-			:disabled="disabled"
+			:class="[$style.nativeSelect, { [$style.withPrefix]: $slots.prefix }]"
+			:disabled="disabled || readonly"
 			:required="required"
-			:readonly="readonly"
-			:placeholder="placeholder"
-			@mousedown.prevent="() => {}"
-			@keydown.prevent="() => {}"
+			@focus="focused = true"
+			@blur="focused = false"
 		>
-			<div style="pointer-events: none;">{{ currentValueText ?? '' }}</div>
-			<div style="display: none;">
-				<slot></slot>
-			</div>
-		</div>
-		<div ref="suffixEl" :class="$style.suffix"><i class="ti ti-chevron-down" :class="[$style.chevron, { [$style.chevronOpening]: opening }]"></i></div>
+			<template v-for="(item, itemIndex) in items" :key="itemIndex">
+				<optgroup v-if="item.type === 'group'" :label="item.label ?? ''">
+					<option v-for="(option, optionIndex) in item.items" :key="optionIndex" :value="option.value" :title="option.caption">{{ option.label }}</option>
+				</optgroup>
+				<option v-else :value="item.value" :title="item.caption">{{ item.label }}</option>
+			</template>
+		</select>
+		<div :class="$style.suffix"><i class="ti ti-chevron-down" :class="$style.chevron"></i></div>
 	</div>
 	<div :class="$style.caption"><slot name="caption"></slot></div>
 </div>
@@ -92,9 +61,7 @@ export type GetMkSelectValueTypesFromDef<T extends MkSelectItem[]> = T[number] e
 </script>
 
 <script lang="ts" setup generic="const ITEMS extends MkSelectItem[], MODELT extends OptionValue">
-import { onMounted, onUnmounted, nextTick, ref, watch, computed, toRefs, useTemplateRef, useSlots } from 'vue';
-import type { MenuItem } from '@/types/menu.js';
-import * as os from '@/os.js';
+import { onMounted, nextTick, ref, toRefs, useTemplateRef } from 'vue';
 
 const props = defineProps<{
 	items: ITEMS;
@@ -118,133 +85,23 @@ const model = defineModel<ModelTChecked>({ required: true });
 
 const { autofocus } = toRefs(props);
 const focused = ref(false);
-const opening = ref(false);
-const currentValueText = ref<string | null>(null);
-const inputEl = useTemplateRef('inputEl');
-const prefixEl = useTemplateRef('prefixEl');
-const suffixEl = useTemplateRef('suffixEl');
-const container = useTemplateRef('container');
 const nativeEl = useTemplateRef<HTMLSelectElement>('nativeEl');
-const slots = useSlots();
-const hasItemCaption = computed(() => props.items.some(item => item.type === 'group'
-	? item.items.some(option => option.caption != null)
-	: item.caption != null));
-const isNative = () => !props.readonly && !hasItemCaption.value && !slots.prefix;
 const height =
 	props.small ? 33 :
 	props.large ? 39 :
 	36;
 
 const focus = () => {
-	if (nativeEl.value) {
-		nativeEl.value.focus();
-	} else {
-		container.value?.focus();
-	}
+	nativeEl.value?.focus();
 };
-
-// このコンポーネントが作成された時、非表示状態である場合がある
-// 非表示状態だと要素の幅などは0になってしまうので、ResizeObserverでサイズの変化を監視して計算する
-const updatePadding = (entries: ResizeObserverEntry[]) => {
-	if (inputEl.value == null) return;
-
-	for (const entry of entries) {
-		const width = entry.borderBoxSize[0].inlineSize;
-		if (width === 0) continue;
-		if (entry.target === prefixEl.value) {
-			inputEl.value.style.paddingLeft = width + 'px';
-		} else if (entry.target === suffixEl.value) {
-			inputEl.value.style.paddingRight = width + 'px';
-		}
-	}
-};
-
-let paddingObserver: ResizeObserver | null = null;
 
 onMounted(() => {
-	paddingObserver = new ResizeObserver(updatePadding);
-	if (prefixEl.value) paddingObserver.observe(prefixEl.value);
-	if (suffixEl.value) paddingObserver.observe(suffixEl.value);
-
 	nextTick(() => {
 		if (autofocus.value) {
 			focus();
 		}
 	});
 });
-
-onUnmounted(() => {
-	paddingObserver?.disconnect();
-	paddingObserver = null;
-});
-
-watch([model, () => props.items], () => {
-	let found: ItemOption | null = null;
-	for (const item of props.items) {
-		if (item.type === 'group') {
-			for (const option of item.items) {
-				if (option.value === model.value) {
-					found = option;
-					break;
-				}
-			}
-		} else {
-			if (item.value === model.value) {
-				found = item;
-				break;
-			}
-		}
-	}
-	if (found) {
-		currentValueText.value = found.label;
-	}
-}, { immediate: true, deep: true });
-
-function show() {
-	if (opening.value || props.disabled || props.readonly) return;
-	focus();
-
-	opening.value = true;
-
-	const menu: MenuItem[] = [];
-
-	for (const item of props.items) {
-		if (item.type === 'group') {
-			if (item.label != null) {
-				menu.push({
-					type: 'label',
-					text: item.label,
-				});
-			}
-			for (const option of item.items) {
-				menu.push({
-					text: option.label,
-					caption: option.caption,
-					active: computed(() => model.value === option.value),
-					action: () => {
-						model.value = option.value as ModelTChecked;
-					},
-				});
-			}
-		} else {
-			menu.push({
-				text: item.label,
-				caption: item.caption,
-				active: computed(() => model.value === item.value),
-				action: () => {
-					model.value = item.value as ModelTChecked;
-				},
-			});
-		}
-	}
-
-	os.popupMenu(menu, container.value, {
-		width: container.value?.offsetWidth,
-		onClosing: () => {
-			opening.value = false;
-		},
-	});
-}
 </script>
 
 <style lang="scss" module>
@@ -278,7 +135,6 @@ function show() {
 	}
 
 	&.focused {
-		> .inputCore,
 		> .nativeSelect {
 			border-color: var(--MI_THEME-accent) !important;
 			//box-shadow: 0 0 0 4px var(--MI_THEME-focus);
@@ -289,7 +145,6 @@ function show() {
 		opacity: 0.7;
 
 		&,
-		> .inputCore,
 		> .nativeSelect {
 			cursor: not-allowed !important;
 		}
@@ -300,36 +155,10 @@ function show() {
 	}
 
 	&:hover {
-		> .inputCore,
 		> .nativeSelect {
 			border-color: var(--MI_THEME-inputBorderHover) !important;
 		}
 	}
-}
-
-.inputCore {
-	appearance: none;
-	-webkit-appearance: none;
-	display: flex;
-	align-items: center;
-	height: v-bind("height + 'px'");
-	width: 100%;
-	margin: 0;
-	padding: 0 12px;
-	font: inherit;
-	font-weight: normal;
-	font-size: 1em;
-	color: var(--MI_THEME-fg);
-	background: var(--MI_THEME-panel);
-	border: solid 1px var(--MI_THEME-panel);
-	border-radius: 6px;
-	outline: none;
-	box-shadow: none;
-	box-sizing: border-box;
-	transition: border-color 0.1s ease-out;
-	cursor: pointer;
-	pointer-events: none;
-	user-select: none;
 }
 
 .nativeSelect {
@@ -353,6 +182,10 @@ function show() {
 	text-overflow: ellipsis;
 	transition: border-color 0.1s ease-out;
 	cursor: pointer;
+
+	&.withPrefix {
+		padding-left: 36px;
+	}
 }
 
 .nativeSelect:disabled {
@@ -398,15 +231,7 @@ function show() {
 	padding-left: 6px;
 }
 
-.save {
-	margin: 8px 0 0 0;
-}
-
 .chevron {
 	transition: transform 0.1s ease-out;
-}
-
-.chevronOpening {
-	transform: rotateX(180deg);
 }
 </style>

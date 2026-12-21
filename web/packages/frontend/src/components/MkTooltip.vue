@@ -10,9 +10,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:enterFromClass="prefer.s.animation ? $style.transition_tooltip_enterFrom : ''"
 	:leaveToClass="prefer.s.animation ? $style.transition_tooltip_leaveTo : ''"
 	appear :css="prefer.s.animation"
-	@afterLeave="emit('closed')"
+	@afterLeave="onAfterLeave"
 >
-	<div v-show="showing" ref="el" :class="$style.root" class="_acrylic _shadow" :style="{ zIndex, maxWidth: maxWidth + 'px' }">
+	<div v-show="showing" ref="el" :popover="supportsPopover ? 'manual' : undefined" :class="$style.root" class="_acrylic _shadow" :style="{ zIndex, maxWidth: maxWidth + 'px' }">
 		<slot>
 			<template v-if="text">
 				<Mfm v-if="asMfm" :text="text"/>
@@ -24,9 +24,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { nextTick, onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import * as os from '@/os.js';
 import { calcPopupPosition } from '@/utility/popup-position.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 import { prefer } from '@/preferences.js';
 
 const props = withDefaults(defineProps<{
@@ -71,11 +72,22 @@ function setPosition() {
 	el.value.style.top = data.top + 'px';
 }
 
+function show() {
+	if (el.value == null || !props.showing) return;
+	showPopover(el.value);
+	setPosition();
+}
+
+function onAfterLeave() {
+	hidePopover(el.value);
+	emit('closed');
+}
+
 let loopHandler: number | null = null;
 
 onMounted(() => {
 	nextTick(() => {
-		setPosition();
+		show();
 
 		const loop = () => {
 			setPosition();
@@ -86,7 +98,13 @@ onMounted(() => {
 	});
 });
 
+watch(() => props.showing, (showing) => {
+	if (!showing) return;
+	nextTick(show);
+});
+
 onUnmounted(() => {
+	hidePopover(el.value);
 	if (loopHandler != null) window.cancelAnimationFrame(loopHandler);
 });
 </script>
