@@ -239,7 +239,7 @@ export const PREF_DEF = definePreferences({
 		default: 'auto' as 'auto' | 'popup' | 'drawer',
 	},
 	usePaperTexture: {
-		default: false,
+		default: true,
 	},
 	useBlurEffectForModal: {
 		default: true,
