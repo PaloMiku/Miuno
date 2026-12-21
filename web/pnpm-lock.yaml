@@ -271,6 +271,9 @@ importers:
       '@analytics/google-analytics':
         specifier: 1.1.0
         version: 1.1.0
+      '@cap.js/wasm':
+        specifier: 0.0.8
+        version: 0.0.8
       '@mcaptcha/core-glue':
         specifier: 0.1.0-alpha-5
         version: 0.1.0-alpha-5
@@ -316,6 +319,9 @@ importers:
       canvas-confetti:
         specifier: 1.9.4
         version: 1.9.4
+      cap-widget:
+        specifier: 0.1.66
+        version: 0.1.66
       chart.js:
         specifier: 4.5.1
         version: 4.5.1
@@ -424,6 +430,9 @@ importers:
       modern-screenshot:
         specifier: 4.7.0
         version: 4.7.0
+      pako:
+        specifier: 2.1.0
+        version: 2.1.0
       prismjs:
         specifier: 1.30.0
         version: 1.30.0
@@ -1149,6 +1158,9 @@ packages:
 
   '@bufbuild/protobuf@2.16.0':
     resolution: {integrity: sha512-FWa0sPlqYGJgpTs6OxBRcL/AW4JT0OIO+W1ajerluoTVh8CV0B7XM1qsNCRgnkSCkRCgOICKHRQlY17jrsm0+Q==}
+
+  '@cap.js/wasm@0.0.8':
+    resolution: {integrity: sha512-rX+4/v2sz4GKLnygXHOS89O7c4GM2qNQcDJP6Y2cyGwoKjg83bsfWHt1TWr9GBzHpFADvju5fvLWYds21nS8sA==}
 
   '@chevrotain/types@11.1.2':
     resolution: {integrity: sha512-U+HFai5+zmJCkK86QsaJtoITlboZHBqrVketcO2ROv865xfCMSFpELQoz1GkX5GzME8pTa+3kbKrZHQtI0gdbw==}
@@ -3402,6 +3414,9 @@ packages:
   canvas-confetti@1.9.4:
     resolution: {integrity: sha512-yxQbJkAVrFXWNbTUjPqjF7G+g6pDotOUHGbkZq2NELZUMDpiJ85rIEazVb8GTaAptNW2miJAXbs1BtioA251Pw==}
 
+  cap-widget@0.1.66:
+    resolution: {integrity: sha512-UxrvlnDDIy0a86F7u4TTnkMjgPwuRnXlOsx5I4N29OfO4xfhcG6Ud3ibRmydkf1GMyz7c4dDyOMaDLDxfwS4gA==}
+
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
@@ -5162,6 +5177,9 @@ packages:
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
+  pako@2.1.0:
+    resolution: {integrity: sha512-w+eufiZ1WuJYgPXbV/PO3NCMEc3xqylkKHzp8bxp1uW4qaSNQUkwmLLEc3kKsfz8lpV1F8Ht3U1Cm+9Srog2ug==}
+
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
@@ -6447,6 +6465,8 @@ snapshots:
   '@braintree/sanitize-url@7.1.2': {}
 
   '@bufbuild/protobuf@2.16.0': {}
+
+  '@cap.js/wasm@0.0.8': {}
 
   '@chevrotain/types@11.1.2': {}
 
@@ -8750,6 +8770,8 @@ snapshots:
 
   canvas-confetti@1.9.4: {}
 
+  cap-widget@0.1.66: {}
+
   ccount@2.0.1: {}
 
   chai@5.3.3:
@@ -11051,6 +11073,8 @@ snapshots:
       p-finally: 1.0.0
 
   package-manager-detector@1.10.0: {}
+
+  pako@2.1.0: {}
 
   parent-module@1.0.1:
     dependencies:

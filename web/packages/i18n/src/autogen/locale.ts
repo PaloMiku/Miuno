@@ -1732,6 +1732,28 @@ export interface Locale extends ILocale {
      * CapのインスタンスのURL
      */
     "capInstanceUrl": string;
+    "_capVerification": {
+        /**
+         * クリックして認証
+         */
+        "idle": string;
+        /**
+         * Miu が確認中…
+         */
+        "checking": string;
+        /**
+         * 認証完了
+         */
+        "verified": string;
+        /**
+         * 認証失敗。再試行
+         */
+        "failed": string;
+        /**
+         * 期限切れ。再認証
+         */
+        "expired": string;
+    };
     /**
      * 複数のCaptchaを使用すると干渉を起こす可能性があります。他のCaptchaを無効にしますか？キャンセルして複数のCaptchaを有効化したままにすることも可能です。
      */

@@ -15,6 +15,7 @@
 	},
 	"dependencies": {
 		"@analytics/google-analytics": "1.1.0",
+		"@cap.js/wasm": "0.0.8",
 		"@mcaptcha/core-glue": "0.1.0-alpha-5",
 		"@misskey-dev/browser-image-resizer": "2024.1.0",
 		"@misskey-dev/emoji-data": "17.0.3",
@@ -30,6 +31,7 @@
 		"broadcast-channel": "7.4.0",
 		"buraha": "0.0.1",
 		"canvas-confetti": "1.9.4",
+		"cap-widget": "0.1.66",
 		"chart.js": "4.5.1",
 		"chartjs-adapter-date-fns": "3.0.0",
 		"chartjs-chart-matrix": "3.1.0",
@@ -66,6 +68,7 @@
 		"misskey-js": "workspace:*",
 		"misskey-reversi": "workspace:*",
 		"modern-screenshot": "4.7.0",
+		"pako": "2.1.0",
 		"prismjs": "1.30.0",
 		"punycode.js": "2.3.1",
 		"qr-code-styling": "1.9.2",
