@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/PaloMiku/miuno/internal/core/auth"
+	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
 
@@ -32,6 +33,7 @@ type mcpStateKey struct{}
 // mcpCallState is the authenticated caller of an MCP HTTP request.
 type mcpCallState struct {
 	Caller     *api.User
+	OAuth      bool
 	RemoteAddr string
 	RequestID  string
 }
@@ -715,6 +717,24 @@ func (h *mcpHandler) callRaw(ctx context.Context, ep *mcpEndpoint, raw json.RawM
 	if !ok || state.Caller == nil {
 		return mcpError("authentication required"), nil
 	}
+	// API permissions can span both directions (e.g. channels/read).
+	// Enforce the granted OAuth scope before the regular API checks.
+	if state.OAuth {
+		required := "read"
+		if !ep.ReadOnly {
+			required = "write"
+		}
+		allowed, err := h.server.deps.Queries.McpOAuthTokenAllows(ctx, sqlc.McpOAuthTokenAllowsParams{
+			AccessTokenID: state.Caller.AccessTokenID,
+			RequiredScope: required,
+		})
+		if err != nil {
+			return mcpError("could not verify OAuth scope"), nil
+		}
+		if !allowed {
+			return mcpError("this tool requires the " + required + " scope"), nil
+		}
+	}
 	args := map[string]any{}
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
 		if err := json.Unmarshal(trimmed, &args); err != nil || args == nil {
@@ -793,7 +813,7 @@ func (h *mcpHandler) callRaw(ctx context.Context, ep *mcpEndpoint, raw json.RawM
 	for name, value := range pathValues {
 		req.SetPathValue(name, value)
 	}
-	callCtx := WithUser(req.Context(), state.Caller)
+	callCtx := WithUser(ctx, state.Caller)
 	callCtx = context.WithValue(callCtx, requestIDContextKey{}, state.RequestID)
 	req = req.WithContext(callCtx)
 
@@ -910,19 +930,19 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	token := auth.BearerToken(r.Header.Get("Authorization"))
 	if token == "" {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="Miuno MCP"`)
+		w.Header().Set("WWW-Authenticate", h.wwwAuthenticate(r, ""))
 		http.Error(w, "Unauthorized: send an Authorization: Bearer token", http.StatusUnauthorized)
 		return
 	}
-	user, accessToken, err := h.server.authenticator.Authenticate(r.Context(), token)
+	user, accessToken, err := h.server.authenticator.AuthenticateMCP(r.Context(), token)
 	if err != nil {
 		if errors.Is(err, auth.ErrAccountSuspended) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="Miuno MCP", error="invalid_token", error_description="Account suspended"`)
+			w.Header().Set("WWW-Authenticate", h.wwwAuthenticate(r, `error="invalid_token", error_description="Account suspended"`))
 			http.Error(w, "Forbidden: account suspended", http.StatusForbidden)
 			return
 		}
 		if errors.Is(err, auth.ErrAuthenticationFailed) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="Miuno MCP", error="invalid_token"`)
+			w.Header().Set("WWW-Authenticate", h.wwwAuthenticate(r, `error="invalid_token"`))
 			http.Error(w, "Unauthorized: invalid token", http.StatusUnauthorized)
 			return
 		}
@@ -932,12 +952,27 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	caller := CallerOf(user, accessToken)
 	state := mcpCallState{
 		Caller:     caller,
+		OAuth:      accessToken != nil && auth.IsMCPSession(accessToken.Session),
 		RemoteAddr: h.server.clientAddress(r),
 		RequestID:  RequestID(r.Context()),
 	}
 	ctx := WithUser(r.Context(), caller)
 	ctx = context.WithValue(ctx, mcpStateKey{}, state)
 	h.stream.ServeHTTP(w, r.WithContext(ctx))
+}
+
+// wwwAuthenticate builds the Bearer challenge of an unauthenticated request.
+// It advertises the protected resource metadata so that OAuth capable MCP
+// clients can discover the authorization server of the instance.
+func (h *mcpHandler) wwwAuthenticate(r *http.Request, extra string) string {
+	challenge := `Bearer realm="Miuno MCP"`
+	if metadata := h.server.mcpProtectedResourceMetadataURL(r); metadata != "" {
+		challenge += fmt.Sprintf(", resource_metadata=%q", metadata)
+	}
+	if extra != "" {
+		challenge += ", " + extra
+	}
+	return challenge
 }
 
 // originAllowed applies the MCP transport's origin validation. Non-browser

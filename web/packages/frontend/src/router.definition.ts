@@ -293,6 +293,9 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/api-console.vue')),
 	loginRequired: true,
 }, {
+	path: '/mcp-guide',
+	component: page(() => import('@/pages/mcp-guide.vue')),
+}, {
 	path: '/scratchpad',
 	component: page(() => import('@/pages/scratchpad.vue')),
 }, {

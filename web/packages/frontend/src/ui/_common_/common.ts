@@ -13,6 +13,11 @@ import { $i } from '@/i.js';
 function toolsMenuItems(): MenuItem[] {
 	const items: MenuItem[] = [{
 		type: 'link',
+		to: '/mcp-guide',
+		text: i18n.ts._mcp.title,
+		icon: 'ti ti-plug-connected',
+	}, {
+		type: 'link',
 		to: '/scratchpad',
 		text: i18n.ts.scratchpad,
 		icon: 'ti ti-terminal-2',

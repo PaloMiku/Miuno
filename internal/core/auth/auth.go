@@ -17,6 +17,7 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -77,6 +78,24 @@ func New(queries *sqlc.Queries) *Authenticator {
 // token, the access token itself. The access token is nil for native
 // application tokens.
 func (a *Authenticator) Authenticate(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error) {
+	return a.authenticate(ctx, token, false)
+}
+
+// MCPSessionPrefix reserves OAuth sessions for the MCP authorization flow.
+const MCPSessionPrefix = "mcp-oauth-"
+
+// IsMCPSession matches the reserved prefix and 32-byte OAuth nonce.
+func IsMCPSession(session *string) bool {
+	return session != nil && len(*session) == len(MCPSessionPrefix)+base64.RawURLEncoding.EncodedLen(32) &&
+		strings.HasPrefix(*session, MCPSessionPrefix)
+}
+
+// AuthenticateMCP also accepts tokens issued exclusively for the MCP resource.
+func (a *Authenticator) AuthenticateMCP(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error) {
+	return a.authenticate(ctx, token, true)
+}
+
+func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool) (*sqlc.User, *sqlc.AccessToken, error) {
 	if token == "" {
 		return nil, nil, ErrAuthenticationFailed
 	}
@@ -106,7 +125,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, token string) (*sqlc.U
 	if err != nil {
 		return nil, nil, err
 	}
-	if accessToken == nil {
+	if accessToken == nil || (!mcp && IsMCPSession(accessToken.Session)) {
 		return nil, nil, ErrAuthenticationFailed
 	}
 

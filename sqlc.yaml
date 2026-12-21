@@ -117,6 +117,8 @@ sql:
           "publicUrl": PublicURL
           "public_urls": PublicURLs
           "publickey": PublicKey
+          "redirect_uri": RedirectURI
+          "redirect_uris": RedirectURIs
           "renoteChannelId": RenoteChannelID
           "renoteId": RenoteID
           "renoteUserId": RenoteUserID

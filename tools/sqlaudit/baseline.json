@@ -1666,6 +1666,30 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/server/mcp_oauth.go",
+   "key": "774981e35f5d6c62",
+   "line": 6,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
+  },
+  {
+   "file": "internal/server/mcp_oauth.go",
+   "key": "e02ee6d2eee4ccb3",
+   "line": 291,
+   "count": 2,
+   "disposition": "http",
+   "note": "HTTP query parameters, not SQL"
+  },
+  {
+   "file": "internal/server/mcp_oauth.go",
+   "key": "1cfe4863b7a13fdf",
+   "line": 490,
+   "count": 2,
+   "disposition": "http",
+   "note": "HTTP redirect URL query parameters, not SQL"
+  },
+  {
    "file": "internal/server/miauth.go",
    "key": "774981e35f5d6c62",
    "line": 6,

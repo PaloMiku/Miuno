@@ -36,6 +36,7 @@ func UserFromContext(ctx context.Context) *api.User {
 // It is implemented by the auth package of the backend.
 type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error)
+	AuthenticateMCP(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error)
 }
 
 // AuthenticateMiddleware resolves the bearer token of every API request.

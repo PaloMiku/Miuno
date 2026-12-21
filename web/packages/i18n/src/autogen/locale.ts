@@ -14877,4 +14877,62 @@ export interface Locale extends ILocale {
          */
         "remoteNotesCleaningEnableLabel": string;
     };
+    "_mcp": {
+        /**
+         * MCP
+         */
+        "title": string;
+        /**
+         * MCP サーバーのアドレス
+         */
+        "endpoint": string;
+        /**
+         * リモート MCP に対応したクライアントでサーバーを追加し、次のアドレスを入力してください。
+         */
+        "intro": string;
+        /**
+         * アドレスをコピー
+         */
+        "copyEndpoint": string;
+        /**
+         * 接続するとブラウザで Miuno の認可画面が開きます。アプリ名と要求された権限を確認してから、アクセスを許可してください。
+         */
+        "authorize": string;
+        /**
+         * アシスタントに送る接続手順
+         */
+        "promptTitle": string;
+        /**
+         * Miuno の MCP サーバー {endpoint} に OAuth で接続してください。要求する権限は read のみです。私がブラウザで許可したら、使えるツールを一覧にしてください。投稿、削除、フォローの前には必ず私に確認してください。
+         */
+        "agentPrompt": ParameterizedString<"endpoint">;
+        /**
+         * 手順をコピー
+         */
+        "copyPrompt": string;
+        /**
+         * JSON の設定例
+         */
+        "manualTitle": string;
+        /**
+         * アプリに許可する操作
+         */
+        "scopesTitle": string;
+        /**
+         * タイムライン、通知、お気に入り、ドライブのファイルの閲覧と、ノートやユーザーの検索ができます。権限を指定しない場合は読み取り専用です。
+         */
+        "readBody": string;
+        /**
+         * あなたのアカウントでノートの投稿・編集・削除、ユーザーのフォローやブロック、ドライブのファイルの削除ができます。
+         */
+        "writeBody": string;
+        /**
+         * 書き込みを許可すると、Miuno は操作ごとに確認しません。事前に確認したい場合は、クライアント側で確認機能を有効にしてください。
+         */
+        "warning": string;
+        /**
+         * アプリの権限を確認・取り消し
+         */
+        "manageTokens": string;
+    };
 }

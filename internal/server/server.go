@@ -510,6 +510,11 @@ func (s *Server) routes() {
 	// reason of the failure in the body.
 	s.mux.HandleFunc("GET /readyz", s.serveReadiness)
 
+	// The OAuth authorization layer of the MCP endpoint owns its own discovery,
+	// registration and token routes. They share the API middlewares so that
+	// the access log and the cross origin headers cover them.
+	s.mcpOAuthRoutes()
+
 	// The exchange of a session of MiAuth is not an endpoint of the registry,
 	// because the application that redeems the token has no account of the
 	// instance yet.

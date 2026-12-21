@@ -3157,6 +3157,66 @@ COMMENT ON TABLE public.mastodon_report IS 'The category and the subjects of a r
 
 
 --
+-- Name: mcp_oauth_authorization; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mcp_oauth_authorization (
+    id character varying(128) NOT NULL,
+    client_id character varying(64) NOT NULL,
+    redirect_uri character varying(512) NOT NULL,
+    scope text[] NOT NULL,
+    state character varying(1024) DEFAULT ''::character varying NOT NULL,
+    code_challenge character varying(128) NOT NULL,
+    resource character varying(512) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: mcp_oauth_client; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mcp_oauth_client (
+    id character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    redirect_uris text[] NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: mcp_oauth_code; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mcp_oauth_code (
+    code_hash character varying(64) NOT NULL,
+    client_id character varying(64) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    redirect_uri character varying(512) NOT NULL,
+    scope text[] NOT NULL,
+    code_challenge character varying(128) NOT NULL,
+    resource character varying(512) NOT NULL,
+    access_token_id character varying(32) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: mcp_oauth_token; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mcp_oauth_token (
+    access_token_id character varying(32) NOT NULL,
+    client_id character varying(64) NOT NULL,
+    scope text[] NOT NULL,
+    resource character varying(512) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: meta; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6337,6 +6397,38 @@ ALTER TABLE ONLY public.mastodon_report
 
 
 --
+-- Name: mcp_oauth_authorization mcp_oauth_authorization_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_authorization
+    ADD CONSTRAINT mcp_oauth_authorization_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mcp_oauth_client mcp_oauth_client_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_client
+    ADD CONSTRAINT mcp_oauth_client_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mcp_oauth_code mcp_oauth_code_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_code
+    ADD CONSTRAINT mcp_oauth_code_pkey PRIMARY KEY (code_hash);
+
+
+--
+-- Name: mcp_oauth_token mcp_oauth_token_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_token
+    ADD CONSTRAINT mcp_oauth_token_pkey PRIMARY KEY (access_token_id);
+
+
+--
 -- Name: misskey_go_migrations misskey_go_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8495,6 +8587,27 @@ CREATE INDEX drive_upload_session_user_idx ON public.drive_upload_session USING 
 
 
 --
+-- Name: mcp_oauth_authorization_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX mcp_oauth_authorization_expires_at_idx ON public.mcp_oauth_authorization USING btree (expires_at);
+
+
+--
+-- Name: mcp_oauth_code_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX mcp_oauth_code_expires_at_idx ON public.mcp_oauth_code USING btree (expires_at);
+
+
+--
+-- Name: mcp_oauth_token_client_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX mcp_oauth_token_client_id_idx ON public.mcp_oauth_token USING btree (client_id);
+
+
+--
 -- Name: note_federation_event_note_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9636,6 +9749,54 @@ ALTER TABLE ONLY public.followed_tag
 
 ALTER TABLE ONLY public.mastodon_report
     ADD CONSTRAINT "mastodon_report_reportId_fkey" FOREIGN KEY ("reportId") REFERENCES public.abuse_user_report(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_authorization mcp_oauth_authorization_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_authorization
+    ADD CONSTRAINT mcp_oauth_authorization_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.mcp_oauth_client(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_code mcp_oauth_code_access_token_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_code
+    ADD CONSTRAINT mcp_oauth_code_access_token_id_fkey FOREIGN KEY (access_token_id) REFERENCES public.access_token(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_code mcp_oauth_code_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_code
+    ADD CONSTRAINT mcp_oauth_code_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.mcp_oauth_client(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_code mcp_oauth_code_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_code
+    ADD CONSTRAINT mcp_oauth_code_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_token mcp_oauth_token_access_token_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_token
+    ADD CONSTRAINT mcp_oauth_token_access_token_id_fkey FOREIGN KEY (access_token_id) REFERENCES public.access_token(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_oauth_token mcp_oauth_token_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_oauth_token
+    ADD CONSTRAINT mcp_oauth_token_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.mcp_oauth_client(id) ON DELETE CASCADE;
 
 
 --

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PaloMiku/miuno/internal/core/auth"
 	"github.com/PaloMiku/miuno/internal/core/user"
 )
 
@@ -31,7 +32,8 @@ import (
 // Source: packages/backend/src/server/api/ApiServerService.ts
 func (s *Server) serveMiauthCheck(w http.ResponseWriter, r *http.Request) {
 	session := strings.TrimSpace(r.PathValue("session"))
-	if session == "" {
+	// MCP sessions must be redeemed through the PKCE-bound OAuth flow.
+	if session == "" || auth.IsMCPSession(&session) {
 		writeMiauthCheck(w, false, "", nil)
 		return
 	}
