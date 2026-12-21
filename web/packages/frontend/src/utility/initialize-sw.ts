@@ -8,12 +8,16 @@ import { lang } from '@@/js/config.js';
 export async function initializeSw() {
 	if (!('serviceWorker' in navigator)) return;
 
-	navigator.serviceWorker.register('/sw.js', { scope: '/', type: 'classic' });
+	navigator.serviceWorker.register('/sw.js', { scope: '/', type: 'classic' }).catch(() => {
+		// The service worker may be unavailable in private windows or restricted contexts.
+	});
 	navigator.serviceWorker.ready.then(registration => {
 		registration.active?.postMessage({
 			msg: 'initialize',
 			lang,
 		});
+	}).catch(() => {
+		// The service worker may be unavailable in private windows or restricted contexts.
 	});
 }
 

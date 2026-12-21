@@ -188,7 +188,7 @@ onUnmounted(() => {
 
 @container style(--MI_THEME-panelHeaderBg: var(--MI_THEME-panel)) {
 	.header {
-		box-shadow: 0 0.5px 0 0 light-dark(#0002, #fff2);
+		box-shadow: 0 0.5px 0 0 var(--MI-headerShadow);
 	}
 }
 

@@ -1725,7 +1725,7 @@ defineExpose({
 	border-radius: 6px;
 
 	&:hover {
-		background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+		background: var(--MI-overlay05);
 	}
 
 	&:disabled {
@@ -1812,7 +1812,7 @@ html[data-color-scheme=light] .preview {
 	margin-right: 14px;
 	padding: 8px 0 8px 8px;
 	border-radius: 8px;
-	background: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+	background: var(--MI-overlay10);
 }
 
 .hasNotSpecifiedMentions {

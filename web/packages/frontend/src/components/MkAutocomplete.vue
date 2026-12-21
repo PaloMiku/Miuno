@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
 	text-overflow: ellipsis;
 
 	&:hover {
-		background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+		background: var(--MI-overlay05);
 	}
 
 	&[data-selected='true'] {

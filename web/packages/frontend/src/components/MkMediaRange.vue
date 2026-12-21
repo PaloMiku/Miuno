@@ -34,7 +34,7 @@ const modelValue = computed({
 <style lang="scss" module>
 .controlsSeekbar {
 	position: relative;
-	--sliderBg: light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.15));
+	--sliderBg: var(--MI-surfaceOverlay);
 	--thumbSize: 17px;
 }
 

@@ -62,11 +62,11 @@ function remove() {
 	position: relative;
 	overflow: hidden;
 	background: var(--MI_THEME-panel);
-	border: solid 2px light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+	border: solid 2px var(--MI-overlay10);
 	border-radius: 8px;
 
 	&:hover {
-		border: solid 2px light-dark(rgba(0, 0, 0, 0.15), rgba(255, 255, 255, 0.15));
+		border: solid 2px var(--MI-overlay15);
 	}
 
 	&.warn {

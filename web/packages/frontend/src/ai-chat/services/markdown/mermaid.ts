@@ -9,7 +9,24 @@ let mermaidPromise: Promise<Mermaid> | null = null;
 let renderQueue = Promise.resolve();
 let nextId = 0;
 
+const ensureUrlCanParse = () => {
+	if (typeof URL.canParse === 'function') return;
+	Object.defineProperty(URL, 'canParse', {
+		configurable: true,
+		writable: true,
+		value: (url: string | URL, base?: string | URL) => {
+			try {
+				new URL(url, base);
+				return true;
+			} catch {
+				return false;
+			}
+		},
+	});
+};
+
 const loadMermaid = () => {
+	ensureUrlCanParse();
 	mermaidPromise ??= import('mermaid')
 		.then((module) => module.default)
 		.catch((error: unknown) => {

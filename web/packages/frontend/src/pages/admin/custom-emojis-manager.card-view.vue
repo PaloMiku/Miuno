@@ -125,7 +125,7 @@ function onActivate(item: EmojiCardItem): void {
 	display: block;
 	width: 100%;
 	aspect-ratio: 1 / 1;
-	background-image: repeating-linear-gradient(45deg, transparent, transparent 8px, light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)) 8px, light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)) 14px);
+	background-image: repeating-linear-gradient(45deg, transparent, transparent 8px, var(--MI-overlay05) 8px, var(--MI-overlay05) 14px);
 
 	> img {
 		display: block;

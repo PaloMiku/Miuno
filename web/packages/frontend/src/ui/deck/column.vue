@@ -388,7 +388,7 @@ function onDrop(ev: DragEvent) {
 			backdrop-filter: var(--MI-blur, blur(10px));
 
 			> .header {
-				color: light-dark(#000000bf, #ffffffbf);
+				color: var(--MI-headerFg);
 			}
 		}
 

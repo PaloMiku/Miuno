@@ -15,6 +15,18 @@
 
 	--MI-margin: var(--MI-marginFull);
 
+	// Fallbacks for light-dark(): iOS Safari before 17.5 does not support it.
+	--MI-overlay02: rgba(0, 0, 0, 0.02);
+	--MI-overlay05: rgba(0, 0, 0, 0.05);
+	--MI-overlay10: rgba(0, 0, 0, 0.1);
+	--MI-overlay15: rgba(0, 0, 0, 0.15);
+	--MI-overlay25: rgba(0, 0, 0, 0.25);
+	--MI-surfaceOverlay: rgba(0, 0, 0, 0.05);
+	--MI-surfaceOverlayStrong: rgba(0, 0, 0, 0.1);
+	--MI-headerFg: #000000bf;
+	--MI-headerShadow: #0002;
+	--MI-navHoverFg: hsl(from var(--MI_THEME-navFg) h s calc(l - 17));
+
 	// universal shell
 	--MI-shellNavWidth: 220px;
 	--MI-shellNavIconWidth: 72px;
@@ -53,6 +65,19 @@
 	@media (max-width: 500px) {
 		--MI-margin: var(--MI-marginHalf);
 	}
+}
+
+html[data-color-scheme=dark] {
+	--MI-overlay02: rgba(255, 255, 255, 0.02);
+	--MI-overlay05: rgba(255, 255, 255, 0.05);
+	--MI-overlay10: rgba(255, 255, 255, 0.1);
+	--MI-overlay15: rgba(255, 255, 255, 0.15);
+	--MI-overlay25: rgba(255, 255, 255, 0.15);
+	--MI-surfaceOverlay: rgba(0, 0, 0, 0.15);
+	--MI-surfaceOverlayStrong: rgba(0, 0, 0, 0.3);
+	--MI-headerFg: #ffffffbf;
+	--MI-headerShadow: #fff2;
+	--MI-navHoverFg: hsl(from var(--MI_THEME-navFg) h s calc(l + 17));
 }
 
 @media (pointer: coarse) {

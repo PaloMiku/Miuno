@@ -170,7 +170,7 @@ if (props.detail && props.note) {
 	text-align: center;
 	padding: 8px !important;
 	margin: 8px 8px 0 8px;
-	--color: light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.15));
+	--color: var(--MI-surfaceOverlay);
 	background-size: auto auto;
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;

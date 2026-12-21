@@ -28,6 +28,7 @@ const buildOptions = {
 		_VERSION_: JSON.stringify(version),
 	},
 	entryPoints: [`${__dirname}/src/sw.ts`],
+	target: 'safari16.5',
 	format: 'esm',
 	loader: {
 		'.ts': 'ts',
