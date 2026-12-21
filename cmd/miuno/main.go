@@ -602,6 +602,10 @@ func run(configPath string, migrate, migrateOnly bool) error {
 	endpoints.Register(api.Default)
 	srv.RegisterAll(api.Default)
 
+	// The MCP endpoint speaks its own protocol and authenticates its own
+	// bearer token, so it is served outside the API middlewares.
+	srv.Handle("/mcp", srv.MCPHandler())
+
 	// The stream answers with its own protocol, so it is served outside of
 	// the middlewares of the API.
 	//
