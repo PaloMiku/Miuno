@@ -301,22 +301,6 @@ func noteCreateOptions(req *api.Request) (note.CreateOptions, error) {
 	return opts, nil
 }
 
-func integerValue(raw any) (int64, bool) {
-	switch value := raw.(type) {
-	case int:
-		return int64(value), true
-	case int64:
-		return value, true
-	case float64:
-		if value != float64(int64(value)) {
-			return 0, false
-		}
-		return int64(value), true
-	default:
-		return 0, false
-	}
-}
-
 // fileList reads the files of the create endpoint.
 //
 // It reports whether the caller named files at all, because the upstream
