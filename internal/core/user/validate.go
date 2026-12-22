@@ -11,20 +11,36 @@ import (
 	"unicode/utf8"
 )
 
-// The patterns and the bounds of the upstream schemas
-// (packages/backend/src/models/User.ts).
+// systemUsernamePrefix is the prefix reserved for the accounts of the system.
+const systemUsernamePrefix = "system."
+
+// The patterns and the bounds of the local username schema.
 var (
-	// localUsernamePattern matches `^\w{1,20}$`.
-	localUsernamePattern = regexp.MustCompile(`^\w{1,20}$`)
+	// localUsernamePattern matches the local usernames of Miuno.
+	//
+	// The upstream schema allows one to twenty word characters only. Miuno
+	// also accepts dots and hyphens between them so that handles such as
+	// `some.one` can be used; the system prefix is rejected separately.
+	localUsernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9_.-]{0,18}[a-zA-Z0-9_])?$`)
 )
 
 // ValidateLocalUsername reports whether the username is a valid local
 // username.
 //
-// The upstream schema allows one to twenty word characters, that is letters,
-// digits and the underscore.
+// A local username is one to twenty characters of letters, digits and the
+// underscore, with dots and hyphens allowed between them, and does not use the
+// reserved prefix of the system accounts.
 func ValidateLocalUsername(username string) bool {
+	if IsSystemAccountUsername(username) {
+		return false
+	}
 	return localUsernamePattern.MatchString(username)
+}
+
+// IsSystemAccountUsername reports whether the username belongs to an account
+// of the system.
+func IsSystemAccountUsername(username string) bool {
+	return strings.HasPrefix(strings.ToLower(username), systemUsernamePrefix)
 }
 
 // ValidatePassword reports whether the password is acceptable.

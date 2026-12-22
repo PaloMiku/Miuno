@@ -45,12 +45,6 @@ var (
 // The rules are the ones of the upstream UtilityService.validateEmailFormat.
 var emailPattern = regexp.MustCompile(`^[a-zA-Z0-9.!#$%&'*+/=?^_` + "`" + `{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
 
-// usernamePattern matches the shape of the name of an account.
-//
-// The rules are the ones of the upstream localUsernameSchema
-// (packages/backend/src/models/User.ts).
-var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
-
 // Service holds the rules of the endpoints of the instance itself.
 type Service struct {
 	pool    *db.Pool
@@ -93,7 +87,10 @@ func (s *Service) OnlineUsersCount(ctx context.Context) (int, error) {
 // The upstream backend refuses a name that is not shaped like a name of an
 // account, which is the error of a parameter.
 func (s *Service) UsernameAvailable(ctx context.Context, username string) (bool, error) {
-	if len(username) < 1 || len(username) > 128 || !usernamePattern.MatchString(username) {
+	if user.IsSystemAccountUsername(username) {
+		return false, nil
+	}
+	if !user.ValidateLocalUsername(username) {
 		return false, ErrInvalidUsername
 	}
 

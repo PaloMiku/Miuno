@@ -754,7 +754,7 @@ func (s *Service) avatarURL(u *sqlc.User, instance *meta.Meta) string {
 
 	// The system account of a local instance shows the icon of the
 	// instance.
-	if instance.IconURL != nil && strings.Contains(u.Username, ".") {
+	if instance.IconURL != nil && IsSystemAccountUsername(u.Username) {
 		return *instance.IconURL
 	}
 

@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/chart"
@@ -80,9 +79,8 @@ func (s *Service) Delete(ctx context.Context, target *sqlc.User, moderator *sqlc
 		return ErrCannotDeleteRootAccount
 	}
 
-	// The system account of the instance holds a name with a point in it,
-	// the way the upstream backend knows it.
-	if strings.Contains(target.Username, ".") {
+	// The system account of the instance uses the reserved system prefix.
+	if user.IsSystemAccountUsername(target.Username) {
 		return ErrCannotDeleteSystemAccount
 	}
 

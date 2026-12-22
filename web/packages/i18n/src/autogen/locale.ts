@@ -2123,7 +2123,7 @@ export interface Locale extends ILocale {
      */
     "unavailable": string;
     /**
-     * a~z、A~Z、0~9、_が使えます
+     * a~z、A~Z、0~9、_、.、-が使えます（.と-は先頭と末尾以外）
      */
     "usernameInvalidFormat": string;
     /**
@@ -3979,7 +3979,7 @@ export interface Locale extends ILocale {
      */
     "accountDeletionInProgress": string;
     /**
-     * サーバー上であなたのアカウントを一意に識別するための名前。アルファベット(a~z, A~Z)、数字(0~9)、およびアンダーバー(_)が使用できます。ユーザー名は後から変更することは出来ません。
+     * サーバー上であなたのアカウントを一意に識別するための名前。アルファベット(a~z, A~Z)、数字(0~9)、アンダーバー(_)、ドット(.)、ハイフン(-)が使用できます。ドットとハイフンは先頭と末尾には使用できません。ユーザー名は後から変更することは出来ません。
      */
     "usernameInfo": string;
     /**

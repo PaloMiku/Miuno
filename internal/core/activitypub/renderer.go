@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	coreuser "github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
 
@@ -404,7 +405,7 @@ func (r *Renderer) RenderPerson(user *LocalUser) (IObject, error) {
 	// itself.
 	kind := "Person"
 	switch {
-	case strings.Contains(user.Username, "."):
+	case coreuser.IsSystemAccountUsername(user.Username):
 		kind = "Application"
 	case user.IsBot:
 		kind = "Service"
