@@ -120,6 +120,9 @@ type Server struct {
 	// when it names one, so that the limit of an actor is the limit of the
 	// instance and not the limit of the process that happens to serve him.
 	endpointLimiter *ratelimit.Limiter
+	// localLimiter is the process fallback of the endpoint limiter when the
+	// instance counts in Redis.
+	localLimiter *ratelimit.Limiter
 	// uploadSlots holds the uploads that are being read.
 	//
 	// A request that carries a file holds a slot while its body is read, so
@@ -201,6 +204,7 @@ func New(cfg *config.Config) *Server {
 		// dependencies of the instance are known, and the Redis of them is
 		// then asked whether it may count there (see `SetDeps`).
 		endpointLimiter: ratelimit.NewLimiter(),
+		localLimiter:    ratelimit.NewLimiter(),
 		uploadSlots:     make(chan struct{}, maxConcurrentUploads),
 		fileReadSlots:   make(chan struct{}, maxConcurrentFileReads),
 		proxy: proxy.NewService(proxy.Options{
@@ -614,7 +618,11 @@ func (s *Server) routes() {
 
 	// Any unknown path under /api must answer with a JSON 404, otherwise the
 	// client application would receive the HTML shell with status 200.
-	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		if !s.allowRouteRequest(w, r, "unknown-api", publicRouteLimitMax, publicRouteLimitWindow) {
+			writeError(w, NewRateLimitExceeded())
+			return
+		}
 		writeError(w, &APIError{
 			Message:        "Unknown API endpoint.",
 			Code:           "UNKNOWN_API_ENDPOINT",
@@ -688,7 +696,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 			// has been read, because the address of a request is not the
 			// actor its body will name.
 			if headerUser := UserFromContext(r.Context()); headerUser != nil {
-				if err := s.checkLimit(r.Context(), spec, &api.Request{
+				if err := s.checkLimit(r.Context(), w, spec, &api.Request{
 					User:       headerUser,
 					RemoteAddr: s.clientAddress(r),
 					RequestID:  RequestID(r.Context()),
@@ -776,6 +784,12 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		//
 		// Source: packages/backend/src/server/api/ApiCallService.ts
 		if native == nil && req.User == nil {
+			if bodyCarriesToken(params) {
+				if !s.allowRouteRequest(w, r, "auth-body", authAttemptLimitMax, time.Minute) {
+					writeError(w, NewRateLimitExceeded())
+					return
+				}
+			}
 			caller, err := s.callerOfBody(r.Context(), params)
 			if err != nil {
 				writeError(w, err)
@@ -793,7 +807,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		}
 
 		if !limitChecked {
-			if err := s.checkLimit(r.Context(), spec, req); err != nil {
+			if err := s.checkLimit(r.Context(), w, spec, req); err != nil {
 				s.logger.Error("the endpoint failed", "endpoint", spec.Name, "error", err)
 				writeError(w, err)
 				return
@@ -1166,9 +1180,10 @@ func (s *Server) privilegeOf(ctx context.Context, userID *string, withPolicies b
 // address for the callers that are not signed in. The limit of a user is
 // divided by the factor of its policies, so that a user that is allowed to
 // do more may do more.
-func (s *Server) checkLimit(ctx context.Context, spec api.Spec, req *api.Request) error {
-	if spec.Limit == nil {
-		return nil
+func (s *Server) checkLimit(ctx context.Context, w http.ResponseWriter, spec api.Spec, req *api.Request) error {
+	limit := spec.Limit
+	if limit == nil {
+		limit = &api.Limit{Duration: defaultEndpointLimitWindow, Max: defaultEndpointLimitMax}
 	}
 
 	actor := ""
@@ -1181,7 +1196,7 @@ func (s *Server) checkLimit(ctx context.Context, spec api.Spec, req *api.Request
 		return nil
 	}
 
-	max := spec.Limit.Max
+	max := limit.Max
 	if req.User != nil {
 		factor := s.rateLimitFactor(ctx, req.User.ID)
 		if factor <= 0 {
@@ -1190,7 +1205,9 @@ func (s *Server) checkLimit(ctx context.Context, spec api.Spec, req *api.Request
 		max = int(float64(max) / factor)
 	}
 
-	if !s.endpointLimiter.Limit(actor+":"+spec.Name, spec.Limit.Duration, max) {
+	decision := s.checkRateLimit(actor+":"+spec.Name, limit.Duration, max)
+	if !decision.Allowed {
+		setRetryAfter(w, decision.Reset)
 		return NewRateLimitExceeded()
 	}
 	return nil

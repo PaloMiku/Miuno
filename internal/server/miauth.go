@@ -31,6 +31,10 @@ import (
 //
 // Source: packages/backend/src/server/api/ApiServerService.ts
 func (s *Server) serveMiauthCheck(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRouteRequest(w, r, "miauth-check", publicRouteLimitMax, publicRouteLimitWindow) {
+		writeError(w, NewRateLimitExceeded())
+		return
+	}
 	session := strings.TrimSpace(r.PathValue("session"))
 	// MCP sessions must be redeemed through the PKCE-bound OAuth flow.
 	if session == "" || auth.IsMCPSession(&session) {

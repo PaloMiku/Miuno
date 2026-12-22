@@ -580,7 +580,7 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		server.RequestIDMiddleware(),
 		server.LoggingMiddleware(logger),
 		server.CORSMiddleware([]string{"*"}),
-		server.AuthenticateMiddleware(authenticator),
+		srv.AuthenticateMiddleware(authenticator),
 	)
 	// The routes of their own protocol are served before the middlewares of
 	// the API, so they are given the part of the chain that does not read the

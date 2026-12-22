@@ -19,10 +19,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/PaloMiku/miuno/internal/core/auth"
+	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
@@ -560,6 +562,14 @@ func mcpParamSchema(param api.Param) map[string]any {
 	return schema
 }
 
+func (h *mcpHandler) allowDiscovery(ctx context.Context) bool {
+	state, ok := ctx.Value(mcpStateKey{}).(mcpCallState)
+	if !ok || state.Caller == nil {
+		return true
+	}
+	return h.server.checkRateLimit("mcp-discovery:"+state.Caller.ID, time.Minute, mcpDiscoveryLimitMax).Allowed
+}
+
 func (h *mcpHandler) addDiscoveryTools() {
 	h.mcp.AddTool(&mcp.Tool{
 		Name:        "miuno_search_endpoints",
@@ -575,6 +585,9 @@ func (h *mcpHandler) addDiscoveryTools() {
 		},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: mcpBool(false), IdempotentHint: true, OpenWorldHint: mcpBool(false)},
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if !h.allowDiscovery(ctx) {
+			return mcpError("Too many requests. Try again later."), nil
+		}
 		var in struct {
 			Query    string `json:"query"`
 			ReadOnly bool   `json:"read_only"`
@@ -630,6 +643,9 @@ func (h *mcpHandler) addDiscoveryTools() {
 		},
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: mcpBool(false), IdempotentHint: true, OpenWorldHint: mcpBool(false)},
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if !h.allowDiscovery(ctx) {
+			return mcpError("Too many requests. Try again later."), nil
+		}
 		var in struct {
 			Endpoint string `json:"endpoint"`
 		}
@@ -934,6 +950,14 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized: send an Authorization: Bearer token", http.StatusUnauthorized)
 		return
 	}
+	if h.server.cfg != nil && h.server.cfg.IPRateLimitEnabled() {
+		actor := ratelimit.ActorKey(h.server.clientAddress(r))
+		decision := h.server.checkRateLimit("mcp-auth:"+actor, time.Minute, authAttemptLimitMax)
+		if !decision.Allowed {
+			writeMCPRateLimit(w, decision.Reset)
+			return
+		}
+	}
 	user, accessToken, err := h.server.authenticator.AuthenticateMCP(r.Context(), token)
 	if err != nil {
 		if errors.Is(err, auth.ErrAccountSuspended) {
@@ -950,6 +974,10 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	caller := CallerOf(user, accessToken)
+	if decision := h.server.checkRateLimit("mcp-request:"+caller.ID, time.Minute, mcpRequestLimitMax); !decision.Allowed {
+		writeMCPRateLimit(w, decision.Reset)
+		return
+	}
 	state := mcpCallState{
 		Caller:     caller,
 		OAuth:      accessToken != nil && auth.IsMCPSession(accessToken.Session),

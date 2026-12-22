@@ -116,15 +116,21 @@ func (s *Server) mcpOAuthQueries() (*sqlc.Queries, bool) {
 	return s.deps.Queries, true
 }
 
-func (s *Server) mcpOAuthLimit(r *http.Request, name string, max int, window time.Duration) bool {
-	if s.endpointLimiter == nil {
-		return true
-	}
+func (s *Server) mcpOAuthLimit(w http.ResponseWriter, r *http.Request, name string, max int, window time.Duration) bool {
 	actor := ratelimit.ActorKey(s.clientAddress(r))
-	return s.endpointLimiter.Limit("mcp-oauth:"+name+":"+actor, window, max)
+	decision := s.checkRateLimit("mcp-oauth:"+name+":"+actor, window, max)
+	if !decision.Allowed {
+		setRetryAfter(w, decision.Reset)
+		return false
+	}
+	return true
 }
 
 func (s *Server) serveMCPProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
+	if !s.mcpOAuthLimit(w, r, "metadata", 120, time.Minute) {
+		writeMCPOAuthJSONError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many requests. Try again later.")
+		return
+	}
 	base := s.mcpOAuthBaseURL(r)
 	if base == "" {
 		writeMCPOAuthJSONError(w, http.StatusInternalServerError, "server_error", "The instance URL is not configured.")
@@ -140,6 +146,10 @@ func (s *Server) serveMCPProtectedResourceMetadata(w http.ResponseWriter, r *htt
 }
 
 func (s *Server) serveMCPAuthorizationServerMetadata(w http.ResponseWriter, r *http.Request) {
+	if !s.mcpOAuthLimit(w, r, "metadata", 120, time.Minute) {
+		writeMCPOAuthJSONError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many requests. Try again later.")
+		return
+	}
 	base := s.mcpOAuthBaseURL(r)
 	if base == "" {
 		writeMCPOAuthJSONError(w, http.StatusInternalServerError, "server_error", "The instance URL is not configured.")
@@ -172,7 +182,7 @@ type mcpOAuthRegistrationRequest struct {
 }
 
 func (s *Server) serveMCPOAuthRegister(w http.ResponseWriter, r *http.Request) {
-	if !s.mcpOAuthLimit(r, "register", 30, time.Minute) {
+	if !s.mcpOAuthLimit(w, r, "register", 30, time.Minute) {
 		writeMCPOAuthJSONError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many registration requests.")
 		return
 	}
@@ -266,7 +276,7 @@ func (s *Server) serveMCPOAuthRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) serveMCPOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
-	if !s.mcpOAuthLimit(r, "authorize", 60, time.Minute) {
+	if !s.mcpOAuthLimit(w, r, "authorize", 60, time.Minute) {
 		writeMCPOAuthPage(w, http.StatusTooManyRequests, "Too many authorization requests. Please try again later.")
 		return
 	}
@@ -373,6 +383,10 @@ func (s *Server) serveMCPOAuthAuthorize(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) serveMCPOAuthCallback(w http.ResponseWriter, r *http.Request) {
+	if !s.mcpOAuthLimit(w, r, "callback", 60, time.Minute) {
+		writeMCPOAuthPage(w, http.StatusTooManyRequests, "Too many requests. Try again later.")
+		return
+	}
 	queries, ok := s.mcpOAuthQueries()
 	if !ok {
 		writeMCPOAuthPage(w, http.StatusServiceUnavailable, "The authorization service is unavailable.")
@@ -495,7 +509,7 @@ func (s *Server) serveMCPOAuthCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) serveMCPOAuthToken(w http.ResponseWriter, r *http.Request) {
-	if !s.mcpOAuthLimit(r, "token", 120, time.Minute) {
+	if !s.mcpOAuthLimit(w, r, "token", 120, time.Minute) {
 		writeMCPOAuthJSONError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many token requests.")
 		return
 	}
@@ -598,7 +612,7 @@ func (s *Server) serveMCPOAuthToken(w http.ResponseWriter, r *http.Request) {
 var errMCPOAuthResourceMismatch = errors.New("mcp oauth: resource does not match")
 
 func (s *Server) serveMCPOAuthRevoke(w http.ResponseWriter, r *http.Request) {
-	if !s.mcpOAuthLimit(r, "revoke", 60, time.Minute) {
+	if !s.mcpOAuthLimit(w, r, "revoke", 60, time.Minute) {
 		writeMCPOAuthJSONError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many revocation requests.")
 		return
 	}

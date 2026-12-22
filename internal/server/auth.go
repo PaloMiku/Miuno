@@ -10,8 +10,10 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/auth"
+	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
@@ -49,7 +51,7 @@ type Authenticator interface {
 // and they do not read the header: a stale token in the browser must not turn
 // a page or a document of the instance into a 401. Only the paths under
 // api.BasePath are authenticated here.
-func AuthenticateMiddleware(authenticator Authenticator) Middleware {
+func (s *Server) AuthenticateMiddleware(authenticator Authenticator) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !isAPIPath(r.URL.Path) {
@@ -61,6 +63,16 @@ func AuthenticateMiddleware(authenticator Authenticator) Middleware {
 			if token == "" {
 				next.ServeHTTP(w, r)
 				return
+			}
+
+			if s.cfg != nil && s.cfg.IPRateLimitEnabled() {
+				actor := ratelimit.ActorKey(s.clientAddress(r))
+				decision := s.checkRateLimit("auth:"+actor, time.Minute, authAttemptLimitMax)
+				if !decision.Allowed {
+					setRetryAfter(w, decision.Reset)
+					writeError(w, NewRateLimitExceeded())
+					return
+				}
 			}
 
 			user, accessToken, err := authenticator.Authenticate(r.Context(), token)

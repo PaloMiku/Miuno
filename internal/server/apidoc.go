@@ -81,19 +81,35 @@ func (s *Server) serveAPIDescription(w http.ResponseWriter, doc *apiDocument, ge
 	_, _ = w.Write(doc.raw)
 }
 
-func (s *Server) serveAPIJSON(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveAPIJSON(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRouteRequest(w, r, "api-doc", publicRouteLimitMax, publicRouteLimitWindow) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	s.serveAPIDescription(w, &s.apiDoc, openapi.Write)
 }
 
-func (s *Server) serveNativeAPIJSON(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveNativeAPIJSON(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRouteRequest(w, r, "api-doc", publicRouteLimitMax, publicRouteLimitWindow) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	s.serveAPIDescription(w, &s.nativeAPIDoc, openapi.WriteNative)
 }
 
-func (s *Server) serveAPIDoc(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveAPIDoc(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRouteRequest(w, r, "api-doc", publicRouteLimitMax, publicRouteLimitWindow) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	writeAPIDocPage(w, miunoAPIDocPage)
 }
 
-func (s *Server) serveMisskeyAPIDoc(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveMisskeyAPIDoc(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRouteRequest(w, r, "api-doc", publicRouteLimitMax, publicRouteLimitWindow) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	writeAPIDocPage(w, misskeyAPIDocPage)
 }
 
