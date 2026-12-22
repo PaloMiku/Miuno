@@ -213,7 +213,7 @@ const clampedWidth = computed(() => Math.min(Math.max(props.width, 320), props.m
 
 const panelStyle = computed(() => {
 	if (props.docked) return { width: `${clampedWidth.value}px` };
-	if (props.mobile) return { width: '100vw' };
+	if (props.mobile) return undefined;
 	return { width: `min(${clampedWidth.value}px, 90vw)` };
 });
 
@@ -386,9 +386,43 @@ onBeforeUnmount(() => {
 
 .mobile {
 	> .surface {
-		inset: 0;
-		border-radius: 0;
+		inset:
+			max(var(--MI-shellGap), env(safe-area-inset-top, 0px))
+			max(var(--MI-shellGap), env(safe-area-inset-right, 0px))
+			max(var(--MI-shellGap), env(safe-area-inset-bottom, 0px))
+			auto;
+		width: min(420px, 90vw);
 		max-width: none;
+		border-radius: var(--MI-shellRadius);
+		box-shadow: 0 0 0 1px var(--MI_THEME-divider), var(--MI-shellShadow);
+	}
+
+	.tabs {
+		border-radius: inherit;
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	.action {
+		width: 36px;
+		height: 36px;
+	}
+
+	.tabClose {
+		width: 26px;
+		height: 26px;
+	}
+
+	.body {
+		padding: 12px;
+		padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+		scrollbar-width: none;
+	}
+
+	.browserBody,
+	.agentBody {
+		padding: 10px;
+		padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
 	}
 }
 
@@ -417,7 +451,7 @@ onBeforeUnmount(() => {
 .drawerEnterFrom,
 .drawerLeaveTo {
 	> .surface {
-		transform: translateX(24px);
+		transform: translateX(calc(100% + var(--MI-shellGap)));
 		opacity: 0;
 	}
 
