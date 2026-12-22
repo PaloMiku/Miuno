@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net"
 	"net/url"
@@ -55,8 +56,9 @@ type DBConfig struct {
 	// It is a setting of this port and not of the upstream backend, which
 	// keeps the number of its connections in the options of the database.
 	// Zero asks for the size of the pool of the instance, which is eight
-	// times the processors of the machine, the way GoToSocial sizes its pool
-	// (../docs/plan/04-architecture-hardening.md, stage A6).
+	// times the processors of the machine, the way GoToSocial sizes its pool,
+	// capped at 64 so that the default fits under the default connection limit
+	// of PostgreSQL (../docs/plan/04-architecture-hardening.md, stage A6).
 	MaxConns int `yaml:"maxConns"`
 
 	// MinConns is the number of the connections that the pool keeps open.
@@ -360,6 +362,14 @@ type Config struct {
 	Host string `yaml:"host"`
 	Port int    `yaml:"port"`
 
+	// LogLevel is the least serious level the instance writes to stderr.
+	//
+	// Empty asks for info, which is the level of the instance before this
+	// setting existed. debug, info, warn and error are accepted. A busy
+	// instance writes one request line per request at info, and an operator
+	// that keeps only warnings and errors names warn or error here.
+	LogLevel string `yaml:"logLevel"`
+
 	// Listen is the address the server binds to.
 	//
 	// It is a setting of this port and not of the upstream backend, which
@@ -608,6 +618,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Port < 0 || c.Port > 65535 {
 		return fmt.Errorf("config: port %d is out of range", c.Port)
+	}
+	if !validLogLevel(c.LogLevel) {
+		return fmt.Errorf("config: logLevel %q: name debug, info, warn or error", c.LogLevel)
 	}
 
 	// A provider the port cannot serve is refused rather than read as one of
@@ -900,6 +913,38 @@ func (c *Config) ListenAddress() string {
 		return c.Listen
 	}
 	return c.Host
+}
+
+// SlogLevel answers with the level of the log that the configuration names.
+//
+// An unknown value is read as info here; Validate refuses it at start up, and
+// a caller that holds a Config whose validation was skipped still gets a
+// usable logger.
+func (c *Config) SlogLevel() slog.Level {
+	if c == nil {
+		return slog.LevelInfo
+	}
+	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+// validLogLevel reports whether the configured log level is one of the names
+// of SlogLevel.
+func validLogLevel(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "debug", "info", "warn", "warning", "error":
+		return true
+	default:
+		return false
+	}
 }
 
 // IPRateLimitEnabled reports whether the rate limit of the sign in route is
@@ -1238,8 +1283,9 @@ func (c *Config) MetricsAddr() string {
 // DBMaxConns returns the number of the connections of the pool of the database.
 //
 // It answers with zero when the configuration names none, which asks for the size
-// of the pool of the instance: eight times the processors of the machine
-// (`internal/db`, `connsPerProcs`), the way GoToSocial sizes its pool. The number
+// of the pool of the instance: eight times the processors of the machine,
+// capped at 64 (`internal/db`, `connsPerProcs`, `maxDefaultConns`), the way
+// GoToSocial sizes its pool. The number
 // is not worked out here, because the processors that matter are the ones that the
 // container allows, and the container is read by the start up of the instance
 // (`internal/obs`, `SetContainerLimits`).

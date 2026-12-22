@@ -285,7 +285,7 @@ func run(configPath string, migrate, migrateOnly bool) error {
 		return err
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
 
 	// The mode of the instance is read before anything of the instance is
 	// built, so an instance whose mode cannot hold refuses to start rather

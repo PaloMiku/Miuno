@@ -4028,6 +4028,8 @@ CREATE INDEX reaction_outbox_due_idx ON public.reaction_outbox USING btree (avai
 
 CREATE INDEX reaction_outbox_pending_note_idx ON public.reaction_outbox USING btree (note_id, id) WHERE (applied_at IS NULL);
 
+CREATE INDEX user_suspended_id_idx ON public."user" USING btree (id) WHERE ("isSuspended" = TRUE);
+
 CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.access_token FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();
 
 CREATE TRIGGER drive_file_reference_sync AFTER INSERT OR DELETE OR UPDATE ON public.ad FOR EACH ROW EXECUTE FUNCTION public.drive_reference_sync();

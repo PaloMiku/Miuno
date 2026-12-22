@@ -121,6 +121,30 @@ type Backend struct {
 	// activeSince holds the number of the jobs of a queue that became active
 	// since the measures read it last time.
 	activeSince map[string]int
+
+	// idleMu guards idlePollers.
+	idleMu sync.Mutex
+	// idlePollers coordinates the workers of this process that wait for a job
+	// of the same queue, so that an empty queue is polled once per wait rather
+	// than once for every worker.
+	idlePollers map[string]*idlePoller
+}
+
+// idlePoller coordinates the workers of one process that wait for a job of a
+// queue.
+//
+// The first worker to find the queue empty becomes its leader and polls it
+// every waitTimeout. The other workers wait until a job is taken or the
+// leader stops, and then poll themselves. The queue is asked at the same
+// pace as before, while the storage sees one empty poll per process and
+// queue rather than one per worker.
+type idlePoller struct {
+	// leader is the token of the Take call that polls the queue, and nil when
+	// no worker of the process is polling it.
+	leader *int
+	// wake is closed when the leader is released, so that the waiting
+	// workers compete to poll the queue themselves.
+	wake chan struct{}
 }
 
 // New returns a backend that keeps the jobs of the queues in Redis.
@@ -385,6 +409,8 @@ return 1
 //
 // It reports that no job came with an error of the context.
 func (b *Backend) Take(ctx context.Context, name string) (*queue.Job, error) {
+	lead := new(int)
+	defer b.releaseIdle(name, lead)
 	for {
 		token := make([]byte, 16)
 		if _, err := rand.Read(token); err != nil {
@@ -395,10 +421,11 @@ func (b *Backend) Take(ctx context.Context, name string) (*queue.Job, error) {
 			b.key(name, "paused"), b.key(name, "delayed"), b.key(name, "wait"), b.key(name, "active"),
 		}, b.key(name, ""), lease, promoteBatch).StringSlice()
 		if err != nil {
+			b.releaseIdle(name, lead)
 			return nil, fmt.Errorf("queue: take a job: %w", err)
 		}
 		if len(values) == 0 {
-			if err := waitForPoll(ctx, waitTimeout); err != nil {
+			if err := b.waitIdle(ctx, name, lead); err != nil {
 				return nil, err
 			}
 			continue
@@ -411,8 +438,72 @@ func (b *Backend) Take(ctx context.Context, name string) (*queue.Job, error) {
 		job.Lease = lease
 		job.State = queue.StateActive
 		b.recordActive(name)
+		b.notifyIdle(name)
 		return job, nil
 	}
+}
+
+// waitIdle waits until the caller may poll an empty queue again.
+//
+// The first caller polls the queue and keeps the lead while it does; the
+// other callers of the same queue in this process wait for the lead to be
+// released by a job that was taken or by a leader that stopped.
+func (b *Backend) waitIdle(ctx context.Context, name string, token *int) error {
+	for {
+		b.idleMu.Lock()
+		if b.idlePollers == nil {
+			b.idlePollers = map[string]*idlePoller{}
+		}
+		poller := b.idlePollers[name]
+		if poller == nil {
+			poller = &idlePoller{wake: make(chan struct{})}
+			b.idlePollers[name] = poller
+		}
+		if poller.leader == nil || poller.leader == token {
+			poller.leader = token
+			b.idleMu.Unlock()
+			if err := waitForPoll(ctx, waitTimeout); err != nil {
+				b.releaseIdle(name, token)
+				return err
+			}
+			return nil
+		}
+		wake := poller.wake
+		b.idleMu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-wake:
+		}
+	}
+}
+
+// releaseIdle gives up the lead of the polling of a queue when the caller
+// holds it.
+func (b *Backend) releaseIdle(name string, token *int) {
+	b.idleMu.Lock()
+	defer b.idleMu.Unlock()
+	poller := b.idlePollers[name]
+	if poller == nil || poller.leader != token {
+		return
+	}
+	poller.leader = nil
+	close(poller.wake)
+	poller.wake = make(chan struct{})
+}
+
+// notifyIdle wakes the workers that wait for a job of a queue when a job was
+// taken out of it.
+func (b *Backend) notifyIdle(name string) {
+	b.idleMu.Lock()
+	defer b.idleMu.Unlock()
+	poller := b.idlePollers[name]
+	if poller == nil || poller.leader == nil {
+		return
+	}
+	poller.leader = nil
+	close(poller.wake)
+	poller.wake = make(chan struct{})
 }
 
 // recordActive counts a job that became active.

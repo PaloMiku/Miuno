@@ -12,6 +12,12 @@
 -- A visitor is a caller without an identifier: the flags of the visitor come
 -- from the settings of the instance (UGC visibility for visitors), and the
 -- caller of the query reads them with notequery.VisitorFlags.
+--
+-- The bounds of a timeline are written as a range with COALESCE rather than
+-- as a test for NULL, because PostgreSQL cannot use a condition of the form
+-- `($1 IS NULL OR note.id > $1)` as a range of the primary key under a
+-- generic plan. The upper sentinel is greater than every identifier, which
+-- are at most 16 base36 characters.
 
 -- name: NoteReplies :many
 SELECT note.*
@@ -462,8 +468,8 @@ WHERE (
   AND (sqlc.arg('include_local_renotes')::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -540,8 +546,8 @@ WHERE (
   AND (sqlc.arg('include_local_renotes')::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
@@ -598,8 +604,8 @@ WHERE note.visibility = 'public'
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY(sqlc.arg('muted_channels')::text[])))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_replies')::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -661,8 +667,8 @@ WHERE note.visibility = 'public'
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY(sqlc.arg('muted_channels')::text[])))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_replies')::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
@@ -699,8 +705,8 @@ WHERE note.visibility = 'public'
   )
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -742,8 +748,8 @@ WHERE note.visibility = 'public'
   )
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
@@ -801,8 +807,8 @@ WHERE note."userId" = sqlc.arg('user_id')::text
     NOT sqlc.arg('only_pinned')::boolean
     OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = sqlc.arg('user_id')::text)
   )
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -865,8 +871,8 @@ WHERE note."userId" = sqlc.arg('user_id')::text
     NOT sqlc.arg('only_pinned')::boolean
     OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = sqlc.arg('user_id')::text)
   )
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
@@ -931,8 +937,8 @@ WHERE (note."userId" = ANY(sqlc.arg('me_or_followees')::text[]) OR (note.visibil
   AND (sqlc.arg('include_renoted_my_notes')::boolean OR (note."renoteUserId" != sqlc.arg('me_id')::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (sqlc.arg('include_local_renotes')::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -1002,8 +1008,8 @@ WHERE (note."userId" = ANY(sqlc.arg('me_or_followees')::text[]) OR (note.visibil
   AND (sqlc.arg('include_renoted_my_notes')::boolean OR (note."renoteUserId" != sqlc.arg('me_id')::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (sqlc.arg('include_local_renotes')::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
@@ -1391,8 +1397,8 @@ WHERE membership."userListId" = sqlc.arg('list_id')::text
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY(sqlc.arg('muted_channels')::text[])))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT sqlc.arg('limit');
 
@@ -1445,7 +1451,7 @@ WHERE membership."userListId" = sqlc.arg('list_id')::text
   AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
   AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY(sqlc.arg('muted_channels')::text[])))
-  AND (sqlc.narg('since_id')::text IS NULL OR note.id > sqlc.narg('since_id')::text)
-  AND (sqlc.narg('until_id')::text IS NULL OR note.id < sqlc.narg('until_id')::text)
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');

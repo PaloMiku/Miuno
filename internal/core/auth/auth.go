@@ -121,19 +121,11 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 		return user, nil, nil
 	}
 
-	accessToken, err := a.accessToken(ctx, token)
+	accessToken, user, err := a.accessTokenAndUser(ctx, token)
 	if err != nil {
 		return nil, nil, err
 	}
-	if accessToken == nil || (!mcp && IsMCPSession(accessToken.Session)) {
-		return nil, nil, ErrAuthenticationFailed
-	}
-
-	user, err := a.userByID(ctx, accessToken.UserID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if user == nil {
+	if accessToken == nil || user == nil || (!mcp && IsMCPSession(accessToken.Session)) {
 		return nil, nil, ErrAuthenticationFailed
 	}
 	if user.IsSuspended {
@@ -231,28 +223,17 @@ func (a *Authenticator) userByNativeToken(ctx context.Context, token string) (*s
 	return &user, nil
 }
 
-// userByID looks up a user by its identifier.
-func (a *Authenticator) userByID(ctx context.Context, id string) (*sqlc.User, error) {
-	user, err := a.queries.UserOfID(ctx, id)
+// accessTokenAndUser looks up an access token by its hash or by the token
+// itself, together with the user that owns it.
+func (a *Authenticator) accessTokenAndUser(ctx context.Context, token string) (*sqlc.AccessToken, *sqlc.User, error) {
+	row, err := a.queries.AccessTokenWithUserOfToken(ctx, token)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("auth: look up the user: %w", err)
+		return nil, nil, fmt.Errorf("auth: look up the access token: %w", err)
 	}
-	return &user, nil
-}
-
-// accessToken looks up an access token by its hash or by the token itself.
-func (a *Authenticator) accessToken(ctx context.Context, token string) (*sqlc.AccessToken, error) {
-	at, err := a.queries.AccessTokenOfToken(ctx, token)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("auth: look up the access token: %w", err)
-	}
-	return &at, nil
+	return &row.AccessToken, &row.User, nil
 }
 
 // app looks up an application.

@@ -43,6 +43,10 @@ url: http://localhost:3000
 host: localhost
 port: 3000
 
+# The least serious level written to stderr: debug, info, warn or error.
+#
+# logLevel: info
+
 # The database of the instance.
 db:
   host: localhost
@@ -368,6 +372,9 @@ func (c *Config) effective() map[string]any {
 	}
 	if c.TrustProxy != nil {
 		set("trustProxy", c.TrustProxy)
+	}
+	if c.LogLevel != "" {
+		set("logLevel", c.LogLevel)
 	}
 
 	// The rate limit of the sign in route is on unless the configuration
@@ -752,7 +759,7 @@ func frontendSettings(frontend FrontendConfig) map[string]any {
 // upstream configuration file, so that the file of the settings and the
 // rendering of it can be read side by side.
 var settingOrder = []string{
-	"url", "host", "port", "socket", "chmodSocket", "trustProxy",
+	"url", "host", "port", "logLevel", "socket", "chmodSocket", "trustProxy",
 	"enableIpRateLimit", "disableHsts",
 	"db", "dbReplications", "dbSlaves",
 	"redis", "redisForPubsub", "redisForJobQueue", "redisForTimelines", "redisForReactions",

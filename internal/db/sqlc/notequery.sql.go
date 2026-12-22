@@ -1377,6 +1377,12 @@ type NoteRepliesParams struct {
 // from the settings of the instance (UGC visibility for visitors), and the
 // caller of the query reads them with notequery.VisitorFlags.
 //
+// The bounds of a timeline are written as a range with COALESCE rather than
+// as a test for NULL, because PostgreSQL cannot use a condition of the form
+// `($1 IS NULL OR note.id > $1)` as a range of the primary key under a
+// generic plan. The upper sentinel is greater than every identifier, which
+// are at most 16 base36 characters.
+//
 //	SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
 //	FROM note
 //	LEFT JOIN note AS renote ON renote.id = note."renoteId"
@@ -2517,8 +2523,8 @@ WHERE note.visibility = 'public'
   )
   AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND ($5::text IS NULL OR note.id > $5::text)
-  AND ($6::text IS NULL OR note.id < $6::text)
+  AND note.id > COALESCE($5::text, '')
+  AND note.id < COALESCE($6::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $7
 `
@@ -2567,8 +2573,8 @@ type TimelineGlobalParams struct {
 //	  )
 //	  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-//	  AND ($5::text IS NULL OR note.id > $5::text)
-//	  AND ($6::text IS NULL OR note.id < $6::text)
+//	  AND note.id > COALESCE($5::text, '')
+//	  AND note.id < COALESCE($6::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $7
 func (q *Queries) TimelineGlobal(ctx context.Context, arg TimelineGlobalParams) ([]Note, error) {
@@ -2670,8 +2676,8 @@ WHERE note.visibility = 'public'
   )
   AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND ($5::text IS NULL OR note.id > $5::text)
-  AND ($6::text IS NULL OR note.id < $6::text)
+  AND note.id > COALESCE($5::text, '')
+  AND note.id < COALESCE($6::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $7
 `
@@ -2724,8 +2730,8 @@ type TimelineGlobalAscendingParams struct {
 //	  )
 //	  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-//	  AND ($5::text IS NULL OR note.id > $5::text)
-//	  AND ($6::text IS NULL OR note.id < $6::text)
+//	  AND note.id > COALESCE($5::text, '')
+//	  AND note.id < COALESCE($6::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $7
 func (q *Queries) TimelineGlobalAscending(ctx context.Context, arg TimelineGlobalAscendingParams) ([]Note, error) {
@@ -2862,8 +2868,8 @@ WHERE (
   AND ($9::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT $10::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($11::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND ($12::text IS NULL OR note.id > $12::text)
-  AND ($13::text IS NULL OR note.id < $13::text)
+  AND note.id > COALESCE($12::text, '')
+  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $14
 `
@@ -2954,8 +2960,8 @@ type TimelineHomeParams struct {
 //	  AND ($9::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (NOT $10::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($11::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-//	  AND ($12::text IS NULL OR note.id > $12::text)
-//	  AND ($13::text IS NULL OR note.id < $13::text)
+//	  AND note.id > COALESCE($12::text, '')
+//	  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $14
 func (q *Queries) TimelineHome(ctx context.Context, arg TimelineHomeParams) ([]Note, error) {
@@ -3099,8 +3105,8 @@ WHERE (
   AND ($9::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT $10::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($11::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-  AND ($12::text IS NULL OR note.id > $12::text)
-  AND ($13::text IS NULL OR note.id < $13::text)
+  AND note.id > COALESCE($12::text, '')
+  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $14
 `
@@ -3195,8 +3201,8 @@ type TimelineHomeAscendingParams struct {
 //	  AND ($9::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (NOT $10::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($11::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
-//	  AND ($12::text IS NULL OR note.id > $12::text)
-//	  AND ($13::text IS NULL OR note.id < $13::text)
+//	  AND note.id > COALESCE($12::text, '')
+//	  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $14
 func (q *Queries) TimelineHomeAscending(ctx context.Context, arg TimelineHomeAscendingParams) ([]Note, error) {
@@ -3333,8 +3339,8 @@ WHERE (note."userId" = ANY($1::text[]) OR (note.visibility = 'public' AND note."
   AND ($9::boolean OR (note."renoteUserId" != $5::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND ($10::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT $11::boolean OR note."fileIds" != '{}'::character varying[])
-  AND ($12::text IS NULL OR note.id > $12::text)
-  AND ($13::text IS NULL OR note.id < $13::text)
+  AND note.id > COALESCE($12::text, '')
+  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $14
 `
@@ -3418,8 +3424,8 @@ type TimelineHybridParams struct {
 //	  AND ($9::boolean OR (note."renoteUserId" != $5::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND ($10::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (NOT $11::boolean OR note."fileIds" != '{}'::character varying[])
-//	  AND ($12::text IS NULL OR note.id > $12::text)
-//	  AND ($13::text IS NULL OR note.id < $13::text)
+//	  AND note.id > COALESCE($12::text, '')
+//	  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $14
 func (q *Queries) TimelineHybrid(ctx context.Context, arg TimelineHybridParams) ([]Note, error) {
@@ -3556,8 +3562,8 @@ WHERE (note."userId" = ANY($1::text[]) OR (note.visibility = 'public' AND note."
   AND ($9::boolean OR (note."renoteUserId" != $5::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND ($10::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (NOT $11::boolean OR note."fileIds" != '{}'::character varying[])
-  AND ($12::text IS NULL OR note.id > $12::text)
-  AND ($13::text IS NULL OR note.id < $13::text)
+  AND note.id > COALESCE($12::text, '')
+  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $14
 `
@@ -3645,8 +3651,8 @@ type TimelineHybridAscendingParams struct {
 //	  AND ($9::boolean OR (note."renoteUserId" != $5::text OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND ($10::boolean OR (note."renoteUserHost" IS NOT NULL OR note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (NOT $11::boolean OR note."fileIds" != '{}'::character varying[])
-//	  AND ($12::text IS NULL OR note.id > $12::text)
-//	  AND ($13::text IS NULL OR note.id < $13::text)
+//	  AND note.id > COALESCE($12::text, '')
+//	  AND note.id < COALESCE($13::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $14
 func (q *Queries) TimelineHybridAscending(ctx context.Context, arg TimelineHybridAscendingParams) ([]Note, error) {
@@ -3775,8 +3781,8 @@ WHERE note.visibility = 'public'
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($4::text[])))
   AND (NOT $5::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($6::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-  AND ($7::text IS NULL OR note.id > $7::text)
-  AND ($8::text IS NULL OR note.id < $8::text)
+  AND note.id > COALESCE($7::text, '')
+  AND note.id < COALESCE($8::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $9
 `
@@ -3847,8 +3853,8 @@ type TimelineLocalParams struct {
 //	  AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($4::text[])))
 //	  AND (NOT $5::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($6::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-//	  AND ($7::text IS NULL OR note.id > $7::text)
-//	  AND ($8::text IS NULL OR note.id < $8::text)
+//	  AND note.id > COALESCE($7::text, '')
+//	  AND note.id < COALESCE($8::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $9
 func (q *Queries) TimelineLocal(ctx context.Context, arg TimelineLocalParams) ([]Note, error) {
@@ -3972,8 +3978,8 @@ WHERE note.visibility = 'public'
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($4::text[])))
   AND (NOT $5::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($6::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-  AND ($7::text IS NULL OR note.id > $7::text)
-  AND ($8::text IS NULL OR note.id < $8::text)
+  AND note.id > COALESCE($7::text, '')
+  AND note.id < COALESCE($8::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $9
 `
@@ -4048,8 +4054,8 @@ type TimelineLocalAscendingParams struct {
 //	  AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($4::text[])))
 //	  AND (NOT $5::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($6::boolean OR (note."replyId" IS NULL OR note."replyUserId" = note."userId"))
-//	  AND ($7::text IS NULL OR note.id > $7::text)
-//	  AND ($8::text IS NULL OR note.id < $8::text)
+//	  AND note.id > COALESCE($7::text, '')
+//	  AND note.id < COALESCE($8::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $9
 func (q *Queries) TimelineLocalAscending(ctx context.Context, arg TimelineLocalAscendingParams) ([]Note, error) {
@@ -4174,8 +4180,8 @@ WHERE note."userId" = $1::text
     NOT $7::boolean
     OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = $1::text)
   )
-  AND ($8::text IS NULL OR note.id > $8::text)
-  AND ($9::text IS NULL OR note.id < $9::text)
+  AND note.id > COALESCE($8::text, '')
+  AND note.id < COALESCE($9::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $10
 `
@@ -4248,8 +4254,8 @@ type TimelineUserParams struct {
 //	    NOT $7::boolean
 //	    OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = $1::text)
 //	  )
-//	  AND ($8::text IS NULL OR note.id > $8::text)
-//	  AND ($9::text IS NULL OR note.id < $9::text)
+//	  AND note.id > COALESCE($8::text, '')
+//	  AND note.id < COALESCE($9::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $10
 func (q *Queries) TimelineUser(ctx context.Context, arg TimelineUserParams) ([]Note, error) {
@@ -4375,8 +4381,8 @@ WHERE note."userId" = $1::text
     NOT $7::boolean
     OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = $1::text)
   )
-  AND ($8::text IS NULL OR note.id > $8::text)
-  AND ($9::text IS NULL OR note.id < $9::text)
+  AND note.id > COALESCE($8::text, '')
+  AND note.id < COALESCE($9::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $10
 `
@@ -4453,8 +4459,8 @@ type TimelineUserAscendingParams struct {
 //	    NOT $7::boolean
 //	    OR note.id IN (SELECT "noteId" FROM user_note_pining WHERE "userId" = $1::text)
 //	  )
-//	  AND ($8::text IS NULL OR note.id > $8::text)
-//	  AND ($9::text IS NULL OR note.id < $9::text)
+//	  AND note.id > COALESCE($8::text, '')
+//	  AND note.id < COALESCE($9::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $10
 func (q *Queries) TimelineUserAscending(ctx context.Context, arg TimelineUserAscendingParams) ([]Note, error) {
@@ -4575,8 +4581,8 @@ WHERE membership."userListId" = $1::text
   AND (NOT $6::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($7::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($8::text[])))
-  AND ($9::text IS NULL OR note.id > $9::text)
-  AND ($10::text IS NULL OR note.id < $10::text)
+  AND note.id > COALESCE($9::text, '')
+  AND note.id < COALESCE($10::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id DESC
 LIMIT $11
 `
@@ -4657,8 +4663,8 @@ type TimelineUserListParams struct {
 //	  AND (NOT $6::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($7::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($8::text[])))
-//	  AND ($9::text IS NULL OR note.id > $9::text)
-//	  AND ($10::text IS NULL OR note.id < $10::text)
+//	  AND note.id > COALESCE($9::text, '')
+//	  AND note.id < COALESCE($10::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id DESC
 //	LIMIT $11
 func (q *Queries) TimelineUserList(ctx context.Context, arg TimelineUserListParams) ([]Note, error) {
@@ -4780,8 +4786,8 @@ WHERE membership."userListId" = $1::text
   AND (NOT $6::boolean OR note."fileIds" != '{}'::character varying[])
   AND ($7::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
   AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($8::text[])))
-  AND ($9::text IS NULL OR note.id > $9::text)
-  AND ($10::text IS NULL OR note.id < $10::text)
+  AND note.id > COALESCE($9::text, '')
+  AND note.id < COALESCE($10::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 ORDER BY note.id ASC
 LIMIT $11
 `
@@ -4850,8 +4856,8 @@ type TimelineUserListAscendingParams struct {
 //	  AND (NOT $6::boolean OR note."fileIds" != '{}'::character varying[])
 //	  AND ($7::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
 //	  AND (note."renoteChannelId" IS NULL OR NOT (note."renoteChannelId" = ANY($8::text[])))
-//	  AND ($9::text IS NULL OR note.id > $9::text)
-//	  AND ($10::text IS NULL OR note.id < $10::text)
+//	  AND note.id > COALESCE($9::text, '')
+//	  AND note.id < COALESCE($10::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
 //	ORDER BY note.id ASC
 //	LIMIT $11
 func (q *Queries) TimelineUserListAscending(ctx context.Context, arg TimelineUserListAscendingParams) ([]Note, error) {

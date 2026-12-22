@@ -33,6 +33,16 @@ type Pool = pgxpool.Pool
 // (../docs/plan/04-architecture-hardening.md, stage A6).
 const connsPerProcs = 8
 
+// maxDefaultConns caps the default pool when the configuration names no
+// maximum.
+//
+// PostgreSQL defaults max_connections to 100. Sizing the pool at eight
+// connections per processor leaves little room for administration and other
+// clients once a machine has more than eight processors, so the default stops
+// at 64. An operator whose database allows more connections names the size in
+// db.maxConns.
+const maxDefaultConns = 64
+
 // minConnShare is the fraction of the connections of the pool that the pool
 // keeps open.
 //
@@ -57,7 +67,8 @@ type Options struct {
 	// MaxConns limits the number of connections in the pool.
 	//
 	// Zero or less asks for the size of the pool of the instance, which is
-	// eight times the processors of the machine (connsPerProcs).
+	// eight times the processors of the machine (connsPerProcs), capped at
+	// maxDefaultConns.
 	MaxConns int32
 	// MinConns is the number of connections the pool keeps open.
 	//
@@ -117,7 +128,9 @@ func Connect(ctx context.Context, opts Options) (*Pool, error) {
 //     is small may say so.
 //  2. A maximum that the caller does not name is eight times the processors that
 //     the runtime may use, which is the size that GoToSocial gives its pool and
-//     the reason this port left the ten of the driver behind.
+//     the reason this port left the ten of the driver behind, capped at
+//     maxDefaultConns so that the default stays below the default connection
+//     limit of PostgreSQL.
 //  3. A minimum that the caller names is kept when it fits under the maximum, and
 //     a minimum that does not fit is dropped rather than clamped: a caller that
 //     asks for more connections than the pool may hold has made a mistake, and a
@@ -134,6 +147,9 @@ func sizePool(maxConns, minConns int32, procs int) (int32, int32) {
 			procs = 1
 		}
 		maxConns = connsPerProcs * int32(procs)
+		if maxConns > maxDefaultConns {
+			maxConns = maxDefaultConns
+		}
 	}
 
 	if minConns < 0 || minConns > maxConns {

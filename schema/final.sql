@@ -8766,6 +8766,13 @@ CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btr
 
 
 --
+-- Name: user_suspended_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX user_suspended_id_idx ON public."user" USING btree (id) WHERE ("isSuspended" = true);
+
+
+--
 -- Name: access_token drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
 --
 

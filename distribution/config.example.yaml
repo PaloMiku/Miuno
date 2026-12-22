@@ -3,6 +3,8 @@
 url: https://miuno.example
 host: 0.0.0.0
 port: 3000
+# The least serious level written to stderr: debug, info, warn or error.
+# logLevel: info
 
 db:
   host: postgres.example
@@ -10,6 +12,10 @@ db:
   db: miuno
   user: miuno
   pass: CHANGE_ME
+  # The pool defaults to eight connections per processor, capped at 64.
+  # Set this below the database's max_connections when other clients share it.
+  # maxConns: 32
+  # minConns: 8
 
 redis:
   host: redis.example

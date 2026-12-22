@@ -40,7 +40,10 @@ WARMUP_DURATION=${WARMUP_DURATION:-8s}
 REPETITIONS=${REPETITIONS:-3}
 READ_RATES=${READ_RATES:-"10 50 100"}
 WRITE_RATES=${WRITE_RATES:-"2 5 10"}
-READ_ENDPOINTS=${READ_ENDPOINTS:-"notes/timeline notes/timeline-deep notes/timeline-since notes/timeline-files notes/local-timeline notes/global-timeline notes/hybrid-timeline users/notes users/notes-deep users/notes-files users/show notes/search notes/search-user notes/search-guest"}
+# notes/search, notes/search-user and notes/search-guest are left out of the
+# default set: note search is disabled under the default policy and the endpoint
+# answers 400 UNAVAILABLE. Add them to READ_ENDPOINTS after enabling search.
+READ_ENDPOINTS=${READ_ENDPOINTS:-"notes/timeline notes/timeline-deep notes/timeline-since notes/timeline-files notes/local-timeline notes/global-timeline notes/hybrid-timeline users/notes users/notes-deep users/notes-files users/show"}
 WRITE_ENDPOINTS=${WRITE_ENDPOINTS:-"notes/create notes/reactions/create notes/reactions/replace notes/reactions/delete"}
 reaction_block=0
 

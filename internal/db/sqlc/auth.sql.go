@@ -99,35 +99,6 @@ func (q *Queries) AccessTokenOfIDAndUser(ctx context.Context, arg AccessTokenOfI
 	return i, err
 }
 
-const accessTokenOfToken = `-- name: AccessTokenOfToken :one
-SELECT id, token, hash, "userId", "appId", "lastUsedAt", session, name, description, "iconUrl", permission, fetched FROM access_token WHERE hash = lower($1) OR token = $1
-LIMIT 1
-`
-
-// AccessTokenOfToken
-//
-//	SELECT id, token, hash, "userId", "appId", "lastUsedAt", session, name, description, "iconUrl", permission, fetched FROM access_token WHERE hash = lower($1) OR token = $1
-//	LIMIT 1
-func (q *Queries) AccessTokenOfToken(ctx context.Context, token string) (AccessToken, error) {
-	row := q.db.QueryRow(ctx, accessTokenOfToken, token)
-	var i AccessToken
-	err := row.Scan(
-		&i.ID,
-		&i.Token,
-		&i.Hash,
-		&i.UserID,
-		&i.AppID,
-		&i.LastUsedAt,
-		&i.Session,
-		&i.Name,
-		&i.Description,
-		&i.IconURL,
-		&i.Permission,
-		&i.Fetched,
-	)
-	return i, err
-}
-
 const accessTokenOfTokenAndUser = `-- name: AccessTokenOfTokenAndUser :one
 SELECT id, "userId" FROM access_token
 WHERE token = $1 AND "userId" = $2
@@ -198,6 +169,89 @@ UPDATE access_token SET "lastUsedAt" = now() WHERE id = $1
 func (q *Queries) AccessTokenTouch(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, accessTokenTouch, id)
 	return err
+}
+
+const accessTokenWithUserOfToken = `-- name: AccessTokenWithUserOfToken :one
+SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope"
+FROM access_token AS t
+JOIN "user" AS u ON u.id = t."userId"
+WHERE t.hash = lower($1) OR t.token = $1
+LIMIT 1
+`
+
+type AccessTokenWithUserOfTokenRow struct {
+	AccessToken AccessToken
+	User        User
+}
+
+// The token and its account are read together, so that authenticating a
+// request reads both in one round trip rather than two.
+//
+//	SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope"
+//	FROM access_token AS t
+//	JOIN "user" AS u ON u.id = t."userId"
+//	WHERE t.hash = lower($1) OR t.token = $1
+//	LIMIT 1
+func (q *Queries) AccessTokenWithUserOfToken(ctx context.Context, token string) (AccessTokenWithUserOfTokenRow, error) {
+	row := q.db.QueryRow(ctx, accessTokenWithUserOfToken, token)
+	var i AccessTokenWithUserOfTokenRow
+	err := row.Scan(
+		&i.AccessToken.ID,
+		&i.AccessToken.Token,
+		&i.AccessToken.Hash,
+		&i.AccessToken.UserID,
+		&i.AccessToken.AppID,
+		&i.AccessToken.LastUsedAt,
+		&i.AccessToken.Session,
+		&i.AccessToken.Name,
+		&i.AccessToken.Description,
+		&i.AccessToken.IconURL,
+		&i.AccessToken.Permission,
+		&i.AccessToken.Fetched,
+		&i.User.ID,
+		&i.User.UpdatedAt,
+		&i.User.Username,
+		&i.User.UsernameLower,
+		&i.User.Name,
+		&i.User.FollowersCount,
+		&i.User.FollowingCount,
+		&i.User.NotesCount,
+		&i.User.AvatarID,
+		&i.User.BannerID,
+		&i.User.Tags,
+		&i.User.IsSuspended,
+		&i.User.IsLocked,
+		&i.User.IsBot,
+		&i.User.IsCat,
+		&i.User.Emojis,
+		&i.User.Token,
+		&i.User.IsExplorable,
+		&i.User.LastActiveDate,
+		&i.User.HideOnlineStatus,
+		&i.User.IsDeleted,
+		&i.User.AvatarURL,
+		&i.User.BannerURL,
+		&i.User.AvatarBlurhash,
+		&i.User.BannerBlurhash,
+		&i.User.MovedToURI,
+		&i.User.AlsoKnownAs,
+		&i.User.MovedAt,
+		&i.User.IsHibernated,
+		&i.User.AvatarDecorations,
+		&i.User.Score,
+		&i.User.RequireSigninToViewContents,
+		&i.User.MakeNotesFollowersOnlyBefore,
+		&i.User.MakeNotesHiddenBefore,
+		&i.User.LastFetchedAt,
+		&i.User.Host,
+		&i.User.Inbox,
+		&i.User.SharedInbox,
+		&i.User.Featured,
+		&i.User.URI,
+		&i.User.FollowersURI,
+		&i.User.ChatScope,
+	)
+	return i, err
 }
 
 const appOfID = `-- name: AppOfID :one
