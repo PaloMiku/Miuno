@@ -33,10 +33,10 @@ For a first installation, choose the **Full Bundle**. It includes the Go server 
 
 ### 1. Download and verify
 
-Download the Full Bundle and `SHA256SUMS` from the same [release](https://github.com/PaloMiku/Miuno/releases) into an empty directory. This example uses v0.1.4. Match `version` and `arch` to your download. If `uname -m` prints `x86_64`, choose `amd64`. For `aarch64`, choose `arm64`.
+Download the Full Bundle and `SHA256SUMS` from the same [release](https://github.com/PaloMiku/Miuno/releases) into an empty directory. This example uses v0.1.5. Match `version` and `arch` to your download. If `uname -m` prints `x86_64`, choose `amd64`. For `aarch64`, choose `arm64`.
 
 ```sh
-version=v0.1.4
+version=v0.1.5
 arch=amd64
 bundle="miuno-$version-linux-$arch-full.tar.gz"
 awk -v file="$bundle" '$2 == file' SHA256SUMS | sha256sum -c - &&
@@ -132,7 +132,7 @@ mkdir -p files
 
 1. Edit [`config.yaml`](distribution/config.example.yaml). Set `url`, `db` and `redis` and add a top-level `setupPassword`. Use addresses reachable from inside the container. Keep `host: 0.0.0.0` and `frontend.dir: /opt/miuno/frontend`.
 2. Compose mounts the host's `config.yaml` at `/app/.config.yaml`. Give container user `65532:65532` read access to the configuration and `frontend/` and write access to `files/`. For emoji, mount the image directory separately and specify its path inside the container.
-3. The example publishes port 3000 on the host. For a reverse proxy on the same host, restrict the mapping to `127.0.0.1:3000:3000`. In the Compose `.env` file, set `MIUNO_VERSION` to the matching client release tag, for example `v0.1.4`. Then start the service.
+3. The example publishes port 3000 on the host. For a reverse proxy on the same host, restrict the mapping to `127.0.0.1:3000:3000`. In the Compose `.env` file, set `MIUNO_VERSION` to the matching client release tag, for example `v0.1.5`. Then start the service.
 
 ```sh
 docker compose up -d
@@ -157,7 +157,7 @@ The last step stages the client, embedded pages and service worker. It updates t
 
 ## Upgrades and imports
 
-**Upgrading Miuno.** The v0.1.4 release supports upgrades from v0.1.2 onward. Earlier builds are unsupported. For other target versions, check the corresponding [release notes](https://github.com/PaloMiku/Miuno/releases).
+**Upgrading Miuno.** The v0.1.5 release supports upgrades from v0.1.2 onward. Earlier builds are unsupported. For other target versions, check the corresponding [release notes](https://github.com/PaloMiku/Miuno/releases).
 
 1. Stop writes, back up PostgreSQL, the configuration and uploaded files, and verify that the backups can be restored.
 2. Verify and extract the new version in a separate directory. Update the server and client together. Keep your configuration and check that relative paths still point to the original persistent storage.

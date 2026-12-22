@@ -33,10 +33,10 @@
 
 ### 1. 下载并校验
 
-从[发布页](https://github.com/PaloMiku/Miuno/releases)下载同一版本的完整包和 `SHA256SUMS`，放进空目录。下面以 v0.1.4 为例，按下载的文件调整 `version` 和 `arch`。`uname -m` 显示 `x86_64` 时选 `amd64`，显示 `aarch64` 时选 `arm64`。
+从[发布页](https://github.com/PaloMiku/Miuno/releases)下载同一版本的完整包和 `SHA256SUMS`，放进空目录。下面以 v0.1.5 为例，按下载的文件调整 `version` 和 `arch`。`uname -m` 显示 `x86_64` 时选 `amd64`，显示 `aarch64` 时选 `arm64`。
 
 ```sh
-version=v0.1.4
+version=v0.1.5
 arch=amd64
 bundle="miuno-$version-linux-$arch-full.tar.gz"
 awk -v file="$bundle" '$2 == file' SHA256SUMS | sha256sum -c - &&
@@ -132,7 +132,7 @@ mkdir -p files
 
 1. 编辑 [`config.yaml`](distribution/config.example.yaml)，填写 `url`、`db`、`redis`，添加顶层 `setupPassword`。数据库和缓存地址要能从容器内访问。保留 `host: 0.0.0.0` 和 `frontend.dir: /opt/miuno/frontend`。
 2. 示例将宿主机的 `config.yaml` 挂载到 `/app/.config.yaml`。确保容器用户 `65532:65532` 能读取配置和 `frontend/`，能写入 `files/`。如需表情图片，另挂载资源目录并填写容器内路径。
-3. 示例默认发布主机的 3000 端口。仅供同机反向代理访问时，将端口映射改为 `127.0.0.1:3000:3000`。在 Compose 的 `.env` 中将 `MIUNO_VERSION` 设为与前端一致的标签，例如 `v0.1.4`，再启动服务。
+3. 示例默认发布主机的 3000 端口。仅供同机反向代理访问时，将端口映射改为 `127.0.0.1:3000:3000`。在 Compose 的 `.env` 中将 `MIUNO_VERSION` 设为与前端一致的标签，例如 `v0.1.5`，再启动服务。
 
 ```sh
 docker compose up -d
@@ -157,7 +157,7 @@ bash scripts/frontend-assets.sh
 
 ## 升级与迁移
 
-**升级已有 Miuno 实例**时，v0.1.4 支持从 v0.1.2 及之后的版本升级。更早的构建不在支持范围内。其他目标版本请先阅读对应的[发布说明](https://github.com/PaloMiku/Miuno/releases)。
+**升级已有 Miuno 实例**时，v0.1.5 支持从 v0.1.2 及之后的版本升级。更早的构建不在支持范围内。其他目标版本请先阅读对应的[发布说明](https://github.com/PaloMiku/Miuno/releases)。
 
 1. 停止写入，备份 PostgreSQL、配置和上传文件，确认备份可恢复。
 2. 在新目录校验并解压目标版本。同步更新服务端和前端，沿用现有配置，确保相对路径仍指向原来的持久存储。
