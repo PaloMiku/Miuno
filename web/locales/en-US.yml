@@ -2809,6 +2809,8 @@ _visibility:
   disableFederation: "Defederate"
   disableFederationDescription: "Don't transmit to other instances"
 _postForm:
+  mediaMissingAlt: "Media missing ALT text"
+  confirmPostWithMediaMissingAlt: "Some media is missing ALT text. Post anyway?"
   quitInspiteOfThereAreUnuploadedFilesConfirm: "There are files that have not been uploaded, do you want to discard them and close the form?"
   unscopedDraftConfirm: "This older reply or quote draft has no account information and may belong to another account. It is kept on this device. Restore it into the current account?"
   localDraftUnavailable: "A local draft could not be read or uses a format this version does not support. It is kept on this device, and saving to that draft is paused."

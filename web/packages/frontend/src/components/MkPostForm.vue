@@ -147,6 +147,7 @@ import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
 import { extractMentions } from '@/utility/extract-mentions.js';
+import { isAltTextMissing } from '@/utility/media-alt.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
@@ -1082,6 +1083,17 @@ async function uploadFiles() {
 	await media.upload();
 }
 
+async function confirmMissingAltText(): Promise<boolean> {
+	if (!files.value.some(isAltTextMissing)) return true;
+
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.ts._postForm.confirmPostWithMediaMissingAlt,
+	});
+
+	return !canceled;
+}
+
 async function post(ev?: PointerEvent) {
 	if (!canPost.value || !publishLifecycle.begin()) return;
 
@@ -1113,6 +1125,8 @@ async function post(ev?: PointerEvent) {
 					return;
 				}
 			}
+
+			if (!(await confirmMissingAltText())) return;
 
 			await postAsScheduled();
 			clear();
@@ -1157,6 +1171,8 @@ async function post(ev?: PointerEvent) {
 				return;
 			}
 		}
+
+		if (!(await confirmMissingAltText())) return;
 
 		if (hasBlockingComposerIssues(validationIssues.value)) return;
 

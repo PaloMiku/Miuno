@@ -2809,6 +2809,8 @@ _visibility:
   disableFederation: "仅限本地"
   disableFederationDescription: "不发送到其他服务器"
 _postForm:
+  mediaMissingAlt: "媒体未填写 ALT 文本"
+  confirmPostWithMediaMissingAlt: "有媒体尚未填写 ALT 文本，确定要发布吗？"
   quitInspiteOfThereAreUnuploadedFilesConfirm: "还有一些文件尚未上传，要放弃上传并关闭窗口吗？"
   unscopedDraftConfirm: "此回复或引用草稿没有账号信息，可能属于其他账号。草稿仍保留在此设备；要恢复到当前账号吗？"
   localDraftUnavailable: "本地草稿无法读取或使用了此版本不支持的格式。草稿已保留在此设备，并暂停写入该草稿。"

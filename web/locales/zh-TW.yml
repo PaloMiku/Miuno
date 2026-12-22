@@ -2809,6 +2809,8 @@ _visibility:
   disableFederation: "停用聯邦"
   disableFederationDescription: "不發送到其他伺服器"
 _postForm:
+  mediaMissingAlt: "媒體未填寫 ALT 文字"
+  confirmPostWithMediaMissingAlt: "有媒體尚未填寫 ALT 文字，確定要發佈嗎？"
   unscopedDraftConfirm: "此較舊的回覆或引用草稿沒有帳號資訊，可能屬於其他帳號。它保留在此裝置上。要將其還原到目前帳號嗎？"
   localDraftUnavailable: "無法讀取本機草稿，或使用了此版本不支援的格式。它保留在此裝置上，且暫停儲存到該草稿。"
   quitInspiteOfThereAreUnuploadedFilesConfirm: "尚有未上傳的檔案，確定要放棄並關閉表單嗎？"

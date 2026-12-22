@@ -10914,6 +10914,14 @@ export interface Locale extends ILocale {
     };
     "_postForm": {
         /**
+         * ALTテキストが未入力のメディアがあります
+         */
+        "mediaMissingAlt": string;
+        /**
+         * ALTテキストが未入力のメディアがあります。このまま投稿しますか？
+         */
+        "confirmPostWithMediaMissingAlt": string;
+        /**
          * アップロードされていないファイルがありますが、破棄してフォームを閉じますか？
          */
         "quitInspiteOfThereAreUnuploadedFilesConfirm": string;
