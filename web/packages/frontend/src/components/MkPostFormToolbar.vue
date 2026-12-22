@@ -63,6 +63,7 @@ const emit = defineEmits<{
 .content {
 	display: flex;
 	flex: 1;
+	align-items: flex-end;
 }
 
 .footerLeft {
@@ -109,12 +110,12 @@ const emit = defineEmits<{
 	}
 }
 
-@container (max-width: 350px) {
+@container (max-width: 400px) {
 	.footerLeft {
-		grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
 	}
 	.footerRight > button {
-		width: 38px;
+		width: 36px;
 	}
 }
 </style>

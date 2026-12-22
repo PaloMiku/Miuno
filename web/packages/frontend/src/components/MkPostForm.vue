@@ -1453,21 +1453,7 @@ async function openAccountMenu(ev: PointerEvent) {
 		},
 	});
 
-	os.popupMenu([{
-		type: 'button',
-		text: i18n.ts._drafts.listDrafts,
-		icon: 'ti ti-cloud-download',
-		action: () => {
-			showDraftsDialog(false);
-		},
-	}, {
-		type: 'button',
-		text: i18n.ts._drafts.listScheduledNotes,
-		icon: 'ti ti-clock-down',
-		action: () => {
-			showDraftsDialog(true);
-		},
-	}, { type: 'divider' }, ...items], (ev.currentTarget ?? ev.target ?? undefined) as HTMLElement | undefined);
+	os.popupMenu(items, (ev.currentTarget ?? ev.target ?? undefined) as HTMLElement | undefined);
 }
 
 function showPerUploadItemMenu(item: UploaderItem, ev: PointerEvent) {
@@ -1946,6 +1932,7 @@ html[data-color-scheme=light] .preview {
 
 .footer {
 	display: flex;
+	align-items: flex-end;
 	padding: 0 16px 16px 16px;
 	font-size: 1em;
 }
