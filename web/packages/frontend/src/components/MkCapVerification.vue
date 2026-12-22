@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <button
-	type="button" class="_button" :class="$style.root" :data-state="state"
+	type="button" class="_button" :class="[$style.root, { [$style.animated]: prefer.s.animation }]" :data-state="state"
 	:disabled="state === 'checking' || state === 'verified'" @click="verify"
 >
 	<span :class="$style.mark" aria-hidden="true">
@@ -28,6 +28,7 @@ import hashwxUrl from '@cap.js/wasm/browser/hashwx.wasm?url';
 import pakoUrl from 'pako/dist/pako_inflate.min.js?url';
 import type Cap from 'cap-widget';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
 
 const props = defineProps<{ endpoint: string | null }>();
 const emit = defineEmits<{ (ev: 'update:modelValue', token?: string): void }>();
@@ -150,5 +151,72 @@ defineExpose({ reset });
 	width: 38px;
 	height: 38px;
 	background: url('/client-assets/miuno/miu-cap.webp') left top / 200% 200% no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.animated {
+		transition: border-color 160ms ease;
+
+		& .mark {
+			transition: transform 140ms ease, border-color 160ms ease;
+		}
+
+		&:enabled:hover .mark, &:focus-visible .mark {
+			border-color: var(--MI_THEME-accent);
+		}
+
+		&:enabled:active .mark {
+			transform: scale(.86);
+		}
+
+		&[data-state="checking"] {
+			& circle:last-child {
+				transition: stroke-dasharray 120ms linear;
+			}
+
+			& .miu {
+				animation: bob 1.2s ease-in-out infinite;
+			}
+		}
+
+		&[data-state="verified"] .mark {
+			animation: pop 320ms ease-out;
+		}
+
+		&[data-state="verified"] .miu {
+			animation: hop 420ms ease-in-out;
+		}
+
+		&[data-state="failed"] .mark {
+			animation: shake 320ms ease-in-out;
+		}
+
+		&[data-state="expired"] .mark {
+			animation: turn 360ms ease-out;
+		}
+	}
+}
+
+@keyframes bob {
+	50% { transform: translateY(-3px); }
+}
+
+@keyframes pop {
+	0% { transform: scale(.65); }
+	60% { transform: scale(1.15); }
+}
+
+@keyframes hop {
+	40% { transform: translateY(-6px) rotate(6deg); }
+	75% { transform: translateY(1px); }
+}
+
+@keyframes shake {
+	20%, 60% { transform: translateX(-3px); }
+	40%, 80% { transform: translateX(3px); }
+}
+
+@keyframes turn {
+	from { transform: rotate(-120deg); }
 }
 </style>
