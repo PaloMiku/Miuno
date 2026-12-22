@@ -687,6 +687,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "perUserListTimelineCacheMax", Type: "Integer"},
 		{Name: "enableReactionsBuffering", Type: "Boolean"},
 		{Name: "notesPerOneAd", Type: "Integer"},
+		{Name: "maxNoteTextLength", Type: "Integer"},
 		{Name: "silencedHosts", Type: "Array", Nullable: true},
 		{Name: "mediaSilencedHosts", Type: "Array", Nullable: true},
 		{Name: "summalyProxy", Type: "String", Nullable: true},

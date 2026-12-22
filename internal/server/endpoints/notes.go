@@ -47,7 +47,12 @@ func notesCreate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, apierr.NewCredentialRequired()
 	}
 
-	opts, err := noteCreateOptions(req)
+	settings, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return nil, err
+	}
+
+	opts, err := noteCreateOptions(req, settings.MaxNoteTextLength)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +145,7 @@ func notesShow(ctx context.Context, req *api.Request) (any, error) {
 // (packages/backend/src/server/api/endpoints/notes/create.ts:148-153), and the
 // schema counts the units of UTF-16 rather than the code points: a character
 // outside the basic plane is two units there, so a body of 1501 emojis is over
-// a limit of 3000 on the other side and under it in a count of code points.
+// the instance's limit on the other side and under it in a count of code points.
 func utf16Length(text string) int {
 	return len(utf16.Encode([]rune(text)))
 }
@@ -149,7 +154,7 @@ func utf16Length(text string) int {
 //
 // The checks are the ones of the upstream backend, which validates the
 // parameters with a JSON schema.
-func noteCreateOptions(req *api.Request) (note.CreateOptions, error) {
+func noteCreateOptions(req *api.Request, maxTextLength int) (note.CreateOptions, error) {
 	var opts note.CreateOptions
 	opts.CreatedAt = time.Now()
 
@@ -261,7 +266,7 @@ func noteCreateOptions(req *api.Request) (note.CreateOptions, error) {
 		if !ok {
 			return opts, apierr.NewInvalidParam()
 		}
-		if length := utf16Length(text); length < 1 || length > note.MaxNoteTextLength {
+		if length := utf16Length(text); length < 1 || length > maxTextLength {
 			return opts, apierr.NewInvalidParam()
 		}
 		opts.Text = &text

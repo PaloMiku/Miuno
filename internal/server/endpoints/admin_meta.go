@@ -18,6 +18,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/core/mail"
 	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/moderationlog"
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/reactionbuffering"
@@ -722,6 +723,7 @@ var adminMetaParams = []adminMetaParam{
 	{name: "perUserListTimelineCacheMax", kind: adminMetaInt},
 	{name: "enableReactionsBuffering", kind: adminMetaBool},
 	{name: "notesPerOneAd", kind: adminMetaInt},
+	{name: "maxNoteTextLength", kind: adminMetaInt},
 	{name: "urlPreviewEnabled", kind: adminMetaBool},
 	{name: "urlPreviewAllowRedirect", kind: adminMetaBool},
 	{name: "urlPreviewTimeout", kind: adminMetaInt},
@@ -852,6 +854,12 @@ func readAdminMetaParams(ctx context.Context, req *api.Request) (map[string]any,
 	if value, ok := out["repositoryUrl"].(string); ok {
 		if _, err := url.ParseRequestURI(value); err != nil {
 			out["repositoryUrl"] = nil
+		}
+	}
+
+	if value, ok := out["maxNoteTextLength"].(int32); ok {
+		if value < 1 || int(value) > note.DBMaxNoteTextLength {
+			return nil, apierr.NewInvalidParam()
 		}
 	}
 

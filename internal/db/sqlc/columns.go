@@ -4532,7 +4532,8 @@ the flag.`},
 	"meta.driveStorageConfig":         {Table: "meta", Column: "driveStorageConfig", Doc: "The legacy provider settings and the configured Drive storage instances."},
 	"meta.drivePreviousStorage":       {Table: "meta", Column: "drivePreviousStorage", Doc: "The legacy storage configurations retained for reading older Drive files."},
 
-	"meta.configVersion": {Table: "meta", Column: "configVersion", Doc: "The monotonically increasing version of the instance settings that nodes compare while syncing."},
+	"meta.configVersion":     {Table: "meta", Column: "configVersion", Doc: "The monotonically increasing version of the instance settings that nodes compare while syncing."},
+	"meta.maxNoteTextLength": {Table: "meta", Column: "maxNoteTextLength", Doc: "The longest body of a note that the accounts of the instance may send."},
 
 	"reaction_outbox.id":            {Table: "reaction_outbox", Column: "id", Doc: "The identifier of one durable reaction counter movement."},
 	"reaction_outbox.note_id":       {Table: "reaction_outbox", Column: "note_id", Doc: "The note whose reaction counter the movement changes."},

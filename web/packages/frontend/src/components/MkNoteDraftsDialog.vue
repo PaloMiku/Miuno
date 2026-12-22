@@ -116,28 +116,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 
 							<div :class="$style.draftActions" class="_buttons">
-								<template v-if="draft.scheduledAt != null && draft.isActuallyScheduled">
-									<MkButton
-										small
-										@click="cancelSchedule(draft)"
-									>
-										<i class="ti ti-calendar-x"></i> {{ i18n.ts._drafts.cancelSchedule }}
-									</MkButton>
-									<!-- TODO
-									<MkButton
-										small
-										@click="reSchedule(draft)"
-									>
-										<i class="ti ti-calendar-time"></i> {{ i18n.ts._drafts.reSchedule }}
-									</MkButton>
-									-->
-								</template>
 								<MkButton
-									v-else
 									small
 									@click="restoreDraft(draft)"
 								>
-									<i class="ti ti-corner-up-left"></i> {{ i18n.ts._drafts.restore }}
+									<i class="ti ti-pencil"></i> {{ i18n.ts._drafts.edit }}
+								</MkButton>
+								<MkButton
+									v-if="draft.scheduledAt != null && draft.isActuallyScheduled"
+									small
+									@click="cancelSchedule(draft)"
+								>
+									<i class="ti ti-calendar-x"></i> {{ i18n.ts._drafts.cancelSchedule }}
 								</MkButton>
 								<MkButton
 									v-tooltip="i18n.ts._drafts.delete"
@@ -227,6 +217,10 @@ async function deleteDraft(draft: Misskey.entities.NoteDraft) {
 
 	os.apiWithDialog('notes/drafts/delete', { draftId: draft.id }).then(() => {
 		draftsPaginator.reload();
+		scheduledPaginator.reload();
+		misskeyApi('notes/drafts/count').then((count) => {
+			currentDraftsCount.value = count;
+		});
 	});
 }
 

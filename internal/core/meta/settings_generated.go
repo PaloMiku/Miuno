@@ -640,6 +640,15 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Manifestjsonoverride = &value
 		}
 	},
+	"maxNoteTextLength": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenMaxnotetextlength = true
+		if value, ok := v.(int32); ok {
+			p.Maxnotetextlength = &value
+		}
+	},
 	"mcaptchaInstanceUrl": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenMcaptchainstanceurl = true
 		if value, ok := v.(string); ok {

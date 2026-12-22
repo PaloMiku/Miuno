@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span>宽度</span>
 				<button v-for="w in widths" :key="w" type="button" class="_button" :class="$style.width" :aria-pressed="width === w" @click="width = w">{{ w }}px</button>
 			</div>
-			<MkPostForm :class="[$style.form, '_panel']" :style="{ width: `${width}px` }" :mock="true" :autofocus="false"/>
+			<MkPostForm :class="[$style.form, '_panel']" :style="{ width: `${width}px` }" :autofocus="false"/>
 		</div>
 	</div>
 </PageWithHeader>
@@ -55,12 +55,12 @@ definePage(() => ({
 	&:hover {
 		background: var(--MI-overlay05);
 	}
+}
 
-	&[aria-pressed=true] {
-		color: var(--MI-softAccentText);
-		background: var(--MI-softAccentBg);
-		box-shadow: inset 0 0 0 0.5px var(--MI-softAccentBorder);
-	}
+.width[aria-pressed=true] {
+	color: var(--MI-softAccentText);
+	background: var(--MI-softAccentBg);
+	box-shadow: inset 0 0 0 0.5px var(--MI-softAccentBorder);
 }
 
 .form {

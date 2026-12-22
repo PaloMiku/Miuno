@@ -1901,6 +1901,8 @@ _timelineDescription:
 _serverRules:
   description: "在新用户注册前显示服务器的简单规则。推荐显示服务条款的主要内容。"
 _serverSettings:
+  maxNoteTextLength: "帖子最大字数"
+  maxNoteTextLengthDescription: "每条帖子正文允许的最大字数（UTF-16 计数），范围 1–8192，默认 3000。"
   iconUrl: "图标 URL"
   appIconDescription: "指定当 {host} 显示为 app 时的图标。"
   appIconUsageExample: "如作为书签添加到 PWA 或手机主屏幕时"
@@ -3806,6 +3808,8 @@ _drafts:
   delete: "删除草稿"
   deleteAreYouSure: "确认删除草稿吗？"
   noDrafts: "没有草稿"
+  draftBox: "草稿箱"
+  edit: "编辑"
   replyTo: "回复给 {user}"
   quoteOf: "引用自 {user} 的帖子"
   postTo: "向 {channel} 的投稿"

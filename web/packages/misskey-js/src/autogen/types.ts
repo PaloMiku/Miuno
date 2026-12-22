@@ -9545,6 +9545,7 @@ export interface operations {
                         perUserListTimelineCacheMax: number;
                         enableReactionsBuffering: boolean;
                         notesPerOneAd: number;
+                        maxNoteTextLength: number;
                         backgroundImageUrl: string | null;
                         deeplAuthKey: string | null;
                         deeplIsPro: boolean;
@@ -13102,6 +13103,7 @@ export interface operations {
                     perUserListTimelineCacheMax?: number;
                     enableReactionsBuffering?: boolean;
                     notesPerOneAd?: number;
+                    maxNoteTextLength?: number;
                     silencedHosts?: string[] | null;
                     mediaSilencedHosts?: string[] | null;
                     /** @description [Deprecated] Use "urlPreviewSummaryProxyUrl" instead. */

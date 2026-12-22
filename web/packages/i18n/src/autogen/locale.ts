@@ -7534,6 +7534,14 @@ export interface Locale extends ILocale {
     };
     "_serverSettings": {
         /**
+         * ノートの最大文字数
+         */
+        "maxNoteTextLength": string;
+        /**
+         * ノート本文の最大文字数（UTF-16 換算）。範囲 1–8192、既定値 3000。
+         */
+        "maxNoteTextLengthDescription": string;
+        /**
          * アイコン画像のURL
          */
         "iconUrl": string;
@@ -14684,6 +14692,14 @@ export interface Locale extends ILocale {
          * 下書きはありません
          */
         "noDrafts": string;
+        /**
+         * 下書き箱
+         */
+        "draftBox": string;
+        /**
+         * 編集
+         */
+        "edit": string;
         /**
          * {user}への返信
          */

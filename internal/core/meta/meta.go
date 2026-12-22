@@ -26,11 +26,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
 
-// MaxNoteTextLength is the limit of the body of a note.
-//
-// The value is the one of the upstream const.ts.
-const MaxNoteTextLength = 3000
-
 // Meta holds the settings of the instance that the backend reads.
 type Meta struct {
 	// RootUserID is the identifier of the first account of the instance.
@@ -204,6 +199,9 @@ type Meta struct {
 	LogoImageURL *string `db:"logoImageUrl"`
 	// NotesPerOneAd is the number of notes between two advertisements.
 	NotesPerOneAd int `db:"notesPerOneAd"`
+	// MaxNoteTextLength is the longest body of a note that the accounts of
+	// the instance may send.
+	MaxNoteTextLength int `db:"maxNoteTextLength"`
 	// EnableEmail turns the email of the instance on.
 	EnableEmail bool `db:"enableEmail"`
 	// Email is the address that the mails of the instance come from.
@@ -727,6 +725,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		BackgroundImageURL:                     row.BackgroundImageURL,
 		LogoImageURL:                           row.LogoImageURL,
 		NotesPerOneAd:                          int(row.NotesPerOneAd),
+		MaxNoteTextLength:                      int(row.MaxNoteTextLength),
 		EnableEmail:                            row.EnableEmail,
 		Email:                                  row.Email,
 		SMTPSecure:                             row.SMTPSecure,
@@ -983,7 +982,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"iconUrl":                         m.IconURL,
 		"backgroundImageUrl":              m.BackgroundImageURL,
 		"logoImageUrl":                    m.LogoImageURL,
-		"maxNoteTextLength":               MaxNoteTextLength,
+		"maxNoteTextLength":               m.MaxNoteTextLength,
 		"defaultLightTheme":               theme(m.DefaultLightTheme),
 		"defaultDarkTheme":                theme(m.DefaultDarkTheme),
 		"clientOptions":                   clientOptions(m.ClientOptions),

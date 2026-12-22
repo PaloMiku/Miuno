@@ -1901,6 +1901,8 @@ _timelineDescription:
 _serverRules:
   description: "設定在註冊頁面顯示的伺服器簡要規則。建議是服務條款的摘要。"
 _serverSettings:
+  maxNoteTextLength: "貼文最大字數"
+  maxNoteTextLengthDescription: "每則貼文內文允許的最大字數（UTF-16 計數），範圍 1–8192，預設 3000。"
   iconUrl: "圖示的 URL"
   appIconDescription: "指定顯示 {host} 為應用程式時的圖示。"
   appIconUsageExample: "例如：PWA 或是在手機桌面作為書籤等"
@@ -3806,6 +3808,8 @@ _drafts:
   delete: "刪除草稿"
   deleteAreYouSure: "確定要刪除草稿嗎？\n"
   noDrafts: "沒有草稿。\n"
+  draftBox: "草稿箱"
+  edit: "編輯"
   replyTo: "回覆給 {user}\n"
   quoteOf: "引用自 {user} 的貼文\n"
   postTo: "發佈到 {channel}\n"

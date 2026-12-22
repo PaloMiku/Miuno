@@ -710,6 +710,13 @@ function showOtherSettings() {
 			}
 			saveServerDraft();
 		},
+	}, {
+		type: 'button',
+		text: i18n.ts._drafts.draftBox,
+		icon: 'ti ti-archive',
+		action: () => {
+			showDraftsDialog(false);
+		},
 	}, ...($i.policies.scheduledNoteLimit > 0 ? [{
 		icon: 'ti ti-calendar-time',
 		text: i18n.ts.schedulePost + '...',
@@ -1373,67 +1380,65 @@ function showActions(ev: PointerEvent) {
 	})), ev.currentTarget ?? ev.target);
 }
 
+function showDraftsDialog(scheduled: boolean) {
+	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteDraftsDialog.vue')), {
+		scheduled,
+	}, {
+		restore: (draft: Misskey.entities.NoteDraft) => {
+			restoreServerDraft(draft);
+		},
+		cancel: () => {
+
+		},
+		closed: () => {
+			dispose();
+		},
+	});
+}
+
+function restoreServerDraft(draft: Misskey.entities.NoteDraft) {
+	text.value = draft.text ?? '';
+	useCw.value = draft.cw != null;
+	cw.value = draft.cw ?? null;
+	visibility.value = draft.visibility;
+	localOnly.value = draft.localOnly ?? false;
+	media.replaceFiles(draft.files ?? []);
+	hashtags.value = draft.hashtag ?? '';
+	withHashtags.value = draft.hashtag != null && draft.hashtag !== '';
+	if (draft.poll) {
+		// 投票を一時的に空にしないと反映されないため
+		poll.value = null;
+		nextTick(() => {
+			poll.value = {
+				choices: draft.poll!.choices,
+				multiple: draft.poll!.multiple,
+				expiresAt: draft.poll!.expiresAt ? (new Date(draft.poll!.expiresAt)).getTime() : null,
+				expiredAfter: null,
+			};
+		});
+	} else {
+		poll.value = null;
+	}
+	visibleUsers.value = [];
+	if (draft.visibleUserIds && draft.visibleUserIds.length > 0) {
+		misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
+			users.forEach(u => pushVisibleUser(u));
+		});
+	}
+	quoteId.value = draft.renoteId ?? null;
+	renoteTargetNote.value = draft.renote ?? null;
+	replyTargetNote.value = draft.reply ?? null;
+	reactionAcceptance.value = draft.reactionAcceptance;
+	scheduledAt.value = draft.scheduledAt ?? null;
+	if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
+
+	serverDraftId.value = draft.id;
+}
+
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 
 async function openAccountMenu(ev: PointerEvent) {
 	if (props.mock || isEditing.value) return;
-
-	function showDraftsDialog(scheduled: boolean) {
-		const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteDraftsDialog.vue')), {
-			scheduled,
-		}, {
-			restore: async (draft: Misskey.entities.NoteDraft) => {
-				text.value = draft.text ?? '';
-				useCw.value = draft.cw != null;
-				cw.value = draft.cw ?? null;
-				visibility.value = draft.visibility;
-				localOnly.value = draft.localOnly ?? false;
-				media.replaceFiles(draft.files ?? []);
-				hashtags.value = draft.hashtag ?? '';
-				if (draft.hashtag) withHashtags.value = true;
-				if (draft.poll) {
-					// 投票を一時的に空にしないと反映されないため
-					poll.value = null;
-					nextTick(() => {
-						poll.value = {
-							choices: draft.poll!.choices,
-							multiple: draft.poll!.multiple,
-							expiresAt: draft.poll!.expiresAt ? (new Date(draft.poll!.expiresAt)).getTime() : null,
-							expiredAfter: null,
-						};
-					});
-				}
-				if (draft.visibleUserIds) {
-					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
-						users.forEach(u => pushVisibleUser(u));
-					});
-				}
-				quoteId.value = draft.renoteId ?? null;
-				renoteTargetNote.value = draft.renote ?? null;
-				replyTargetNote.value = draft.reply ?? null;
-				reactionAcceptance.value = draft.reactionAcceptance;
-				scheduledAt.value = draft.scheduledAt ?? null;
-				if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
-
-				visibleUsers.value = [];
-				draft.visibleUserIds?.forEach(uid => {
-					if (!visibleUsers.value.some(u => u.id === uid)) {
-						misskeyApi('users/show', { userId: uid }).then(user => {
-							pushVisibleUser(user);
-						});
-					}
-				});
-
-				serverDraftId.value = draft.id;
-			},
-			cancel: () => {
-
-			},
-			closed: () => {
-				dispose();
-			},
-		});
-	}
 
 	const items = await getAccountMenu({
 		withExtraOperation: false,
@@ -1602,6 +1607,7 @@ defineExpose({
 	clear,
 	abortUploader: () => uploader.abortAll(),
 	canClose,
+	restoreServerDraft,
 });
 </script>
 

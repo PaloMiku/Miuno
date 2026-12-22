@@ -1901,6 +1901,8 @@ _timelineDescription:
 _serverRules:
   description: "A set of rules to be displayed before registration. Setting a summary of the Terms of Service is recommended."
 _serverSettings:
+  maxNoteTextLength: "Maximum note length"
+  maxNoteTextLengthDescription: "Maximum number of characters allowed in a note body (UTF-16 count). Range 1–8192, default 3000."
   iconUrl: "Icon URL"
   appIconDescription: "Specifies the icon to use when {host} is displayed as an app."
   appIconUsageExample: "E.g. As PWA, or when displayed as a home screen bookmark on a phone"
@@ -3806,6 +3808,8 @@ _drafts:
   delete: "Delete Draft"
   deleteAreYouSure: "Delete draft?"
   noDrafts: "No drafts"
+  draftBox: "Draft box"
+  edit: "Edit"
   replyTo: "Reply to {user}"
   quoteOf: "Citation to {user}'s note"
   postTo: "Posting to {channel}"

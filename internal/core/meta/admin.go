@@ -185,6 +185,7 @@ var adminMetaFields = []adminMetaField{
 	{name: "perUserListTimelineCacheMax", column: "perUserListTimelineCacheMax"},
 	{name: "enableReactionsBuffering", column: "enableReactionsBuffering"},
 	{name: "notesPerOneAd", column: "notesPerOneAd"},
+	{name: "maxNoteTextLength", column: "maxNoteTextLength"},
 	{name: "summalyProxy", column: "urlPreviewSummaryProxyUrl"},
 	{name: "urlPreviewEnabled", column: "urlPreviewEnabled"},
 	{name: "urlPreviewAllowRedirect", column: "urlPreviewAllowRedirect"},

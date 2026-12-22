@@ -439,7 +439,7 @@ func (s *Service) buildNodeInfo(ctx context.Context, version string) (map[string
 			"enableRecaptcha":        settings.EnableRecaptcha,
 			"enableMcaptcha":         settings.EnableMcaptcha,
 			"enableTurnstile":        settings.EnableTurnstile,
-			"maxNoteTextLength":      meta.MaxNoteTextLength,
+			"maxNoteTextLength":      settings.MaxNoteTextLength,
 			"enableEmail":            settings.EnableEmail,
 			"enableServiceWorker":    settings.EnableServiceWorker,
 			"proxyAccountName":       s.proxyAccountName(ctx),
