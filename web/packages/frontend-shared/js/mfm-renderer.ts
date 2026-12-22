@@ -7,6 +7,7 @@ import { h } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { host } from './config.js';
+import { MfmMath } from './math.js';
 import type { Component, VNode, SetupContext } from 'vue';
 
 function safeParseFloat(str: unknown): number | null {
@@ -506,11 +507,18 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				}
 
 				case 'mathInline': {
-					return [h('code', token.props.formula)];
+					return [h(MfmMath, {
+						key: Math.random(),
+						formula: token.props.formula,
+					})];
 				}
 
 				case 'mathBlock': {
-					return [h('code', token.props.formula)];
+					return [h(MfmMath, {
+						key: Math.random(),
+						formula: token.props.formula,
+						block: true,
+					})];
 				}
 
 				case 'search': {

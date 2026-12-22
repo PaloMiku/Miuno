@@ -829,6 +829,9 @@ importers:
       json5:
         specifier: 2.2.3
         version: 2.2.3
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
       mfm-js:
         specifier: 0.27.0
         version: 0.27.0
