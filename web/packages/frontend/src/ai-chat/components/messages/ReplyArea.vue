@@ -336,6 +336,39 @@ const miunoToolLabel = (item: MiunoToolItem) => {
 		case 'miuno_get_timeline':
 			name = t('miunoToolTimeline');
 			break;
+		case 'miuno_notes_timeline':
+			name = t('miunoToolTimeline');
+			break;
+		case 'miuno_notes_local_timeline':
+			name = t('miunoToolLocalTimeline');
+			break;
+		case 'miuno_notes_global_timeline':
+			name = t('miunoToolGlobalTimeline');
+			break;
+		case 'miuno_notes_hybrid_timeline':
+			name = t('miunoToolHybridTimeline');
+			break;
+		case 'miuno_notes_show':
+			name = t('miunoToolNote');
+			break;
+		case 'miuno_notes_search':
+			name = t('miunoToolNoteSearch');
+			break;
+		case 'miuno_i_notifications':
+			name = t('miunoToolNotifications');
+			break;
+		case 'miuno_users_show':
+			name = t('miunoToolUser');
+			break;
+		case 'miuno_emojis':
+			name = t('miunoToolEmojis');
+			break;
+		case 'miuno_announcements':
+			name = t('miunoToolAnnouncements');
+			break;
+		case 'miuno_hashtags_trend':
+			name = t('miunoToolTrends');
+			break;
 		case 'miuno_get_note':
 			name = t('miunoToolNote');
 			break;

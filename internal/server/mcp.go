@@ -574,11 +574,11 @@ func (h *mcpHandler) addDiscoveryTools() {
 	h.mcp.AddTool(&mcp.Tool{
 		Name:        "miuno_search_endpoints",
 		Title:       "Search Miuno endpoints",
-		Description: "Search the Miuno API endpoints that this MCP server allows. Returns endpoint names and their corresponding tool names. Use miuno_describe_endpoint for parameters and miuno_call_endpoint to call any endpoint that is not a direct tool.",
+		Description: "Search the Miuno API endpoints that this MCP server allows. Returns endpoint names, their corresponding tool names and input schema, so results can usually be passed straight to miuno_call_endpoint. Use miuno_describe_endpoint only when the endpoint description or schema is still unclear.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"query":     map[string]any{"type": "string", "description": "Text to match in endpoint names or descriptions. Empty lists all allowed endpoints."},
+				"query":     map[string]any{"type": "string", "description": "Text to match in endpoint names or descriptions. Multiple space-separated keywords must all match. Empty lists all allowed endpoints."},
 				"read_only": map[string]any{"type": "boolean", "description": "Only return read-only endpoints when true."},
 				"limit":     map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
 			},
@@ -606,27 +606,61 @@ func (h *mcpHandler) addDiscoveryTools() {
 			limit = 100
 		}
 		q := strings.ToLower(strings.TrimSpace(in.Query))
-		matches := make([]map[string]any, 0, limit)
+		tokens := strings.Fields(q)
+		type match struct {
+			score int
+			entry map[string]any
+		}
+		matches := make([]match, 0, limit)
 		total := 0
 		for _, ep := range h.order {
 			if in.ReadOnly && !ep.ReadOnly {
 				continue
 			}
-			if q != "" && !strings.Contains(strings.ToLower(ep.Name), q) && !strings.Contains(strings.ToLower(ep.Spec.Description), q) {
-				continue
+			name := strings.ToLower(ep.Name)
+			desc := strings.ToLower(ep.Spec.Description)
+			haystack := name + " " + desc + " " + strings.ToLower(ep.Tool)
+			score := 0
+			if len(tokens) > 0 {
+				matched := true
+				for _, token := range tokens {
+					if strings.Contains(name, token) {
+						score += 2
+					} else if strings.Contains(desc, token) {
+						score++
+					} else if !strings.Contains(haystack, token) {
+						matched = false
+						break
+					}
+				}
+				if !matched {
+					continue
+				}
+			}
+			if name == q {
+				score += 100
+			} else if q != "" && strings.Contains(name, q) {
+				score += 10
 			}
 			total++
-			if len(matches) < limit {
-				matches = append(matches, map[string]any{
-					"endpoint":    ep.Name,
-					"tool":        ep.Tool,
-					"method":      ep.Spec.Native.Method,
-					"read_only":   ep.ReadOnly,
-					"description": ep.Spec.Description,
-				})
-			}
+			matches = append(matches, match{score: score, entry: map[string]any{
+				"endpoint":     ep.Name,
+				"tool":         ep.Tool,
+				"method":       ep.Spec.Native.Method,
+				"read_only":    ep.ReadOnly,
+				"description":  ep.Spec.Description,
+				"input_schema": mcpInputSchema(ep.Params),
+			}})
 		}
-		return mcpJSONResult(map[string]any{"endpoints": matches, "total": total})
+		sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
+		if len(matches) > limit {
+			matches = matches[:limit]
+		}
+		results := make([]map[string]any, 0, len(matches))
+		for _, item := range matches {
+			results = append(results, item.entry)
+		}
+		return mcpJSONResult(map[string]any{"endpoints": results, "total": total})
 	})
 
 	h.mcp.AddTool(&mcp.Tool{

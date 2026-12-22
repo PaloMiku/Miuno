@@ -426,10 +426,6 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	}
 }
 
-.tools {
-	border-block-start: solid 0.5px var(--MI_THEME-divider);
-}
-
 .bar .more { display: none; }
 
 @container (max-width: 500px) {

@@ -7,7 +7,7 @@ import { getLocale, translate } from '../i18n/index.js';
 import { getProvider } from './providers/index.js';
 import { classifyApiError } from './providers/errors.js';
 import { getCredential } from './credential.js';
-import { useSettings } from './settings.js';
+import { getActiveModel, useSettings } from './settings.js';
 import { setStorageUserId } from './storage.js';
 import type { CreateMessageRequest } from './providers/types.js';
 import { $i } from '@/i.js';
@@ -48,7 +48,7 @@ const completeNote = async (system: string, text: string, signal?: AbortSignal):
 	}
 	const settings = useSettings.getState();
 	const body: CreateMessageRequest = {
-		model: settings.model,
+		model: getActiveModel(settings),
 		system,
 		messages: [{ role: 'user', content: text }],
 		thinking: { type: 'disabled' },

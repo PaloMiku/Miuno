@@ -563,6 +563,19 @@ END;
 $$;
 
 
+--
+-- Name: updater_task_audit_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.updater_task_audit_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'updater_task_audit is append-only';
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -4253,6 +4266,67 @@ CREATE TABLE public.system_webhook (
 
 
 --
+-- Name: updater_task; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.updater_task (
+    id character varying(32) NOT NULL,
+    kind character varying(16) NOT NULL,
+    state character varying(32) NOT NULL,
+    "fromVersion" character varying(128) NOT NULL,
+    "toVersion" character varying(128) NOT NULL,
+    channel character varying(16) NOT NULL,
+    "operatorId" character varying(32) NOT NULL,
+    "manifestSha256" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "packageSha256" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "backupPath" text,
+    "errorCode" character varying(128),
+    "createdAt" timestamp with time zone NOT NULL,
+    "updatedAt" timestamp with time zone NOT NULL,
+    "startedAt" timestamp with time zone,
+    "finishedAt" timestamp with time zone,
+    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY ((ARRAY['upgrade'::character varying, 'rollback'::character varying])::text[]))),
+    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'preparing'::character varying, 'backing_up'::character varying, 'downloading'::character varying, 'verifying'::character varying, 'migrating'::character varying, 'switching'::character varying, 'verifying_health'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[])))
+);
+
+
+--
+-- Name: updater_task_audit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.updater_task_audit (
+    id bigint NOT NULL,
+    "taskId" character varying(32) NOT NULL,
+    "actorUserId" character varying(32),
+    action character varying(64) NOT NULL,
+    "fromState" character varying(32) DEFAULT ''::character varying NOT NULL,
+    "toState" character varying(32) NOT NULL,
+    "errorCode" character varying(128),
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: updater_task_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.updater_task_audit_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: updater_task_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.updater_task_audit_id_seq OWNED BY public.updater_task_audit.id;
+
+
+--
 -- Name: used_username; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5159,6 +5233,13 @@ ALTER TABLE ONLY public.__chart_day__users ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.note_federation_event ALTER COLUMN id SET DEFAULT nextval('public.note_federation_event_id_seq'::regclass);
+
+
+--
+-- Name: updater_task_audit id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit ALTER COLUMN id SET DEFAULT nextval('public.updater_task_audit_id_seq'::regclass);
 
 
 --
@@ -6478,6 +6559,22 @@ ALTER TABLE ONLY public.oauth_state
 
 ALTER TABLE ONLY public.reaction_outbox
     ADD CONSTRAINT reaction_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: updater_task_audit updater_task_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit
+    ADD CONSTRAINT updater_task_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: updater_task updater_task_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task
+    ADD CONSTRAINT updater_task_pkey PRIMARY KEY (id);
 
 
 --
@@ -8647,6 +8744,27 @@ CREATE INDEX reaction_outbox_pending_note_idx ON public.reaction_outbox USING bt
 
 
 --
+-- Name: updater_task_audit_task_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX updater_task_audit_task_id_idx ON public.updater_task_audit USING btree ("taskId", "createdAt" DESC, id DESC);
+
+
+--
+-- Name: updater_task_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX updater_task_created_at_idx ON public.updater_task USING btree ("createdAt" DESC, id DESC);
+
+
+--
+-- Name: updater_task_one_active_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]));
+
+
+--
 -- Name: access_token drive_file_reference_sync; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8833,6 +8951,13 @@ CREATE TRIGGER perfcache_user_list_membership_revision AFTER INSERT OR DELETE OR
 --
 
 CREATE TRIGGER perfcache_user_suspension_revision AFTER UPDATE OF "isSuspended" ON public."user" FOR EACH ROW WHEN ((old."isSuspended" IS DISTINCT FROM new."isSuspended")) EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: updater_task_audit updater_task_audit_no_update_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER updater_task_audit_no_update_delete BEFORE DELETE OR UPDATE ON public.updater_task_audit FOR EACH ROW EXECUTE FUNCTION public.updater_task_audit_append_only();
 
 
 --
@@ -9817,6 +9942,14 @@ ALTER TABLE ONLY public.note_edit
 
 ALTER TABLE ONLY public.reaction_outbox
     ADD CONSTRAINT reaction_outbox_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.note(id) ON DELETE CASCADE;
+
+
+--
+-- Name: updater_task_audit updater_task_audit_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit
+    ADD CONSTRAINT updater_task_audit_task_id_fkey FOREIGN KEY ("taskId") REFERENCES public.updater_task(id) ON DELETE RESTRICT;
 
 
 --

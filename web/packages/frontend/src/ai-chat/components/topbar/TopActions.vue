@@ -76,7 +76,9 @@ const { openSettings } = useAssistantSettings();
 const temporary = useChatStore(
 	(state) => state.activeId !== null && state.sessionCache[state.activeId]?.temporary === true,
 );
-const apiKey = useSettings((state) => state.apiKey);
+const apiKey = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
+);
 const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);
@@ -98,12 +100,18 @@ const onBalanceClick = () => {
 const balanceStatusLabel = computed(() =>
 	t(error.value === 'unauthorized' ? 'balanceUnauthorized' : status.value === 'error' ? 'balanceError' : 'balanceLoading'),
 );
-const balanceTooltip = computed(() =>
-	error.value === 'unauthorized'
-		? t('balanceUnauthorized')
-		: t('balanceBreakdown', {
-			toppedUp: formatMoney(balance.value!.currency, balance.value!.toppedUp),
-			granted: formatMoney(balance.value!.currency, balance.value!.granted),
-		}),
-);
+const balanceTooltip = computed(() => {
+	if (error.value === 'unauthorized') return t('balanceUnauthorized');
+	const current = balance.value!;
+	if (current.used !== undefined) {
+		return t('balanceOpenRouterBreakdown', {
+			toppedUp: formatMoney(current.currency, current.toppedUp),
+			used: formatMoney(current.currency, current.used),
+		});
+	}
+	return t('balanceBreakdown', {
+		toppedUp: formatMoney(current.currency, current.toppedUp),
+		granted: formatMoney(current.currency, current.granted),
+	});
+});
 </script>

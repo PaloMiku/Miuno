@@ -4,6 +4,8 @@
  */
 
 import { deepseekProvider } from './deepseek/index.js';
+import { openrouterProvider } from './openrouter/index.js';
+import { useSettings } from '../settings.js';
 import type { Credential } from '../credential.js';
 import type {
 	Balance,
@@ -11,10 +13,16 @@ import type {
 	MessageStreamEvent,
 	OcrDocument,
 	OcrPurpose,
+	ProviderId,
 	TtsVoice,
 } from './types.js';
 
-export type ProviderId = 'deepseek';
+export type { ProviderId } from './types.js';
+
+const PROVIDERS: Record<ProviderId, AIProvider> = {
+	deepseek: deepseekProvider,
+	openrouter: openrouterProvider,
+};
 
 export type ProviderServerToolSettings = {
 	webSearchEnabled: boolean
@@ -61,5 +69,6 @@ export type AIProvider = {
 	buildServerTools(settings: ProviderServerToolSettings): CreateMessageRequest['tools']
 };
 
-/** 当前启用的提供商；目前固定为 DeepSeek，后续可按设置切换。 */
-export const getProvider = (): AIProvider => deepseekProvider;
+/** 当前启用的提供商，由设置中的提供商选择决定。 */
+export const getProvider = (id: ProviderId = useSettings.getState().aiProvider): AIProvider =>
+	PROVIDERS[id];

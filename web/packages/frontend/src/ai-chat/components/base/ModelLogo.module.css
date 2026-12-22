@@ -1,0 +1,13 @@
+.logo,
+.fallback {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+:global(html[data-color-scheme='dark']) .logo,
+:global(html.dark) .logo {
+  filter: invert(1);
+}

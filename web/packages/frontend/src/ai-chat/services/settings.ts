@@ -5,9 +5,13 @@
 
 import { getStorageName } from './storage.js';
 import { createStore } from './store.js';
-import type { ChatModel, ThinkingEffort } from './providers/types.js';
+import {
+	getDefaultModel,
+	isModelForProvider,
+	isProviderId,
+} from './providers/catalog.js';
+import type { ChatModel, ProviderId, ThinkingEffort, TtsVoice } from './providers/types.js';
 import type { AISource } from './providers/deepseek/source.js';
-import type { TtsVoice } from './providers/types.js';
 
 /** 上下文窗口默认 400K，可在通用设置中自定义 */
 export const DEFAULT_CONTEXT_WINDOW = 400_000;
@@ -21,10 +25,15 @@ export type WebSearchProvider = (typeof WEB_SEARCH_PROVIDERS)[number];
 export const isWebSearchProvider = (value: unknown): value is WebSearchProvider =>
 	typeof value === 'string' && (WEB_SEARCH_PROVIDERS as readonly string[]).includes(value);
 
-/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、侧边栏收起状态 */
+/** 本机设置，存 localStorage：AI 提供商、API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、侧边栏收起状态 */
 type Settings = {
+	aiProvider: ProviderId
 	apiKey: string | null
 	model: ChatModel
+	openrouterApiKey: string | null
+	openrouterModel: ChatModel
+	openrouterProvider: string | null
+	openrouterChinaBillingRegion: boolean
 	aiSource: AISource
 	miuPosition: number | null
 	showMiu: boolean
@@ -38,13 +47,19 @@ type Settings = {
 	webSearchApiKey: string | null
 	editorAiEnabled: boolean
 	editorAiModel: ChatModel
+	openrouterEditorAiModel: ChatModel
 	safetyCheck: boolean
 	siderCollapsed: boolean
 };
 
 const KEYS = {
+	aiProvider: 'ai-provider',
 	apiKey: 'api-key',
 	model: 'model',
+	openrouterApiKey: 'openrouter-api-key',
+	openrouterModel: 'openrouter-model',
+	openrouterProvider: 'openrouter-provider',
+	openrouterChinaBillingRegion: 'openrouter-china-billing-region',
 	aiSource: 'ai-source',
 	miuPosition: 'miu-position',
 	showMiu: 'show-miu',
@@ -57,6 +72,7 @@ const KEYS = {
 	webSearchEndpoint: 'web-search-endpoint',
 	editorAiEnabled: 'editor-ai-enabled',
 	editorAiModel: 'editor-ai-model',
+	openrouterEditorAiModel: 'openrouter-editor-ai-model',
 	safetyCheck: 'safety-check',
 	siderCollapsed: 'sider-collapsed',
 } as const;
@@ -95,12 +111,29 @@ const initialWebSearchProvider = (): WebSearchProvider => {
 const readWebSearchApiKey = (provider: WebSearchProvider): string | null =>
 	read(webSearchApiKeyKey(provider));
 
+const initialProvider = (): ProviderId => {
+	const saved = read(KEYS.aiProvider);
+	return isProviderId(saved) ? saved : 'deepseek';
+};
+
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella');
 
 /** 未保存过时使用 deepseek-flash，同时支持深度思考与图片输入 */
-const initialModel = (): ChatModel =>
-	read(KEYS.model) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash';
+const initialModel = (): ChatModel => {
+	const saved = read(KEYS.model) ?? '';
+	return isModelForProvider('deepseek', saved) ? saved : getDefaultModel('deepseek');
+};
+
+/** OpenRouter 支持自定义模型 ID，保存过的非空值优先保留 */
+const initialOpenRouterModel = (): ChatModel => {
+	const saved = read(KEYS.openrouterModel)?.trim();
+	return saved || getDefaultModel('openrouter');
+};
+
+/** OpenRouter 上游供应商路由；空值表示自动路由 */
+const initialOpenRouterProvider = (): string | null =>
+	read(KEYS.openrouterProvider)?.trim() || null;
 
 /** 未保存过时沿用旧版开关（开→high、关→none），都没有则用服务端默认的 high */
 const initialEffort = (): ThinkingEffort => {
@@ -126,9 +159,16 @@ const initialThinkingDisplay = (): ThinkingDisplay =>
 export const useSettings = createStore<Settings>(() => {
 	const position = Number(read(KEYS.miuPosition) ?? NaN);
 	const webSearchProvider = initialWebSearchProvider();
+	const savedOpenrouterEditor =
+		read(KEYS.openrouterEditorAiModel)?.trim() || getDefaultModel('openrouter');
 	return {
+		aiProvider: initialProvider(),
 		apiKey: read(KEYS.apiKey),
 		model: initialModel(),
+		openrouterApiKey: read(KEYS.openrouterApiKey),
+		openrouterModel: initialOpenRouterModel(),
+		openrouterProvider: initialOpenRouterProvider(),
+		openrouterChinaBillingRegion: read(KEYS.openrouterChinaBillingRegion) === 'true',
 		aiSource: initialAISource(),
 		miuPosition: position >= 0 && position <= 100 ? position : null,
 		showMiu: read(KEYS.showMiu) !== 'false',
@@ -142,10 +182,25 @@ export const useSettings = createStore<Settings>(() => {
 		webSearchApiKey: readWebSearchApiKey(webSearchProvider),
 		editorAiEnabled: read(KEYS.editorAiEnabled) === 'true',
 		editorAiModel: read(KEYS.editorAiModel) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash',
+		openrouterEditorAiModel: savedOpenrouterEditor,
 		safetyCheck: read(KEYS.safetyCheck) === 'true',
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
 });
+
+export const getActiveApiKey = (state: Settings = useSettings.getState()): string | null =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey;
+
+export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel =>
+	state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
+
+export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel =>
+	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel;
+
+export const setAIProvider = (aiProvider: ProviderId) => {
+	write(KEYS.aiProvider, aiProvider);
+	useSettings.setState({ aiProvider });
+};
 
 export const setMiuPosition = (miuPosition: number) => {
 	write(KEYS.miuPosition, String(miuPosition));
@@ -176,13 +231,35 @@ export const setThinkingDisplay = (thinkingDisplay: ThinkingDisplay) => {
 };
 
 export const setApiKey = (apiKey: string | null) => {
+	if (useSettings.getState().aiProvider === 'openrouter') {
+		write(KEYS.openrouterApiKey, apiKey);
+		useSettings.setState({ openrouterApiKey: apiKey });
+		return;
+	}
 	write(KEYS.apiKey, apiKey);
 	useSettings.setState({ apiKey });
 };
 
 export const setModel = (model: ChatModel) => {
+	if (useSettings.getState().aiProvider === 'openrouter') {
+		write(KEYS.openrouterModel, model);
+		write(KEYS.openrouterProvider, null);
+		useSettings.setState({ openrouterModel: model, openrouterProvider: null });
+		return;
+	}
 	write(KEYS.model, model);
 	useSettings.setState({ model });
+};
+
+export const setOpenRouterProvider = (openrouterProvider: string | null) => {
+	const value = openrouterProvider?.trim() || null;
+	write(KEYS.openrouterProvider, value);
+	useSettings.setState({ openrouterProvider: value });
+};
+
+export const setOpenRouterChinaBillingRegion = (openrouterChinaBillingRegion: boolean) => {
+	write(KEYS.openrouterChinaBillingRegion, String(openrouterChinaBillingRegion));
+	useSettings.setState({ openrouterChinaBillingRegion });
 };
 
 export const setAISource = (aiSource: AISource) => {
@@ -224,6 +301,11 @@ export const setEditorAiEnabled = (editorAiEnabled: boolean) => {
 };
 
 export const setEditorAiModel = (editorAiModel: ChatModel) => {
+	if (useSettings.getState().aiProvider === 'openrouter') {
+		write(KEYS.openrouterEditorAiModel, editorAiModel);
+		useSettings.setState({ openrouterEditorAiModel: editorAiModel });
+		return;
+	}
 	write(KEYS.editorAiModel, editorAiModel);
 	useSettings.setState({ editorAiModel });
 };

@@ -5,7 +5,7 @@
 
 import { getProvider } from './providers/index.js';
 import { getCredential } from './credential.js';
-import { useSettings } from './settings.js';
+import { getActiveEditorAiModel, useSettings } from './settings.js';
 import type { CreateMessageRequest } from './providers/types.js';
 
 export type EditorAiAction = 'mfm' | 'shorten' | 'expand';
@@ -43,7 +43,7 @@ export const runEditorAi = async (
 	}
 	const settings = useSettings.getState();
 	const body: CreateMessageRequest = {
-		model: settings.editorAiModel,
+		model: getActiveEditorAiModel(settings),
 		system: SYSTEM_PROMPTS[action],
 		messages: [{ role: 'user', content: text }],
 		thinking: { type: 'disabled' },

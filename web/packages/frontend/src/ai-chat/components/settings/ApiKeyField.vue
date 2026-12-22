@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkInput
 	v-model="apiKeyModel"
 	type="password"
-	:placeholder="t('apiKeyPlaceholder')"
+	:placeholder="placeholder"
 	autocomplete="off"
 	:spellcheck="false"
 >
@@ -22,9 +22,15 @@ import { setApiKey, useSettings } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
 
 const t = useTranslate();
-const apiKey = useSettings((state) => state.apiKey);
+const provider = useSettings((state) => state.aiProvider);
+const apiKey = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
+);
 const apiKeyModel = computed({
 	get: () => apiKey.value ?? '',
 	set: (value: string) => setApiKey(value === '' ? null : value),
 });
+const placeholder = computed(() =>
+	t(provider.value === 'openrouter' ? 'openrouterApiKeyPlaceholder' : 'apiKeyPlaceholder'),
+);
 </script>

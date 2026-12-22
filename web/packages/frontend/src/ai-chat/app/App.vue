@@ -120,7 +120,10 @@ const streaming = useChatStore((state) =>
 	state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId),
 );
 const activeId = useChatStore((state) => state.activeId);
-const apiKey = useSettings((state) => state.apiKey);
+const provider = useSettings((state) => state.aiProvider);
+const apiKey = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
+);
 const rootRef = ref<HTMLElement | null>(null);
 const setFrame = (el: Element | ComponentPublicInstance | null) => {
 	frameRef.value = el as HTMLDivElement | null;
@@ -132,7 +135,7 @@ providePortalTarget(portalTarget);
 usePreventPageScroll(isMobile);
 
 watch(
-	apiKey,
+	[apiKey, provider],
 	() => {
 		void refreshBalance(true);
 	},

@@ -76,6 +76,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
 	"github.com/PaloMiku/miuno/internal/core/threadmuting"
 	"github.com/PaloMiku/miuno/internal/core/timeline"
+	"github.com/PaloMiku/miuno/internal/core/updater"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
 	"github.com/PaloMiku/miuno/internal/core/userreaction"
@@ -349,6 +350,7 @@ func Build(
 		Accounts:         accounts,
 		WebAuthns:        webauthn.NewService(pool, queries, cfg),
 		Webhooks:         webhookService,
+		Updater:          updater.NewService(pool, queries, cfg, logger),
 	}
 
 	return app

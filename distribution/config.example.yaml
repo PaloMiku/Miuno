@@ -45,6 +45,22 @@ frontend:
 #   maxPending: 10000
 #   gateTtlSeconds: 86400
 
+# The optional local updater service. It is disabled by default and the core
+# starts without it. The updater is a separate binary, systemd unit and Unix
+# socket; install docs/updater.md before enabling this block.
+#
+# publicKeys lists root-managed minisign public key files for documentation and
+# configuration validation. The updater process loads and trusts those key
+# files itself. releaseSource is a URL or identifier shown to the administrator.
+#
+# updater:
+#   enabled: false
+#   socket: /run/miuno-updater/updater.sock
+#   channel: stable
+#   releaseSource: https://releases.example.com/miuno/
+#   publicKeys:
+#     - /etc/miuno-updater/keys/release-1.pub
+
 # External sign in providers. github and google keep their built-in endpoint
 # templates; credentials left out fall back to the admin panel meta settings.
 # oidc reads endpoints from the issuer's discovery document, and oauth2 uses the

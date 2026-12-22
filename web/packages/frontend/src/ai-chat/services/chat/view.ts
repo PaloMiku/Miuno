@@ -229,6 +229,19 @@ const miunoToolDetail = (name: string, input: unknown) => {
 	if (name === 'miuno_get_timeline') {
 		return typeof args.timeline === 'string' ? args.timeline : 'home';
 	}
+	if (name === 'miuno_notes_show') {
+		return typeof args.noteId === 'string' ? args.noteId : '';
+	}
+	if (name === 'miuno_notes_search') {
+		return typeof args.query === 'string' ? args.query : '';
+	}
+	if (name === 'miuno_users_show') {
+		return typeof args.username === 'string'
+			? args.username
+			: typeof args.userId === 'string'
+				? args.userId
+				: '';
+	}
 	if (name === 'miuno_get_note') {
 		return typeof args.noteId === 'string' ? args.noteId : '';
 	}
@@ -267,6 +280,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 	const searchResults: Source[] = [];
 	const steps: Step[] = [];
 	const mergedSearch = new Map<ServerToolKind, SearchStep>();
+	let mergedMiuno: MiunoToolStep | null = null;
 	let mergedThinking: ThinkingStep | null = null;
 	let pendingText: { index: number; text: string; citations?: TextCitation[] }[] = [];
 
@@ -373,10 +387,11 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 				detail: miunoToolDetail(block.name, block.input),
 				status: !isResult ? (streaming ? 'wip' : 'failed') : result.is_error ? 'failed' : 'done',
 			};
-			if (last?.type === 'miuno') {
-				last.items.push(item);
+			if (mergedMiuno) {
+				mergedMiuno.items.push(item);
 			} else {
-				steps.push({ type: 'miuno', key: `miuno-${block.id}`, items: [item] });
+				mergedMiuno = { type: 'miuno', key: `miuno-${block.id}`, items: [item] };
+				steps.push(mergedMiuno);
 			}
 			return;
 		}

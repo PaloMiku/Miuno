@@ -35,19 +35,22 @@ import { computed, ref } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
-import { topUpUrl, usageUrl } from '../../services/providers/deepseek/urls.js';
+import { getTopUpUrl, getUsageUrl } from '../../services/providers/urls.js';
 import { useSettings } from '../../services/settings.js';
 import styles from './BalanceCard.module.css';
 
 const t = useTranslate();
-const apiKey = useSettings((state) => state.apiKey);
+const provider = useSettings((state) => state.aiProvider);
+const apiKey = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
+);
 const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);
 const refreshing = ref(false);
 const source = useSettings((state) => state.aiSource);
-const topUpLink = computed(() => topUpUrl(source.value));
-const usageLink = computed(() => usageUrl(source.value));
+const topUpLink = computed(() => getTopUpUrl(provider.value, source.value));
+const usageLink = computed(() => getUsageUrl(provider.value, source.value));
 
 const refresh = async () => {
 	if (refreshing.value) return;
@@ -62,10 +65,15 @@ const refresh = async () => {
 
 const balanceMeta = computed(() =>
 	balance.value
-		? t('balanceBreakdown', {
-			toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
-			granted: formatMoney(balance.value.currency, balance.value.granted),
-		})
+		? balance.value.used !== undefined
+			? t('balanceOpenRouterBreakdown', {
+				toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
+				used: formatMoney(balance.value.currency, balance.value.used),
+			})
+			: t('balanceBreakdown', {
+				toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
+				granted: formatMoney(balance.value.currency, balance.value.granted),
+			})
 		: status.value === 'error'
 			? error.value === 'unauthorized'
 				? t('balanceUnauthorized')

@@ -113,7 +113,7 @@ import { computed, ref, toRef } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconRefreshOutline16, IconShareOutline16, IconWarningOutline16 } from '../base/icons.js';
 import { describeReply } from '../../services/chat/describe.js';
-import { topUpUrl } from '../../services/providers/deepseek/urls.js';
+import { getTopUpUrl } from '../../services/providers/urls.js';
 import { useSettings } from '../../services/settings.js';
 import { canContinueReply } from '../../services/chat/reply.js';
 import { continueReply, regenerateReply, sendFollowUp } from '../../services/chat/store.js';
@@ -148,8 +148,9 @@ const props = defineProps<{
 }>();
 
 const t = useTranslate();
+const aiProvider = useSettings((state) => state.aiProvider);
 const aiSource = useSettings((state) => state.aiSource);
-const topUpLink = computed(() => topUpUrl(aiSource.value));
+const topUpLink = computed(() => getTopUpUrl(aiProvider.value, aiSource.value));
 const { openSettings } = useAssistantSettings();
 const onToAssistant = (text: string) => {
 	if (!sendFollowUp(props.sessionId, text)) {

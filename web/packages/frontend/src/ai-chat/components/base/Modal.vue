@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		@cancel.prevent="onCancel"
 	>
 		<div :class="[styles.content, className]">
-			<div :class="styles.header">
+			<div v-if="title || closable || $slots.title" :class="styles.header">
 				<div :id="titleId" :class="styles.title">
 					<slot name="title">{{ title }}</slot>
 				</div>
@@ -53,7 +53,7 @@ import styles from './Modal.module.css';
 
 const props = withDefaults(
 	defineProps<{
-		title: string
+		title?: string
 		closable?: boolean
 		className?: string
 		mainClassName?: string

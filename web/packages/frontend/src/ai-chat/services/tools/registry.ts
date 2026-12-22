@@ -35,7 +35,10 @@ export type ClientToolOptions = {
 	webSearchProvider: WebSearchProvider
 };
 
-export const createClientToolGroups = (options: ClientToolOptions): ClientToolGroup[] => {
+export const createClientToolGroups = (
+	options: ClientToolOptions,
+	miunoDirectTools: ClientToolDefinition[] = [],
+): ClientToolGroup[] => {
 	const groups: ClientToolGroup[] = [
 		{
 			id: 'ask-user',
@@ -49,7 +52,7 @@ export const createClientToolGroups = (options: ClientToolOptions): ClientToolGr
 		},
 		{
 			id: 'miuno-mcp',
-			tools: MIUNO_MCP_TOOLS,
+			tools: [...miunoDirectTools, ...MIUNO_MCP_TOOLS],
 			execute: (name, input, context) => executeMcpTool(name, input, context.signal),
 		},
 		{

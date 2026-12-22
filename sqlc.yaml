@@ -33,6 +33,7 @@ sql:
         query_parameter_limit: 1
         rename:
           "acceptedAnswerId": AcceptedAnswerID
+          "actorUserId": ActorUserID
           "announcementId": AnnouncementID
           "app192IconUrl": App192IconURL
           "app512IconUrl": App512IconURL
@@ -91,6 +92,7 @@ sql:
           "logoImageUrl": LogoImageURL
           "mailgunApiKey": MailgunAPIKey
           "manifestJsonOverride": ManifestJSONOverride
+          "manifestSha256": ManifestSHA256
           "mcaptchaInstanceUrl": McaptchaInstanceURL
           "md5": MD5
           "mentionedLocalUserIds": MentionedLocalUserIDs
@@ -104,9 +106,11 @@ sql:
           "noteId": NoteID
           "notificationId": NotificationID
           "objectStorageBaseUrl": ObjectStorageBaseURL
+          "operatorId": OperatorID
           "originalUrl": OriginalURL
           "otherId": OtherID
           "ownerId": OwnerID
+          "packageSha256": PackageSHA256
           "pageId": PageID
           "parentId": ParentID
           "pendingUserId": PendingUserID
@@ -153,6 +157,7 @@ sql:
           "surrenderedUserId": SurrenderedUserID
           "systemWebhookId": SystemWebhookID
           "targetUserId": TargetUserID
+          "taskId": TaskID
           "termsOfServiceUrl": TermsOfServiceURL
           "threadId": ThreadID
           "thumbnailUrl": ThumbnailURL
@@ -205,10 +210,12 @@ sql:
           "ids": IDs
           "image_url": ImageURL
           "item_ids": ItemIDs
+          "manifest_sha256": ManifestSHA256
           "moved_to_uri": MovedToURI
           "note_ids": NoteIDs
           "old_public_urls": OldPublicURLs
           "original_url": OriginalURL
+          "package_sha256": PackageSHA256
           "page_ids": PageIDs
           "pinned_note_ids": PinnedNoteIDs
           "post_ids": PostIDs

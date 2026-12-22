@@ -13173,6 +13173,260 @@ export interface Locale extends ILocale {
              */
             "mimeType": string;
         };
+        "_updater": {
+            /**
+             * アップデーター
+             */
+            "title": string;
+            /**
+             * 管理者はローカルで署名されたパッケージのアップグレードタスクを作成できます。また、移行のロールバックに対応する直近の成功したアップグレードのみロールバックできます。タスク実行中は手動でサービスを再起動しないでください。詳細な復旧手順はタスク履歴に表示されます。
+             */
+            "actionNotice": string;
+            /**
+             * インスタンスのバージョン
+             */
+            "currentVersion": string;
+            /**
+             * 更新サービスの状態
+             */
+            "serviceStatus": string;
+            /**
+             * 更新チャンネル
+             */
+            "channel": string;
+            /**
+             * リリースソース
+             */
+            "releaseSource": string;
+            /**
+             * 公開鍵の数
+             */
+            "publicKeyCount": string;
+            /**
+             * 更新サービスのバージョン
+             */
+            "updaterVersion": string;
+            /**
+             * プロトコル
+             */
+            "protocol": string;
+            /**
+             * 対応機能
+             */
+            "capabilities": string;
+            /**
+             * 信頼済み公開鍵
+             */
+            "publicKeys": string;
+            /**
+             * なし
+             */
+            "none": string;
+            /**
+             * 未設定
+             */
+            "statusNotConfigured": string;
+            /**
+             * 未インストールまたは利用不可
+             */
+            "statusNotInstalled": string;
+            /**
+             * 準備完了
+             */
+            "statusReady": string;
+            /**
+             * 非互換
+             */
+            "statusIncompatible": string;
+            /**
+             * インスタンス設定で更新サービスが有効になっていません。
+             */
+            "hintNotConfigured": string;
+            /**
+             * 更新サービスは設定されていますが、ローカルサービスに接続できません。
+             */
+            "hintNotInstalled": string;
+            /**
+             * ローカル更新サービスのバージョンまたはプロトコルがこのインスタンスと互換性がありません。
+             */
+            "hintIncompatible": string;
+            /**
+             * 検証済みリリース
+             */
+            "releases": string;
+            /**
+             * このチャンネルには検証済みリリースがありません。
+             */
+            "noReleases": string;
+            /**
+             * 最近のアップグレードタスク
+             */
+            "taskHistory": string;
+            /**
+             * アップグレードタスクはありません。
+             */
+            "noTasks": string;
+            /**
+             * パッケージ URL
+             */
+            "packageUrl": string;
+            /**
+             * SHA-256
+             */
+            "sha256": string;
+            /**
+             * サイズ
+             */
+            "size": string;
+            /**
+             * 最低対応バージョン
+             */
+            "minSupportedVersion": string;
+            /**
+             * マイグレーションのロールバック
+             */
+            "migrationRollback": string;
+            /**
+             * 直前のバージョンへのロールバックに対応
+             */
+            "rollbackCompatible": string;
+            /**
+             * バージョンをまたぐアップグレードは手動復旧が必要
+             */
+            "rollbackIncompatible": string;
+            /**
+             * アップグレードまたはロールバックタスクを作成
+             */
+            "createTask": string;
+            /**
+             * タスクの種類
+             */
+            "taskKind": string;
+            /**
+             * アップグレード
+             */
+            "kindUpgrade": string;
+            /**
+             * ロールバック
+             */
+            "kindRollback": string;
+            /**
+             * 対象バージョン
+             */
+            "targetVersion": string;
+            /**
+             * 署名済みマニフェストのパス（更新ホスト）
+             */
+            "manifestPath": string;
+            /**
+             * パッケージのパス（更新ホスト）
+             */
+            "packagePath": string;
+            /**
+             * パスはローカル更新サービスが読み取れる絶対パスである必要があります。ファイルは事前に保護されたディレクトリへ配置してください。マニフェストとパッケージは署名とハッシュで検証されます。
+             */
+            "pathHint": string;
+            /**
+             * ロールバックは直前の成功したアップグレードが移行ロールバックに対応している場合のみ利用できます。そのタスクで記録されたバックアップと旧バージョンのリリースディレクトリを使用します。
+             */
+            "rollbackNotice": string;
+            /**
+             * タスクを作成
+             */
+            "submitTask": string;
+            /**
+             * 送信中…
+             */
+            "submitting": string;
+            /**
+             * アップグレードタスクを作成しました。進捗はタスク履歴で確認できます。
+             */
+            "taskSubmitted": string;
+            /**
+             * タスクの作成に失敗しました
+             */
+            "submitFailed": string;
+            /**
+             * このアップグレードタスクを作成しますか？実行中は手動でサービスを再起動しないでください。
+             */
+            "confirmTask": string;
+            /**
+             * ローカル更新サービスが準備できていないため、タスクを作成できません。
+             */
+            "actionUnavailable": string;
+            /**
+             * タスクの詳細
+             */
+            "taskDetails": string;
+            /**
+             * 詳細を閉じる
+             */
+            "hideDetails": string;
+            /**
+             * タスク詳細の読み込みに失敗しました
+             */
+            "detailFailed": string;
+            /**
+             * 実行者
+             */
+            "operator": string;
+            /**
+             * マニフェスト SHA-256
+             */
+            "manifestSha256": string;
+            /**
+             * パッケージ SHA-256
+             */
+            "packageSha256": string;
+            /**
+             * データベースバックアップのパス
+             */
+            "backupPath": string;
+            /**
+             * 開始日時
+             */
+            "startedAt": string;
+            /**
+             * 終了日時
+             */
+            "finishedAt": string;
+            /**
+             * 作成日時
+             */
+            "createdAt": string;
+            /**
+             * 更新日時
+             */
+            "updatedAt": string;
+            /**
+             * タスク ID
+             */
+            "taskId": string;
+            /**
+             * 元のバージョン
+             */
+            "fromVersion": string;
+            /**
+             * 対象バージョン
+             */
+            "toVersion": string;
+            /**
+             * 操作監査
+             */
+            "auditLog": string;
+            /**
+             * 監査記録はありません。
+             */
+            "noAudit": string;
+            /**
+             * 詳細
+             */
+            "auditDetail": string;
+            /**
+             * 更新情報の読み込みに失敗しました。
+             */
+            "loadFailed": string;
+        };
         "_database": {
             /**
              * テーブル

@@ -1562,6 +1562,36 @@ type SystemWebhook struct {
 	Secret       string
 }
 
+type UpdaterTask struct {
+	ID             string
+	Kind           string
+	State          string
+	FromVersion    string
+	ToVersion      string
+	Channel        string
+	OperatorID     string
+	ManifestSHA256 string
+	PackageSHA256  string
+	BackupPath     *string
+	ErrorCode      *string
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	StartedAt      pgtype.Timestamptz
+	FinishedAt     pgtype.Timestamptz
+}
+
+type UpdaterTaskAudit struct {
+	ID          int64
+	TaskID      string
+	ActorUserID *string
+	Action      string
+	FromState   string
+	ToState     string
+	ErrorCode   *string
+	Detail      []byte
+	CreatedAt   pgtype.Timestamptz
+}
+
 type User struct {
 	ID string
 	// The updated date of the User.

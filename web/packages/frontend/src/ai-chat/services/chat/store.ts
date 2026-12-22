@@ -10,8 +10,10 @@ import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
 import { ApiError } from '../providers/errors.js';
 import { getProvider } from '../providers/index.js';
-import { useSettings } from '../settings.js';
+import { getDefaultModel } from '../providers/catalog.js';
+import { getActiveModel, useSettings } from '../settings.js';
 import { getCredential } from '../credential.js';
+import { loadMiunoDirectTools } from '../tools/mcp.js';
 import { refreshBalance } from '../balance.js';
 import { translate } from '../../i18n/index.js';
 import { showToast } from '../../components/base/toastState.js';
@@ -58,8 +60,8 @@ import type {
 } from '../providers/types.js';
 import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
-/** 未记录请求配置的旧回复按默认模型处理；新回复使用设置里选中的模型 */
-const DEFAULT_MODEL: ChatModel = 'deepseek-flash';
+/** 未记录请求配置的旧回复按当前提供商的默认模型处理。 */
+const defaultModel = (): ChatModel => getDefaultModel(useSettings.getState().aiProvider);
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5;
 /** 内容安全审核开关：high 开启基础风控，low 使用 API 默认检查 */
@@ -282,12 +284,13 @@ export const bindChatPersistence = () => {
 
 /** 按当前设置创建回复：模型、推理强度、网页搜索与内容安全审核都取自设置。 */
 const createReply = (): AssistantMessage => {
-	const { effort, webSearchEnabled, model, safetyCheck: safetyCheckEnabled } = useSettings.getState();
+	const state = useSettings.getState();
+	const { effort, webSearchEnabled, safetyCheck: safetyCheckEnabled } = state;
 	return {
 		id: createId(),
 		role: 'assistant',
 		createdAt: Date.now(),
-		model,
+		model: getActiveModel(state),
 		thinking: effort !== 'none',
 		effort,
 		search: webSearchEnabled,
@@ -844,7 +847,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
 	const reply: AssistantMessage = {
 		...previous,
 		// 未记录请求配置的回复，续写时使用默认模型和当前开关。
-		model: previous.model ?? DEFAULT_MODEL,
+		model: previous.model ?? defaultModel(),
 		thinking: previous.thinking ?? effort !== 'none',
 		effort: previous.effort ?? effort,
 		search: previous.search ?? webSearchEnabled,
@@ -920,7 +923,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		updateReply(sessionId, reply);
 		persist(sessionId);
 		const settings = useSettings.getState();
-		const selected = selectClientTools(createClientToolGroups(settings));
+		const selected = selectClientTools(
+			createClientToolGroups(settings, await loadMiunoDirectTools()),
+		);
 		const { history, summary } = applyContextSummary(getSession(sessionId), request.history);
 		const messages: MessageParam[] = toRequestMessages(
 			history,
@@ -941,13 +946,21 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			const events = getProvider().streamMessage(
 				getCredential() ?? { token: '' },
 				{
-					model: initial.model ?? DEFAULT_MODEL,
+					model: initial.model ?? defaultModel(),
 					system: systemPrompt,
 					messages,
 					thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
 					output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
 					safety_check: safetyCheck(initial.safetyCheck ?? false),
 					tools,
+					...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
+						? {
+							provider: {
+								only: [settings.openrouterProvider],
+								allow_fallbacks: false,
+							},
+						}
+						: {}),
 					...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
 				},
 				controller.signal,
@@ -984,22 +997,23 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			}
 			messages.push(toToolAssistantParam(roundBlocks, initial.thinking ?? false));
 			persist(sessionId);
-			const results: ClientToolResultPart[] = [];
-			for (const tool of toolUses) {
-				const result = await executeClientTool(selected, tool.name, tool.input, {
-					sessionId,
-					messageId: reply.id,
-					toolUseId: tool.id,
-					signal: controller.signal,
-				});
-				controller.signal.throwIfAborted();
-				results.push({
-					type: 'tool_result',
-					tool_use_id: tool.id,
-					content: result.content,
-					...(result.isError ? { is_error: true } : {}),
-				});
-			}
+			const results: ClientToolResultPart[] = await Promise.all(
+				toolUses.map(async (tool): Promise<ClientToolResultPart> => {
+					const result = await executeClientTool(selected, tool.name, tool.input, {
+						sessionId,
+						messageId: reply.id,
+						toolUseId: tool.id,
+						signal: controller.signal,
+					});
+					controller.signal.throwIfAborted();
+					return {
+						type: 'tool_result',
+						tool_use_id: tool.id,
+						content: result.content,
+						...(result.isError ? { is_error: true } : {}),
+					};
+				}),
+			);
 			reply = { ...reply, blocks: [...reply.blocks, ...results] };
 			scheduleFlush();
 			persist(sessionId);
@@ -1076,10 +1090,16 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 	}
 	const targetId = lastRound[1].id;
 	const settings = useSettings.getState();
-	let model: ChatModel = settings.model;
+	let model: ChatModel = getActiveModel(settings);
 	for (let index = path.length - 1; index >= 0; index--) {
 		const message = path[index];
-		if (message?.role === 'assistant' && message.model) {
+		if (
+			message?.role === 'assistant' &&
+			message.model &&
+			(settings.aiProvider === 'openrouter'
+				? message.model.includes('/')
+				: !message.model.includes('/'))
+		) {
 			model = message.model;
 			break;
 		}

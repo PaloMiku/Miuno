@@ -229,6 +229,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.performance,
 		to: '/admin/performance',
 		active: currentPage.value?.route.name === 'performance',
+	}, {
+		icon: 'ti ti-cloud-download',
+		text: i18n.ts._adminPanel._updater.title,
+		to: '/admin/updater',
+		active: currentPage.value?.route.name === 'updater',
 	}],
 }, {
 	title: i18n.ts.info,

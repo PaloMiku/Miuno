@@ -423,6 +423,9 @@ type Config struct {
 	// Captcha configures the built-in Cap-compatible challenge service.
 	Captcha CaptchaConfig `yaml:"captcha"`
 
+	// Updater configures the optional local upgrade service.
+	Updater UpdaterConfig `yaml:"updater"`
+
 	Proxy            string   `yaml:"proxy"`
 	ProxySMTP        string   `yaml:"proxySmtp"`
 	ProxyBypassHosts []string `yaml:"proxyBypassHosts"`
@@ -586,6 +589,7 @@ func (c *Config) applyDefaults() {
 	if c.Frontend.ClientDir == "" {
 		c.Frontend.ClientDir = filepath.Join(c.Frontend.Dir, "client")
 	}
+	c.applyUpdaterDefaults()
 
 	// The upstream backend reads an empty provider as `sqlLike`
 	// (packages/backend/src/core/SearchService.ts:133), and so does the port.
@@ -626,6 +630,9 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if err := c.validateCaptcha(); err != nil {
+		return err
+	}
+	if err := c.validateUpdater(); err != nil {
 		return err
 	}
 	return c.validateDrive()

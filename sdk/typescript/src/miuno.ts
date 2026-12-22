@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 490 operations, 74 components.
+// 494 operations, 79 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -144,6 +144,10 @@ export type OperationName =
   | "admin/update-meta"
   | "admin/update-proxy-account"
   | "admin/update-user-note"
+  | "admin/updater/create-task"
+  | "admin/updater/releases"
+  | "admin/updater/status"
+  | "admin/updater/task"
   | "announcements"
   | "announcements/show"
   | "antennas/create"
@@ -636,6 +640,10 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/update-meta": { method: "PATCH", path: "/admin/instance", pathParams: [], queryParams: [], bodyParams: ["allowExternalApRedirect", "app192IconUrl", "app512IconUrl", "approvalRequiredForRegistration", "backgroundImageUrl", "bannedEmailDomains", "bannerUrl", "blockedHosts", "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "clientOptions", "cloudflareAnalyticsToken", "deeplAuthKey", "deeplIsPro", "defaultDarkTheme", "defaultFollowApprovalLocalSeconds", "defaultLightTheme", "deliverSuspendedSoftware", "description", "disableRegistration", "driveStorageBackend", "driveStorageConfig", "email", "emailProvider", "emailRequiredForSignup", "enableActiveEmailValidation", "enableChartsForFederatedInstances", "enableChartsForRemoteUser", "enableEmail", "enableFanoutTimeline", "enableFanoutTimelineDbFallback", "enableHcaptcha", "enableIdenticonGeneration", "enableIpLogging", "enableMcaptcha", "enableReactionsBuffering", "enableRecaptcha", "enableRemoteNotesCleaning", "enableSensitiveMediaDetectionForVideos", "enableServerMachineStats", "enableServiceWorker", "enableStatsForFederatedInstances", "enableTruemailApi", "enableTurnstile", "enableVerifymailApi", "federation", "federationHosts", "feedbackUrl", "githubClientId", "githubClientSecret", "googleAnalyticsMeasurementId", "googleClientId", "googleClientSecret", "hcaptchaSecretKey", "hcaptchaSiteKey", "hiddenTags", "iconUrl", "impressumUrl", "infoImageUrl", "inquiryUrl", "ipLoggingHeader", "langs", "logoImageUrl", "mailgunApiKey", "mailgunDomain", "mailgunRegion", "maintainerEmail", "maintainerName", "manifestJsonOverride", "maxNoteTextLength", "mcaptchaInstanceUrl", "mcaptchaSecretKey", "mcaptchaSiteKey", "mediaSilencedHosts", "microsoftClarityProjectId", "name", "notFoundImageUrl", "notesPerOneAd", "objectStorageAccessKey", "objectStorageBaseUrl", "objectStorageBucket", "objectStorageEndpoint", "objectStoragePort", "objectStoragePrefix", "objectStorageRegion", "objectStorageS3ForcePathStyle", "objectStorageSecretKey", "objectStorageSetPublicRead", "objectStorageUseProxy", "objectStorageUseSSL", "perLocalUserUserTimelineCacheMax", "perRemoteUserUserTimelineCacheMax", "perUserHomeTimelineCacheMax", "perUserListTimelineCacheMax", "pinnedUsers", "preservedUsernames", "privacyPolicyUrl", "prohibitedWords", "prohibitedWordsForNameOfUser", "proxyRemoteFiles", "recaptchaSecretKey", "recaptchaSiteKey", "remoteNotesCleaningExpiryDaysForEachNotes", "remoteNotesCleaningMaxProcessingDurationInMinutes", "repositoryUrl", "resendApiKey", "sendgridApiKey", "sensitiveMediaDetection", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionMaxImagesPerRequest", "sensitiveMediaDetectionSensitivity", "sensitiveMediaDetectionTimeout", "sensitiveWords", "serverErrorImageUrl", "serverRules", "sesAccessKeyId", "sesRegion", "sesSecretAccessKey", "setSensitiveFlagAutomatically", "shortName", "showRoleBadgesOfRemoteUsers", "signToActivityPubGet", "silencedHosts", "singleUserMode", "smtpHost", "smtpPass", "smtpPort", "smtpSecure", "smtpUser", "summalyProxy", "swPrivateKey", "swPublicKey", "themeColor", "tosUrl", "truemailAuthKey", "truemailInstance", "turnstileSecretKey", "turnstileSiteKey", "twoFactorPolicy", "ugcVisibilityForVisitor", "urlPreviewAllowRedirect", "urlPreviewEnabled", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewSensitiveList", "urlPreviewSummaryProxyUrl", "urlPreviewTimeout", "urlPreviewUserAgent", "useObjectStorage", "verifymailAuthKey"], multipart: false },
   "admin/update-proxy-account": { method: "POST", path: "/admin/update-proxy-account", pathParams: [], queryParams: [], bodyParams: ["description"], multipart: false },
   "admin/update-user-note": { method: "PATCH", path: "/admin/users/by-id/{userId}/moderator-note", pathParams: ["userId"], queryParams: [], bodyParams: ["text"], multipart: false },
+  "admin/updater/create-task": { method: "POST", path: "/admin/updater/tasks", pathParams: [], queryParams: [], bodyParams: ["kind", "manifestPath", "packagePath", "version"], multipart: false },
+  "admin/updater/releases": { method: "GET", path: "/admin/updater/releases", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "admin/updater/status": { method: "GET", path: "/admin/updater/status", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
+  "admin/updater/task": { method: "GET", path: "/admin/updater/tasks/{taskId}", pathParams: ["taskId"], queryParams: [], bodyParams: [], multipart: false },
   "announcements": { method: "GET", path: "/announcements", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "isActive"], bodyParams: [], multipart: false },
   "announcements/show": { method: "GET", path: "/announcements/{announcementId}", pathParams: ["announcementId"], queryParams: [], bodyParams: [], multipart: false },
   "antennas/create": { method: "POST", path: "/me/antennas", pathParams: [], queryParams: [], bodyParams: ["caseSensitive", "excludeBots", "excludeKeywords", "excludeNotesInSensitiveChannel", "keywords", "localOnly", "name", "src", "userListId", "users", "withFile", "withReplies"], multipart: false },
@@ -1129,6 +1137,10 @@ export interface OperationInputs {
   "admin/update-meta": { "allowExternalApRedirect"?: boolean; "app192IconUrl"?: string | null; "app512IconUrl"?: string | null; "approvalRequiredForRegistration"?: boolean | null; "backgroundImageUrl"?: string | null; "bannedEmailDomains"?: Array<unknown>; "bannerUrl"?: string | null; "blockedHosts"?: Array<unknown> | null; "cacheRemoteFiles"?: boolean; "cacheRemoteSensitiveFiles"?: boolean; "clientOptions"?: Record<string, unknown>; "cloudflareAnalyticsToken"?: string | null; "deeplAuthKey"?: string | null; "deeplIsPro"?: boolean; "defaultDarkTheme"?: string | null; "defaultFollowApprovalLocalSeconds"?: number | null; "defaultLightTheme"?: string | null; "deliverSuspendedSoftware"?: Array<unknown>; "description"?: string | null; "disableRegistration"?: boolean | null; "driveStorageBackend"?: string; "driveStorageConfig"?: Record<string, unknown>; "email"?: string | null; "emailProvider"?: "mailgun" | "resend" | "sendgrid" | "ses" | "smtp"; "emailRequiredForSignup"?: boolean; "enableActiveEmailValidation"?: boolean; "enableChartsForFederatedInstances"?: boolean; "enableChartsForRemoteUser"?: boolean; "enableEmail"?: boolean; "enableFanoutTimeline"?: boolean; "enableFanoutTimelineDbFallback"?: boolean; "enableHcaptcha"?: boolean; "enableIdenticonGeneration"?: boolean; "enableIpLogging"?: boolean; "enableMcaptcha"?: boolean; "enableReactionsBuffering"?: boolean; "enableRecaptcha"?: boolean; "enableRemoteNotesCleaning"?: boolean; "enableSensitiveMediaDetectionForVideos"?: boolean; "enableServerMachineStats"?: boolean; "enableServiceWorker"?: boolean; "enableStatsForFederatedInstances"?: boolean; "enableTruemailApi"?: boolean; "enableTurnstile"?: boolean; "enableVerifymailApi"?: boolean; "federation"?: "all" | "none" | "specified"; "federationHosts"?: Array<unknown>; "feedbackUrl"?: string | null; "githubClientId"?: string | null; "githubClientSecret"?: string | null; "googleAnalyticsMeasurementId"?: string | null; "googleClientId"?: string | null; "googleClientSecret"?: string | null; "hcaptchaSecretKey"?: string | null; "hcaptchaSiteKey"?: string | null; "hiddenTags"?: Array<unknown> | null; "iconUrl"?: string | null; "impressumUrl"?: string | null; "infoImageUrl"?: string | null; "inquiryUrl"?: string | null; "ipLoggingHeader"?: string | null; "langs"?: Array<unknown>; "logoImageUrl"?: string | null; "mailgunApiKey"?: string | null; "mailgunDomain"?: string | null; "mailgunRegion"?: "eu" | "us"; "maintainerEmail"?: string | null; "maintainerName"?: string | null; "manifestJsonOverride"?: string; "maxNoteTextLength"?: number; "mcaptchaInstanceUrl"?: string | null; "mcaptchaSecretKey"?: string | null; "mcaptchaSiteKey"?: string | null; "mediaSilencedHosts"?: Array<unknown> | null; "microsoftClarityProjectId"?: string | null; "name"?: string | null; "notFoundImageUrl"?: string | null; "notesPerOneAd"?: number; "objectStorageAccessKey"?: string | null; "objectStorageBaseUrl"?: string | null; "objectStorageBucket"?: string | null; "objectStorageEndpoint"?: string | null; "objectStoragePort"?: number | null; "objectStoragePrefix"?: string | null; "objectStorageRegion"?: string | null; "objectStorageS3ForcePathStyle"?: boolean; "objectStorageSecretKey"?: string | null; "objectStorageSetPublicRead"?: boolean; "objectStorageUseProxy"?: boolean; "objectStorageUseSSL"?: boolean; "perLocalUserUserTimelineCacheMax"?: number; "perRemoteUserUserTimelineCacheMax"?: number; "perUserHomeTimelineCacheMax"?: number; "perUserListTimelineCacheMax"?: number; "pinnedUsers"?: Array<unknown> | null; "preservedUsernames"?: Array<unknown>; "privacyPolicyUrl"?: string | null; "prohibitedWords"?: Array<unknown> | null; "prohibitedWordsForNameOfUser"?: Array<unknown> | null; "proxyRemoteFiles"?: boolean; "recaptchaSecretKey"?: string | null; "recaptchaSiteKey"?: string | null; "remoteNotesCleaningExpiryDaysForEachNotes"?: number; "remoteNotesCleaningMaxProcessingDurationInMinutes"?: number; "repositoryUrl"?: string | null; "resendApiKey"?: string | null; "sendgridApiKey"?: string | null; "sensitiveMediaDetection"?: "all" | "local" | "none" | "remote"; "sensitiveMediaDetectionApiKey"?: string | null; "sensitiveMediaDetectionApiUrl"?: string | null; "sensitiveMediaDetectionMaxImagesPerRequest"?: number; "sensitiveMediaDetectionSensitivity"?: "high" | "low" | "medium" | "veryHigh" | "veryLow"; "sensitiveMediaDetectionTimeout"?: number; "sensitiveWords"?: Array<unknown> | null; "serverErrorImageUrl"?: string | null; "serverRules"?: Array<unknown>; "sesAccessKeyId"?: string | null; "sesRegion"?: string | null; "sesSecretAccessKey"?: string | null; "setSensitiveFlagAutomatically"?: boolean; "shortName"?: string | null; "showRoleBadgesOfRemoteUsers"?: boolean; "signToActivityPubGet"?: boolean; "silencedHosts"?: Array<unknown> | null; "singleUserMode"?: boolean; "smtpHost"?: string | null; "smtpPass"?: string | null; "smtpPort"?: number | null; "smtpSecure"?: boolean; "smtpUser"?: string | null; "summalyProxy"?: string | null; "swPrivateKey"?: string | null; "swPublicKey"?: string | null; "themeColor"?: string | null; "tosUrl"?: string | null; "truemailAuthKey"?: string | null; "truemailInstance"?: string | null; "turnstileSecretKey"?: string | null; "turnstileSiteKey"?: string | null; "twoFactorPolicy"?: string | null; "ugcVisibilityForVisitor"?: "all" | "local" | "none"; "urlPreviewAllowRedirect"?: boolean; "urlPreviewEnabled"?: boolean; "urlPreviewMaximumContentLength"?: number; "urlPreviewRequireContentLength"?: boolean; "urlPreviewSensitiveList"?: Array<unknown> | null; "urlPreviewSummaryProxyUrl"?: string | null; "urlPreviewTimeout"?: number; "urlPreviewUserAgent"?: string | null; "useObjectStorage"?: boolean; "verifymailAuthKey"?: string | null; };
   "admin/update-proxy-account": { "description"?: string | null; };
   "admin/update-user-note": { "userId": string; "text": string; };
+  "admin/updater/create-task": { "kind": "rollback" | "upgrade"; "manifestPath"?: string; "packagePath"?: string; "version": string; };
+  "admin/updater/releases": Record<string, never>;
+  "admin/updater/status": Record<string, never>;
+  "admin/updater/task": { "taskId": string; };
   "announcements": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "isActive"?: boolean; };
   "announcements/show": { "announcementId": string; };
   "antennas/create": { "caseSensitive": boolean; "excludeBots"?: boolean; "excludeKeywords": Array<unknown>; "excludeNotesInSensitiveChannel"?: boolean; "keywords": Array<unknown>; "localOnly"?: boolean; "name": string; "src": "all" | "home" | "list" | "users" | "users_blacklist"; "userListId"?: string | null; "users": Array<unknown>; "withFile": boolean; "withReplies": boolean; };
@@ -1622,6 +1634,10 @@ export interface OperationOutputs {
   "admin/update-meta": void;
   "admin/update-proxy-account": UserDetailed;
   "admin/update-user-note": void;
+  "admin/updater/create-task": UpdaterTask;
+  "admin/updater/releases": { "channel": string; "releases": Array<UpdaterRelease>; "status": "incompatible" | "not_configured" | "not_installed" | "ready"; };
+  "admin/updater/status": { "channel": string; "currentVersion": string; "enabled": boolean; "publicKeyCount": number; "recentTasks": Array<UpdaterTask>; "releaseSource": string; "status": "incompatible" | "not_configured" | "not_installed" | "ready"; "updater": UpdaterService | unknown | null; };
+  "admin/updater/task": { "audit": Array<UpdaterAudit>; "task": UpdaterTask; };
   "announcements": Array<Announcement>;
   "announcements/show": Announcement;
   "antennas/create": Antenna;
@@ -2125,6 +2141,16 @@ export type SignupApproval = { "createdAt": string; "email": string; "id": strin
 
 export type SystemWebhook = { "id": string; "isActive": boolean; "latestSentAt": string | null; "latestStatus": number | null; "name": string; "on": Array<"abuseReport" | "abuseReportResolved" | "inactiveModeratorsInvitationOnlyChanged" | "inactiveModeratorsWarning" | "userCreated">; "secret": string; "updatedAt": string; "url": string; };
 
+export type UpdaterAudit = { "action": string; "actorUserId": string | null; "createdAt": string; "detail": unknown; "errorCode": string | null; "fromState": string; "id": number; "taskId": string; "toState": string; };
+
+export type UpdaterPublicKey = { "algorithm": string; "id": string; };
+
+export type UpdaterRelease = { "channel": string; "migrationRollbackCompatible": boolean; "minSupportedVersion": string; "packageUrl": string; "sha256": string; "size": number; "version": string; };
+
+export type UpdaterService = { "capabilities": Array<string>; "channel": string; "protocol": string; "publicKeys": Array<UpdaterPublicKey>; "releaseSource": string; "version": string; };
+
+export type UpdaterTask = { "backupPath": string | null; "channel": string; "createdAt": string; "errorCode": string | null; "finishedAt": string | null; "fromVersion": string; "id": string; "kind": "rollback" | "upgrade"; "manifestSha256": string; "operatorId": string; "packageSha256": string; "recoveryInstructions"?: string; "startedAt": string | null; "state": "backing_up" | "downloading" | "failed" | "migrating" | "pending" | "preparing" | "rolled_back" | "succeeded" | "switching" | "verifying" | "verifying_health"; "toVersion": string; "updatedAt": string; };
+
 export type User = UserLite | UserDetailed;
 
 export type UserDetailed = UserDetailedNotMe | MeDetailed;
@@ -2384,6 +2410,14 @@ export interface AdminOperations {
   updateProxyAccount(input?: OperationInputs["admin/update-proxy-account"]): Promise<UserDetailed>;
   /** Write the note of the moderators about an account. */
   updateUserNote(input: OperationInputs["admin/update-user-note"]): Promise<void>;
+  /** Request an explicit signed upgrade or rollback of the instance. */
+  updaterCreateTask(input: OperationInputs["admin/updater/create-task"]): Promise<UpdaterTask>;
+  /** List the signed releases verified by the optional local updater service. */
+  updaterReleases(): Promise<{ "channel": string; "releases": Array<UpdaterRelease>; "status": "incompatible" | "not_configured" | "not_installed" | "ready"; }>;
+  /** Show whether the optional local updater service is available. */
+  updaterStatus(): Promise<{ "channel": string; "currentVersion": string; "enabled": boolean; "publicKeyCount": number; "recentTasks": Array<UpdaterTask>; "releaseSource": string; "status": "incompatible" | "not_configured" | "not_installed" | "ready"; "updater": UpdaterService | unknown | null; }>;
+  /** Show one durable upgrade or rollback task and its audit records. */
+  updaterTask(input: OperationInputs["admin/updater/task"]): Promise<{ "audit": Array<UpdaterAudit>; "task": UpdaterTask; }>;
 }
 
 export interface AnnouncementsOperations {
@@ -3482,6 +3516,10 @@ export class MiunoClient {
     updateMeta: (input) => this.request("admin/update-meta", input),
     updateProxyAccount: (input) => this.request("admin/update-proxy-account", input),
     updateUserNote: (input) => this.request("admin/update-user-note", input),
+    updaterCreateTask: (input) => this.request("admin/updater/create-task", input),
+    updaterReleases: () => this.request("admin/updater/releases"),
+    updaterStatus: () => this.request("admin/updater/status"),
+    updaterTask: (input) => this.request("admin/updater/task", input),
   };
 
   readonly announcements: AnnouncementsOperations = {

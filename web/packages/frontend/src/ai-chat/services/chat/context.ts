@@ -9,6 +9,7 @@ import { useSettings } from '../settings.js';
 import { getStorageName } from '../storage.js';
 import type { WebSearchProvider } from '../settings.js';
 import { getProvider } from '../providers/index.js';
+import { cachedMiunoDirectTools } from '../tools/mcp.js';
 import { createClientToolGroups, selectClientTools } from '../tools/registry.js';
 import { getVisibleMessages } from './branches.js';
 import { getContextRounds } from './reply.js';
@@ -28,7 +29,7 @@ export const SYSTEM_PROMPT = `你是 Miu，Miuno 内置的 AI 助手。像朋友
 写动态或润色时，保留用户的口吻，直接给成稿。
 Miuno 的自定义表情写作 :名称:；读取到实例表情后可在回复中自然使用。
 需要用户决定方向、补充关键信息或明确授权时，可以调用 ask_user 提出少量清晰选项并等待回答；能从上下文、工具或合理默认继续时不要提问，一次只问真正影响结果的问题。
-Miuno 站内读写能力通过内置 MCP 提供：先用 miuno_search_endpoints 查找接口，用 miuno_describe_endpoint 查看参数，再用 miuno_call_endpoint 调用；只读取完成任务所需的数据并尽量使用较小的 limit。发帖、删除、关注等写操作必须先得到用户明确同意。
+Miuno 站内读写能力通过内置 MCP 提供：已提供的直连工具（时间线、帖文、通知、用户等）优先直接调用；其余接口先用 miuno_search_endpoints 查找，搜索结果含 input_schema 时可直接用 miuno_call_endpoint 调用，仅在说明不清时用 miuno_describe_endpoint；只读取完成任务所需的数据并尽量使用较小的 limit。发帖、删除、关注等写操作必须先得到用户明确同意。
 正文默认使用普通 Markdown。下方列出的 openui 交互组件和 html 代码块都可以按需使用，但只在确实比普通 Markdown 更合适时使用，不要为了展示能力而使用。`;
 
 export type WebSearchSettings = {
@@ -180,7 +181,7 @@ export const applyContextSummary = (
 const toTokens = (text: string) => estimateTokens(text);
 
 const contextTools = (settings: ContextSettings) => {
-	const selected = selectClientTools(createClientToolGroups(settings));
+	const selected = selectClientTools(createClientToolGroups(settings, cachedMiunoDirectTools()));
 	return requestTools(settings, selected.tools);
 };
 

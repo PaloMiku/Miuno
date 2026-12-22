@@ -8,14 +8,33 @@ import { url } from '@@/js/config.js';
 import type { ClientToolDefinition } from '../providers/types.js';
 
 /**
- * 内置 MCP 网关工具：只向模型声明发现、描述和调用三个元工具，
- * 通过 /mcp 按需读取接口 schema，避免把全部 MCP 工具的声明注入每次请求。
+ * 常用只读直连工具的白名单。服务端 /mcp 已把这些接口声明为直连工具，
+ * 客户端从 tools/list 取回声明后直接提供给模型，省去搜索、描述两次往返。
+ * 其余接口继续通过三个网关元工具按需访问，避免把全部声明注入每次请求。
+ */
+const MIUNO_DIRECT_TOOL_NAMES = new Set([
+	'miuno_notes_timeline',
+	'miuno_notes_local_timeline',
+	'miuno_notes_global_timeline',
+	'miuno_notes_hybrid_timeline',
+	'miuno_notes_show',
+	'miuno_notes_search',
+	'miuno_i_notifications',
+	'miuno_users_show',
+	'miuno_emojis',
+	'miuno_hashtags_trend',
+	'miuno_announcements',
+]);
+
+/**
+ * 内置 MCP 网关元工具：服务端声明的直连工具未覆盖的接口，
+ * 通过 /mcp 按需搜索、读取 schema 后调用。
  */
 export const MIUNO_MCP_TOOLS: ClientToolDefinition[] = [
 	{
 		name: 'miuno_search_endpoints',
 		description:
-			'搜索内置 MCP 允许的 Miuno API 接口。需要查看或操作 Miuno 站内数据时先调用它查找接口，再用 miuno_describe_endpoint 查看参数，最后用 miuno_call_endpoint 调用。query 为空时列出全部接口；用较小的 limit 节省上下文。',
+			'搜索内置 MCP 允许的 Miuno API 接口，结果包含 input_schema，通常可直接用 miuno_call_endpoint 调用；只有说明不清时再用 miuno_describe_endpoint。可传多个空格分隔的关键词。query 为空时列出全部接口；用较小的 limit 节省上下文。',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -56,7 +75,7 @@ export const MIUNO_MCP_TOOLS: ClientToolDefinition[] = [
 	{
 		name: 'miuno_call_endpoint',
 		description:
-			'调用允许通过 MCP 访问的 Miuno API 接口，使用当前账号的令牌、权限和限流。先调用 miuno_describe_endpoint 查看参数并只传必需字段；发帖、删除、关注等写操作必须先得到用户明确同意。',
+			'调用允许通过 MCP 访问的 Miuno API 接口，使用当前账号的令牌、权限和限流。按搜索结果中的 input_schema 只传必需字段；schema 不清楚时先调用 miuno_describe_endpoint。发帖、删除、关注等写操作必须先得到用户明确同意。',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -178,6 +197,71 @@ const callMcpTool = async (
 	return rpc.result.isError ? { content: content || 'Miuno MCP 调用失败', isError: true } : { content };
 };
 
+let directToolsPromise: Promise<ClientToolDefinition[]> | null = null;
+let loadedDirectTools: ClientToolDefinition[] = [];
+
+const fetchDirectTools = async (): Promise<ClientToolDefinition[]> => {
+	const token = $i?.token;
+	if (!token) {
+		return [];
+	}
+	const response = await window.fetch(new URL('/mcp', url).toString(), {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Accept: 'application/json, text/event-stream',
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+		credentials: 'omit',
+	});
+	if (!response.ok) {
+		return [];
+	}
+	const rpc = (await response.json()) as {
+		result?: { tools?: unknown }
+	};
+	const tools = rpc.result?.tools;
+	if (!Array.isArray(tools)) {
+		return [];
+	}
+	return tools.flatMap((tool): ClientToolDefinition[] => {
+		if (
+			!isRecord(tool) ||
+			typeof tool.name !== 'string' ||
+			!MIUNO_DIRECT_TOOL_NAMES.has(tool.name)
+		) {
+			return [];
+		}
+		return [{
+			name: tool.name,
+			description: typeof tool.description === 'string' ? tool.description : '',
+			input_schema: isRecord(tool.inputSchema)
+				? tool.inputSchema
+				: { type: 'object', properties: {} },
+		}];
+	});
+};
+
+/** 读取并按白名单裁剪 MCP 直连工具声明；失败时回退到仅网关工具，下次请求再重试。 */
+export const loadMiunoDirectTools = (): Promise<ClientToolDefinition[]> => {
+	if (!directToolsPromise) {
+		directToolsPromise = fetchDirectTools()
+			.then((tools) => {
+				loadedDirectTools = tools;
+				return tools;
+			})
+			.catch(() => {
+				directToolsPromise = null;
+				return loadedDirectTools;
+			});
+	}
+	return directToolsPromise;
+};
+
+/** 已加载的直连工具声明，供同步的上下文估算使用。 */
+export const cachedMiunoDirectTools = () => loadedDirectTools;
+
 export const executeMcpTool = async (
 	name: string,
 	input: unknown,
@@ -186,7 +270,8 @@ export const executeMcpTool = async (
 	if (
 		name !== 'miuno_search_endpoints' &&
 		name !== 'miuno_describe_endpoint' &&
-		name !== 'miuno_call_endpoint'
+		name !== 'miuno_call_endpoint' &&
+		!MIUNO_DIRECT_TOOL_NAMES.has(name)
 	) {
 		return toolError(`未知工具：${name}`);
 	}

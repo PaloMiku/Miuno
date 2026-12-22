@@ -90,6 +90,43 @@ func registerAdminSystem(r *api.Registry) {
 		Handler:           adminPerformance,
 	})
 	r.Register(api.Spec{
+		Name:              "admin/updater/status",
+		Tags:              []string{"admin", "updater"},
+		AppPermission:     "read:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Description:       "Show whether the optional local updater service is available.",
+		Handler:           adminUpdaterStatus,
+	})
+	r.Register(api.Spec{
+		Name:              "admin/updater/releases",
+		Tags:              []string{"admin", "updater"},
+		AppPermission:     "read:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Description:       "List the signed releases verified by the optional local updater service.",
+		Handler:           adminUpdaterReleases,
+	})
+	r.Register(api.Spec{
+		Name:              "admin/updater/create-task",
+		Tags:              []string{"admin", "updater"},
+		AppPermission:     "write:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Secure:            true,
+		Description:       "Request an explicit signed upgrade or rollback of the instance.",
+		Handler:           adminUpdaterCreateTask,
+	})
+	r.Register(api.Spec{
+		Name:              "admin/updater/task",
+		Tags:              []string{"admin", "updater"},
+		AppPermission:     "read:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Description:       "Show one durable upgrade or rollback task and its audit records.",
+		Handler:           adminUpdaterTask,
+	})
+	r.Register(api.Spec{
 		Name:              "admin/queue/jobs",
 		Tags:              []string{"admin"},
 		AppPermission:     "read:admin:queue",

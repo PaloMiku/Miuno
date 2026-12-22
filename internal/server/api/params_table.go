@@ -360,6 +360,17 @@ var EndpointParams = map[string][]Param{
 	},
 	"admin/meta":        {},
 	"admin/performance": {},
+	"admin/updater/create-task": {
+		{Name: "kind", Type: "String", Required: true, Enum: []string{"upgrade", "rollback"}},
+		{Name: "version", Type: "String", Required: true},
+		{Name: "manifestPath", Type: "String"},
+		{Name: "packagePath", Type: "String"},
+	},
+	"admin/updater/releases": {},
+	"admin/updater/status":   {},
+	"admin/updater/task": {
+		{Name: "taskId", Type: "String", Required: true},
+	},
 	"admin/promo/create": {
 		{Name: "noteId", Type: "String", Required: true},
 		{Name: "expiresAt", Type: "Integer", Required: true},

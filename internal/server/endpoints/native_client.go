@@ -85,6 +85,10 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"admin/meta", http.MethodGet, "/admin/instance"},
 
 		{"admin/performance", http.MethodGet, "/admin/performance"},
+		{"admin/updater/create-task", http.MethodPost, "/admin/updater/tasks"},
+		{"admin/updater/releases", http.MethodGet, "/admin/updater/releases"},
+		{"admin/updater/status", http.MethodGet, "/admin/updater/status"},
+		{"admin/updater/task", http.MethodGet, "/admin/updater/tasks/{taskId}"},
 		{"admin/promo/create", http.MethodPost, "/admin/promotions"},
 
 		{"admin/queue/clear", http.MethodPost, "/admin/queues/clear"},

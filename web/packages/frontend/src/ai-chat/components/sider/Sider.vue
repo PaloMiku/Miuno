@@ -25,8 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div :class="styles.footer">
 		<div :class="styles.footerBrand">
-			<DeepSeekIcon :class="styles.footerIcon"/>
-			<span>{{ t('poweredByDeepSeek') }}</span>
+			<DeepSeekIcon v-if="provider === 'deepseek'" :class="styles.footerIcon"/>
 		</div>
 		<button
 			type="button"
@@ -61,6 +60,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { groupSessions } from '../../services/chat/sessionGroups.js';
 import { newChat, removeSession, useChatStore } from '../../services/chat/store.js';
+import { useSettings } from '../../services/settings.js';
 import Button from '../base/Button.vue';
 import DeepSeekIcon from '../base/icons/DeepSeekIcon.vue';
 import Modal from '../base/Modal.vue';
@@ -74,6 +74,7 @@ import type { SessionSummary } from '../../services/chat/types.js';
 const props = withDefaults(defineProps<{ mobile?: boolean }>(), { mobile: false });
 
 const t = useTranslate();
+const provider = useSettings((state) => state.aiProvider);
 const { openSettings } = useAssistantSettings();
 const sessions = useChatStore((state) => state.sessions);
 const activeId = useChatStore((state) => state.activeId);

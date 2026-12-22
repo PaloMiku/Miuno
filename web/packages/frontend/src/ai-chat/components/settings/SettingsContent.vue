@@ -208,7 +208,8 @@ import {
 	useSettings,
 } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
-import { MODELS } from '../../services/providers/deepseek/models.js';
+import { getModelsForProvider, getProviderModel } from '../../services/providers/catalog.js';
+import { isOpenRouterChinaBillingRestrictedModel } from '../../services/providers/openrouter/models.js';
 import AccountPanel from './AccountPanel.vue';
 import BalanceCard from './BalanceCard.vue';
 import SessionStoragePanel from './SessionStoragePanel.vue';
@@ -224,8 +225,11 @@ const ensureChatLoaded = () => {
 	void initChat();
 };
 
-const apiKey = useSettings((state) => state.apiKey);
-watch(apiKey, () => { void refreshBalance(true); }, { immediate: true });
+const provider = useSettings((state) => state.aiProvider);
+const apiKey = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
+);
+watch([apiKey, provider], () => { void refreshBalance(true); }, { immediate: true });
 
 const showMiu = useSettings((state) => state.showMiu);
 const showMiuModel = computed({
@@ -269,15 +273,27 @@ const editorAiEnabledModel = computed({
 	get: () => editorAiEnabled.value,
 	set: (value: boolean) => setEditorAiEnabled(value),
 });
-const editorAiModel = useSettings((state) => state.editorAiModel);
+const editorAiModel = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel,
+);
 const editorAiModelModel = computed({
 	get: () => editorAiModel.value,
-	set: (value: string) => setEditorAiModel(value === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'),
+	set: (value: string) => setEditorAiModel(value),
 });
-const editorAiModelOptions = MODELS.map((model) => ({
-	value: model.value,
-	label: `${model.name} ${model.version}`,
-}));
+const openrouterChinaBillingRegion = useSettings((state) => state.openrouterChinaBillingRegion);
+const editorAiModelOptions = computed(() => {
+	const hideRestricted = provider.value === 'openrouter' && openrouterChinaBillingRegion.value;
+	const list = getModelsForProvider(provider.value).filter(
+		(model) => !hideRestricted || !isOpenRouterChinaBillingRestrictedModel(model.value),
+	);
+	const current = getProviderModel(provider.value, editorAiModel.value);
+	const showCurrent = !hideRestricted || !isOpenRouterChinaBillingRestrictedModel(current.value);
+	const options = list.some((model) => model.value === current.value) || !showCurrent ? list : [...list, current];
+	return options.map((model) => ({
+		value: model.value,
+		label: [model.name, model.version].filter(Boolean).join(' '),
+	}));
+});
 const safetyCheck = useSettings((state) => state.safetyCheck);
 const safetyCheckModel = computed({
 	get: () => safetyCheck.value,

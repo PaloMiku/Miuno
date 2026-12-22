@@ -120,6 +120,7 @@ import { useAssistantSettings } from '../settings/useAssistantSettings.js';
 import { showToast } from '../base/toastState.js';
 import { ACCEPT } from '../../services/attachments.js';
 import { OCR_ACCEPT } from '../../services/ocr.js';
+import { useSettings } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
 import DragMask from './DragMask.vue';
 import { useFileDrop } from './DragMask.js';
@@ -135,6 +136,7 @@ const props = defineProps<{ sessionId: string | null }>();
 
 const t = useTranslate();
 const { ensureApiKey } = useAssistantSettings();
+const aiProvider = useSettings((state) => state.aiProvider);
 const draft = useDrafts((state) => state.drafts.get(props.sessionId) ?? { text: '', attachments: [] });
 const text = computed(() => draft.value.text);
 const attachments = computed(() => draft.value.attachments);
@@ -310,26 +312,31 @@ const onStop = () => {
 	stopReply(props.sessionId);
 };
 
-const menuOptions = computed<MenuOption[]>(() => [
-	{
-		key: 'upload',
-		label: t('uploadFile'),
-		icon: IconPaperclipOutline16,
-		onSelect: () => {
-			if (ensureApiKey()) {
-				fileInputRef.value?.click();
-			}
+const menuOptions = computed<MenuOption[]>(() => {
+	const options: MenuOption[] = [
+		{
+			key: 'upload',
+			label: t('uploadFile'),
+			icon: IconPaperclipOutline16,
+			onSelect: () => {
+				if (ensureApiKey()) {
+					fileInputRef.value?.click();
+				}
+			},
 		},
-	},
-	{
-		key: 'document',
-		label: t('documentOcr'),
-		icon: IconFileTextOutline16,
-		onSelect: () => {
-			if (ensureApiKey()) {
-				documentInputRef.value?.click();
-			}
-		},
-	},
-]);
+	];
+	if (aiProvider.value === 'deepseek') {
+		options.push({
+			key: 'document',
+			label: t('documentOcr'),
+			icon: IconFileTextOutline16,
+			onSelect: () => {
+				if (ensureApiKey()) {
+					documentInputRef.value?.click();
+				}
+			},
+		});
+	}
+	return options;
+});
 </script>

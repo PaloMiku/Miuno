@@ -60,6 +60,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/systemwebhook"
 	"github.com/PaloMiku/miuno/internal/core/threadmuting"
 	"github.com/PaloMiku/miuno/internal/core/timeline"
+	"github.com/PaloMiku/miuno/internal/core/updater"
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
 	"github.com/PaloMiku/miuno/internal/core/userreaction"
@@ -294,6 +295,9 @@ type Deps struct {
 	// Webhooks is the service of the webhook package, built once by the
 	// composition root.
 	Webhooks *webhook.Service
+	// Updater is the core service coordinating local upgrade tasks, built
+	// once by the composition root.
+	Updater *updater.Service
 }
 
 // RawError is an error that carries a complete response body.

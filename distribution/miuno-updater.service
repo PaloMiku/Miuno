@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Miuno
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Install this unit after creating the miuno-updater system account and the
+# trusted public keys under /etc/miuno-updater/keys. The core user (miuno)
+# must be a member of the miuno-updater group to reach the Unix socket.
+[Unit]
+Description=Miuno optional updater service
+Documentation=file:///opt/miuno-updater/docs/updater.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=miuno-updater
+Group=miuno-updater
+ExecStart=/opt/miuno-updater/bin/miuno-updater -socket /run/miuno-updater/updater.sock -state-dir /var/lib/miuno-updater -manifest-dir /var/lib/miuno-updater/releases -allowed-uids miuno -channel stable -public-key /etc/miuno-updater/keys/release-1.pub
+RuntimeDirectory=miuno-updater
+RuntimeDirectoryMode=0750
+StateDirectory=miuno-updater
+StateDirectoryMode=0750
+UMask=0007
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

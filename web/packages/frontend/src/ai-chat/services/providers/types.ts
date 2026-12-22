@@ -9,7 +9,10 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro';
+export type ProviderId = 'deepseek' | 'openrouter';
+
+/** 模型 ID 由各提供商的模型目录定义，OpenRouter 还支持任意自定义模型 ID。 */
+export type ChatModel = string;
 
 /**
  * 推理强度，对应 output_config.effort。
@@ -207,6 +210,11 @@ export type DeepseekReadUrlTool = {
 	name: 'deepseek_read_url'
 };
 
+export type OpenRouterProviderPreferences = {
+	only?: string[]
+	allow_fallbacks?: boolean
+};
+
 export type CreateMessageRequest = {
 	model: ChatModel
 	system: string
@@ -218,6 +226,8 @@ export type CreateMessageRequest = {
 	tools: (DeepseekWebSearchTool | DeepseekReadUrlTool | ClientToolDefinition)[]
 	safety_check: { level: 'high' | 'low' }
 	title?: { enabled: boolean }
+	/** OpenRouter 上游供应商路由偏好 */
+	provider?: OpenRouterProviderPreferences
 };
 
 // ---------- 响应：流式事件 ----------
@@ -294,6 +304,8 @@ export type Balance = {
 	granted: number
 	/** 服务端是否允许继续调用（余额不足时为 false） */
 	available: boolean
+	/** 已使用额度（OpenRouter 返回，用于余额说明） */
+	used?: number
 };
 
 /** 朗读音色；当前由 DeepSeek 语音合成提供 */

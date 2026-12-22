@@ -169,6 +169,22 @@ redis:
 #   maxPending: 10000
 #   gateTtlSeconds: 86400
 
+# The optional local updater service. It is disabled by default and the core
+# starts without it. The updater is a separate binary, systemd unit and Unix
+# socket; install docs/updater.md before enabling this block.
+#
+# publicKeys lists root-managed minisign public key files for documentation and
+# configuration validation. The updater process loads and trusts those key
+# files itself. releaseSource is a URL or identifier shown to the administrator.
+#
+# updater:
+#   enabled: false
+#   socket: /run/miuno-updater/updater.sock
+#   channel: stable
+#   releaseSource: https://releases.example.com/miuno/
+#   publicKeys:
+#     - /etc/miuno-updater/keys/release-1.pub
+
 # The external services an account may sign in with or bind itself to.
 #
 # The type names the protocol: github and google use the built-in endpoint

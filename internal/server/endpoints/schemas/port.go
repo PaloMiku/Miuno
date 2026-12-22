@@ -66,6 +66,60 @@ func registerPortComponents(r *api.Registry) {
 		"files":     api.ArrayOf(api.Ref("DriveFile")),
 		"updatedAt": api.String(),
 	}, "id", "text", "cw", "fileIds", "files", "updatedAt"))
+	r.RegisterComponent("UpdaterPublicKey", api.Object(map[string]api.Schema{
+		"id":        api.String(),
+		"algorithm": api.String(),
+	}, "id", "algorithm"))
+
+	r.RegisterComponent("UpdaterService", api.Object(map[string]api.Schema{
+		"version":       api.String(),
+		"protocol":      api.String(),
+		"channel":       api.String(),
+		"releaseSource": api.String(),
+		"publicKeys":    api.ArrayOf(api.Ref("UpdaterPublicKey")),
+		"capabilities":  api.ArrayOf(api.String()),
+	}, "version", "protocol", "channel", "releaseSource", "publicKeys", "capabilities"))
+
+	r.RegisterComponent("UpdaterRelease", api.Object(map[string]api.Schema{
+		"version":                     api.String(),
+		"channel":                     api.String(),
+		"packageUrl":                  api.String(),
+		"sha256":                      api.String(),
+		"size":                        api.Integer(),
+		"minSupportedVersion":         api.String(),
+		"migrationRollbackCompatible": api.Boolean(),
+	}, "version", "channel", "packageUrl", "sha256", "size", "minSupportedVersion", "migrationRollbackCompatible"))
+
+	r.RegisterComponent("UpdaterTask", api.Object(map[string]api.Schema{
+		"id":                   api.String(),
+		"kind":                 api.String().WithEnum("upgrade", "rollback"),
+		"state":                api.String().WithEnum("pending", "preparing", "backing_up", "downloading", "verifying", "migrating", "switching", "verifying_health", "succeeded", "failed", "rolled_back"),
+		"fromVersion":          api.String(),
+		"toVersion":            api.String(),
+		"channel":              api.String(),
+		"operatorId":           api.String(),
+		"manifestSha256":       api.String(),
+		"packageSha256":        api.String(),
+		"backupPath":           api.String().WithNullable(),
+		"errorCode":            api.String().WithNullable(),
+		"createdAt":            api.String(),
+		"updatedAt":            api.String(),
+		"startedAt":            api.String().WithNullable(),
+		"finishedAt":           api.String().WithNullable(),
+		"recoveryInstructions": api.String(),
+	}, "id", "kind", "state", "fromVersion", "toVersion", "channel", "operatorId", "manifestSha256", "packageSha256", "backupPath", "errorCode", "createdAt", "updatedAt", "startedAt", "finishedAt"))
+	r.RegisterComponent("UpdaterAudit", api.Object(map[string]api.Schema{
+		"id":          api.Integer(),
+		"taskId":      api.String(),
+		"actorUserId": api.String().WithNullable(),
+		"action":      api.String(),
+		"fromState":   api.String(),
+		"toState":     api.String(),
+		"errorCode":   api.String().WithNullable(),
+		"detail":      api.Any(),
+		"createdAt":   api.String(),
+	}, "id", "taskId", "actorUserId", "action", "fromState", "toState", "errorCode", "detail", "createdAt"))
+
 }
 
 // portResponses holds the answers of the endpoints that only this port has.
@@ -191,6 +245,26 @@ func portResponses() map[string]*api.Response {
 			}, "id", "error")),
 		}, "succeeded", "failed")),
 
+		"admin/updater/status": api.JSON(api.Object(map[string]api.Schema{
+			"currentVersion": api.String(),
+			"enabled":        api.Boolean(),
+			"status":         api.String().WithEnum("not_configured", "not_installed", "ready", "incompatible"),
+			"channel":        api.String(),
+			"releaseSource":  api.String(),
+			"publicKeyCount": api.Integer(),
+			"updater":        api.Ref("UpdaterService").WithNullable(),
+			"recentTasks":    api.ArrayOf(api.Ref("UpdaterTask")),
+		}, "currentVersion", "enabled", "status", "channel", "releaseSource", "publicKeyCount", "updater", "recentTasks")),
+		"admin/updater/create-task": api.JSON(api.Ref("UpdaterTask")),
+		"admin/updater/task": api.JSON(api.Object(map[string]api.Schema{
+			"task":  api.Ref("UpdaterTask"),
+			"audit": api.ArrayOf(api.Ref("UpdaterAudit")),
+		}, "task", "audit")),
+		"admin/updater/releases": api.JSON(api.Object(map[string]api.Schema{
+			"status":   api.String().WithEnum("not_configured", "not_installed", "ready", "incompatible"),
+			"channel":  api.String(),
+			"releases": api.ArrayOf(api.Ref("UpdaterRelease")),
+		}, "status", "channel", "releases")),
 		"admin/federation/list-gone-suspended": api.JSON(api.ArrayOf(api.Object(map[string]api.Schema{
 			"host":            api.String(),
 			"suspensionState": api.String(),
