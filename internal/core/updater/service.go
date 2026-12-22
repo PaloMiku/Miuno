@@ -110,6 +110,7 @@ type Audit struct {
 // CreateTaskInput is the administrator's explicit upgrade or rollback request.
 type CreateTaskInput struct {
 	Kind         string
+	Source       string
 	Version      string
 	ManifestPath string
 	PackagePath  string
@@ -168,6 +169,7 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 	createdAt := now.Format(time.RFC3339)
 	detail, err := json.Marshal(map[string]any{
 		"kind":        normalized.Kind,
+		"source":      normalized.Source,
 		"fromVersion": appinfo.Version,
 		"toVersion":   normalized.Version,
 		"channel":     s.cfg.Updater.Channel,
@@ -239,6 +241,7 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 
 func (s *Service) validateInput(input CreateTaskInput) (CreateTaskInput, error) {
 	input.Kind = strings.TrimSpace(input.Kind)
+	input.Source = strings.TrimSpace(input.Source)
 	input.Version = strings.TrimSpace(input.Version)
 	input.ManifestPath = strings.TrimSpace(input.ManifestPath)
 	input.PackagePath = strings.TrimSpace(input.PackagePath)
@@ -257,16 +260,34 @@ func (s *Service) validateInput(input CreateTaskInput) (CreateTaskInput, error) 
 		return input, &Error{Code: CodeInvalidParams, Message: err.Error()}
 	}
 	if input.Kind == updaterproto.TaskKindUpgrade {
+		switch input.Source {
+		case "":
+			if input.ManifestPath == "" && input.PackagePath == "" {
+				input.Source = updaterproto.TaskSourceOnline
+			} else {
+				input.Source = updaterproto.TaskSourceLocal
+			}
+		case updaterproto.TaskSourceLocal, updaterproto.TaskSourceOnline:
+		default:
+			return input, &Error{Code: CodeInvalidParams, Message: "source must be local or online"}
+		}
 		if comparison <= 0 {
 			return input, &Error{Code: CodeInvalidParams, Message: "upgrade target must be newer than the installed version"}
 		}
-		if input.ManifestPath == "" || input.PackagePath == "" {
-			return input, &Error{Code: CodeInvalidParams, Message: "manifestPath and packagePath are required for an upgrade"}
-		}
-		if !filepath.IsAbs(input.ManifestPath) || !filepath.IsAbs(input.PackagePath) {
-			return input, &Error{Code: CodeInvalidParams, Message: "manifestPath and packagePath must be absolute paths"}
+		if input.Source == updaterproto.TaskSourceLocal {
+			if input.ManifestPath == "" || input.PackagePath == "" {
+				return input, &Error{Code: CodeInvalidParams, Message: "manifestPath and packagePath are required for a local upgrade"}
+			}
+			if !filepath.IsAbs(input.ManifestPath) || !filepath.IsAbs(input.PackagePath) {
+				return input, &Error{Code: CodeInvalidParams, Message: "manifestPath and packagePath must be absolute paths"}
+			}
+		} else if input.ManifestPath != "" || input.PackagePath != "" {
+			return input, &Error{Code: CodeInvalidParams, Message: "an online upgrade does not take manifestPath or packagePath"}
 		}
 	} else {
+		if input.Source != "" {
+			return input, &Error{Code: CodeInvalidParams, Message: "rollback does not take a source"}
+		}
 		if comparison >= 0 {
 			return input, &Error{Code: CodeInvalidParams, Message: "rollback target must be older than the installed version"}
 		}
@@ -354,6 +375,7 @@ func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID strin
 	summary, err := updaterproto.NewClient(s.cfg.Updater.Socket).CreateTask(callCtx, updaterproto.CreateTaskParams{
 		TaskID:       task.ID,
 		Kind:         input.Kind,
+		Source:       input.Source,
 		Version:      input.Version,
 		Channel:      s.cfg.Updater.Channel,
 		FromVersion:  appinfo.Version,

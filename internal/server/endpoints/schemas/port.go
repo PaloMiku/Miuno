@@ -88,7 +88,22 @@ func registerPortComponents(r *api.Registry) {
 		"size":                        api.Integer(),
 		"minSupportedVersion":         api.String(),
 		"migrationRollbackCompatible": api.Boolean(),
-	}, "version", "channel", "packageUrl", "sha256", "size", "minSupportedVersion", "migrationRollbackCompatible"))
+		"releaseNotes":                api.String(),
+	}, "version", "channel", "packageUrl", "sha256", "size", "minSupportedVersion", "migrationRollbackCompatible", "releaseNotes"))
+
+	r.RegisterComponent("UpdaterCheckResult", api.Object(map[string]api.Schema{
+		"currentVersion":  api.String(),
+		"enabled":         api.Boolean(),
+		"status":          api.String().WithEnum("not_configured", "not_installed", "ready", "incompatible", "check_failed"),
+		"channel":         api.String(),
+		"releaseSource":   api.String(),
+		"checkedAt":       api.String().WithNullable(),
+		"signatureValid":  api.Boolean().WithNullable(),
+		"updateAvailable": api.Boolean(),
+		"release":         api.Ref("UpdaterRelease").WithNullable(),
+		"errorCode":       api.String().WithNullable(),
+		"errorMessage":    api.String().WithNullable(),
+	}, "currentVersion", "enabled", "status", "channel", "releaseSource", "checkedAt", "signatureValid", "updateAvailable", "release", "errorCode", "errorMessage"))
 
 	r.RegisterComponent("UpdaterTask", api.Object(map[string]api.Schema{
 		"id":                   api.String(),
@@ -255,6 +270,7 @@ func portResponses() map[string]*api.Response {
 			"updater":        api.Ref("UpdaterService").WithNullable(),
 			"recentTasks":    api.ArrayOf(api.Ref("UpdaterTask")),
 		}, "currentVersion", "enabled", "status", "channel", "releaseSource", "publicKeyCount", "updater", "recentTasks")),
+		"admin/updater/check":       api.JSON(api.Ref("UpdaterCheckResult")),
 		"admin/updater/create-task": api.JSON(api.Ref("UpdaterTask")),
 		"admin/updater/task": api.JSON(api.Object(map[string]api.Schema{
 			"task":  api.Ref("UpdaterTask"),

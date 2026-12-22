@@ -99,6 +99,15 @@ func registerAdminSystem(r *api.Registry) {
 		Handler:           adminUpdaterStatus,
 	})
 	r.Register(api.Spec{
+		Name:              "admin/updater/check",
+		Tags:              []string{"admin", "updater"},
+		AppPermission:     "write:admin:meta",
+		RequireCredential: true,
+		RequireAdmin:      true,
+		Description:       "Check the configured release channel for a signed update of the instance.",
+		Handler:           adminUpdaterCheck,
+	})
+	r.Register(api.Spec{
 		Name:              "admin/updater/releases",
 		Tags:              []string{"admin", "updater"},
 		AppPermission:     "read:admin:meta",

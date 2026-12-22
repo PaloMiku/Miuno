@@ -30,6 +30,7 @@ type Manifest struct {
 	Size                        int64  `json:"size"`
 	MinSupportedVersion         string `json:"minSupportedVersion"`
 	MigrationRollbackCompatible bool   `json:"migrationRollbackCompatible"`
+	ReleaseNotes                string `json:"releaseNotes,omitempty"`
 }
 
 // VerifyManifest checks a detached minisign signature and validates the signed manifest.
@@ -67,8 +68,8 @@ func (m Manifest) Validate() error {
 	if m.SchemaVersion != ManifestSchemaVersion {
 		return fmt.Errorf("updater: manifest schemaVersion %d is not supported", m.SchemaVersion)
 	}
-	if strings.TrimSpace(m.Version) == "" {
-		return errors.New("updater: manifest version is required")
+	if !ValidVersion(m.Version) {
+		return errors.New("updater: manifest version is invalid")
 	}
 	if !ValidChannel(m.Channel) {
 		return fmt.Errorf("updater: manifest channel %q is not supported", m.Channel)
@@ -86,8 +87,11 @@ func (m Manifest) Validate() error {
 	if m.Size <= 0 {
 		return errors.New("updater: manifest size must be positive")
 	}
-	if strings.TrimSpace(m.MinSupportedVersion) == "" {
-		return errors.New("updater: manifest minSupportedVersion is required")
+	if !ValidVersion(m.MinSupportedVersion) {
+		return errors.New("updater: manifest minSupportedVersion is invalid")
+	}
+	if len(m.ReleaseNotes) > MaxReleaseNotesBytes {
+		return errors.New("updater: manifest releaseNotes is too large")
 	}
 	return nil
 }
@@ -102,5 +106,6 @@ func (m Manifest) Release() Release {
 		Size:                        m.Size,
 		MinSupportedVersion:         m.MinSupportedVersion,
 		MigrationRollbackCompatible: m.MigrationRollbackCompatible,
+		ReleaseNotes:                m.ReleaseNotes,
 	}
 }

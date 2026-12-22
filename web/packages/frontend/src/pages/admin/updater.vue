@@ -74,24 +74,105 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</section>
 
 					<section :class="[$style.card, '_panel']">
+						<div :class="$style.cardTitle"><i class="ti ti-cloud-search"></i> {{ i18n.ts._adminPanel._updater.onlineCheck }}</div>
+						<MkInfo>{{ i18n.ts._adminPanel._updater.checkNotice }}</MkInfo>
+						<div :class="$style.actions">
+							<MkButton :disabled="status?.status !== 'ready' || checking" @click="checkForUpdates">
+								<i class="ti ti-cloud-download"></i> {{ checking ? i18n.ts._adminPanel._updater.checking : i18n.ts._adminPanel._updater.checkUpdates }}
+							</MkButton>
+						</div>
+						<MkInfo v-if="status?.status !== 'ready'" warn>{{ i18n.ts._adminPanel._updater.checkUnavailable }}</MkInfo>
+						<MkInfo v-if="checkError !== ''" warn>{{ checkError }}</MkInfo>
+						<MkInfo v-else-if="checkResult != null && checkResult.status === 'check_failed'" warn>
+							{{ i18n.ts._adminPanel._updater.checkFailedDetail }}<template v-if="checkResult.errorCode"> ({{ checkResult.errorCode }})</template><template v-if="checkResult.errorMessage">: {{ checkResult.errorMessage }}</template>
+						</MkInfo>
+						<template v-else-if="checkResult != null && checkResult.status === 'ready'">
+							<div :class="$style.fields">
+								<div :class="$style.field">
+									<div :class="$style.label">{{ i18n.ts._adminPanel._updater.checkedAt }}</div>
+									<div :class="[$style.value, '_selectable']">{{ checkResult.checkedAt || i18n.ts._adminPanel._updater.none }}</div>
+								</div>
+								<div :class="$style.field">
+									<div :class="$style.label">{{ i18n.ts._adminPanel._updater.checkSignature }}</div>
+									<div :class="$style.value">
+										<span :class="[$style.badge, checkResult.signatureValid ? $style.badgeOk : $style.badgeWarn]">
+											{{ checkResult.signatureValid ? i18n.ts._adminPanel._updater.signatureValid : i18n.ts._adminPanel._updater.statusIncompatible }}
+										</span>
+									</div>
+								</div>
+								<div :class="$style.field">
+									<div :class="$style.label">{{ i18n.ts._adminPanel._updater.targetVersion }}</div>
+									<div :class="$style.value">
+										<span :class="[$style.badge, checkResult.updateAvailable ? $style.badgeWarn : $style.badgeOk]">
+											{{ checkResult.updateAvailable ? i18n.ts._adminPanel._updater.updateAvailable : i18n.ts._adminPanel._updater.upToDate }}
+										</span>
+									</div>
+								</div>
+							</div>
+							<article v-if="checkResult.release != null" :class="$style.release">
+								<div :class="$style.releaseHeader">
+									<strong class="_selectable">{{ checkResult.release.version }}</strong>
+									<span :class="$style.pill">{{ checkResult.release.channel }}</span>
+								</div>
+								<div :class="$style.releaseFields">
+									<div :class="$style.field">
+										<div :class="$style.label">{{ i18n.ts._adminPanel._updater.size }}</div>
+										<div :class="$style.value">{{ bytes(checkResult.release.size, 1) }}</div>
+									</div>
+									<div :class="$style.field">
+										<div :class="$style.label">{{ i18n.ts._adminPanel._updater.minSupportedVersion }}</div>
+										<div :class="[$style.value, '_selectable']">{{ checkResult.release.minSupportedVersion }}</div>
+									</div>
+									<div :class="$style.field">
+										<div :class="$style.label">{{ i18n.ts._adminPanel._updater.migrationRollback }}</div>
+										<div :class="$style.value">
+											<span :class="[$style.badge, checkResult.release.migrationRollbackCompatible ? $style.badgeOk : $style.badgeWarn]">
+												{{ checkResult.release.migrationRollbackCompatible ? i18n.ts._adminPanel._updater.rollbackCompatible : i18n.ts._adminPanel._updater.rollbackIncompatible }}
+											</span>
+										</div>
+									</div>
+								</div>
+								<div :class="$style.subsection">
+									<div :class="$style.subTitle">{{ i18n.ts._adminPanel._updater.releaseNotes }}</div>
+									<div v-if="checkResult.release.releaseNotes" :class="[$style.notes, '_selectable']">{{ checkResult.release.releaseNotes }}</div>
+									<div v-else :class="$style.muted">{{ i18n.ts._adminPanel._updater.noReleaseNotes }}</div>
+								</div>
+								<div v-if="checkResult.updateAvailable" :class="$style.actions">
+									<MkButton small @click="useCheckedVersion"><i class="ti ti-arrow-up"></i> {{ i18n.ts._adminPanel._updater.useThisVersion }}</MkButton>
+								</div>
+							</article>
+						</template>
+					</section>
+
+					<section :class="[$style.card, '_panel']">
 						<div :class="$style.cardTitle"><i class="ti ti-rocket"></i> {{ i18n.ts._adminPanel._updater.createTask }}</div>
 						<MkInfo v-if="status?.status !== 'ready'" warn>{{ i18n.ts._adminPanel._updater.actionUnavailable }}</MkInfo>
 						<div :class="$style.formGrid">
 							<MkSelect v-model="taskKind" :items="taskKindDef">
 								<template #label>{{ i18n.ts._adminPanel._updater.taskKind }}</template>
 							</MkSelect>
-							<MkInput v-model="targetVersion" type="text" placeholder="1.2.3">
+							<MkSelect v-if="taskKind === 'upgrade'" v-model="taskSource" :items="taskSourceDef">
+								<template #label>{{ i18n.ts._adminPanel._updater.taskSource }}</template>
+							</MkSelect>
+							<MkInput v-model="targetVersion" type="text" placeholder="1.2.3" :disabled="taskKind === 'upgrade' && taskSource === 'online'">
 								<template #label>{{ i18n.ts._adminPanel._updater.targetVersion }}</template>
 							</MkInput>
 						</div>
 						<template v-if="taskKind === 'upgrade'">
-							<MkInput v-model="manifestPath" type="text" placeholder="/var/lib/miuno-updater/incoming/manifest.json">
-								<template #label>{{ i18n.ts._adminPanel._updater.manifestPath }}</template>
-							</MkInput>
-							<MkInput v-model="packagePath" type="text" placeholder="/var/lib/miuno-updater/incoming/miuno.tar.gz">
-								<template #label>{{ i18n.ts._adminPanel._updater.packagePath }}</template>
-							</MkInput>
-							<div :class="[$style.muted, $style.hint]">{{ i18n.ts._adminPanel._updater.pathHint }}</div>
+							<MkInfo>{{ i18n.ts._adminPanel._updater.onlineSourceHint }}</MkInfo>
+							<template v-if="taskSource === 'online'">
+								<MkInfo v-if="!canUseOnlineRelease" warn>{{ i18n.ts._adminPanel._updater.checkRequired }}</MkInfo>
+								<MkInfo v-else>{{ i18n.ts._adminPanel._updater.updateAvailable }}: {{ checkResult?.release?.version }}</MkInfo>
+							</template>
+							<template v-else>
+								<MkInput v-model="manifestPath" type="text" placeholder="/var/lib/miuno-updater/incoming/manifest.json">
+									<template #label>{{ i18n.ts._adminPanel._updater.manifestPath }}</template>
+								</MkInput>
+								<MkInput v-model="packagePath" type="text" placeholder="/var/lib/miuno-updater/incoming/miuno.tar.gz">
+									<template #label>{{ i18n.ts._adminPanel._updater.packagePath }}</template>
+								</MkInput>
+								<div :class="[$style.muted, $style.hint]">{{ i18n.ts._adminPanel._updater.pathHint }}</div>
+							</template>
 						</template>
 						<MkInfo v-else>{{ i18n.ts._adminPanel._updater.rollbackNotice }}</MkInfo>
 						<div :class="$style.actions">
@@ -261,7 +342,7 @@ import { i18n } from '@/i18n.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import bytes from '@/filters/bytes.js';
 
-type UpdaterStatusValue = 'not_configured' | 'not_installed' | 'ready' | 'incompatible';
+type UpdaterStatusValue = 'not_configured' | 'not_installed' | 'ready' | 'incompatible' | 'check_failed';
 
 type UpdaterPublicKey = {
 	id: string;
@@ -332,12 +413,27 @@ type UpdaterRelease = {
 	size: number;
 	minSupportedVersion: string;
 	migrationRollbackCompatible: boolean;
+	releaseNotes: string;
 };
 
 type UpdaterReleases = {
-	status: UpdaterStatusValue;
+	status: Exclude<UpdaterStatusValue, 'check_failed'>;
 	channel: string;
 	releases: UpdaterRelease[];
+};
+
+type UpdaterCheckResult = {
+	currentVersion: string;
+	enabled: boolean;
+	status: UpdaterStatusValue;
+	channel: string;
+	releaseSource: string;
+	checkedAt: string | null;
+	signatureValid: boolean | null;
+	updateAvailable: boolean;
+	release: UpdaterRelease | null;
+	errorCode: string | null;
+	errorMessage: string | null;
 };
 
 const status = ref<UpdaterStatus | null>(null);
@@ -355,6 +451,19 @@ const {
 	],
 	initialValue: 'upgrade',
 });
+const {
+	model: taskSource,
+	def: taskSourceDef,
+} = useMkSelect({
+	items: [
+		{ label: i18n.ts._adminPanel._updater.sourceOnline, value: 'online' },
+		{ label: i18n.ts._adminPanel._updater.sourceLocal, value: 'local' },
+	],
+	initialValue: 'online',
+});
+const checkResult = ref<UpdaterCheckResult | null>(null);
+const checking = ref(false);
+const checkError = ref('');
 const targetVersion = ref('');
 const manifestPath = ref('');
 const packagePath = ref('');
@@ -371,10 +480,20 @@ const service = computed(() => status.value?.updater ?? null);
 const releaseList = computed(() => releases.value?.releases ?? []);
 const taskList = computed(() => status.value?.recentTasks ?? []);
 
+const canUseOnlineRelease = computed(() => (
+	checkResult.value?.status === 'ready' &&
+	checkResult.value.signatureValid === true &&
+	checkResult.value.updateAvailable &&
+	checkResult.value.release != null
+));
+
 const canSubmit = computed(() => {
 	if (status.value?.status !== 'ready' || submitting.value) return false;
 	if (targetVersion.value.trim() === '') return false;
 	if (taskKind.value === 'upgrade') {
+		if (taskSource.value === 'online') {
+			return canUseOnlineRelease.value && targetVersion.value.trim() === checkResult.value?.release?.version;
+		}
 		return manifestPath.value.trim() !== '' && packagePath.value.trim() !== '';
 	}
 	return true;
@@ -438,6 +557,35 @@ async function load() {
 	}
 }
 
+function useCheckedVersion() {
+	const release = checkResult.value?.release;
+	if (release == null || !checkResult.value?.updateAvailable) return;
+	taskKind.value = 'upgrade';
+	taskSource.value = 'online';
+	targetVersion.value = release.version;
+}
+
+async function checkForUpdates() {
+	if (status.value?.status !== 'ready' || checking.value) return;
+	checking.value = true;
+	checkError.value = '';
+	checkResult.value = null;
+	try {
+		const result = await miunoApi('admin/updater/check', {}) as UpdaterCheckResult;
+		checkResult.value = result;
+		if (taskKind.value === 'upgrade' && taskSource.value === 'online') {
+			targetVersion.value = result.status === 'ready' && result.updateAvailable && result.release != null
+				? result.release.version
+				: '';
+		}
+	} catch (err) {
+		console.error(err);
+		checkError.value = `${i18n.ts._adminPanel._updater.checkFailed}: ${errorMessage(err)}`;
+	} finally {
+		checking.value = false;
+	}
+}
+
 async function submitTask() {
 	if (!canSubmit.value) return;
 	if (!window.confirm(i18n.ts._adminPanel._updater.confirmTask)) return;
@@ -448,12 +596,15 @@ async function submitTask() {
 	try {
 		const version = targetVersion.value.trim();
 		const created = taskKind.value === 'upgrade'
-			? await miunoApi('admin/updater/create-task', {
-				kind: 'upgrade',
-				version,
-				manifestPath: manifestPath.value.trim(),
-				packagePath: packagePath.value.trim(),
-			})
+			? await miunoApi('admin/updater/create-task', taskSource.value === 'online'
+				? { kind: 'upgrade', source: 'online', version }
+				: {
+					kind: 'upgrade',
+					source: 'local',
+					version,
+					manifestPath: manifestPath.value.trim(),
+					packagePath: packagePath.value.trim(),
+				})
 			: await miunoApi('admin/updater/create-task', {
 				kind: 'rollback',
 				version,
@@ -462,6 +613,7 @@ async function submitTask() {
 		targetVersion.value = '';
 		manifestPath.value = '';
 		packagePath.value = '';
+		checkResult.value = null;
 		await load();
 		await selectTask(created.id);
 	} catch (err) {
@@ -572,6 +724,11 @@ definePage(() => ({
 
 .hint {
 	font-size: 0.9em;
+}
+
+.notes {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 .actions {

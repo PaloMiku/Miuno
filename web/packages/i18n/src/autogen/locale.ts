@@ -13434,6 +13434,86 @@ export interface Locale extends ILocale {
              * 更新情報の読み込みに失敗しました。
              */
             "loadFailed": string;
+            /**
+             * オンライン更新チェック
+             */
+            "onlineCheck": string;
+            /**
+             * 設定されたチャンネルの最新の署名済みマニフェストのみを検証します。パッケージのダウンロードや自動アップグレードは行いません。
+             */
+            "checkNotice": string;
+            /**
+             * 更新を確認
+             */
+            "checkUpdates": string;
+            /**
+             * 確認中…
+             */
+            "checking": string;
+            /**
+             * 更新サービスが準備できていないため、更新を確認できません。
+             */
+            "checkUnavailable": string;
+            /**
+             * 更新の確認に失敗しました
+             */
+            "checkFailed": string;
+            /**
+             * 確認失敗
+             */
+            "checkFailedDetail": string;
+            /**
+             * マニフェスト署名
+             */
+            "checkSignature": string;
+            /**
+             * 署名が有効
+             */
+            "signatureValid": string;
+            /**
+             * 確認日時
+             */
+            "checkedAt": string;
+            /**
+             * 利用可能な更新があります
+             */
+            "updateAvailable": string;
+            /**
+             * このインスタンスは最新です
+             */
+            "upToDate": string;
+            /**
+             * リリースノート
+             */
+            "releaseNotes": string;
+            /**
+             * リリースノートはありません
+             */
+            "noReleaseNotes": string;
+            /**
+             * このバージョンを使用
+             */
+            "useThisVersion": string;
+            /**
+             * オンラインアップグレードタスクを作成する前に、更新を確認して利用可能なバージョンを確定してください。
+             */
+            "checkRequired": string;
+            /**
+             * アップグレード元
+             */
+            "taskSource": string;
+            /**
+             * オンラインリリースソース
+             */
+            "sourceOnline": string;
+            /**
+             * ローカル署名パッケージ
+             */
+            "sourceLocal": string;
+            /**
+             * オンラインアップグレードは直近の確認で検証・キャッシュされた署名済みマニフェストを使用します。パッケージはタスク実行時にリリースソースからダウンロードされ、サイズと SHA-256 が検証されます。
+             */
+            "onlineSourceHint": string;
         };
         "_database": {
             /**

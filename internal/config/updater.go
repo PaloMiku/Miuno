@@ -23,7 +23,7 @@ type UpdaterConfig struct {
 	Socket string `yaml:"socket"`
 	// Channel selects stable, beta or rc releases.
 	Channel string `yaml:"channel"`
-	// ReleaseSource is the operator-visible release source URL or identifier.
+	// ReleaseSource is the HTTPS base URL of signed online release manifests.
 	ReleaseSource string `yaml:"releaseSource"`
 	// PublicKeys are paths of root-managed minisign public key files.
 	PublicKeys []string `yaml:"publicKeys"`
@@ -68,9 +68,9 @@ func (c *Config) validateUpdater() error {
 		return fmt.Errorf("config: updater.publicKeys requires at least one key when updater.enabled is true")
 	}
 	if c.Updater.ReleaseSource != "" {
-		parsed, err := url.Parse(c.Updater.ReleaseSource)
-		if err != nil || parsed.Scheme == "" {
-			return fmt.Errorf("config: updater.releaseSource %q must be a URL or identifier", c.Updater.ReleaseSource)
+		parsed, err := url.Parse(strings.TrimSpace(c.Updater.ReleaseSource))
+		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return fmt.Errorf("config: updater.releaseSource %q must be an absolute HTTPS URL without user information, query or fragment", c.Updater.ReleaseSource)
 		}
 	}
 	if c.Updater.BackupKeep < 1 || c.Updater.BackupKeep > 100 {

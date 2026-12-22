@@ -6,11 +6,13 @@ requests. An installation that never deploys the updater keeps its current
 deployment process.
 
 The updater is an explicitly administrator-driven single-host service. It
-deliberately does not install itself, upgrade itself, download releases from
-the network, schedule automatic upgrades, or support multi-node, container or
-Kubernetes orchestration. In the current phase an administrator provides a
-local signed manifest and release package; the core and updater verify,
-back up, activate and roll back that package.
+never installs or upgrades itself, schedules automatic upgrades, or supports
+multi-node, container or Kubernetes orchestration. An administrator may either
+provide a local signed manifest and release package or explicitly ask the
+updater to check the configured HTTPS release source, then confirm an online
+upgrade of the checked channel and version. The core and updater verify, back
+up, download into a private staging area when needed, activate and roll back
+that release. Nothing is downloaded or installed in the background.
 
 ## Components and permission boundary
 
@@ -21,8 +23,9 @@ back up, activate and roll back that package.
   database credentials to the updater; it passes the local paths of the
   backup, manifest and package.
 - **`miuno-updater`** runs as the dedicated system user
-  `miuno-updater`. It owns updater state, trusted public-key loading, signed
-  manifest and package verification, task staging and task execution.
+  `miuno-updater`. It owns updater state, trusted public-key loading, online
+  release checking and download, signed manifest and package verification,
+  task staging and task execution.
 - **Privileged helper** is a root-owned executable called by
   `miuno-updater` through a fixed `sudoers` rule. It requires effective
   UID 0 and accepts only `status`, `restart`,
@@ -48,10 +51,20 @@ application permission `read:admin:meta`; creating a task requires
 - `GET /api/admin/updater/status`: capability state, updater metadata,
   current core version and recent durable tasks.
 - `GET /api/admin/updater/releases`: signed releases verified by the
-  updater for the configured channel.
+  updater for the configured channel, including optional `releaseNotes`.
+- `POST /api/admin/updater/check`: explicitly ask the updater to fetch and
+  verify the latest signed manifest for the configured channel. It downloads
+  no package and changes no release. The response reports the probe status,
+  `checkedAt`, `signatureValid`, `updateAvailable`, the verified release
+  or an error code/message.
 - `POST /api/admin/updater/tasks`: create one explicit task. Parameters:
-  `kind` (`upgrade` or `rollback`), `version`, and for upgrades the
-  absolute local paths `manifestPath` and `packagePath`.
+  `kind` (`upgrade` or `rollback`), `version`, and for upgrades optional
+  `source` (`online` or `local`; omitted means `local` when paths are
+  present and `online` otherwise). An online upgrade accepts only
+  `kind`/`version` and uses the last verified manifest cache for the
+  configured channel, whose version must match; a local upgrade requires the
+  absolute host paths `manifestPath` and `packagePath`. Rollback accepts
+  only `kind` and `version`.
 - `GET /api/admin/updater/tasks?taskId=...`: one durable task and its audit
   records, including backup path and recovery instructions when relevant.
 
@@ -78,8 +91,12 @@ updater:
   must not be empty.
 - `channel` defaults to `stable` and is validated against
   `stable`, `beta` and `rc`.
-- `releaseSource` is an operator-visible URL or identifier; when non-empty it
-  must parse as an absolute URL with a scheme.
+- `releaseSource` is the optional HTTPS base URL of the signed release
+  source; when non-empty it must be an absolute `https://` URL without user
+  information, query or fragment. Online checks fetch
+  `<releaseSource>/<channel>/manifest.json` and its detached
+  `manifest.json.minisig`. A signed manifest's `packageUrl` must use the
+  same origin and stay under that base path.
 - `publicKeys` is a list of root-managed minisign public key files. Configuration
   validation requires at least one entry when enabled; the core does not read
   the key files. The updater loads them itself and supports rotating several
@@ -103,8 +120,10 @@ Protocol name: `miuno-updater/1`.
 - Maximum frame size is 1 MiB in either direction. A request larger than the
   limit is answered with `invalid_request`; an oversized response is replaced
   with `internal_error`.
-- The core uses a 2 second connect and request deadline by default. The updater
-  closes connections after 3 seconds.
+- The core uses a 2 second connect and request deadline by default, extended
+  to 45 seconds for `check`. The updater closes connections after 3 seconds,
+  and extends a `check` connection deadline to 50 seconds while bounding that
+  request to 45 seconds.
 - Requests:
   `{"protocol":"miuno-updater/1","id":"<32 hex chars>","action":"status","params":{}}`
 - Responses:
@@ -126,7 +145,7 @@ Protocol name: `miuno-updater/1`.
   "channel": "stable",
   "releaseSource": "https://releases.example.com/miuno/",
   "publicKeys": [{"id": "0123456789ABCDEF", "algorithm": "ed25519"}],
-  "capabilities": ["status", "releases", "tasks"],
+  "capabilities": ["status", "releases", "check", "tasks"],
   "tasks": []
 }
 ```
@@ -147,11 +166,39 @@ then validates the manifest. A missing or failing signature, malformed JSON,
 unknown manifest fields or invalid values fails with `verification_failed`.
 Only manifests whose channel matches the requested channel are listed.
 
+`check` accepts `{"channel":"stable"}` (omitted uses the configured channel;
+another channel is rejected). The updater fetches the manifest and detached
+signature from its HTTPS `releaseSource`, validates the signature, channel
+and same-origin `packageUrl`, then atomically caches the verified pair under
+`<state-dir>/online/<channel>/`. It returns:
+
+```json
+{
+  "channel": "stable",
+  "releaseSource": "https://releases.example.com/miuno/",
+  "checkedAt": "2026-12-22T00:00:00Z",
+  "signatureValid": true,
+  "release": { "...": "validated manifest release fields" }
+}
+```
+
+Each HTTP fetch is bounded to 15 seconds and 1 MiB for the manifest or 16 KiB
+for the signature. Redirects are limited and every hop must remain on the
+same HTTPS origin under the configured source path. Network failure, timeout
+or non-200 status returns `network_error`; a URL outside the source returns
+`source_mismatch`; malformed or invalid signatures/manifests return
+`verification_failed`.
+
 `tasks/create` accepts an explicit upgrade or rollback request:
 `taskId` (24 lowercase hex characters supplied by the core for idempotent
 submission), `kind`, `version`, `channel`, `fromVersion`, an absolute
-`backupPath`, and for upgrades absolute `manifestPath` and `packagePath`.
-At most one unfinished task may exist.
+`backupPath`, and for upgrades `source` (`online` or `local`; omitted
+defaults as in the admin API). Local upgrades require absolute `manifestPath`
+and `packagePath`. Online upgrades must omit both paths; the updater pins a
+copy of the last verified cached manifest and signature into a task-specific
+directory and requires its channel and version to match the request. If no
+verified cache exists it returns `check_required`; a mismatched version or
+channel returns `source_mismatch`. At most one unfinished task may exist.
 
 Manifest schema v1:
 
@@ -164,20 +211,27 @@ Manifest schema v1:
   "sha256": "64 lowercase or uppercase hex characters",
   "size": 12345678,
   "minSupportedVersion": "1.0.0",
-  "migrationRollbackCompatible": true
+  "migrationRollbackCompatible": true,
+  "releaseNotes": "Optional human-readable release notes"
 }
 ```
 
 Validation requires `schemaVersion: 1`, a non-empty `version`, a valid
 channel, an absolute `https://` `packageUrl`, a 64-character hexadecimal
-`sha256`, positive `size`, and a non-empty `minSupportedVersion`. Missing
-`migrationRollbackCompatible` is treated as `false`.
+`sha256`, positive `size`, a non-empty `minSupportedVersion`, and optional
+`releaseNotes` of at most 16 KiB. Missing `migrationRollbackCompatible` is
+treated as `false`. An online manifest is also required to use a `packageUrl`
+on the same HTTPS origin and below the configured `releaseSource` path.
 
 ### Protocol errors and core status mapping
 
 Error codes: `invalid_request`, `incompatible_protocol`,
 `unsupported_action`, `invalid_params`, `verification_failed`,
-`internal_error`, `task_active` and `backup_required`.
+`internal_error`, `task_active`, `backup_required`, `network_error`,
+`source_mismatch`, `check_required` and `check_failed`. The core status
+probe maps `unsupported_action` and `incompatible_protocol` to
+`incompatible`; a failed admin `check` returns `status: check_failed`
+with its error code/message without changing the installed release.
 
 The core administration status is one of:
 
@@ -204,10 +258,16 @@ core logs the local failure without exposing socket paths.
    `backupKeep` are pruned. The core records the backup path and audit event
    before submitting the task to the updater.
 2. The updater verifies the task's source version against the running
-   service and its health. For an upgrade it verifies the signed manifest
-   and package hash using the trusted keys, copies the verified files into a
-   private staging directory, and records the manifest/package digests and
-   rollback compatibility declaration.
+   service and its health. For a local upgrade it verifies the signed manifest
+   and package hash using the trusted keys. For an online upgrade it verifies
+   the pinned signed manifest, rejects a target that is not newer than the
+   installed version, requires the pinned channel/version to match, and
+   streams the package from the verified URL into a private task directory
+   with a bounded timeout while checking the signed size and SHA-256; any
+   source mismatch, hash mismatch, interrupted download or network failure
+   ends the task without stopping or changing the running release. It then
+   copies the verified files into a private staging directory and records the
+   manifest/package digests and rollback compatibility declaration.
 3. The updater invokes the privileged helper to activate the staged release
    (or roll back to the previous compatible release), switches the managed
    links and restarts only `miuno.service`. It then polls the helper's
@@ -314,9 +374,14 @@ The templates are `distribution/miuno-updater.service`,
    runs as `miuno-updater`, and allows the sudo helper while keeping the
    updater unprivileged. It does not listen on any network port.
 6. Enable the core configuration block shown above and restart `miuno`.
-   Open the administration **Updater** page to confirm `ready`; place a
-   signed manifest and package on the host, enter their absolute paths in the
-   upgrade form, and confirm the task. Recent tasks and their audit/backup
+   Set the same HTTPS base URL with `-release-source` on `miuno-updater`
+   (optional when only local packages are used). Open the administration
+   **Updater** page to confirm `ready`. To use online releases, click
+   **检查更新** to fetch and verify the configured channel's signed manifest,
+   review the available version, release notes and signature status, then
+   confirm an online upgrade. For offline installation, place a signed
+   manifest and package on the host, choose the local source and enter their
+   absolute paths in the upgrade form. Recent tasks and their audit/backup
    details remain visible after a core restart.
 
 If the updater is stopped, the management page reports `not_installed`; the
@@ -343,12 +408,13 @@ deadline.
 
 ## Phase status
 
-Phase 0 contracts, Phase 1 read-only skeleton, and the Phase 2 local signed
-package upgrade/rollback path are implemented: core configuration, admin
-status/releases/task endpoints and page, independent `miuno-updater`
-(socket peer UID check, minisign verification, staging, task persistence),
-restricted root helper with sudoers template, database backup and retention,
-durable task/audit records, health/version checks and automatic rollback for
-declared-compatible migrations. Online release checking/downloads (Phase 3)
-and broader maintenance notifications/operations polish (Phase 4) remain
-outside this implementation.
+Phases 0-3 are implemented: core configuration, admin status/releases/check/
+task endpoints and page, independent `miuno-updater` (socket peer UID check,
+manual online check of the configured stable/beta/rc HTTPS channel, same-origin
+manifest and package download, minisign verification, staging, task
+persistence), restricted root helper with sudoers template, database backup
+and retention, durable task/audit records, health/version checks and
+automatic rollback for declared-compatible migrations. Local signed packages
+remain supported as the offline path. Broader maintenance notices,
+notifications, alerting and operations polish (Phase 4) remain outside this
+implementation.

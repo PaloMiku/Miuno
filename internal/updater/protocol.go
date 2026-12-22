@@ -28,6 +28,7 @@ const (
 const (
 	ActionStatus     = "status"
 	ActionReleases   = "releases"
+	ActionCheck      = "check"
 	ActionCreateTask = "tasks/create"
 )
 
@@ -35,6 +36,7 @@ const (
 const (
 	CapabilityStatus   = "status"
 	CapabilityReleases = "releases"
+	CapabilityCheck    = "check"
 	CapabilityTasks    = "tasks"
 )
 
@@ -99,7 +101,21 @@ const (
 	ErrorInternal             = "internal_error"
 	ErrorTaskActive           = "task_active"
 	ErrorBackupRequired       = "backup_required"
+	ErrorNetwork              = "network_error"
+	ErrorSourceMismatch       = "source_mismatch"
+	ErrorCheckRequired        = "check_required"
+	ErrorCheckFailed          = "check_failed"
 )
+
+// Task sources select whether the updater reads a local signed package or an
+// online release from the configured HTTPS release source.
+const (
+	TaskSourceLocal  = "local"
+	TaskSourceOnline = "online"
+)
+
+// MaxReleaseNotesBytes bounds the optional human-readable release notes.
+const MaxReleaseNotesBytes = 16 << 10
 
 // Task kinds and states persisted by the updater.
 const (
@@ -163,6 +179,7 @@ type CreateTaskParams struct {
 	// losing the answer to an accepted call. The core supplies a 24-hex ID.
 	TaskID       string `json:"taskId,omitempty"`
 	Kind         string `json:"kind"`
+	Source       string `json:"source,omitempty"`
 	Version      string `json:"version"`
 	Channel      string `json:"channel"`
 	FromVersion  string `json:"fromVersion"`
@@ -185,6 +202,21 @@ type Release struct {
 	Size                        int64  `json:"size"`
 	MinSupportedVersion         string `json:"minSupportedVersion"`
 	MigrationRollbackCompatible bool   `json:"migrationRollbackCompatible"`
+	ReleaseNotes                string `json:"releaseNotes,omitempty"`
+}
+
+// CheckParams selects the configured channel for one explicit release check.
+type CheckParams struct {
+	Channel string `json:"channel,omitempty"`
+}
+
+// CheckResult is the signature-verified latest release found by a check.
+type CheckResult struct {
+	Channel        string   `json:"channel"`
+	ReleaseSource  string   `json:"releaseSource"`
+	CheckedAt      string   `json:"checkedAt"`
+	SignatureValid bool     `json:"signatureValid"`
+	Release        *Release `json:"release,omitempty"`
 }
 
 // ReleasesParams selects the channel whose verified releases are listed.

@@ -52,7 +52,7 @@ func run(args []string) error {
 	manifestDir := flags.String("manifest-dir", "", "directory of signed release manifests (default <state-dir>/releases)")
 	allowedUIDsFlag := flags.String("allowed-uids", "miuno", "comma-separated core UIDs or user names allowed to call the updater")
 	channel := flags.String("channel", updater.ChannelStable, "default release channel: stable, beta or rc")
-	releaseSource := flags.String("release-source", "", "operator-visible release source URL or identifier")
+	releaseSource := flags.String("release-source", "", "HTTPS base URL of the signed release source used by explicit online checks")
 	helperPath := flags.String("helper-path", "/opt/miuno-updater/bin/miuno-updater-helper", "root-owned helper invoked through sudo without a password")
 	sudoPath := flags.String("sudo-path", "/usr/bin/sudo", "sudo executable used to invoke the helper")
 	healthTimeout := flags.Duration("health-timeout", 45*time.Second, "time to wait for the restarted service to become healthy")
@@ -77,6 +77,11 @@ func run(args []string) error {
 	}
 	if strings.TrimSpace(*stateDir) == "" {
 		return errors.New("state directory is required")
+	}
+	if strings.TrimSpace(*releaseSource) != "" {
+		if _, err := updater.ValidateReleaseSource(*releaseSource); err != nil {
+			return fmt.Errorf("release source: %w", err)
+		}
 	}
 
 	keys, err := updater.LoadPublicKeys(publicKeyPaths)

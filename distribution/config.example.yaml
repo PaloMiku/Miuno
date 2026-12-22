@@ -51,7 +51,8 @@ frontend:
 #
 # publicKeys lists root-managed minisign public key files for documentation and
 # configuration validation. The updater process loads and trusts those key
-# files itself. releaseSource is a URL or identifier shown to the administrator.
+# files itself. releaseSource is the optional HTTPS base URL of signed online
+# release manifests (<releaseSource>/<channel>/manifest.json and .minisig).
 #
 # updater:
 #   enabled: false

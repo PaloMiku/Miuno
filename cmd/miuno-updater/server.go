@@ -38,6 +38,8 @@ type service struct {
 	keys          []updater.TrustedKey
 	logger        *slog.Logger
 
+	onlineMu sync.Mutex
+
 	tasksMu  sync.Mutex
 	tasks    map[string]*storedTask
 	activeID string
@@ -177,7 +179,22 @@ func handleConnection(ctx context.Context, conn *net.UnixConn, allowedUIDs map[u
 		return
 	}
 
-	result, apiErr := svc.call(ctx, request.Action, request.Params)
+	callCtx := ctx
+	callCancel := func() {}
+	if request.Action == updater.ActionCheck {
+		if err := conn.SetDeadline(time.Now().Add(updater.OnlineCheckTimeout + 5*time.Second)); err != nil {
+			writeResponse(conn, updater.Response{
+				Protocol: updater.ProtocolVersion,
+				ID:       request.ID,
+				OK:       false,
+				Error:    &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to extend check deadline"},
+			}, logger)
+			return
+		}
+		callCtx, callCancel = context.WithTimeout(ctx, updater.OnlineCheckTimeout)
+	}
+	result, apiErr := svc.call(callCtx, request.Action, request.Params)
+	callCancel()
 	if apiErr != nil {
 		response.Error = apiErr
 	} else {
@@ -204,7 +221,7 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 			Channel:        s.channel,
 			ReleaseSource:  s.releaseSource,
 			PublicKeys:     keys,
-			Capabilities:   []string{updater.CapabilityStatus, updater.CapabilityReleases, updater.CapabilityTasks},
+			Capabilities:   []string{updater.CapabilityStatus, updater.CapabilityReleases, updater.CapabilityCheck, updater.CapabilityTasks},
 			Tasks:          s.taskSummaries(),
 		}, nil
 	case updater.ActionReleases:
@@ -217,8 +234,8 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 		if request.Channel == "" {
 			request.Channel = s.channel
 		}
-		if !updater.ValidChannel(request.Channel) {
-			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel must be stable, beta or rc"}
+		if request.Channel != s.channel {
+			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel is not configured on this updater"}
 		}
 		releases, err := s.listReleases(request.Channel)
 		if err != nil {
@@ -226,6 +243,25 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 			return nil, &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "release manifest verification failed"}
 		}
 		return updater.ReleasesResult{Channel: request.Channel, Releases: releases}, nil
+	case updater.ActionCheck:
+		request := updater.CheckParams{Channel: s.channel}
+		if len(params) > 0 && !bytes.Equal(bytes.TrimSpace(params), []byte("null")) {
+			if err := decodeStrict(params, &request); err != nil {
+				return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "malformed check parameters"}
+			}
+		}
+		if request.Channel == "" {
+			request.Channel = s.channel
+		}
+		if request.Channel != s.channel {
+			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel is not configured on this updater"}
+		}
+		result, err := s.checkUpdates(ctx, request.Channel)
+		if err != nil {
+			s.logger.Warn("release check failed", "channel", request.Channel, "error", err)
+			return nil, checkResponseError(err)
+		}
+		return result, nil
 	case updater.ActionCreateTask:
 		var request updater.CreateTaskParams
 		if err := decodeStrict(params, &request); err != nil {
@@ -238,6 +274,61 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 		return updater.CreateTaskResult{Task: task}, nil
 	default:
 		return nil, &updater.ResponseError{Code: updater.ErrorUnsupportedAction, Message: "action is not supported"}
+	}
+}
+
+func (s *service) checkUpdates(ctx context.Context, channel string) (updater.CheckResult, error) {
+	manifestURL, err := updater.ReleaseManifestURL(s.releaseSource, channel)
+	if err != nil {
+		return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
+	}
+	manifestData, err := updater.FetchReleaseFile(ctx, s.releaseSource, manifestURL, updater.MaxFrameBytes, updater.OnlineFetchTimeout)
+	if err != nil {
+		return updater.CheckResult{}, err
+	}
+	signatureData, err := updater.FetchReleaseFile(ctx, s.releaseSource, manifestURL+".minisig", 16<<10, updater.OnlineFetchTimeout)
+	if err != nil {
+		return updater.CheckResult{}, err
+	}
+	manifest, err := updater.VerifyManifest(s.keys, manifestData, signatureData)
+	if err != nil {
+		return updater.CheckResult{}, err
+	}
+	if manifest.Channel != channel {
+		return updater.CheckResult{}, errors.New("release manifest channel does not match the checked channel")
+	}
+	if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
+		return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
+	}
+	cacheDir := filepath.Join(s.stateDir, "online", channel)
+	s.onlineMu.Lock()
+	defer s.onlineMu.Unlock()
+	if err := updater.AtomicWriteFile(filepath.Join(cacheDir, updater.ReleaseManifestName), manifestData, 0o640); err != nil {
+		return updater.CheckResult{}, fmt.Errorf("cache verified manifest: %w", err)
+	}
+	if err := updater.AtomicWriteFile(filepath.Join(cacheDir, updater.ReleaseManifestName+".minisig"), signatureData, 0o640); err != nil {
+		return updater.CheckResult{}, fmt.Errorf("cache verified manifest signature: %w", err)
+	}
+	release := manifest.Release()
+	return updater.CheckResult{
+		Channel:        channel,
+		ReleaseSource:  s.releaseSource,
+		CheckedAt:      time.Now().UTC().Format(time.RFC3339),
+		SignatureValid: true,
+		Release:        &release,
+	}, nil
+}
+
+func checkResponseError(err error) *updater.ResponseError {
+	switch {
+	case errors.Is(err, updater.ErrReleaseSource):
+		return &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source or package URL is outside the configured HTTPS source"}
+	case errors.Is(err, updater.ErrReleaseNetwork):
+		return &updater.ResponseError{Code: updater.ErrorNetwork, Message: "release source could not be reached or returned an error"}
+	case errors.Is(err, updater.ErrReleaseTooLarge):
+		return &updater.ResponseError{Code: updater.ErrorCheckFailed, Message: "release manifest exceeds the allowed size"}
+	default:
+		return &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "release manifest signature, channel or package source verification failed"}
 	}
 }
 

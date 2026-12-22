@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/config"
@@ -23,6 +25,7 @@ const (
 	updaterStatusNotInstalled  = "not_installed"
 	updaterStatusReady         = "ready"
 	updaterStatusIncompatible  = "incompatible"
+	updaterStatusCheckFailed   = "check_failed"
 	updaterRecentTaskLimit     = 20
 )
 
@@ -134,19 +137,114 @@ func adminUpdaterReleases(ctx context.Context, req *api.Request) (any, error) {
 	}
 	releases := make([]map[string]any, 0, len(result.Releases))
 	for _, release := range result.Releases {
-		releases = append(releases, map[string]any{
-			"version":                     release.Version,
-			"channel":                     release.Channel,
-			"packageUrl":                  release.PackageURL,
-			"sha256":                      release.SHA256,
-			"size":                        release.Size,
-			"minSupportedVersion":         release.MinSupportedVersion,
-			"migrationRollbackCompatible": release.MigrationRollbackCompatible,
-		})
+		releases = append(releases, updaterReleaseView(release))
 	}
 	out["status"] = updaterStatusReady
 	out["releases"] = releases
 	return out, nil
+}
+
+// adminUpdaterCheck asks the local updater to verify the latest signed
+// manifest of the configured channel. It never downloads or applies a package.
+func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
+	if _, err := requireAdministrator(ctx, req); err != nil {
+		return nil, err
+	}
+	out := map[string]any{
+		"currentVersion":  appinfo.Version,
+		"enabled":         false,
+		"status":          updaterStatusNotConfigured,
+		"channel":         "",
+		"releaseSource":   "",
+		"checkedAt":       nil,
+		"signatureValid":  nil,
+		"updateAvailable": false,
+		"release":         nil,
+		"errorCode":       nil,
+		"errorMessage":    nil,
+	}
+	cfg := updaterConfigOf(req)
+	if cfg == nil {
+		return out, nil
+	}
+	out["enabled"] = cfg.Updater.Enabled
+	out["channel"] = cfg.Updater.Channel
+	out["releaseSource"] = cfg.Updater.ReleaseSource
+	if !cfg.Updater.Enabled {
+		return out, nil
+	}
+	core := updaterCoreServiceOf(req)
+	if core == nil {
+		out["status"] = updaterStatusNotInstalled
+		return out, nil
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, updater.OnlineCheckTimeout+5*time.Second)
+	defer cancel()
+	result, err := core.CheckUpdates(checkCtx)
+	if err != nil {
+		code := updatercore.CodeOf(err)
+		switch code {
+		case updatercore.CodeNotConfigured:
+			out["status"] = updaterStatusNotConfigured
+			return out, nil
+		case updatercore.CodeUpdaterUnavailable:
+			loggerOf(req).Warn("updater service is not available for check", "error", err)
+			out["status"] = updaterStatusNotInstalled
+			return out, nil
+		case updatercore.CodeUpdaterIncompatible:
+			loggerOf(req).Warn("updater service is incompatible for check", "error", err)
+			out["status"] = updaterStatusIncompatible
+			return out, nil
+		}
+		if code == "" {
+			code = "check_failed"
+		}
+		loggerOf(req).Warn("online updater check failed", "code", code, "error", err)
+		out["status"] = updaterStatusCheckFailed
+		out["errorCode"] = code
+		out["errorMessage"] = updaterCheckErrorMessage(err)
+		return out, nil
+	}
+	out["status"] = updaterStatusReady
+	out["checkedAt"] = result.CheckedAt
+	out["signatureValid"] = result.SignatureValid
+	if result.Channel != "" {
+		out["channel"] = result.Channel
+	}
+	if result.ReleaseSource != "" {
+		out["releaseSource"] = result.ReleaseSource
+	}
+	if result.Release != nil {
+		out["release"] = updaterReleaseView(*result.Release)
+		comparison, err := updater.CompareVersions(result.Release.Version, appinfo.Version)
+		if err != nil {
+			loggerOf(req).Warn("failed to compare checked release version", "version", result.Release.Version, "error", err)
+		} else if comparison > 0 {
+			out["updateAvailable"] = true
+		}
+	}
+	return out, nil
+}
+
+func updaterReleaseView(release updater.Release) map[string]any {
+	return map[string]any{
+		"version":                     release.Version,
+		"channel":                     release.Channel,
+		"packageUrl":                  release.PackageURL,
+		"sha256":                      release.SHA256,
+		"size":                        release.Size,
+		"minSupportedVersion":         release.MinSupportedVersion,
+		"migrationRollbackCompatible": release.MigrationRollbackCompatible,
+		"releaseNotes":                release.ReleaseNotes,
+	}
+}
+
+func updaterCheckErrorMessage(err error) string {
+	var operationError *updatercore.Error
+	if errors.As(err, &operationError) && strings.TrimSpace(operationError.Message) != "" {
+		return operationError.Message
+	}
+	return "local updater check failed"
 }
 
 // adminUpdaterCreateTask records an explicit upgrade or rollback request and
@@ -173,12 +271,19 @@ func adminUpdaterCreateTask(ctx context.Context, req *api.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	source, err := optionalStringParam(req.Params, "source")
+	if err != nil {
+		return nil, err
+	}
 	input := updatercore.CreateTaskInput{Kind: kind, Version: version}
 	if manifestPath != nil {
 		input.ManifestPath = *manifestPath
 	}
 	if packagePath != nil {
 		input.PackagePath = *packagePath
+	}
+	if source != nil {
+		input.Source = *source
 	}
 	core := updaterCoreServiceOf(req)
 	if core == nil {

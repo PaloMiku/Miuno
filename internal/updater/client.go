@@ -46,6 +46,20 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
+// Check asks the updater to verify and cache the latest release of one
+// channel from the configured HTTPS release source.
+func (c *Client) Check(ctx context.Context, channel string) (CheckResult, error) {
+	client := *c
+	if client.Timeout < OnlineCheckTimeout {
+		client.Timeout = OnlineCheckTimeout
+	}
+	var result CheckResult
+	if err := client.call(ctx, ActionCheck, CheckParams{Channel: channel}, &result); err != nil {
+		return CheckResult{}, err
+	}
+	return result, nil
+}
+
 // CreateTask submits one explicit upgrade or rollback to the local updater.
 func (c *Client) CreateTask(ctx context.Context, params CreateTaskParams) (TaskSummary, error) {
 	var result CreateTaskResult
