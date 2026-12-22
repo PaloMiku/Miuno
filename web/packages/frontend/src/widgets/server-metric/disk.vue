@@ -25,7 +25,7 @@ const props = defineProps<{
 	meta: Misskey.entities.ServerInfoResponse;
 }>();
 
-const usage = computed(() => props.meta.fs.used / props.meta.fs.total);
+const usage = computed(() => props.meta.fs.total > 0 ? props.meta.fs.used / props.meta.fs.total : 0);
 const total = computed(() => props.meta.fs.total);
 const used = computed(() => props.meta.fs.used);
 const available = computed(() => props.meta.fs.total - props.meta.fs.used);

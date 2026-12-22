@@ -32,7 +32,7 @@ const used = ref<number>(0);
 const free = ref<number>(0);
 
 function onStats(stats: Misskey.entities.ServerStats) {
-	usage.value = stats.mem.active / props.meta.mem.total;
+	usage.value = props.meta.mem.total > 0 ? stats.mem.active / props.meta.mem.total : 0;
 	total.value = props.meta.mem.total;
 	used.value = stats.mem.active;
 	free.value = total.value - used.value;

@@ -339,14 +339,14 @@ func (q *Queries) UserOfNativeToken(ctx context.Context, token *string) (User, e
 const userRecordActive = `-- name: UserRecordActive :exec
 UPDATE "user" SET "lastActiveDate" = now(), "updatedAt" = now()
 WHERE id = $1
-  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '1 day')
+  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '5 minutes')
 `
 
 // UserRecordActive
 //
 //	UPDATE "user" SET "lastActiveDate" = now(), "updatedAt" = now()
 //	WHERE id = $1
-//	  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '1 day')
+//	  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '5 minutes')
 func (q *Queries) UserRecordActive(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, userRecordActive, id)
 	return err

@@ -192,15 +192,24 @@ func effectivePermission(token, app []string) []string {
 	return app
 }
 
+// activityWriteWindow is how often the last activity of an account is
+// written.
+//
+// The online user count reads the accounts active in the last ten minutes, so
+// the window stays well inside that period.
+const activityWriteWindow = 5 * time.Minute
+
 // recordLastActiveDate records that the user was active.
 //
-// The date is written at most once a day: a request of an active user would
-// otherwise write the table on every call. The condition is repeated in the
-// statement, so that two requests that reach it together cannot move the date
-// backwards. The updated date moves with it, because the search of the users
-// reads it and the entity of the upstream refreshes it on every update.
+// The date is written at most once per activity window: a request of an active
+// user would otherwise write the table on every call, and a longer window
+// leaves an active account out of the online user count between two writes.
+// The condition is repeated in the statement, so that two requests that reach
+// it together cannot move the date backwards. The updated date moves with it,
+// because the search of the users reads it and the entity of the upstream
+// refreshes it on every update.
 func (a *Authenticator) recordLastActiveDate(ctx context.Context, user *sqlc.User) error {
-	if sqlc.HasMoment(user.LastActiveDate) && time.Since(sqlc.Moment(user.LastActiveDate)) <= 24*time.Hour {
+	if sqlc.HasMoment(user.LastActiveDate) && time.Since(sqlc.Moment(user.LastActiveDate)) < activityWriteWindow {
 		return nil
 	}
 

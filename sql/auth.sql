@@ -14,7 +14,7 @@ UPDATE access_token SET "lastUsedAt" = now() WHERE id = sqlc.arg('id');
 -- name: UserRecordActive :exec
 UPDATE "user" SET "lastActiveDate" = now(), "updatedAt" = now()
 WHERE id = sqlc.arg('id')
-  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '1 day');
+  AND ("lastActiveDate" IS NULL OR "lastActiveDate" < now() - interval '5 minutes');
 
 -- name: UserOfNativeToken :one
 SELECT * FROM "user" WHERE token = sqlc.arg('token');

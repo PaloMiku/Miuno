@@ -3291,7 +3291,7 @@ CREATE TABLE public.meta (
     "serverErrorImageUrl" character varying(1024),
     "notFoundImageUrl" character varying(1024),
     "infoImageUrl" character varying(1024),
-    "enableServerMachineStats" boolean DEFAULT false NOT NULL,
+    "enableServerMachineStats" boolean DEFAULT true NOT NULL,
     "enableIdenticonGeneration" boolean DEFAULT true NOT NULL,
     "cacheRemoteSensitiveFiles" boolean DEFAULT true NOT NULL,
     "app192IconUrl" character varying(1024),

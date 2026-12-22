@@ -14,6 +14,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/queue"
+	"github.com/PaloMiku/miuno/internal/core/serverinfo"
 	"github.com/PaloMiku/miuno/internal/stream"
 )
 
@@ -35,25 +36,25 @@ const (
 //
 // The rules are the ones of the upstream ServerStatsService: the measures are
 // read every two seconds, and they are only read when the instance asks for
-// them.
+// them. The setting is read on every tick so that turning the statistics on
+// or off takes effect without a restart.
 func (s *Server) publishServerStats(ctx context.Context) {
-	settings, err := meta.Load(ctx, s.pool)
-	if err != nil {
-		if ctx.Err() == nil {
-			s.logger.Error("read the settings of the instance", "error", err)
-		}
-		return
-	}
-	if !settings.EnableServerMachineStats {
-		return
-	}
-
 	ticker := time.NewTicker(serverStatsInterval)
 	defer ticker.Stop()
 
 	reader := newCPUReader()
+	traffic := serverinfo.NewTrafficReader()
 	for {
-		s.publishStats(ctx, "serverStats", serverStats(reader.read()))
+		settings, err := meta.Load(ctx, s.pool)
+		if err != nil {
+			if ctx.Err() == nil {
+				s.logger.Error("read the settings of the instance", "error", err)
+			}
+		} else if settings.EnableServerMachineStats {
+			s.publishStats(ctx, "serverStats", serverStats(reader.read(), traffic.Read()))
+		} else {
+			s.clearStats("serverStats")
+		}
 
 		select {
 		case <-ctx.Done():
@@ -101,6 +102,14 @@ func (s *Server) publishStats(ctx context.Context, name string, body map[string]
 // The upstream backend keeps the measures of the last two hundred ticks.
 const statsLogLength = 200
 
+// clearStats forgets the measures of a channel that are no longer published.
+func (s *Server) clearStats(name string) {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+
+	delete(s.statsLogs, name)
+}
+
 // rememberStats keeps the measure in the log of its channel.
 func (s *Server) rememberStats(name string, body map[string]any) {
 	s.statsMu.Lock()
@@ -139,21 +148,17 @@ func (s *Server) statsLog(name string, length *int) []map[string]any {
 // The rules are the ones of the upstream ServerStatsService: the use of the
 // processor, the use of the memory, the traffic of the network and the traffic
 // of the disk are told.
-//
-// The upstream backend reads the network and the disk of the machine, which
-// the runtime of Go does not tell. The port tells zero, because the port
-// keeps no counter of its own.
-func serverStats(cpu float64) map[string]any {
+func serverStats(cpu float64, traffic serverinfo.Traffic) map[string]any {
 	return map[string]any{
 		"cpu": cpu,
 		"mem": memoryStats(),
 		"net": map[string]any{
-			"rx": 0.0,
-			"tx": 0.0,
+			"rx": round(traffic.NetRx, 1),
+			"tx": round(traffic.NetTx, 1),
 		},
 		"fs": map[string]any{
-			"r": 0.0,
-			"w": 0.0,
+			"r": round(traffic.FsRead, 1),
+			"w": round(traffic.FsWrite, 1),
 		},
 	}
 }
