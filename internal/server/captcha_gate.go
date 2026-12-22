@@ -72,8 +72,7 @@ func (s *Server) captchaGateKey(settings captcha.Settings) []byte {
 	if strings.Trim(material, "\x00") == "" {
 		return s.captchaGateFallback
 	}
-	sum := sha256.Sum256([]byte("miuno-captcha-gate\x00" + material))
-	return sum[:]
+	return []byte(material)
 }
 
 // captchaGatePassed reports whether the request carries a valid gate cookie.

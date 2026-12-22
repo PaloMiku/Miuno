@@ -56,7 +56,7 @@ export function readParts(source: string): Part[] {
 				case 'strike': {
 					const options = { bold: ['**', '__', '<b>'], italic: ['<i>', '*', '_'], strike: ['~~', '<s>'] };
 					open = options[node.type].find(s => source.startsWith(s, pos)) ?? '';
-					close = open.startsWith('<') ? open.replace('<', '</') : open;
+					close = open.startsWith('<') ? open.replaceAll('<', '</') : open;
 					break;
 				}
 				case 'small':

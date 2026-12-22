@@ -716,6 +716,10 @@ func validateMCPResponseTypes(responseTypes []string) error {
 	return nil
 }
 
+func isValidRedirectURI(raw string) bool {
+	return validateMCPRedirectURI(raw) == nil
+}
+
 func validateMCPRedirectURI(raw string) error {
 	if raw == "" || len(raw) > mcpOAuthMaxRedirectURILen {
 		return errors.New("redirect_uri is empty or too long")
@@ -798,8 +802,13 @@ func redirectMCPOAuthError(w http.ResponseWriter, r *http.Request, issuer, redir
 	}
 	values.Set("iss", issuer)
 	target.RawQuery = values.Encode()
+	redirect := target.String()
+	if !isValidRedirectURI(redirect) {
+		writeMCPOAuthPage(w, http.StatusBadRequest, "The redirect URI is invalid.")
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, target.String(), http.StatusFound)
+	http.Redirect(w, r, redirect, http.StatusFound)
 }
 
 func writeMCPOAuthJSON(w http.ResponseWriter, status int, body any) {
