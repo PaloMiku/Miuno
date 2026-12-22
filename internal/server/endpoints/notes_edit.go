@@ -134,6 +134,10 @@ func notesEdit(ctx context.Context, req *api.Request) (any, error) {
 		return nil, noteCreateError(err)
 	}
 
+	// Edit updates target in place. Only editId callers expect a Note.
+	if req.Misskey && req.Params.Has("editId") {
+		return service.PackCreated(ctx, target, me), nil
+	}
 	return nil, nil
 }
 

@@ -751,6 +751,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		api.CoerceParams(spec.Name, params)
 
 		req := &api.Request{
+			Misskey:        native == nil,
 			Params:         params,
 			Header:         r.Header,
 			ResponseHeader: http.Header{},
@@ -843,6 +844,17 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 			s.logger.Error("the endpoint failed", "endpoint", spec.Name, "error", err)
 			writeError(w, err)
 			return
+		}
+
+		// Aria sends editId instead of noteId. Keep the shared validator
+		// and the native path parameter rules unchanged.
+		if req.Misskey && spec.Name == "notes/edit" && params.Has("editId") {
+			id, ok := params.String("editId")
+			if !ok || (params.Has("noteId") && params["noteId"] != id) {
+				writeError(w, apierr.NewInvalidParamWithReason("editId must be a string matching noteId when both are supplied"))
+				return
+			}
+			params["noteId"] = id
 		}
 
 		// The request is held to the rules of the schema of the endpoint
