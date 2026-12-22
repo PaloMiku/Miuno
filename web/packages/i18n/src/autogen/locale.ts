@@ -13286,6 +13286,30 @@ export interface Locale extends ILocale {
              * クライアントのIPアドレスを取得するリクエストヘッダー。空欄の場合は X-Forwarded-For を使用します。信頼できるプロキシの設定が必要です。
              */
             "ipLoggingHeaderDescription": string;
+            /**
+             * 外部ログイン
+             */
+            "externalLogin": string;
+            /**
+             * 外部アカウントでのログインを設定します。GitHub / Google はここで認証情報を入力できます。OIDC / OAuth2 のプロバイダーは config.yaml の oauth.providers で設定してください。
+             */
+            "externalLoginDescription": string;
+            /**
+             * GitHub Client ID
+             */
+            "githubClientId": string;
+            /**
+             * GitHub Client Secret
+             */
+            "githubClientSecret": string;
+            /**
+             * Google Client ID
+             */
+            "googleClientId": string;
+            /**
+             * Google Client Secret
+             */
+            "googleClientSecret": string;
         };
         "_settings": {
             /**
@@ -15280,5 +15304,83 @@ export interface Locale extends ILocale {
          * タイムスタンプ
          */
         "unixtime": string;
+    };
+    "_oauth": {
+        /**
+         * 外部サービスとの連携
+         */
+        "finishTitle": string;
+        /**
+         * ログインを完了しています...
+         */
+        "processing": string;
+        /**
+         * ログインしました
+         */
+        "success": string;
+        /**
+         * ホーム画面へ移動しています...
+         */
+        "redirecting": string;
+        /**
+         * 外部アカウントを連携しました
+         */
+        "bound": string;
+        /**
+         * これで外部サービスからもこのアカウントにログインできます。
+         */
+        "boundDescription": string;
+        /**
+         * アカウントが見つかりません
+         */
+        "unboundTitle": string;
+        /**
+         * この外部アカウントはまだ Miuno のアカウントに連携されていません。ログインしてからセキュリティ設定で連携してください。
+         */
+        "unbound": string;
+        /**
+         * 外部ログインに失敗しました
+         */
+        "failed": string;
+        /**
+         * 外部サービスでの認証を完了できませんでした。もう一度お試しください。
+         */
+        "failedDescription": string;
+        /**
+         * ホームへ戻る
+         */
+        "backHome": string;
+        /**
+         * セキュリティ設定へ戻る
+         */
+        "backToSettings": string;
+        /**
+         * 外部アカウントの連携
+         */
+        "connectTitle": string;
+        /**
+         * 外部アカウントを連携すると、このアカウントにそのままログインできます。
+         */
+        "connectDescription": string;
+        /**
+         * 連携する
+         */
+        "connect": string;
+        /**
+         * 連携を解除
+         */
+        "disconnect": string;
+        /**
+         * {username} として連携済み
+         */
+        "connectedAs": ParameterizedString<"username">;
+        /**
+         * {x} との連携を解除しますか？
+         */
+        "disconnectConfirm": ParameterizedString<"x">;
+        /**
+         * インスタンスに外部ログインサービスが設定されていません。
+         */
+        "noProviders": string;
     };
 }

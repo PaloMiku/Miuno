@@ -317,6 +317,9 @@ export const ROUTE_DEF = [{
 	path: '/oauth/authorize',
 	component: page(() => import('@/pages/oauth.vue')),
 }, {
+	path: '/oauth-finish',
+	component: page(() => import('@/pages/oauth-finish.vue')),
+}, {
 	path: '/tags/:tag',
 	component: page(() => import('@/pages/tag.vue')),
 }, {

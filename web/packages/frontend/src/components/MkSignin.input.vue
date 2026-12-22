@@ -48,23 +48,41 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-device-usb" style="font-size: medium;"></i>{{ i18n.ts.signinWithPasskey }}
 			</MkButton>
 		</div>
+
+		<template v-if="providers.length > 0">
+			<div :class="$style.orHr">
+				<p :class="$style.orMsg">{{ i18n.ts.or }}</p>
+			</div>
+			<div class="_gaps_s">
+				<MkButton v-for="provider in providers" :key="provider.id" type="button" style="margin: auto auto;" large rounded @click="emit('externalClick', provider)">
+					<i :class="iconOf(provider.type)" style="font-size: medium;"></i>{{ i18n.tsx.signinWith({ x: provider.name }) }}
+				</MkButton>
+			</div>
+		</template>
 	</div>
 </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { toUnicode } from 'punycode.js';
 
 import { query, extractDomain } from '@@/js/url.js';
 import { host as configHost } from '@@/js/config.js';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
+import { miunoApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkInfo from '@/components/MkInfo.vue';
+
+type ExternalProvider = {
+	id: string;
+	name: string;
+	type: string;
+};
 
 const props = withDefaults(defineProps<{
 	message?: string,
@@ -79,11 +97,29 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(ev: 'usernameSubmitted', v: string): void;
 	(ev: 'passkeyClick', v: PointerEvent): void;
+	(ev: 'externalClick', v: ExternalProvider): void;
 }>();
 
 const host = toUnicode(configHost);
 
 const username = ref(props.initialUsername ?? '');
+const providers = ref<ExternalProvider[]>([]);
+
+onMounted(() => {
+	miunoApi('miuno/oauth/providers', {}, null)
+		.then((res) => {
+			providers.value = res;
+		})
+		.catch(() => {});
+});
+
+function iconOf(type: string): string {
+	switch (type) {
+		case 'github': return 'ti ti-brand-github';
+		case 'google': return 'ti ti-brand-google';
+		default: return 'ti ti-key';
+	}
+}
 
 //#region Open on remote
 function openRemote(options: OpenOnRemoteOptions, targetHost?: string): void {

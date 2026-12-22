@@ -195,6 +195,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker v-slot="slotProps" :keywords="['oauth', 'oidc', 'github', 'google', 'login']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-key"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.externalLogin }}</SearchLabel></template>
+						<template v-if="externalLoginForm.modified.value" #footer>
+							<MkFormFooter :form="externalLoginForm"/>
+						</template>
+
+						<div class="_gaps_m">
+							<MkInfo><SearchText>{{ i18n.ts._adminPanel._security.externalLoginDescription }}</SearchText></MkInfo>
+
+							<MkInput v-model="externalLoginForm.state.githubClientId" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.githubClientId }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.githubClientSecret" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.githubClientSecret }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.googleClientId" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.googleClientId }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.googleClientSecret" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.googleClientSecret }}</SearchLabel></template>
+							</MkInput>
+						</div>
+					</MkFolder>
+				</SearchMarker>
 			</div>
 		</SearchMarker>
 	</div>
@@ -263,6 +289,22 @@ const ipLoggingForm = useForm({
 	await os.apiWithDialog('admin/update-meta', {
 		enableIpLogging: state.enableIpLogging,
 		ipLoggingHeader: header === '' ? null : header,
+	});
+	fetchInstance(true);
+});
+
+const externalLoginForm = useForm({
+	githubClientId: meta.githubClientId ?? '',
+	githubClientSecret: meta.githubClientSecret ?? '',
+	googleClientId: meta.googleClientId ?? '',
+	googleClientSecret: meta.googleClientSecret ?? '',
+}, async (state) => {
+	const clean = (value: string) => value.trim() === '' ? null : value.trim();
+	await os.apiWithDialog('admin/update-meta', {
+		githubClientId: clean(state.githubClientId),
+		githubClientSecret: clean(state.githubClientSecret),
+		googleClientId: clean(state.googleClientId),
+		googleClientSecret: clean(state.googleClientSecret),
 	});
 	fetchInstance(true);
 });

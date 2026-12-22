@@ -19,7 +19,7 @@ import { subBoot } from '@/boot/sub-boot.js';
 
 reportSplashProgress(20, 'resources');
 
-const subBootPaths = ['/share', '/auth', '/miauth', '/oauth', '/signup-complete', '/verify-email', '/install-extensions'];
+const subBootPaths = ['/share', '/auth', '/miauth', '/oauth', '/oauth-finish', '/signup-complete', '/verify-email', '/install-extensions'];
 
 if (subBootPaths.some(i => window.location.pathname === i || window.location.pathname.startsWith(i + '/'))) {
 	subBoot();
