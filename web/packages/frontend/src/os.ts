@@ -751,23 +751,34 @@ export function chooseFileFromPc(
 		multiple?: boolean;
 	} = {},
 ): Promise<File[]> {
-	return new Promise((res, rej) => {
+	return new Promise((res) => {
 		const input = window.document.createElement('input');
 		input.type = 'file';
 		input.multiple = options.multiple ?? false;
-		input.onchange = () => {
-			if (!input.files) return res([]);
+		input.style.position = 'fixed';
+		input.style.left = '-9999px';
+		input.style.width = '1px';
+		input.style.height = '1px';
+		input.style.opacity = '0';
 
-			res(Array.from(input.files));
-
-			// 一応廃棄
-			(window as any).__misskey_input_ref__ = null;
+		const cleanup = () => {
+			input.remove();
 		};
 
-		// https://qiita.com/fukasawah/items/b9dc732d95d99551013d
-		// iOS Safari で正常に動かす為のおまじない
-		(window as any).__misskey_input_ref__ = input;
+		input.onchange = () => {
+			const files = input.files ? Array.from(input.files) : [];
+			cleanup();
+			res(files);
+		};
 
+		input.oncancel = () => {
+			cleanup();
+			res([]);
+		};
+
+		// iOS Safari では DOM に接続されていない file input の click() で
+		// ファイル選択画面が開かないことがあるため、一時的に DOM に接続する
+		window.document.body.appendChild(input);
 		input.click();
 	});
 }
