@@ -79,6 +79,7 @@ drive:
 - **Uploads.** Give the service account write access to `drive.folder` on persistent storage. You can also configure S3, WebDAV, SFTP or FTPS. Storage settings in the file take precedence over the admin panel.
 - **Video thumbnails.** Install FFmpeg in the server environment to generate thumbnails. Without it, the client displays a file type icon.
 - **Emoji images.** The bundle omits Fluent Emoji and Twemoji. Set `frontend.emojiDir` to a directory containing both `fluent-emoji/` and `twemoji/`, such as the `built/` directory of `@misskey-dev/emoji-assets`.
+- **Built-in CAPTCHA.** The built-in Cap-compatible challenge service keeps pending challenges and verified tokens in the memory of one process. Run one instance or route `/cap/` with sticky sessions, or configure an external Cap server in the administration. See `captcha` in the [configuration template](internal/config/template.go) for difficulty and lifetime settings.
 
 ### 3. Start and create an administrator
 

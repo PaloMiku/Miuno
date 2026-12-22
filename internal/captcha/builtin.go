@@ -30,6 +30,7 @@ const (
 	defaultChallengeTTL        = 10 * time.Minute
 	defaultTokenTTL            = 20 * time.Minute
 	cleanupInterval            = 5 * time.Minute
+	defaultMaxPending          = 10000
 )
 
 // Errors returned for invalid settings of the built-in challenge service.
@@ -39,6 +40,13 @@ var (
 	errInvalidChallengeDifficulty = errors.New("captcha: challenge difficulty must be between 1 and 16")
 	errInvalidChallengeTTL        = errors.New("captcha: challenge TTL must be positive")
 	errInvalidTokenTTL            = errors.New("captcha: token TTL must be positive")
+	errInvalidMaxPending          = errors.New("captcha: max pending must be between 1 and 1000000")
+	// ErrTooManyChallenges reports a challenge request that the built-in
+	// service refused because it already holds its full capacity of challenges.
+	ErrTooManyChallenges = errors.New("captcha: too many pending challenges")
+	// ErrTooManyTokens reports a redeem request that the built-in service
+	// refused because it already holds its full capacity of verified tokens.
+	ErrTooManyTokens = errors.New("captcha: too many pending tokens")
 )
 
 // BuiltinOptions configures the built-in Cap-compatible challenge service.
@@ -53,6 +61,9 @@ type BuiltinOptions struct {
 	ChallengeTTL time.Duration
 	// TokenTTL is the lifetime of a verified token.
 	TokenTTL time.Duration
+	// MaxPending bounds the number of pending challenges and pending tokens
+	// that the service holds in memory.
+	MaxPending int
 	// Now returns the current time; nil uses time.Now.
 	Now func() time.Time
 }
@@ -97,8 +108,9 @@ type builtinChallengeData struct {
 // The wire shapes and the proof of work follow the reference server of Cap, so
 // the existing Cap widget can talk to it once the routes are mounted.
 type Builtin struct {
-	options BuiltinOptions
-	now     func() time.Time
+	options    BuiltinOptions
+	now        func() time.Time
+	maxPending int
 
 	mu         sync.Mutex
 	challenges map[string]builtinChallengeData
@@ -123,6 +135,9 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 	if options.TokenTTL == 0 {
 		options.TokenTTL = defaultTokenTTL
 	}
+	if options.MaxPending == 0 {
+		options.MaxPending = defaultMaxPending
+	}
 	if options.ChallengeCount < 1 || options.ChallengeCount > 10000 {
 		return nil, errInvalidChallengeCount
 	}
@@ -138,6 +153,9 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 	if options.TokenTTL <= 0 {
 		return nil, errInvalidTokenTTL
 	}
+	if options.MaxPending < 1 || options.MaxPending > 1000000 {
+		return nil, errInvalidMaxPending
+	}
 	now := options.Now
 	if now == nil {
 		now = time.Now
@@ -146,6 +164,7 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 	return &Builtin{
 		options:    options,
 		now:        now,
+		maxPending: options.MaxPending,
 		challenges: map[string]builtinChallengeData{},
 		tokens:     map[string]time.Time{},
 		lastClean:  now(),
@@ -156,31 +175,39 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 // names it.
 func (b *Builtin) CreateChallenge() (BuiltinChallengeResponse, error) {
 	now := b.now()
-	b.cleanup(now)
+	b.cleanup(now, false)
 
 	var token string
+	cleaned := false
 	for {
 		raw, err := randomHex(25)
 		if err != nil {
 			return BuiltinChallengeResponse{}, err
 		}
 		b.mu.Lock()
-		_, exists := b.challenges[raw]
-		if !exists {
-			token = raw
-			b.challenges[token] = builtinChallengeData{
-				challenge: BuiltinChallenge{
-					C: b.options.ChallengeCount,
-					S: b.options.ChallengeSize,
-					D: b.options.ChallengeDifficulty,
-				},
-				expires: now.Add(b.options.ChallengeTTL),
-			}
-		}
-		b.mu.Unlock()
-		if exists {
+		if _, exists := b.challenges[raw]; exists {
+			b.mu.Unlock()
 			continue
 		}
+		if len(b.challenges) >= b.maxPending {
+			b.mu.Unlock()
+			if cleaned {
+				return BuiltinChallengeResponse{}, ErrTooManyChallenges
+			}
+			cleaned = true
+			b.cleanup(now, true)
+			continue
+		}
+		token = raw
+		b.challenges[token] = builtinChallengeData{
+			challenge: BuiltinChallenge{
+				C: b.options.ChallengeCount,
+				S: b.options.ChallengeSize,
+				D: b.options.ChallengeDifficulty,
+			},
+			expires: now.Add(b.options.ChallengeTTL),
+		}
+		b.mu.Unlock()
 		break
 	}
 
@@ -203,7 +230,7 @@ func (b *Builtin) RedeemChallenge(request BuiltinRedeemRequest) BuiltinRedeemRes
 	}
 
 	now := b.now()
-	b.cleanup(now)
+	b.cleanup(now, false)
 
 	b.mu.Lock()
 	data, found := b.challenges[request.Token]
@@ -235,15 +262,29 @@ func (b *Builtin) RedeemChallenge(request BuiltinRedeemRequest) BuiltinRedeemRes
 	key := id + ":" + hex.EncodeToString(sum[:])
 	expires := now.Add(b.options.TokenTTL)
 
-	b.mu.Lock()
-	b.tokens[key] = expires
-	b.mu.Unlock()
+	if !b.storeToken(key, expires) {
+		b.cleanup(now, true)
+		if !b.storeToken(key, expires) {
+			return BuiltinRedeemResponse{Success: false, Error: "Server is busy"}
+		}
+	}
 
 	return BuiltinRedeemResponse{
 		Success: true,
 		Token:   id + ":" + verificationToken,
 		Expires: expires.UnixMilli(),
 	}
+}
+
+// storeToken keeps a verified token when the service has room for it.
+func (b *Builtin) storeToken(key string, expires time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.tokens) >= b.maxPending {
+		return false
+	}
+	b.tokens[key] = expires
+	return true
 }
 
 // ValidateToken reports whether the token is a live verified token and
@@ -255,7 +296,7 @@ func (b *Builtin) ValidateToken(token string) bool {
 	}
 
 	now := b.now()
-	b.cleanup(now)
+	b.cleanup(now, false)
 
 	sum := sha256.Sum256([]byte(parts[1]))
 	key := parts[0] + ":" + hex.EncodeToString(sum[:])
@@ -272,10 +313,10 @@ func (b *Builtin) ValidateToken(token string) bool {
 }
 
 // cleanup removes expired challenges and tokens.
-func (b *Builtin) cleanup(now time.Time) {
+func (b *Builtin) cleanup(now time.Time, force bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if now.Sub(b.lastClean) < cleanupInterval {
+	if !force && now.Sub(b.lastClean) < cleanupInterval {
 		return
 	}
 	for token, data := range b.challenges {

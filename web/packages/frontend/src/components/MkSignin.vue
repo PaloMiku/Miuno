@@ -24,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			@usernameSubmitted="onUsernameSubmitted"
 			@passkeyClick="onPasskeyLogin"
+			@externalClick="onExternalLogin"
 		/>
 
 		<!-- 2. パスワード入力 -->
@@ -32,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			key="password"
 			ref="passwordPageEl"
 
-			:user="userInfo!"
+			:user="userInfo"
 			:needCaptcha="needCaptcha"
 
 			@passwordSubmitted="onPasswordSubmitted"
@@ -42,6 +43,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<XTotp
 			v-else-if="page === 'totp'"
 			key="totp"
+			ref="totpPageEl"
+
+			:needCaptcha="needCaptcha"
 
 			@totpSubmitted="onTotpSubmitted"
 		/>
@@ -50,9 +54,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<XPasskey
 			v-else-if="page === 'passkey'"
 			key="passkey"
+			ref="passkeyPageEl"
 
 			:credentialRequest="credentialRequest!"
 			:isPerformingPasswordlessLogin="doingPasskeyFromInputPage"
+			:needCaptcha="needCaptcha"
 
 			@done="onPasskeyDone"
 			@useTotp="onUseTotp"
@@ -70,8 +76,8 @@ import * as Misskey from 'misskey-js';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import type { PublicKeyCredentialRequestOptionsJSON, AuthenticationResponseJSON } from '@simplewebauthn/browser';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
-import type { PwResponse } from '@/components/MkSignin.password.vue';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import type { PwResponse, CaptchaResponses } from '@/components/MkSignin.password.vue';
+import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
 import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
@@ -102,6 +108,8 @@ const page = ref<'input' | 'password' | 'totp' | 'passkey'>('input');
 const waiting = ref(false);
 
 const passwordPageEl = useTemplateRef('passwordPageEl');
+const totpPageEl = useTemplateRef('totpPageEl');
+const passkeyPageEl = useTemplateRef('passkeyPageEl');
 const needCaptcha = ref(false);
 
 const userInfo = ref<null | Misskey.entities.UserDetailed>(null);
@@ -128,7 +136,7 @@ function onPasskeyLogin(): void {
 	}
 }
 
-function onPasskeyDone(credential: AuthenticationResponseJSON): void {
+function onPasskeyDone(credential: AuthenticationResponseJSON, captcha?: CaptchaResponses): void {
 	waiting.value = true;
 
 	if (doingPasskeyFromInputPage.value) {
@@ -148,14 +156,43 @@ function onPasskeyDone(credential: AuthenticationResponseJSON): void {
 			username: userInfo.value.username,
 			password: password.value,
 			credential: credential,
+			...captchaFields(captcha),
 		});
 	}
+}
+
+function captchaFields(captcha?: CaptchaResponses) {
+	return {
+		'hcaptcha-response': captcha?.hCaptchaResponse ?? null,
+		'm-captcha-response': captcha?.mCaptchaResponse ?? null,
+		'g-recaptcha-response': captcha?.reCaptchaResponse ?? null,
+		'turnstile-response': captcha?.turnstileResponse ?? null,
+		'cap-response': captcha?.capResponse ?? null,
+	};
 }
 
 function onUseTotp(): void {
 	page.value = 'totp';
 }
 //#endregion
+
+async function onExternalLogin(provider: { id: string }): Promise<void> {
+	waiting.value = true;
+
+	const { url } = await miunoApi('miuno/oauth/url', { provider: provider.id }, null).catch((err) => {
+		waiting.value = false;
+		os.alert({
+			type: 'error',
+			title: i18n.ts.signinFailed,
+			text: err instanceof Error ? err.message : i18n.ts.signinFailed,
+		});
+		return { url: null };
+	});
+
+	if (url) {
+		window.location.href = url;
+	}
+}
 
 async function onUsernameSubmitted(username: string) {
 	waiting.value = true;
@@ -194,7 +231,7 @@ async function onPasswordSubmitted(pw: PwResponse) {
 	}
 }
 
-async function onTotpSubmitted(token: string) {
+async function onTotpSubmitted(token: string, captcha: CaptchaResponses) {
 	waiting.value = true;
 
 	if (userInfo.value == null) {
@@ -210,6 +247,7 @@ async function onTotpSubmitted(token: string) {
 			username: userInfo.value.username,
 			password: password.value,
 			token,
+			...captchaFields(captcha),
 		});
 	}
 }
@@ -272,6 +310,9 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 		return res;
 	}).catch((err) => {
 		onSigninApiError(err);
+		passwordPageEl.value?.resetCaptcha();
+		totpPageEl.value?.resetCaptcha();
+		passkeyPageEl.value?.resetCaptcha();
 		return Promise.reject(err);
 	});
 }

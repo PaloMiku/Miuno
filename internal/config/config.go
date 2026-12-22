@@ -327,6 +327,29 @@ type MetricsConfig struct {
 	Addr string `yaml:"addr"`
 }
 
+// CaptchaConfig configures the built-in Cap-compatible challenge service.
+//
+// Every field is a setting of this port and not of the upstream backend,
+// which runs no built-in challenge service. A zero field keeps the default
+// of the reference server of Cap: fifty challenges, thirty two bytes of salt,
+// difficulty four, a challenge that lives ten minutes, a token that lives
+// twenty minutes and at most ten thousand pending items.
+type CaptchaConfig struct {
+	// ChallengeCount is the number of challenges of one challenge token.
+	ChallengeCount int `yaml:"challengeCount"`
+	// ChallengeSize is the size in bytes of each salt.
+	ChallengeSize int `yaml:"challengeSize"`
+	// ChallengeDifficulty is the number of hex digits a solution must match.
+	ChallengeDifficulty int `yaml:"challengeDifficulty"`
+	// ChallengeTTLSeconds is the lifetime of a challenge token, in seconds.
+	ChallengeTTLSeconds int `yaml:"challengeTtlSeconds"`
+	// TokenTTLSeconds is the lifetime of a verified token, in seconds.
+	TokenTTLSeconds int `yaml:"tokenTtlSeconds"`
+	// MaxPending bounds the number of pending challenges and tokens the
+	// service holds in memory.
+	MaxPending int `yaml:"maxPending"`
+}
+
 // Config is the whole instance configuration.
 type Config struct {
 	URL  string `yaml:"url"`
@@ -392,6 +415,9 @@ type Config struct {
 	// Metrics says where the measures of the instance are served, and its
 	// address is empty by default.
 	Metrics MetricsConfig `yaml:"metrics"`
+
+	// Captcha configures the built-in Cap-compatible challenge service.
+	Captcha CaptchaConfig `yaml:"captcha"`
 
 	Proxy            string   `yaml:"proxy"`
 	ProxySMTP        string   `yaml:"proxySmtp"`
@@ -595,7 +621,34 @@ func (c *Config) Validate() error {
 	if err := c.validateOAuth(); err != nil {
 		return err
 	}
+	if err := c.validateCaptcha(); err != nil {
+		return err
+	}
 	return c.validateDrive()
+}
+
+// validateCaptcha reports whether the configuration of the built-in
+// challenge service is usable. A zero field keeps the default.
+func (c *Config) validateCaptcha() error {
+	if c.Captcha.ChallengeCount < 0 || c.Captcha.ChallengeCount > 10000 {
+		return fmt.Errorf("config: captcha.challengeCount %d is out of range", c.Captcha.ChallengeCount)
+	}
+	if c.Captcha.ChallengeSize < 0 || c.Captcha.ChallengeSize > 256 {
+		return fmt.Errorf("config: captcha.challengeSize %d is out of range", c.Captcha.ChallengeSize)
+	}
+	if c.Captcha.ChallengeDifficulty < 0 || c.Captcha.ChallengeDifficulty > 16 {
+		return fmt.Errorf("config: captcha.challengeDifficulty %d is out of range", c.Captcha.ChallengeDifficulty)
+	}
+	if c.Captcha.ChallengeTTLSeconds < 0 {
+		return fmt.Errorf("config: captcha.challengeTtlSeconds %d must not be negative", c.Captcha.ChallengeTTLSeconds)
+	}
+	if c.Captcha.TokenTTLSeconds < 0 {
+		return fmt.Errorf("config: captcha.tokenTtlSeconds %d must not be negative", c.Captcha.TokenTTLSeconds)
+	}
+	if c.Captcha.MaxPending < 0 || c.Captcha.MaxPending > 1000000 {
+		return fmt.Errorf("config: captcha.maxPending %d is out of range", c.Captcha.MaxPending)
+	}
+	return nil
 }
 
 // validateOAuth reports whether the configuration of the external sign in

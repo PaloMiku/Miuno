@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -183,6 +184,19 @@ func (s Settings) Provider() string {
 	return ProviderNone
 }
 
+// Enabled reports whether the instance asks a provider of the captcha that it
+// can verify. It reads the settings the way Verify reads them, so a provider
+// that is turned on without the keys that verification needs is not an active
+// captcha.
+func (s Settings) Enabled() bool {
+	return (s.EnableHcaptcha && s.HcaptchaSecretKey != "") ||
+		(s.EnableMcaptcha && s.McaptchaSecretKey != "" && s.McaptchaSiteKey != "" &&
+			s.McaptchaInstanceURL != "") ||
+		(s.EnableRecaptcha && s.RecaptchaSecretKey != "") ||
+		(s.EnableTurnstile && s.TurnstileSecretKey != "") ||
+		(s.EnableCap && (s.CapInstanceURL == "" || s.CapSecretKey != ""))
+}
+
 // Answers holds the answers of the client to the captcha of the instance.
 //
 // The rules are the ones of the upstream backend, which reads the answers out
@@ -209,16 +223,41 @@ type Service struct {
 	recaptchaAddress string
 	// turnstileAddress is the address of the Turnstile.
 	turnstileAddress string
+	// builtin is the challenge service that the built-in Cap provider uses.
+	builtin     *Builtin
+	builtinOnce sync.Once
 }
 
 // NewService returns a service that asks the providers of the captcha.
-func NewService() *Service {
-	return &Service{
+//
+// The optional options configure the built-in Cap-compatible challenge
+// service. A service built without options uses the defaults of the reference
+// server of Cap.
+func NewService(options ...BuiltinOptions) *Service {
+	s := &Service{
 		client:           &http.Client{Timeout: timeout},
 		hcaptchaAddress:  hcaptchaAddress,
 		recaptchaAddress: recaptchaAddress,
 		turnstileAddress: turnstileAddress,
 	}
+	if len(options) > 0 {
+		s.builtin, _ = NewBuiltin(options[0])
+	}
+	return s
+}
+
+// Builtin returns the challenge service of the built-in Cap provider.
+//
+// Every service shares one challenge service per Service value, so a token
+// issued by the challenge routes is consumed by the verification of the same
+// Service.
+func (s *Service) Builtin() *Builtin {
+	s.builtinOnce.Do(func() {
+		if s.builtin == nil {
+			s.builtin, _ = NewBuiltin(BuiltinOptions{})
+		}
+	})
+	return s.builtin
 }
 
 // Verify checks the answers of the client against the providers of the
@@ -255,11 +294,16 @@ func (s *Service) Verify(ctx context.Context, settings Settings, answers Answers
 		}
 	}
 
-	if settings.EnableCap && settings.CapSecretKey != "" &&
-		settings.CapInstanceURL != "" {
-		if err := s.verifyCap(ctx, settings.CapSecretKey, settings.CapSiteKey,
-			settings.CapInstanceURL, answers.Cap); err != nil {
-			return err
+	if settings.EnableCap {
+		if settings.CapInstanceURL == "" {
+			if err := s.verifyBuiltinCap(answers.Cap); err != nil {
+				return err
+			}
+		} else if settings.CapSecretKey != "" {
+			if err := s.verifyCap(ctx, settings.CapSecretKey, settings.CapSiteKey,
+				settings.CapInstanceURL, answers.Cap); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -310,7 +354,16 @@ func (s *Service) Save(ctx context.Context, provider string, params SaveParams) 
 		}
 		return s.verifyTurnstile(ctx, *params.Secret, params.CaptchaResult)
 	case ProviderCap:
-		if missing(params.Secret) || missing(params.InstanceURL) || missing(params.CaptchaResult) {
+		if missing(params.CaptchaResult) {
+			return &Error{
+				Code:    CodeInvalidParameters,
+				Message: "cap-failed: captureResult is required",
+			}
+		}
+		if missing(params.InstanceURL) {
+			return s.verifyBuiltinCap(params.CaptchaResult)
+		}
+		if missing(params.Secret) {
 			return &Error{
 				Code:    CodeInvalidParameters,
 				Message: "cap-failed: secret, instanceUrl and captureResult are required",
@@ -481,6 +534,20 @@ func (s *Service) verifyMcaptcha(ctx context.Context, secret, siteKey, instanceU
 
 	if !answer.Valid {
 		return &Error{Code: CodeVerificationFailed, Message: "mcaptcha-request-failed"}
+	}
+
+	return nil
+}
+
+// verifyBuiltinCap asks the built-in challenge service whether the answer of
+// the client is a live verified token.
+func (s *Service) verifyBuiltinCap(response *string) error {
+	if response == nil {
+		return &Error{Code: CodeNoResponseProvided, Message: "cap-failed: no response provided"}
+	}
+
+	if !s.Builtin().ValidateToken(*response) {
+		return &Error{Code: CodeVerificationFailed, Message: "cap-failed: invalid token"}
 	}
 
 	return nil

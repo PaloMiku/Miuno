@@ -6,8 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.wrapper" data-testid="signin-page-password">
 	<div class="_gaps" :class="$style.root">
-		<div :class="$style.avatar" :style="{ backgroundImage: user ? `url('${user.avatarUrl}')` : undefined }"></div>
-		<div :class="$style.welcomeBackMessage">
+		<div :class="$style.avatar" :style="{ backgroundImage: user?.avatarUrl ? `url('${user.avatarUrl}')` : undefined }"></div>
+		<div v-if="user" :class="$style.welcomeBackMessage">
 			<I18n :src="i18n.ts.welcomeBackWithName" tag="span">
 				<template #name><Mfm :text="user.name ?? user.username" :plain="true"/></template>
 			</I18n>
@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<!-- password入力 -->
 		<form class="_gaps_s" @submit.prevent="onSubmit">
 			<!-- ブラウザ オートコンプリート用 -->
-			<input type="hidden" name="username" autocomplete="username" :value="user.username">
+			<input type="hidden" name="username" autocomplete="username" :value="user?.username">
 
 			<MkInput v-model="password" :placeholder="i18n.ts.password" type="password" autocomplete="current-password webauthn" :withPasswordToggle="true" required autofocus data-testid="signin-password">
 				<template #prefix><i class="ti ti-lock"></i></template>
@@ -38,15 +38,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts">
+export type CaptchaResponses = {
+	hCaptchaResponse: string | null;
+	mCaptchaResponse: string | null;
+	reCaptchaResponse: string | null;
+	turnstileResponse: string | null;
+	capResponse: string | null;
+};
+
 export type PwResponse = {
 	password: string;
-	captcha: {
-		hCaptchaResponse: string | null;
-		mCaptchaResponse: string | null;
-		reCaptchaResponse: string | null;
-		turnstileResponse: string | null;
-		capResponse: string | null;
-	};
+	captcha: CaptchaResponses;
 };
 </script>
 
@@ -63,7 +65,7 @@ import MkInput from '@/components/MkInput.vue';
 import MkCaptcha from '@/components/MkCaptcha.vue';
 
 const props = defineProps<{
-	user: Misskey.entities.UserDetailed;
+	user: Misskey.entities.UserDetailed | null;
 	needCaptcha: boolean;
 }>();
 

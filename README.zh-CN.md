@@ -79,6 +79,7 @@ drive:
 - **上传文件**默认保存在本地。请让运行账号能写入 `drive.folder`，并将它放在持久存储上。也可配置 S3、WebDAV、SFTP 或 FTPS，配置文件中的存储设置优先于管理页面。
 - **视频缩略图**依赖运行环境中的 FFmpeg。未安装时，视频会显示文件类型图标。
 - **表情图片**需单独准备。完整包未附带 Fluent Emoji 和 Twemoji。将 `frontend.emojiDir` 指向同时包含 `fluent-emoji/` 和 `twemoji/` 的目录，例如 `@misskey-dev/emoji-assets` 的 `built/`。
+- **内置人机验证**：内置 Cap 兼容挑战服务的待验证挑战与已通过令牌保存在单个进程的内存中。请运行单实例，或为 `/cap/` 路由配置会话粘性；也可以在后台填写外部 Cap 服务器。难度与有效期等设置见[配置模板](internal/config/template.go)中的 `captcha` 段。
 
 ### 3. 启动并创建管理员
 
