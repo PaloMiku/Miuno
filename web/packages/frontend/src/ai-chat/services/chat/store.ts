@@ -953,6 +953,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 					output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
 					safety_check: safetyCheck(initial.safetyCheck ?? false),
 					tools,
+					...(settings.aiProvider === 'openrouter' &&
+					(initial.search ?? settings.webSearchEnabled) &&
+					settings.webSearchProvider === 'deepseek'
+						? { web_search: true }
+						: {}),
 					...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
 						? {
 							provider: {

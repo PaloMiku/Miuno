@@ -22,7 +22,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkSwitch>
 				<MkSelect v-model="webSearchProviderModel" :items="webSearchProviderOptions">
 					<template #label>{{ t('settingsWebSearchProvider') }}</template>
-					<template #caption>{{ t('settingsWebSearchProviderDescription') }}</template>
+					<template #caption>
+						{{ provider === 'openrouter'
+							? t('settingsWebSearchProviderDescriptionOpenRouter')
+							: t('settingsWebSearchProviderDescription') }}
+					</template>
 				</MkSelect>
 				<template v-if="webSearchProvider === 'searxng'">
 					<MkInput
@@ -269,7 +273,12 @@ const webSearchProviderModel = computed({
 	},
 });
 const webSearchProviderOptions = computed(() => [
-	{ value: 'deepseek', label: t('settingsWebSearchProviderDeepSeek') },
+	{
+		value: 'deepseek',
+		label: provider.value === 'openrouter'
+			? t('settingsWebSearchProviderOpenRouter')
+			: t('settingsWebSearchProviderDeepSeek'),
+	},
 	{ value: 'tavily', label: t('settingsWebSearchProviderTavily') },
 	{ value: 'brave', label: t('settingsWebSearchProviderBrave') },
 	{ value: 'exa', label: t('settingsWebSearchProviderExa') },

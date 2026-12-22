@@ -226,6 +226,8 @@ export type CreateMessageRequest = {
 	tools: (DeepseekWebSearchTool | DeepseekReadUrlTool | ClientToolDefinition)[]
 	safety_check: { level: 'high' | 'low' }
 	title?: { enabled: boolean }
+	/** OpenRouter 内置网页搜索插件；DeepSeek 内置搜索通过 tools 声明 */
+	web_search?: boolean
 	/** OpenRouter 上游供应商路由偏好 */
 	provider?: OpenRouterProviderPreferences
 };

@@ -111,6 +111,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					ref="searchInput"
 					v-model="query"
 					type="search"
+					name="model-search"
 					:class="styles.searchInput"
 					:placeholder="t('modelSearchPlaceholder')"
 					:aria-label="t('modelSearchPlaceholder')"
@@ -121,6 +122,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:aria-activedescendant="activeOptionId"
 					:spellcheck="false"
 					autocomplete="off"
+					data-1p-ignore
+					data-lpignore="true"
+					data-bwignore="true"
+					data-form-type="other"
 					enterkeyhint="search"
 					@keydown="onSearchKeydown"
 				/>

@@ -225,6 +225,9 @@ export async function* streamMessage(
 			allow_fallbacks: body.provider.allow_fallbacks ?? false,
 		};
 	}
+	if (body.web_search) {
+		payload.plugins = [{ id: 'web', max_results: 5 }];
+	}
 	if (tools.length > 0) {
 		payload.tools = tools;
 		payload.tool_choice = 'auto';
@@ -270,6 +273,8 @@ export async function* streamMessage(
 	let nextBlockIndex = 0;
 	let currentIndex: number | null = null;
 	let currentType: 'text' | 'thinking' | null = null;
+	let currentText = '';
+	const citationUrls = new Set<string>();
 	const closeCurrent = (): MessageStreamEvent | null => {
 		if (currentIndex === null) {
 			return null;
@@ -314,6 +319,10 @@ export async function* streamMessage(
 						id?: string
 						function?: { name?: string; arguments?: string }
 					}[]
+					annotations?: {
+						type?: unknown
+						url_citation?: { url?: unknown; title?: unknown }
+					}[]
 				}
 				finish_reason?: unknown
 			}[]
@@ -357,7 +366,8 @@ export async function* streamMessage(
 			};
 		}
 		const text = typeof delta.content === 'string' ? delta.content : '';
-		if (text) {
+		const annotations = Array.isArray(delta.annotations) ? delta.annotations : [];
+		if (text || annotations.length > 0) {
 			if (currentType !== 'text') {
 				const stop = closeCurrent();
 				if (stop) {
@@ -365,17 +375,47 @@ export async function* streamMessage(
 				}
 				currentIndex = nextBlockIndex++;
 				currentType = 'text';
+				currentText = '';
+				citationUrls.clear();
 				yield {
 					type: 'content_block_start',
 					index: currentIndex,
 					content_block: { type: 'text', text: '' },
 				};
 			}
-			yield {
-				type: 'content_block_delta',
-				index: currentIndex as number,
-				delta: { type: 'text_delta', text },
-			};
+			if (text) {
+				currentText += text;
+				yield {
+					type: 'content_block_delta',
+					index: currentIndex as number,
+					delta: { type: 'text_delta', text },
+				};
+			}
+			for (const annotation of annotations) {
+				const citation = annotation.url_citation;
+				const url = typeof citation?.url === 'string' ? citation.url.trim() : '';
+				if (annotation.type !== 'url_citation' || !url || citationUrls.has(url)) {
+					continue;
+				}
+				citationUrls.add(url);
+				yield {
+					type: 'content_block_delta',
+					index: currentIndex as number,
+					delta: {
+						type: 'citations_delta',
+						citation: {
+							type: 'web_search_result_location',
+							url,
+							title:
+								typeof citation?.title === 'string' && citation.title.trim()
+									? citation.title.trim()
+									: null,
+							cited_text: currentText,
+							encrypted_index: '',
+						},
+					},
+				};
+			}
 		}
 		if (Array.isArray(delta.tool_calls)) {
 			for (const call of delta.tool_calls) {
