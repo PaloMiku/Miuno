@@ -32,6 +32,7 @@ import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
 import { initTelemetry } from '@/telemetry.js';
+import { setStorageUserId } from '@/ai-chat/services/storage.js';
 
 export async function common(createVue: () => Promise<App<Element>>) {
 	console.info(`Misskey v${version}`);
@@ -142,6 +143,11 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		window.history.replaceState({ misskey: 'loginId' }, '', target);
 	}
 	//#endregion
+
+	// 助手相关模块可在任意页面按需加载，先按当前账号初始化本地存储命名空间。
+	if ($i) {
+		setStorageUserId($i.id);
+	}
 
 	//#region Sync dark mode
 	if (prefer.s.syncDeviceDarkMode) {

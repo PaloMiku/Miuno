@@ -15,5 +15,3 @@ export const topUpUrl = (source: AISource = useSettings.getState().aiSource) =>
 	`${platformOrigin(source)}/top_up`;
 export const usageUrl = (source: AISource = useSettings.getState().aiSource) =>
 	`${platformOrigin(source)}/usage`;
-export const apiKeysUrl = (source: AISource = useSettings.getState().aiSource) =>
-	`${platformOrigin(source)}/api_keys`;

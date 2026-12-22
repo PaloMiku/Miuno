@@ -105,9 +105,9 @@ function getKey(value: OptionValue): PropertyKey {
 	gap: 2px;
 	max-width: 100%;
 	box-sizing: border-box;
-	padding: 3px;
-	border-radius: var(--MI-radiusControl);
-	background-color: var(--MI_THEME-panel);
+	padding: 2px;
+	border-radius: 9px;
+	background-color: color-mix(in srgb, var(--MI_THEME-fg) 4%, transparent);
 	box-shadow: inset 0 0 0 1px var(--MI_THEME-divider);
 }
 
@@ -123,7 +123,7 @@ function getKey(value: OptionValue): PropertyKey {
 
 .vertical > .body {
 	flex-direction: column;
-	border-radius: var(--MI-radius);
+	align-items: stretch;
 }
 
 .optionRoot {
@@ -132,15 +132,19 @@ function getKey(value: OptionValue): PropertyKey {
 	flex: 1 1 auto;
 	align-items: center;
 	justify-content: center;
-	text-align: left;
-	cursor: pointer;
 	box-sizing: border-box;
-	padding: 6px 12px;
-	min-width: 48px;
-	border-radius: var(--MI-radiusControl);
+	min-width: 44px;
+	min-height: 30px;
+	padding: 4px 11px;
+	border-radius: 7px;
 	font-size: 90%;
+	font-weight: 500;
+	line-height: 1.3;
+	text-align: left;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
 	white-space: nowrap;
-	transition: background-color 0.2s, color 0.2s;
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease;
 	user-select: none;
 
 	@media (max-width: 340px) {
@@ -149,17 +153,18 @@ function getKey(value: OptionValue): PropertyKey {
 	}
 
 	&.disabled {
-		opacity: 0.6;
+		opacity: 0.45;
 		cursor: not-allowed !important;
 	}
 
 	&:hover {
 		background-color: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
+		color: var(--MI_THEME-fg);
 	}
 
-	&:focus-within {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--MI_THEME-focus);
+	&:has(.optionInput:focus-visible) {
+		outline: 2px solid var(--MI_THEME-focus);
+		outline-offset: 1px;
 	}
 
 	&.checked {
@@ -171,6 +176,11 @@ function getKey(value: OptionValue): PropertyKey {
 			color: color(from var(--MI_THEME-accent) srgb r g b / 0.75);
 		}
 	}
+}
+
+.vertical > .body > .optionRoot {
+	flex: 0 0 auto;
+	justify-content: flex-start;
 }
 
 .optionInput {
@@ -195,7 +205,7 @@ function getKey(value: OptionValue): PropertyKey {
 	font-size: 0.85em;
 	padding: 2px 0 0 0;
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.75);
-	transition: all 0.2s;
+	transition: color 0.15s ease;
 }
 
 .optionIcon {

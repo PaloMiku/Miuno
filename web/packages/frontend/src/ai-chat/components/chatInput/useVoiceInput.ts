@@ -31,11 +31,17 @@ const describeRecordingError = (error: unknown): TranslationMessage => {
 	return { key: 'voiceInputFailed' };
 };
 
+export type VoiceInputOptions = {
+	/** 提示消息默认使用助手内轻提示；其他页面可传入自己的提示方式 */
+	notify?: (message: TranslationMessage) => void
+};
+
 /**
  * 语音输入（oneshot）：点击开始录音，再次点击结束并转写，结果交给 onText 填入输入框。
  * 转写中再次点击取消。录满 120 秒自动结束。
  */
-export const useVoiceInput = (onText: (text: string) => void) => {
+export const useVoiceInput = (onText: (text: string) => void, options: VoiceInputOptions = {}) => {
+	const notify = options.notify ?? showToast;
 	const status = ref<VoiceInputStatus>('idle');
 	/** 本次录音已录秒数，只在录音中递增 */
 	const seconds = ref(0);
@@ -82,7 +88,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 			status.value = 'transcribing';
 			const credential = getCredential();
 			if (!credential) {
-				showToast({ key: 'voiceInputFailed' });
+				notify({ key: 'voiceInputFailed' });
 				return;
 			}
 			const text = await transcribe(credential, audio, localController.signal);
@@ -92,11 +98,11 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 			if (text.trim()) {
 				onTextHandler(text.trim());
 			} else {
-				showToast({ key: 'voiceInputEmpty' });
+				notify({ key: 'voiceInputEmpty' });
 			}
 		} catch {
 			if (operation === op && !localController?.signal.aborted) {
-				showToast({ key: 'voiceInputFailed' });
+				notify({ key: 'voiceInputFailed' });
 			}
 		} finally {
 			if (operation === op) {
@@ -123,7 +129,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 		try {
 			const next = await startRecording(() => {
 				if (operation === op) {
-					showToast({ key: 'voiceInputLimitReached' });
+					notify({ key: 'voiceInputLimitReached' });
 					void finish();
 				}
 			});
@@ -135,7 +141,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 		} catch (error) {
 			if (operation === op) {
 				status.value = 'idle';
-				showToast(describeRecordingError(error));
+				notify(describeRecordingError(error));
 			}
 		}
 	};

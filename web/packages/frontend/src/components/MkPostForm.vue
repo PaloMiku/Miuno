@@ -119,7 +119,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@insertMfmFunction="insertMfmFunction"
 			@showActions="showActions"
 			@insertEmoji="insertEmoji"
-		/>
+		>
+			<template #footerRight>
+				<EditorAiControl :getEditor="getEditor"/>
+			</template>
+		</MkPostFormToolbar>
 	</footer>
 </div>
 </template>
@@ -209,6 +213,7 @@ const emit = defineEmits<{
 }>();
 
 const textareaEl = useTemplateRef('textareaEl');
+const EditorAiControl = defineAsyncComponent(() => import('@/ai-chat/components/editor/EditorAiControl.vue'));
 const cwInputEl = useTemplateRef('cwInputEl');
 const visibilityButton = useTemplateRef('visibilityButton');
 const otherSettingsButton = useTemplateRef('otherSettingsButton');
@@ -244,6 +249,7 @@ const localOnly = toRef(sessionState, 'localOnly');
 const visibility = toRef(sessionState, 'visibility');
 const files = media.files;
 const textInput = createTextareaAdapter(() => textareaEl.value, () => text.value, value => { text.value = value; });
+const getEditor = () => textInput;
 const renoteTargetNote = toRef(sessionContext, 'renote');
 const replyTargetNote = toRef(sessionContext, 'reply');
 const quoteId = toRef(sessionContext, 'quoteId');

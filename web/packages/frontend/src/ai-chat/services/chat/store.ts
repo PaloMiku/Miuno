@@ -19,7 +19,6 @@ import {
 	executeClientTool,
 	selectClientTools,
 } from '../tools/registry.js';
-import type { ClientToolResult } from '../tools/registry.js';
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js';
 import {
 	applyContextSummary,
@@ -55,7 +54,6 @@ import type {
 	ChatModel,
 	CreateMessageRequest,
 	MessageParam,
-	ToolResultContentParam,
 } from '../api/types.js';
 import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
@@ -68,7 +66,7 @@ const safetyCheck = (enabled: boolean): CreateMessageRequest['safety_check'] => 
 	level: enabled ? 'high' : 'low',
 });
 
-/** 单次回复内允许的客户端工具往返轮数：写插件等流程需要 指南→校验→修正→安装→排错 多轮往返 */
+/** 单次回复内允许的客户端工具往返轮数 */
 const MAX_TOOL_ROUNDS = 24;
 
 /** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
@@ -281,27 +279,9 @@ export const bindChatPersistence = () => {
 	};
 };
 
-const permissionKeys = [
-	'miunoRead', 'miunoNotifications', 'miunoSettings', 'miunoEmojis', 'miunoPlugins',
-] as const;
-
-// 续写只能沿用仍获授权的工具，旧消息没有记录的权限按当前设置处理。
-const replyPermissions = (previous?: AssistantMessage) => {
-	const settings = useSettings.getState();
-	const allowed = (key: typeof permissionKeys[number]) =>
-		settings.miunoCapabilities && settings[key] && (previous?.[key] ?? true);
-	return {
-		miunoRead: allowed('miunoRead'),
-		miunoNotifications: allowed('miunoNotifications'),
-		miunoSettings: allowed('miunoSettings'),
-		miunoEmojis: allowed('miunoEmojis'),
-		miunoPlugins: allowed('miunoPlugins'),
-	};
-};
-
-/** 按当前开关创建回复：模型、推理强度、智能搜索与能力开关都取自设置。 */
+/** 按当前设置创建回复：模型、推理强度、网页搜索与内容安全审核都取自设置。 */
 const createReply = (): AssistantMessage => {
-	const { effort, search, model, safetyCheck: safetyCheckEnabled } = useSettings.getState();
+	const { effort, webSearchEnabled, model, safetyCheck: safetyCheckEnabled } = useSettings.getState();
 	return {
 		id: createId(),
 		role: 'assistant',
@@ -309,8 +289,7 @@ const createReply = (): AssistantMessage => {
 		model,
 		thinking: effort !== 'none',
 		effort,
-		search,
-		...replyPermissions(),
+		search: webSearchEnabled,
 		safetyCheck: safetyCheckEnabled,
 		prefix: true,
 		status: 'pending',
@@ -860,15 +839,14 @@ export const continueReply = (sessionId: string, messageId: string) => {
 	) {
 		return;
 	}
-	const { effort, search, safetyCheck: safetyCheckEnabled } = useSettings.getState();
+	const { effort, webSearchEnabled, safetyCheck: safetyCheckEnabled } = useSettings.getState();
 	const reply: AssistantMessage = {
 		...previous,
 		// 未记录请求配置的回复，续写时使用默认模型和当前开关。
 		model: previous.model ?? DEFAULT_MODEL,
 		thinking: previous.thinking ?? effort !== 'none',
 		effort: previous.effort ?? effort,
-		search: previous.search ?? search,
-		...replyPermissions(previous),
+		search: previous.search ?? webSearchEnabled,
 		safetyCheck: previous.safetyCheck ?? safetyCheckEnabled,
 		status: 'pending',
 		stopReason: undefined,
@@ -879,27 +857,6 @@ export const continueReply = (sessionId: string, messageId: string) => {
 	updateSession(sessionId, (s) => ({ ...s, updatedAt: Date.now() }));
 	persist(sessionId);
 	void streamReply(sessionId, reply, { history: path.slice(0, -2), question, prefix: previous });
-};
-
-/** 有图片时把工具文本与图片说明、base64 图片块一起作为 tool_result 内容。 */
-const toToolResultContent = (result: ClientToolResult): ToolResultContentParam => {
-	if (!result.images?.length) {
-		return result.content;
-	}
-	return [
-		{ type: 'text', text: result.content },
-		...result.images.flatMap((image) => [
-			{ type: 'text' as const, text: image.caption },
-			{
-				type: 'image' as const,
-				source: {
-					type: 'base64' as const,
-					media_type: image.mediaType,
-					data: image.data,
-				},
-			},
-		]),
-	];
 };
 
 type Request = { history: Message[]; question: UserMessage; prefix?: AssistantMessage };
@@ -933,12 +890,6 @@ const notifyReplyCompleted = (sessionId: string) => {
 
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
 	const controller = new AbortController();
-	// 撤权时停止整个生成任务，避免已取得的工具结果随下一轮请求发出。
-	const unsubscribe = useSettings.subscribe((settings) => {
-		if (permissionKeys.some((key) => initial[key] && (!settings.miunoCapabilities || !settings[key]))) {
-			controller.abort();
-		}
-	});
 	// 临时聊天不需要生成标题，也不应把标题写回任何列表。
 	if (!getSession(sessionId)?.title && !getSession(sessionId)?.temporary) {
 		titleRequests.add(controller);
@@ -967,14 +918,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		reply = { ...reply, latestReminder };
 		updateReply(sessionId, reply);
 		persist(sessionId);
-		const groups = createClientToolGroups({
-			miunoRead: initial.miunoRead ?? false,
-			miunoNotifications: initial.miunoNotifications ?? false,
-			miunoSettings: initial.miunoSettings ?? false,
-			miunoEmojis: initial.miunoEmojis ?? false,
-			miunoPlugins: initial.miunoPlugins ?? false,
-		});
-		const selected = selectClientTools(groups);
+		const settings = useSettings.getState();
+		const selected = selectClientTools(createClientToolGroups(settings));
 		const { history, summary } = applyContextSummary(getSession(sessionId), request.history);
 		const messages: MessageParam[] = toRequestMessages(
 			history,
@@ -984,7 +929,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			latestReminder,
 			true,
 		);
-		const tools = requestTools(initial.search ?? false, selected.tools);
+		const tools = requestTools(settings, selected.tools);
 		const systemPrompt = buildSystemPrompt(summary?.text);
 
 		for (let round = 0; ; round++) {
@@ -1000,7 +945,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 					messages,
 					thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
 					output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
-					safety_check: safetyCheck(initial.safetyCheck ?? true),
+					safety_check: safetyCheck(initial.safetyCheck ?? false),
 					tools,
 					...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
 				},
@@ -1050,7 +995,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 				results.push({
 					type: 'tool_result',
 					tool_use_id: tool.id,
-					content: toToolResultContent(result),
+					content: result.content,
 					...(result.isError ? { is_error: true } : {}),
 				});
 			}
@@ -1088,7 +1033,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			});
 		}
 	} finally {
-		unsubscribe();
 		titleRequests.delete(controller);
 		streamFlushes.delete(sessionId);
 		cancelAnimationFrame(frame);

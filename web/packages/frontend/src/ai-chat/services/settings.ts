@@ -9,14 +9,19 @@ import type { ChatModel, ThinkingEffort } from './api/types.js';
 import type { AISource } from './aiSource.js';
 import type { TtsVoice } from './api/speech.js';
 
-/** 上下文窗口默认锁定 500K，可在通用设置中调整 */
-export const DEFAULT_CONTEXT_WINDOW = 500_000;
-export const CONTEXT_WINDOW_OPTIONS = [128_000, 256_000, 500_000, 1_000_000] as const;
+/** 上下文窗口默认 400K，可在通用设置中自定义 */
+export const DEFAULT_CONTEXT_WINDOW = 400_000;
 
 /** 思考显示：简略默认折叠思考内容并显示用时，详细展开思考过程 */
 export type ThinkingDisplay = 'brief' | 'detailed';
 
-/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、智能搜索开关、Miuno 额外能力及子功能、内容安全审核、侧边栏收起状态 */
+/** 网页搜索服务：DeepSeek 内置搜索或常见第三方搜索服务 */
+export const WEB_SEARCH_PROVIDERS = ['deepseek', 'tavily', 'brave', 'exa', 'bocha', 'searxng'] as const;
+export type WebSearchProvider = (typeof WEB_SEARCH_PROVIDERS)[number];
+export const isWebSearchProvider = (value: unknown): value is WebSearchProvider =>
+	typeof value === 'string' && (WEB_SEARCH_PROVIDERS as readonly string[]).includes(value);
+
+/** 本机设置，存 localStorage：API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、侧边栏收起状态 */
 type Settings = {
 	apiKey: string | null
 	model: ChatModel
@@ -27,13 +32,12 @@ type Settings = {
 	thinkingDisplay: ThinkingDisplay
 	ttsVoice: TtsVoice
 	effort: ThinkingEffort
-	search: boolean
-	miunoCapabilities: boolean
-	miunoRead: boolean
-	miunoNotifications: boolean
-	miunoSettings: boolean
-	miunoEmojis: boolean
-	miunoPlugins: boolean
+	webSearchEnabled: boolean
+	webSearchProvider: WebSearchProvider
+	webSearchEndpoint: string
+	webSearchApiKey: string | null
+	editorAiEnabled: boolean
+	editorAiModel: ChatModel
 	safetyCheck: boolean
 	siderCollapsed: boolean
 };
@@ -48,13 +52,11 @@ const KEYS = {
 	thinkingDisplay: 'thinking-display',
 	ttsVoice: 'tts-voice',
 	effort: 'effort',
-	search: 'search',
-	miunoCapabilities: 'miuno-capabilities',
-	miunoRead: 'miuno-read',
-	miunoNotifications: 'miuno-notifications',
-	miunoSettings: 'miuno-settings',
-	miunoEmojis: 'miuno-emojis',
-	miunoPlugins: 'miuno-plugins',
+	webSearchEnabled: 'web-search-enabled',
+	webSearchProvider: 'web-search-provider',
+	webSearchEndpoint: 'web-search-endpoint',
+	editorAiEnabled: 'editor-ai-enabled',
+	editorAiModel: 'editor-ai-model',
 	safetyCheck: 'safety-check',
 	siderCollapsed: 'sider-collapsed',
 } as const;
@@ -83,6 +85,16 @@ const write = (key: string, value: string | null) => {
 	}
 };
 
+const webSearchApiKeyKey = (provider: WebSearchProvider) => `web-search-api-key-${provider}`;
+
+const initialWebSearchProvider = (): WebSearchProvider => {
+	const saved = read(KEYS.webSearchProvider);
+	return isWebSearchProvider(saved) ? saved : 'deepseek';
+};
+
+const readWebSearchApiKey = (provider: WebSearchProvider): string | null =>
+	read(webSearchApiKeyKey(provider));
+
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella');
 
@@ -103,13 +115,9 @@ const initialEffort = (): ThinkingEffort => {
 const initialAISource = (): AISource =>
 	read(KEYS.aiSource) === 'intl' ? 'intl' : 'cn';
 
-const initialMiunoRead = () => read(KEYS.miunoRead) === 'true';
-
 const initialContextWindow = (): number => {
 	const saved = Number(read(KEYS.contextWindow));
-	return (CONTEXT_WINDOW_OPTIONS as readonly number[]).includes(saved)
-		? saved
-		: DEFAULT_CONTEXT_WINDOW;
+	return Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_CONTEXT_WINDOW;
 };
 
 const initialThinkingDisplay = (): ThinkingDisplay =>
@@ -117,8 +125,7 @@ const initialThinkingDisplay = (): ThinkingDisplay =>
 
 export const useSettings = createStore<Settings>(() => {
 	const position = Number(read(KEYS.miuPosition) ?? NaN);
-	const miunoRead = initialMiunoRead();
-	const miunoCapabilities = read(KEYS.miunoCapabilities);
+	const webSearchProvider = initialWebSearchProvider();
 	return {
 		apiKey: read(KEYS.apiKey),
 		model: initialModel(),
@@ -129,14 +136,13 @@ export const useSettings = createStore<Settings>(() => {
 		thinkingDisplay: initialThinkingDisplay(),
 		ttsVoice: initialTtsVoice(),
 		effort: initialEffort(),
-		search: read(KEYS.search) === 'true',
-		miunoCapabilities: miunoCapabilities === null ? miunoRead : miunoCapabilities === 'true',
-		miunoRead,
-		miunoNotifications: read(KEYS.miunoNotifications) === 'true',
-		miunoSettings: read(KEYS.miunoSettings) === 'true',
-		miunoEmojis: read(KEYS.miunoEmojis) === 'true',
-		miunoPlugins: read(KEYS.miunoPlugins) === 'true',
-		safetyCheck: read(KEYS.safetyCheck) !== 'false',
+		webSearchEnabled: read(KEYS.webSearchEnabled) !== 'false',
+		webSearchProvider: webSearchProvider,
+		webSearchEndpoint: read(KEYS.webSearchEndpoint) ?? '',
+		webSearchApiKey: readWebSearchApiKey(webSearchProvider),
+		editorAiEnabled: read(KEYS.editorAiEnabled) === 'true',
+		editorAiModel: read(KEYS.editorAiModel) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash',
+		safetyCheck: read(KEYS.safetyCheck) === 'true',
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
 });
@@ -152,7 +158,7 @@ export const setShowMiu = (showMiu: boolean) => {
 };
 
 export const setContextWindow = (contextWindow: number) => {
-	if (!(CONTEXT_WINDOW_OPTIONS as readonly number[]).includes(contextWindow)) {
+	if (!Number.isFinite(contextWindow) || contextWindow <= 0) {
 		return;
 	}
 	write(KEYS.contextWindow, String(contextWindow));
@@ -189,39 +195,37 @@ export const setEffort = (effort: ThinkingEffort) => {
 	useSettings.setState({ effort });
 };
 
-export const setSearch = (search: boolean) => {
-	write(KEYS.search, String(search));
-	useSettings.setState({ search });
+export const setWebSearchEnabled = (webSearchEnabled: boolean) => {
+	write(KEYS.webSearchEnabled, String(webSearchEnabled));
+	useSettings.setState({ webSearchEnabled });
 };
 
-export const setMiunoCapabilities = (miunoCapabilities: boolean) => {
-	write(KEYS.miunoCapabilities, String(miunoCapabilities));
-	useSettings.setState({ miunoCapabilities });
+export const setWebSearchProvider = (webSearchProvider: WebSearchProvider) => {
+	write(KEYS.webSearchProvider, webSearchProvider);
+	useSettings.setState({
+		webSearchProvider,
+		webSearchApiKey: readWebSearchApiKey(webSearchProvider),
+	});
 };
 
-export const setMiunoRead = (miunoRead: boolean) => {
-	write(KEYS.miunoRead, String(miunoRead));
-	useSettings.setState({ miunoRead });
+export const setWebSearchEndpoint = (webSearchEndpoint: string) => {
+	write(KEYS.webSearchEndpoint, webSearchEndpoint === '' ? null : webSearchEndpoint);
+	useSettings.setState({ webSearchEndpoint });
 };
 
-export const setMiunoNotifications = (miunoNotifications: boolean) => {
-	write(KEYS.miunoNotifications, String(miunoNotifications));
-	useSettings.setState({ miunoNotifications });
+export const setWebSearchApiKey = (webSearchApiKey: string | null) => {
+	write(webSearchApiKeyKey(useSettings.getState().webSearchProvider), webSearchApiKey);
+	useSettings.setState({ webSearchApiKey });
 };
 
-export const setMiunoSettings = (miunoSettings: boolean) => {
-	write(KEYS.miunoSettings, String(miunoSettings));
-	useSettings.setState({ miunoSettings });
+export const setEditorAiEnabled = (editorAiEnabled: boolean) => {
+	write(KEYS.editorAiEnabled, String(editorAiEnabled));
+	useSettings.setState({ editorAiEnabled });
 };
 
-export const setMiunoEmojis = (miunoEmojis: boolean) => {
-	write(KEYS.miunoEmojis, String(miunoEmojis));
-	useSettings.setState({ miunoEmojis });
-};
-
-export const setMiunoPlugins = (miunoPlugins: boolean) => {
-	write(KEYS.miunoPlugins, String(miunoPlugins));
-	useSettings.setState({ miunoPlugins });
+export const setEditorAiModel = (editorAiModel: ChatModel) => {
+	write(KEYS.editorAiModel, editorAiModel);
+	useSettings.setState({ editorAiModel });
 };
 
 export const setSafetyCheck = (safetyCheck: boolean) => {

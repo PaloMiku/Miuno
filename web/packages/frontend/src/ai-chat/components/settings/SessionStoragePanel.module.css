@@ -1,108 +1,16 @@
-.panel {
-  min-width: 0;
-  margin-top: 12px;
-}
-
-.row {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: var(--settings-padding);
-  background: var(--MI_THEME-panel);
-  border: 1px solid var(--MI_THEME-divider);
-  border-radius: 14px;
-}
-
-.text {
-  display: flex;
-  flex: 1 0 0;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.label {
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 22px;
-}
-
-.description {
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.toggle {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--MI_THEME-divider);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--MI_THEME-fg);
-  cursor: pointer;
-
-  &:hover { background: var(--MI_THEME-buttonHoverBg); }
-  &:focus-visible { outline: 2px solid var(--MI_THEME-focus); }
-}
-
-.listPanel {
-  box-sizing: border-box;
-  margin-top: 8px;
-  padding: 12px 16px 16px;
-  background: var(--MI_THEME-panel);
-  border: 1px solid var(--MI_THEME-divider);
-  border-radius: 14px;
-}
-
-.notice {
-  padding: 12px 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.error {
-  color: var(--dsw-alias-state-error-primary);
-}
-
-.total {
-  margin-bottom: 8px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 320px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
 .item {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--MI_THEME-divider);
-  border-radius: 10px;
+  border-radius: var(--MI-radius);
+  background: var(--MI_THEME-panel);
+  border: solid 0.5px var(--MI_THEME-divider);
 }
 
 .itemText {
   display: flex;
-  flex: 1 0 0;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -112,54 +20,10 @@
 .itemTitle {
   overflow: hidden;
   font-weight: 500;
-  font-size: 13px;
-  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.itemMeta {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
-.deleteButton {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--dsw-alias-state-error-primary);
-  cursor: pointer;
-
-  &:hover { background: var(--MI_THEME-buttonHoverBg); }
-  &:focus-visible { outline: 2px solid var(--MI_THEME-focus); }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-}
-
-.deleteActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
-}
-
-@media not all and (min-width: 768px) {
-  .deleteActions > button {
-    min-height: 44px;
-    height: auto;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-  }
+.error {
+  color: var(--MI_THEME-error);
 }
