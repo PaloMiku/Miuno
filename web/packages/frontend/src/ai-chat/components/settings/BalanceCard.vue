@@ -34,7 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import { useTranslate } from '../../i18n/index.js';
-import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
+import { formatBalance, formatBalanceMeta, refreshBalance, useBalance } from '../../services/balance.js';
 import { getTopUpUrl, getUsageUrl } from '../../services/providers/urls.js';
 import { useSettings } from '../../services/settings.js';
 import styles from './BalanceCard.module.css';
@@ -65,15 +65,7 @@ const refresh = async () => {
 
 const balanceMeta = computed(() =>
 	balance.value
-		? balance.value.used !== undefined
-			? t('balanceOpenRouterBreakdown', {
-				toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
-				used: formatMoney(balance.value.currency, balance.value.used),
-			})
-			: t('balanceBreakdown', {
-				toppedUp: formatMoney(balance.value.currency, balance.value.toppedUp),
-				granted: formatMoney(balance.value.currency, balance.value.granted),
-			})
+		? formatBalanceMeta(balance.value, t)
 		: status.value === 'error'
 			? error.value === 'unauthorized'
 				? t('balanceUnauthorized')

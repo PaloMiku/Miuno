@@ -59,7 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
-import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
+import { formatBalance, formatBalanceMeta, refreshBalance, useBalance } from '../../services/balance.js';
 import { newChat, newTemporaryChat, useChatStore } from '../../services/chat/store.js';
 import { useSettings } from '../../services/settings.js';
 import {
@@ -102,16 +102,6 @@ const balanceStatusLabel = computed(() =>
 );
 const balanceTooltip = computed(() => {
 	if (error.value === 'unauthorized') return t('balanceUnauthorized');
-	const current = balance.value!;
-	if (current.used !== undefined) {
-		return t('balanceOpenRouterBreakdown', {
-			toppedUp: formatMoney(current.currency, current.toppedUp),
-			used: formatMoney(current.currency, current.used),
-		});
-	}
-	return t('balanceBreakdown', {
-		toppedUp: formatMoney(current.currency, current.toppedUp),
-		granted: formatMoney(current.currency, current.granted),
-	});
+	return formatBalanceMeta(balance.value!, t);
 });
 </script>

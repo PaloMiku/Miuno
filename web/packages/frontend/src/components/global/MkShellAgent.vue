@@ -105,7 +105,7 @@ const balanceStatus = ref<BalanceStatus>('loading');
 const balance = ref<Balance | null>(null);
 const balanceError = ref<'unauthorized' | 'network' | null>(null);
 const refreshing = ref(false);
-const formatFns = shallowRef<Pick<BalanceModule, 'formatBalance' | 'formatMoney'> | null>(null);
+const formatFns = shallowRef<Pick<BalanceModule, 'formatBalance' | 'formatBalanceMeta'> | null>(null);
 
 const chatReady = ref(false);
 const chatError = ref(false);
@@ -122,10 +122,7 @@ const balanceText = computed(() =>
 
 const balanceMeta = computed(() => {
 	if (balance.value && formatFns.value) {
-		return t('balanceBreakdown', {
-			toppedUp: formatFns.value.formatMoney(balance.value.currency, balance.value.toppedUp),
-			granted: formatFns.value.formatMoney(balance.value.currency, balance.value.granted),
-		});
+		return formatFns.value.formatBalanceMeta(balance.value);
 	}
 	if (balanceStatus.value === 'error') {
 		return t(balanceError.value === 'unauthorized' ? 'balanceUnauthorized' : 'balanceError');
@@ -279,7 +276,7 @@ async function init() {
 		chatModule = c;
 		formatFns.value = {
 			formatBalance: b.formatBalance,
-			formatMoney: b.formatMoney,
+			formatBalanceMeta: b.formatBalanceMeta,
 		};
 		formatDateFn.value = f.formatDate;
 		applyBalance(b.useBalance.getState());

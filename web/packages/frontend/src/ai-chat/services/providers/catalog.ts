@@ -21,18 +21,11 @@ export const MODELS_BY_PROVIDER: Record<ProviderId, readonly ProviderModel[]> = 
 	openrouter: OPENROUTER_MODELS,
 };
 
-export const DEFAULT_MODELS: Record<ProviderId, ChatModel> = {
-	deepseek: 'deepseek-flash',
-	openrouter: 'openai/gpt-4o-mini',
-};
-
 export const isProviderId = (value: unknown): value is ProviderId =>
 	typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value);
 
 export const getModelsForProvider = (provider: ProviderId): readonly ProviderModel[] =>
 	MODELS_BY_PROVIDER[provider];
-
-export const getDefaultModel = (provider: ProviderId): ChatModel => DEFAULT_MODELS[provider];
 
 export const isModelForProvider = (provider: ProviderId, model: ChatModel): boolean =>
 	MODELS_BY_PROVIDER[provider].some((item) => item.value === model);

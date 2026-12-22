@@ -59,7 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="styles.mirror" aria-hidden="true">{{ `${text}\n` }}</div>
 		</div>
 		<div :class="styles.right">
-			<ModelSelector/>
+			<ModelSelector ref="modelSelector"/>
 			<VoiceButton
 				:status="voiceStatus"
 				:disabled="!voiceAvailable"
@@ -92,7 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import {
 	IconAddOutline16,
 	IconFileTextOutline16,
@@ -120,7 +120,7 @@ import { useAssistantSettings } from '../settings/useAssistantSettings.js';
 import { showToast } from '../base/toastState.js';
 import { ACCEPT } from '../../services/attachments.js';
 import { OCR_ACCEPT } from '../../services/ocr.js';
-import { useSettings } from '../../services/settings.js';
+import { getActiveModel, useSettings } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
 import DragMask from './DragMask.vue';
 import { useFileDrop } from './DragMask.js';
@@ -150,6 +150,7 @@ const isMobile = useIsMobile();
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const documentInputRef = ref<HTMLInputElement | null>(null);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
+const modelSelector = useTemplateRef<InstanceType<typeof ModelSelector>>('modelSelector');
 
 const acceptFiles = (files: File[]) => {
 	if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
@@ -236,12 +237,22 @@ const canSend = computed(
     draftReady.value,
 );
 
+const ensureModel = () => {
+	if (getActiveModel()) return true;
+	showToast({ key: 'chatNoModel', type: 'error' });
+	modelSelector.value?.open();
+	return false;
+};
+
 const send = () => {
 	if (
 		useChatStore.getState().importingHistory ||
     voiceStatus.value !== 'idle' ||
     !prepareDraftMessage(getDraft(props.sessionId))
 	) {
+		return;
+	}
+	if (!ensureModel()) {
 		return;
 	}
 	// 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。

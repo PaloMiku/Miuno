@@ -2741,7 +2741,7 @@ _widgets:
   clicker: "Clicker"
   birthdayFollowings: "Today's Birthdays"
   chat: "Chat with user"
-  deepseek: "DeepSeek balance"
+  deepseek: "Assistant balance"
 _widgetOptions:
   showHeader: "Show header"
   transparent: "Make background transparent"

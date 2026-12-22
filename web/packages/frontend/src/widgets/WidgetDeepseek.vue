@@ -26,7 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span :class="$style.value">{{ balanceText }}</span>
 		</div>
 		<div :class="$style.meta">{{ balanceMeta }}</div>
-		<div :class="$style.periodRow" :title="t('billingRule')">
+		<div v-if="provider === 'deepseek'" :class="$style.periodRow" :title="t('billingRule')">
 			<span :class="$style.label">{{ t('billingPeriodLabel') }}</span>
 			<span :class="[$style.badge, period === 'peak' ? $style.peak : $style.offpeak]">
 				<i :class="period === 'peak' ? 'ti ti-sun' : 'ti ti-moon'"></i>
@@ -81,12 +81,13 @@ const { widgetProps, configure } = useWidgetPropsManager(name,
 
 const t = useTranslate();
 const period = useBillingPeriod();
+const provider = ref<'deepseek' | 'openrouter'>('deepseek');
 const status = ref<BalanceStatus>('loading');
 const balance = ref<Balance | null>(null);
 const error = ref<BalanceError>(null);
 const ready = ref(false);
 const refreshing = ref(false);
-const formatFns = ref<Pick<BalanceModule, 'formatBalance' | 'formatMoney'> | null>(null);
+const formatFns = ref<Pick<BalanceModule, 'formatBalance' | 'formatBalanceMeta'> | null>(null);
 
 const balanceText = computed(() =>
 	balance.value && formatFns.value ? formatFns.value.formatBalance(balance.value) : '--',
@@ -94,10 +95,7 @@ const balanceText = computed(() =>
 
 const balanceMeta = computed(() => {
 	if (balance.value && formatFns.value) {
-		return t('balanceBreakdown', {
-			toppedUp: formatFns.value.formatMoney(balance.value.currency, balance.value.toppedUp),
-			granted: formatFns.value.formatMoney(balance.value.currency, balance.value.granted),
-		});
+		return formatFns.value.formatBalanceMeta(balance.value);
 	}
 	if (status.value === 'error') {
 		return t(error.value === 'unauthorized' ? 'balanceUnauthorized' : 'balanceError');
@@ -110,6 +108,7 @@ const balanceMeta = computed(() => {
 
 let disposed = false;
 let unsubscribe: (() => void) | null = null;
+let unsubscribeSettings: (() => void) | null = null;
 let refreshBalance: ((force?: boolean) => Promise<void>) | null = null;
 let timer: number | undefined;
 
@@ -119,6 +118,10 @@ const applyState = (state: { status: BalanceStatus; balance: Balance | null; err
 	status.value = state.status;
 	balance.value = state.balance;
 	error.value = state.error;
+};
+
+const applySettings = (settings: { aiProvider: 'deepseek' | 'openrouter' }) => {
+	provider.value = settings.aiProvider;
 };
 
 const refresh = async () => {
@@ -147,16 +150,23 @@ onMounted(() => {
 	setStorageUserId(userId);
 	void (async () => {
 		try {
-			const module = await import('@/ai-chat/services/balance.js');
+			const [module, settings] = await Promise.all([
+				import('@/ai-chat/services/balance.js'),
+				import('@/ai-chat/services/settings.js'),
+			]);
 			if (disposed) return;
 			formatFns.value = {
 				formatBalance: module.formatBalance,
-				formatMoney: module.formatMoney,
+				formatBalanceMeta: module.formatBalanceMeta,
 			};
 			refreshBalance = module.refreshBalance;
 			const store = module.useBalance;
 			applyState(store.getState());
 			unsubscribe = store.subscribe((state) => applyState(state));
+			applySettings(settings.useSettings.getState());
+			unsubscribeSettings = settings.useSettings.subscribe((state) => {
+				provider.value = state.aiProvider;
+			});
 			ready.value = true;
 			void refreshBalance();
 			timer = window.setInterval(refreshIfIdle, REFRESH_INTERVAL);
@@ -173,6 +183,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	disposed = true;
 	unsubscribe?.();
+	unsubscribeSettings?.();
 	window.clearInterval(timer);
 	window.removeEventListener('focus', refreshIfIdle);
 	window.document.removeEventListener('visibilitychange', refreshIfIdle);

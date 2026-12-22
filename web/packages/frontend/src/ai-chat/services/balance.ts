@@ -3,11 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { translate } from '../i18n/index.js';
 import { createStore } from './store.js';
 import { getProvider } from './providers/index.js';
 import { ApiError } from './providers/errors.js';
 import { getCredential } from './credential.js';
 import type { Balance } from './providers/types.js';
+import type { TranslationKey, TranslationParams } from '../i18n/index.js';
 
 /** 自动刷新最短间隔；手动刷新不受限制。 */
 const REFRESH_INTERVAL = 60_000;
@@ -89,3 +91,18 @@ export const formatMoney = (currency: Balance['currency'], value: number) =>
 	`${currency === 'USD' ? '$' : '¥'}${value.toFixed(2)}`;
 
 export const formatBalance = (balance: Balance) => formatMoney(balance.currency, balance.total);
+
+/** 按提供商的余额结构生成明细文案：OpenRouter 显示额度与已用，其余显示充值余额与赠金。 */
+export const formatBalanceMeta = (
+	balance: Balance,
+	t: (key: TranslationKey, params?: TranslationParams) => string = translate,
+) =>
+	balance.used !== undefined
+		? t('balanceOpenRouterBreakdown', {
+			toppedUp: formatMoney(balance.currency, balance.toppedUp),
+			used: formatMoney(balance.currency, balance.used),
+		})
+		: t('balanceBreakdown', {
+			toppedUp: formatMoney(balance.currency, balance.toppedUp),
+			granted: formatMoney(balance.currency, balance.granted),
+		});

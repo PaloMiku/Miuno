@@ -2741,7 +2741,7 @@ _widgets:
   clicker: "點擊器"
   birthdayFollowings: "今天生日的使用者"
   chat: "聊天"
-  deepseek: "DeepSeek 餘額"
+  deepseek: "助手餘額"
 _widgetOptions:
   showHeader: "檢視標頭 "
   transparent: "使背景透明"

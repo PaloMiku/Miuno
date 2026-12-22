@@ -6,7 +6,6 @@
 import { getStorageName } from './storage.js';
 import { createLazyStore } from './store.js';
 import {
-	getDefaultModel,
 	isModelForProvider,
 	isProviderId,
 } from './providers/catalog.js';
@@ -29,9 +28,10 @@ export const isWebSearchProvider = (value: unknown): value is WebSearchProvider 
 type Settings = {
 	aiProvider: ProviderId
 	apiKey: string | null
-	model: ChatModel
+	/** 未选择模型时为 null，首次使用需用户自行选择 */
+	model: ChatModel | null
 	openrouterApiKey: string | null
-	openrouterModel: ChatModel
+	openrouterModel: ChatModel | null
 	openrouterProvider: string | null
 	openrouterChinaBillingRegion: boolean
 	aiSource: AISource
@@ -125,16 +125,16 @@ const initialProvider = (): ProviderId => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella');
 
-/** 未保存过时使用 deepseek-flash，同时支持深度思考与图片输入 */
-const initialModel = (): ChatModel => {
+/** 未保存过时不指定默认模型，由用户自行选择 */
+const initialModel = (): ChatModel | null => {
 	const saved = read(KEYS.model) ?? '';
-	return isModelForProvider('deepseek', saved) ? saved : getDefaultModel('deepseek');
+	return isModelForProvider('deepseek', saved) ? saved : null;
 };
 
-/** OpenRouter 支持自定义模型 ID，保存过的非空值优先保留 */
-const initialOpenRouterModel = (): ChatModel => {
+/** OpenRouter 支持自定义模型 ID，保存过的非空值优先保留；未保存过时不指定默认模型 */
+const initialOpenRouterModel = (): ChatModel | null => {
 	const saved = read(KEYS.openrouterModel)?.trim();
-	return saved || getDefaultModel('openrouter');
+	return saved || null;
 };
 
 /** OpenRouter 上游供应商路由；空值表示自动路由 */
@@ -208,7 +208,7 @@ export const useSettings = createLazyStore<Settings>(() => {
 export const getActiveApiKey = (state: Settings = useSettings.getState()): string | null =>
 	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey;
 
-export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel =>
+export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel | null =>
 	state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
 
 export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel | null =>

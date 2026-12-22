@@ -10,7 +10,6 @@ import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
 import { ApiError } from '../providers/errors.js';
 import { getProvider } from '../providers/index.js';
-import { getDefaultModel } from '../providers/catalog.js';
 import { getActiveModel, useSettings } from '../settings.js';
 import { getCredential } from '../credential.js';
 import { loadMiunoDirectTools } from '../tools/mcp.js';
@@ -60,8 +59,6 @@ import type {
 } from '../providers/types.js';
 import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
-/** 未记录请求配置的旧回复按当前提供商的默认模型处理。 */
-const defaultModel = (): ChatModel => getDefaultModel(useSettings.getState().aiProvider);
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5;
 /** 内容安全审核开关：high 开启基础风控，low 使用 API 默认检查 */
@@ -280,6 +277,15 @@ export const bindChatPersistence = () => {
 		window.document.removeEventListener('visibilitychange', onVisibilityChange);
 		window.removeEventListener('pagehide', save);
 	};
+};
+
+const requireModel = (): string | null => {
+	const model = getActiveModel();
+	if (!model) {
+		showToast({ key: 'chatNoModel', type: 'error' });
+		return null;
+	}
+	return model;
 };
 
 /** 按当前设置创建回复：模型、推理强度、网页搜索与内容安全审核都取自设置。 */
@@ -657,6 +663,9 @@ export const sendMessage = (targetSessionId: string | null) => {
 	if (!prepared) {
 		return false;
 	}
+	if (!requireModel()) {
+		return false;
+	}
 	const { text, files } = prepared;
 	const now = Date.now();
 	let sessionId = targetSessionId;
@@ -723,6 +732,9 @@ export const sendFollowUp = (sessionId: string, text: string): boolean => {
 	if (!content) {
 		return false;
 	}
+	if (!requireModel()) {
+		return false;
+	}
 	if (
 		deletingSessions.has(sessionId) ||
 		getStreamController(sessionId) ||
@@ -762,6 +774,9 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
 	if (!session || getStreamController(sessionId) || isCompressing(sessionId)) {
 		return;
 	}
+	if (!requireModel()) {
+		return;
+	}
 	const path = getVisibleMessages(session);
 	const index =
 		messageId === undefined ? path.length - 1 : path.findIndex((m) => m.id === messageId);
@@ -793,6 +808,9 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
 	const previous = path[index];
 	const text = content.trim();
 	if (previous?.role !== 'user' || (!text && previous.files.length === 0)) {
+		return false;
+	}
+	if (!requireModel()) {
 		return false;
 	}
 	const question: UserMessage = {
@@ -844,10 +862,15 @@ export const continueReply = (sessionId: string, messageId: string) => {
 		return;
 	}
 	const { effort, webSearchEnabled, safetyCheck: safetyCheckEnabled } = useSettings.getState();
+	const model = previous.model ?? getActiveModel();
+	if (!model) {
+		showToast({ key: 'chatNoModel', type: 'error' });
+		return;
+	}
 	const reply: AssistantMessage = {
 		...previous,
-		// 未记录请求配置的回复，续写时使用默认模型和当前开关。
-		model: previous.model ?? defaultModel(),
+		// 未记录请求配置的回复，续写时使用当前设置的模型。
+		model,
 		thinking: previous.thinking ?? effort !== 'none',
 		effort: previous.effort ?? effort,
 		search: previous.search ?? webSearchEnabled,
@@ -923,6 +946,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		updateReply(sessionId, reply);
 		persist(sessionId);
 		const settings = useSettings.getState();
+		const requestModel = initial.model ?? getActiveModel(settings);
+		if (!requestModel) {
+			throw new Error(translate('chatNoModel'));
+		}
 		const selected = selectClientTools(
 			createClientToolGroups(settings, await loadMiunoDirectTools()),
 		);
@@ -946,7 +973,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			const events = getProvider().streamMessage(
 				getCredential() ?? { token: '' },
 				{
-					model: initial.model ?? defaultModel(),
+					model: requestModel,
 					system: systemPrompt,
 					messages,
 					thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
@@ -1095,7 +1122,7 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 	}
 	const targetId = lastRound[1].id;
 	const settings = useSettings.getState();
-	let model: ChatModel = getActiveModel(settings);
+	let model: ChatModel | null = getActiveModel(settings);
 	for (let index = path.length - 1; index >= 0; index--) {
 		const message = path[index];
 		if (
@@ -1108,6 +1135,10 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 			model = message.model;
 			break;
 		}
+	}
+	if (!model) {
+		showToast({ key: 'chatNoModel', type: 'error' });
+		return false;
 	}
 	const controller = new AbortController();
 	set((state) => ({ compressing: { ...state.compressing, [sessionId]: true } }));

@@ -2799,7 +2799,7 @@ _widgets:
   clicker: "クリッカー"
   birthdayFollowings: "もうすぐ誕生日のユーザー"
   chat: "ダイレクトメッセージ"
-  deepseek: "DeepSeek 残高"
+  deepseek: "アシスタント残高"
 
 _widgetOptions:
   showHeader: "ヘッダーを表示"
