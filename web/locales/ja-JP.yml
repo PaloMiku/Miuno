@@ -434,6 +434,8 @@ capUseBuiltin: "Cap組み込みを使用"
 capUseBuiltinDescription: "Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。"
 enableCaptchaGate: "起動前に認証する"
 enableCaptchaGateDescription: "しばらくこのサイトを開いていない訪問者に、アプリを読み込む前に人機認証を求めます。"
+captchaGateTtlSeconds: "認証の有効期間（秒）"
+captchaGateTtlSecondsDescription: "認証通過後、再度認証を求めずに済む秒数。既定は 86400（24 時間）、0 で起動前認証を無効にします。"
 capDifficulty: "Capの難易度"
 capDifficultyDescription: "組み込みCapチャレンジの難易度（1〜16、既定は4）。値が大きいほど計算に時間がかかります。"
 _capVerification:

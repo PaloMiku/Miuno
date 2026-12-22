@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
 <template>
 <div :class="styles.picker">
 	<div :class="styles.header">
@@ -201,7 +206,7 @@
 		</section>
 	</div>
 
-	<div :class="styles.footer">
+	<div v-if="target === 'chat'" :class="styles.footer">
 		<div role="group" :aria-label="t('effortTitle')" :class="styles.effort">
 			<span>{{ t('effortTitle') }}</span>
 			<div :class="styles.segments">
@@ -234,8 +239,10 @@ import {
 import { useBillingPeriod } from '../../services/providers/deepseek/pricing.js';
 import {
 	setAIProvider,
+	setEditorAiModel,
 	setEffort,
 	setModel,
+	setNoteAssistantModel,
 	setOpenRouterProvider,
 	useSettings,
 } from '../../services/settings.js';
@@ -262,7 +269,14 @@ const PROVIDER_LABEL_KEYS: Record<ProviderId, TranslationKey> = {
 	openrouter: 'aiProviderOpenRouter',
 };
 
-const props = defineProps<{ current: ProviderModel; effort: ThinkingEffort }>();
+const props = withDefaults(
+	defineProps<{
+		current: ProviderModel
+		effort: ThinkingEffort
+		target?: 'chat' | 'editor' | 'note'
+	}>(),
+	{ target: 'chat' },
+);
 const id = useId();
 const t = useTranslate();
 const provider = useSettings((state) => state.aiProvider);
@@ -486,7 +500,14 @@ const selectUpstreamProvider = (tag: string | null) => {
 };
 
 const selectModel = (value: string) => {
-	if (value !== props.current.value) {
+	if (value === props.current.value) {
+		return;
+	}
+	if (props.target === 'editor') {
+		setEditorAiModel(value);
+	} else if (props.target === 'note') {
+		setNoteAssistantModel(value);
+	} else {
 		setModel(value);
 	}
 };

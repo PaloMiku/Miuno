@@ -60,6 +60,8 @@ frontend:
 #   releaseSource: https://releases.example.com/miuno/
 #   publicKeys:
 #     - /etc/miuno-updater/keys/release-1.pub
+#   backupDir: /var/lib/miuno/updater-backups
+#   backupKeep: 5
 
 # External sign in providers. github and google keep their built-in endpoint
 # templates; credentials left out fall back to the admin panel meta settings.

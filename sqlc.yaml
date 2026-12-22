@@ -52,6 +52,7 @@ sql:
           "bw": BW
           "callbackUrl": CallbackURL
           "capInstanceUrl": CapInstanceURL
+          "captchaGateTtlSeconds": CaptchaGateTTLSeconds
           "channelId": ChannelID
           "childId": ChildID
           "clipId": ClipID

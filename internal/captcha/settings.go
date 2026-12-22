@@ -35,6 +35,7 @@ func SettingsOf(instance *meta.Meta) Settings {
 		CapSecretKey:        deref(instance.CapSecretKey),
 		CapInstanceURL:      deref(instance.CapInstanceURL),
 		EnableGate:          instance.EnableCaptchaGate,
+		GateTTLSeconds:      instance.CaptchaGateTTLSeconds,
 	}
 }
 
@@ -52,6 +53,14 @@ func SettingsOfAdmin(settings meta.AdminSettings) Settings {
 	text := func(column string) string {
 		value, _ := settings[column].(string)
 		return value
+	}
+	number := func(column string) *int {
+		value, ok := settings[column].(float64)
+		if !ok {
+			return nil
+		}
+		n := int(value)
+		return &n
 	}
 
 	return Settings{
@@ -73,6 +82,7 @@ func SettingsOfAdmin(settings meta.AdminSettings) Settings {
 		CapSecretKey:        text("capSecretKey"),
 		CapInstanceURL:      text("capInstanceUrl"),
 		EnableGate:          enabled("enableCaptchaGate"),
+		GateTTLSeconds:      number("captchaGateTtlSeconds"),
 	}
 }
 

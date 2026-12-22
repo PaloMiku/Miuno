@@ -164,6 +164,9 @@ type Settings struct {
 	// EnableGate asks a browser to pass the captcha before the client boots
 	// when it has not opened the instance for a long time.
 	EnableGate bool
+	// GateTTLSeconds is how long a passed gate stays valid, in seconds. A nil
+	// value keeps the configured default.
+	GateTTLSeconds *int
 }
 
 // Provider returns the provider of the captcha of the instance.

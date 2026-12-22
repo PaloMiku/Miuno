@@ -434,6 +434,8 @@ capUseBuiltin: "使用內建 Cap"
 capUseBuiltinDescription: "使用 Miuno 內建的 Cap 相容挑戰服務，無需外部 Cap 伺服器。"
 enableCaptchaGate: "開啟站點前進行人機驗證"
 enableCaptchaGateDescription: "對長時間未開啟本站的訪客，在載入應用程式前要求先通過人機驗證。"
+captchaGateTtlSeconds: "驗證有效期（秒）"
+captchaGateTtlSecondsDescription: "通過驗證後多少秒內無需再次驗證，預設 86400（24 小時）；0 表示不啟用開屏驗證。"
 capDifficulty: "Cap 強度"
 capDifficultyDescription: "內建 Cap 人機驗證的挑戰難度，範圍 1–16，預設 4；數值越大計算越耗時。"
 _capVerification:

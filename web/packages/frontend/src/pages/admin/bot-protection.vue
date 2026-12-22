@@ -29,6 +29,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts.enableCaptchaGate }}</template>
 				<template #caption>{{ i18n.ts.enableCaptchaGateDescription }}</template>
 			</MkSwitch>
+			<MkInput v-if="botProtectionForm.state.gate" v-model="botProtectionForm.state.gateTtlSeconds" type="number" :min="0" :max="MAX_GATE_TTL_SECONDS" debounce>
+				<template #prefix><i class="ti ti-clock"></i></template>
+				<template #label>{{ i18n.ts.captchaGateTtlSeconds }}</template>
+				<template #caption>{{ i18n.ts.captchaGateTtlSecondsDescription }}</template>
+			</MkInput>
 
 			<template v-if="botProtectionForm.state.provider === 'hcaptcha'">
 				<MkInput v-model="botProtectionForm.state.hcaptchaSiteKey" debounce>
@@ -222,6 +227,7 @@ const errorHandler: ApiWithDialogCustomErrors = {
 };
 
 const captchaResult = ref<string | null>(null);
+const MAX_GATE_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
 
 const providerOptions: { value: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' | 'turnstile' | 'cap'; label: string }[] = [
 	{ value: 'none', label: `${i18n.ts.none} (${i18n.ts.notRecommended})` },
@@ -234,9 +240,11 @@ const providerOptions: { value: 'none' | 'hcaptcha' | 'mcaptcha' | 'recaptcha' |
 
 const meta = await misskeyApi('admin/captcha/current');
 const capMeta = meta.cap as typeof meta.cap & { difficulty?: number };
+const gateMeta = meta as typeof meta & { gateTtlSeconds?: number };
 const botProtectionForm = useForm({
 	provider: meta.provider,
 	gate: (meta as typeof meta & { gate?: boolean }).gate !== false,
+	gateTtlSeconds: gateMeta.gateTtlSeconds ?? 86400,
 	hcaptchaSiteKey: meta.hcaptcha.siteKey,
 	hcaptchaSecretKey: meta.hcaptcha.secretKey,
 	mcaptchaSiteKey: meta.mcaptcha.siteKey,
@@ -259,6 +267,7 @@ const botProtectionForm = useForm({
 			{
 				provider: provider as Misskey.entities.AdminCaptchaSaveRequest['provider'],
 				gate: state.gate,
+				gateTtlSeconds: state.gateTtlSeconds,
 			} as Misskey.entities.AdminCaptchaSaveRequest,
 			undefined,
 			errorHandler,
@@ -274,6 +283,7 @@ const botProtectionForm = useForm({
 				difficulty: state.capDifficulty,
 				captchaResult: captchaResult.value,
 				gate: state.gate,
+				gateTtlSeconds: state.gateTtlSeconds,
 			} as Misskey.entities.AdminCaptchaSaveRequest,
 			undefined,
 			errorHandler,
@@ -311,6 +321,7 @@ const botProtectionForm = useForm({
 				instanceUrl: provider === 'cap' ? state.capInstanceUrl : state.mcaptchaInstanceUrl,
 				captchaResult: captchaResult.value,
 				gate: state.gate,
+				gateTtlSeconds: state.gateTtlSeconds,
 			} as Misskey.entities.AdminCaptchaSaveRequest,
 			undefined,
 			errorHandler,
@@ -330,14 +341,22 @@ const capDifficultyValid = computed((): boolean => {
 		botProtectionForm.state.capDifficulty <= 16;
 });
 
+const gateTtlSecondsValid = computed((): boolean => {
+	return Number.isInteger(botProtectionForm.state.gateTtlSeconds) &&
+		botProtectionForm.state.gateTtlSeconds >= 0 &&
+		botProtectionForm.state.gateTtlSeconds <= MAX_GATE_TTL_SECONDS;
+});
+
 const canSaving = computed((): boolean => {
-	return (botProtectionForm.state.provider === 'none') ||
+	return gateTtlSecondsValid.value && (
+		(botProtectionForm.state.provider === 'none') ||
 		(botProtectionForm.state.provider === 'hcaptcha' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'mcaptcha' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'recaptcha' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'turnstile' && !!captchaResult.value) ||
 		(botProtectionForm.state.provider === 'cap' && !!captchaResult.value &&
-			(!botProtectionForm.state.capBuiltin || capDifficultyValid.value));
+			(!botProtectionForm.state.capBuiltin || capDifficultyValid.value))
+	);
 });
 
 </script>

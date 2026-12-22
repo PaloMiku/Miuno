@@ -100,7 +100,8 @@ var responses = map[string]*api.Response{
 			"secretKey":   api.String().WithNullable(),
 			"siteKey":     api.String().WithNullable(),
 		}, "siteKey", "secretKey", "instanceUrl", "difficulty"),
-		"gate": api.Boolean(),
+		"gate":           api.Boolean(),
+		"gateTtlSeconds": api.Number(),
 		"hcaptcha": api.Object(map[string]api.Schema{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
@@ -119,7 +120,7 @@ var responses = map[string]*api.Response{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
 		}, "siteKey", "secretKey"),
-	}, "provider", "gate", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
+	}, "provider", "gate", "gateTtlSeconds", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
 	"admin/captcha/save":               api.NoBody(),
 	"admin/delete-account":             api.NoBody(),
 	"admin/delete-all-files-of-a-user": api.NoBody(),

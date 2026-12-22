@@ -2066,6 +2066,7 @@ CREATE TABLE public.meta (
     "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL,
     "ipLoggingHeader" text,
     "enableCaptchaGate" boolean DEFAULT true NOT NULL,
+    "captchaGateTtlSeconds" integer,
     "capDifficulty" integer,
     "maxNoteTextLength" integer DEFAULT 3000 NOT NULL
 );
@@ -4494,7 +4495,7 @@ ALTER SEQUENCE public.updater_task_audit_id_seq OWNED BY public.updater_task_aud
 
 CREATE INDEX updater_task_created_at_idx ON public.updater_task USING btree ("createdAt" DESC, id DESC);
 
-CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE (state <> ALL (ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying]));
+CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]));
 
 CREATE INDEX updater_task_audit_task_id_idx ON public.updater_task_audit USING btree ("taskId", "createdAt" DESC, id DESC);
 

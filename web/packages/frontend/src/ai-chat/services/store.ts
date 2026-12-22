@@ -51,3 +51,20 @@ export function createStore<T extends object>(initializer: () => T): StoreHook<T
 	hook.subscribe = subscribe;
 	return hook;
 }
+
+/**
+ * 与 createStore 相同，但首次访问时才执行初始化。
+ * 用于初始化会读取依赖登录账号的本地存储的 store，避免在模块导入阶段提前读取。
+ */
+export function createLazyStore<T extends object>(initializer: () => T): StoreHook<T> {
+	let store: StoreHook<T> | null = null;
+	const getStore = () => (store ??= createStore(initializer));
+
+	const hook = (<R>(selector: (state: T) => R): ComputedRef<R> =>
+		getStore()(selector)) as StoreHook<T>;
+
+	hook.getState = () => getStore().getState();
+	hook.setState = (partial) => getStore().setState(partial);
+	hook.subscribe = (listener) => getStore().subscribe(listener);
+	return hook;
+}

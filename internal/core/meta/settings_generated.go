@@ -118,6 +118,12 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Capsitekey = &value
 		}
 	},
+	"captchaGateTtlSeconds": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenCaptchagatettlseconds = true
+		if value, ok := v.(int32); ok {
+			p.Captchagatettlseconds = &value
+		}
+	},
 	"clientOptions": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		if v == nil {
 			return

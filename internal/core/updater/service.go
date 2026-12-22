@@ -176,6 +176,10 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 		return Task{}, fmt.Errorf("updater: encode task detail: %w", err)
 	}
 
+	s.stateMu.Lock()
+	s.preparing[id] = struct{}{}
+	s.stateMu.Unlock()
+
 	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		if err := q.UpdaterTaskCreate(ctx, sqlc.UpdaterTaskCreateParams{
@@ -208,12 +212,11 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 		return nil
 	})
 	if err != nil {
+		s.stateMu.Lock()
+		delete(s.preparing, id)
+		s.stateMu.Unlock()
 		return Task{}, err
 	}
-
-	s.stateMu.Lock()
-	s.preparing[id] = struct{}{}
-	s.stateMu.Unlock()
 
 	task := Task{
 		ID:          id,
@@ -277,25 +280,6 @@ func (s *Service) validateInput(input CreateTaskInput) (CreateTaskInput, error) 
 // reconcileBeforeCreate resolves an interrupted or terminal active task before
 // a new task is inserted. The updater remains the authority on submitted tasks.
 func (s *Service) reconcileBeforeCreate(ctx context.Context) error {
-	rows, err := s.queries.UpdaterTaskListRecent(ctx, maxRecentTaskLimit)
-	if err != nil {
-		return fmt.Errorf("updater: list recent tasks: %w", err)
-	}
-	active := make([]sqlc.UpdaterTask, 0, 1)
-	for _, row := range rows {
-		if !terminalState(row.State) {
-			active = append(active, row)
-		}
-	}
-	if len(active) == 0 {
-		return nil
-	}
-	for _, row := range active {
-		if s.isPreparing(row.ID) {
-			return &Error{Code: CodeTaskActive, Message: "another upgrade or rollback task is active"}
-		}
-	}
-
 	probeCtx, cancel := context.WithTimeout(ctx, updaterproto.DefaultTimeout)
 	status, err := updaterproto.NewClient(s.cfg.Updater.Socket).Status(probeCtx)
 	cancel()
@@ -305,15 +289,17 @@ func (s *Service) reconcileBeforeCreate(ctx context.Context) error {
 	if err := s.ReconcileWithStatus(ctx, status.Tasks); err != nil {
 		return err
 	}
-	for _, row := range active {
-		current, err := s.queries.UpdaterTaskGet(ctx, row.ID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			return fmt.Errorf("updater: reload task after reconciliation: %w", err)
+	for _, summary := range status.Tasks {
+		if !terminalState(summary.State) {
+			return &Error{Code: CodeTaskActive, Message: "another upgrade or rollback task is active"}
 		}
-		if !terminalState(current.State) {
+	}
+	rows, err := s.queries.UpdaterTaskListRecent(ctx, maxRecentTaskLimit)
+	if err != nil {
+		return fmt.Errorf("updater: list recent tasks: %w", err)
+	}
+	for _, row := range rows {
+		if !terminalState(row.State) {
 			return &Error{Code: CodeTaskActive, Message: "another upgrade or rollback task is active"}
 		}
 	}
@@ -334,6 +320,12 @@ func updaterProbeError(err error) error {
 func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID string, input CreateTaskInput, backupPath string) {
 	accepted := false
 	defer func() {
+		if recovered := recover(); recovered != nil {
+			s.logger.Error("updater task preparation panicked", "taskId", task.ID, "panic", recovered)
+			stateCtx, cancel := stateWriteContext()
+			_ = s.failTask(stateCtx, task.ID, actorID, "internal_error", "The task could not be prepared and the running release was not changed. Retry after checking the core logs.", map[string]any{"message": fmt.Sprint(recovered)})
+			cancel()
+		}
 		s.stateMu.Lock()
 		delete(s.preparing, task.ID)
 		s.stateMu.Unlock()
@@ -371,33 +363,39 @@ func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID strin
 	})
 	cancel()
 	if err != nil {
-		probeCtx, probeCancel := context.WithTimeout(ctx, updaterproto.DefaultTimeout)
-		status, probeErr := updaterproto.NewClient(s.cfg.Updater.Socket).Status(probeCtx)
-		probeCancel()
-		if probeErr == nil {
-			for _, candidate := range status.Tasks {
-				if candidate.ID == task.ID {
-					accepted = true
-					s.syncTaskSummary(ctx, candidate)
-					break
-				}
-			}
-		}
-		if accepted {
-			return
-		}
 		code := CodeUpdaterFailed
 		message := "local updater rejected the task"
 		var responseError *updaterproto.ResponseError
 		if errors.As(err, &responseError) {
 			code = responseError.Code
 			message = responseError.Message
-		} else if errors.Is(err, updaterproto.ErrUnavailable) {
-			code = CodeUpdaterUnavailable
-			message = "local updater service is not available"
-		} else if errors.Is(err, updaterproto.ErrIncompatible) {
-			code = CodeUpdaterIncompatible
-			message = "local updater service is incompatible"
+		} else {
+			probeCtx, probeCancel := context.WithTimeout(ctx, updaterproto.DefaultTimeout)
+			status, probeErr := updaterproto.NewClient(s.cfg.Updater.Socket).Status(probeCtx)
+			probeCancel()
+			if probeErr != nil {
+				s.logger.Warn("updater task submission outcome is unresolved; keeping the durable task pending", "taskId", task.ID, "error", err, "probeError", probeErr)
+				return
+			}
+			for _, candidate := range status.Tasks {
+				if candidate.ID == task.ID {
+					accepted = true
+					if syncErr := s.syncTaskSummary(ctx, candidate); syncErr != nil {
+						s.logger.Error("failed to synchronize accepted updater task", "taskId", task.ID, "error", syncErr)
+					}
+					break
+				}
+			}
+			if accepted {
+				return
+			}
+			if errors.Is(err, updaterproto.ErrUnavailable) {
+				code = CodeUpdaterUnavailable
+				message = "local updater service is not available"
+			} else if errors.Is(err, updaterproto.ErrIncompatible) {
+				code = CodeUpdaterIncompatible
+				message = "local updater service is incompatible"
+			}
 		}
 		s.logger.Warn("updater task submission failed", "taskId", task.ID, "error", err)
 		stateCtx, stateCancel := stateWriteContext()
@@ -410,13 +408,18 @@ func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID strin
 		return
 	}
 	accepted = true
-	s.syncTaskSummary(ctx, summary)
+	if syncErr := s.syncTaskSummary(ctx, summary); syncErr != nil {
+		s.logger.Error("failed to synchronize accepted updater task", "taskId", task.ID, "error", syncErr)
+	}
 }
 
 func (s *Service) createBackup(ctx context.Context, destination string) (string, error) {
 	directory := filepath.Dir(destination)
-	if err := os.MkdirAll(directory, 0o700); err != nil {
+	if err := os.MkdirAll(directory, 0o750); err != nil {
 		return "", fmt.Errorf("create backup directory: %w", err)
+	}
+	if err := os.Chmod(directory, 0o750); err != nil {
+		return "", fmt.Errorf("prepare backup directory: %w", err)
 	}
 	info, err := os.Lstat(directory)
 	if err != nil {
@@ -597,31 +600,37 @@ func (s *Service) syncTaskSummary(ctx context.Context, summary updaterproto.Task
 	}
 	writeCtx, cancel := context.WithTimeout(ctx, stateWriteTimeout)
 	defer cancel()
-	row, err := s.queries.UpdaterTaskGet(writeCtx, summary.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("updater: read task for synchronization: %w", err)
-	}
-	updatedAt := parseUpdaterTime(summary.UpdatedAt)
-	backupChanged := summary.BackupPath != "" && (row.BackupPath == nil || *row.BackupPath != summary.BackupPath)
-	errorChanged := !sameOptionalString(row.ErrorCode, summary.ErrorCode)
-	hashChanged := summary.ManifestSHA256 != "" && row.ManifestSHA256 != summary.ManifestSHA256 ||
-		summary.PackageSHA256 != "" && row.PackageSHA256 != summary.PackageSHA256
-	if row.State == summary.State && !backupChanged && !errorChanged && !hashChanged {
-		return nil
-	}
-	detail, err := json.Marshal(map[string]any{
-		"source":               "updater",
-		"backupPath":           summary.BackupPath,
-		"recoveryInstructions": summary.RecoveryInstructions,
-	})
-	if err != nil {
-		return fmt.Errorf("updater: encode synchronization detail: %w", err)
-	}
 	return db.Transaction(writeCtx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		row, err := q.UpdaterTaskGetForUpdate(writeCtx, summary.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("updater: read task for synchronization: %w", err)
+		}
+		if terminalState(row.State) || !updaterTransitionAllowed(row.State, summary.State) {
+			return nil
+		}
+		backupChanged := summary.BackupPath != "" && (row.BackupPath == nil || *row.BackupPath != summary.BackupPath)
+		errorChanged := !sameOptionalString(row.ErrorCode, summary.ErrorCode)
+		hashChanged := summary.ManifestSHA256 != "" && row.ManifestSHA256 != summary.ManifestSHA256 ||
+			summary.PackageSHA256 != "" && row.PackageSHA256 != summary.PackageSHA256
+		if row.State == summary.State && !backupChanged && !errorChanged && !hashChanged {
+			return nil
+		}
+		updatedAt := parseUpdaterTime(summary.UpdatedAt)
+		if row.UpdatedAt.Valid && updatedAt.Before(row.UpdatedAt.Time) {
+			updatedAt = row.UpdatedAt.Time
+		}
+		detail, err := json.Marshal(map[string]any{
+			"source":               "updater",
+			"backupPath":           summary.BackupPath,
+			"recoveryInstructions": summary.RecoveryInstructions,
+		})
+		if err != nil {
+			return fmt.Errorf("updater: encode synchronization detail: %w", err)
+		}
 		params := sqlc.UpdaterTaskSyncParams{
 			State:          summary.State,
 			ManifestSHA256: summary.ManifestSHA256,
@@ -671,28 +680,41 @@ func (s *Service) ReconcileWithStatus(ctx context.Context, summaries []updaterpr
 		if _, ok := reported[row.ID]; ok {
 			continue
 		}
-		backup := ""
-		if row.BackupPath != nil {
-			backup = *row.BackupPath
-		}
-		recovery := recoveryText(backup, "the local updater service did not report this unfinished task after a restart; verify the running release and database backup before retrying")
-		detail, _ := json.Marshal(map[string]any{"source": "core", "recoveryInstructions": recovery})
-		now := time.Now().UTC()
 		err := db.Transaction(writeCtx, s.pool, func(tx pgx.Tx) error {
 			q := s.queries.WithTx(tx)
+			current, err := q.UpdaterTaskGetForUpdate(writeCtx, row.ID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if terminalState(current.State) || s.isPreparing(current.ID) {
+				return nil
+			}
+			backup := ""
+			if current.BackupPath != nil {
+				backup = *current.BackupPath
+			}
+			recovery := recoveryText(backup, "the local updater service did not report this unfinished task after a restart; verify the running release and database backup before retrying")
+			detail, _ := json.Marshal(map[string]any{"source": "core", "recoveryInstructions": recovery})
+			now := time.Now().UTC()
+			if current.UpdatedAt.Valid && now.Before(current.UpdatedAt.Time) {
+				now = current.UpdatedAt.Time
+			}
 			code := "interrupted"
 			if err := q.UpdaterTaskSync(writeCtx, sqlc.UpdaterTaskSyncParams{
 				State:     updaterproto.TaskStateFailed,
 				ErrorCode: &code,
 				UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
-				ID:        row.ID,
+				ID:        current.ID,
 			}); err != nil {
 				return err
 			}
 			return q.UpdaterTaskAuditCreate(writeCtx, sqlc.UpdaterTaskAuditCreateParams{
-				TaskID:    row.ID,
+				TaskID:    current.ID,
 				Action:    "interrupted",
-				FromState: row.State,
+				FromState: current.State,
 				ToState:   updaterproto.TaskStateFailed,
 				ErrorCode: &code,
 				Detail:    detail,
@@ -885,6 +907,36 @@ func parseUpdaterTime(value string) time.Time {
 
 func terminalState(state string) bool {
 	return state == updaterproto.TaskStateSucceeded || state == updaterproto.TaskStateFailed || state == updaterproto.TaskStateRolledBack
+}
+
+func updaterTransitionAllowed(from, to string) bool {
+	if terminalState(to) {
+		return true
+	}
+	return updaterStateRank(to) >= updaterStateRank(from)
+}
+
+func updaterStateRank(state string) int {
+	switch state {
+	case updaterproto.TaskStatePending:
+		return 1
+	case updaterproto.TaskStatePreparing:
+		return 2
+	case updaterproto.TaskStateBackingUp:
+		return 3
+	case updaterproto.TaskStateDownloading:
+		return 4
+	case updaterproto.TaskStateVerifying:
+		return 5
+	case updaterproto.TaskStateMigrating:
+		return 6
+	case updaterproto.TaskStateSwitching:
+		return 7
+	case updaterproto.TaskStateVerifyingHealth:
+		return 8
+	default:
+		return 100
+	}
 }
 
 func validTaskState(state string) bool {

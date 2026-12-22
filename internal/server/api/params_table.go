@@ -168,6 +168,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "secret", Type: "String", Nullable: true},
 		{Name: "instanceUrl", Type: "String", Nullable: true},
 		{Name: "gate", Type: "Boolean", Nullable: true},
+		{Name: "gateTtlSeconds", Type: "Integer", Nullable: true},
 		{Name: "difficulty", Type: "Integer", Nullable: true},
 	},
 	"admin/delete-account": {

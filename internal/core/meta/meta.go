@@ -146,6 +146,9 @@ type Meta struct {
 	// EnableCaptchaGate asks a browser that has not opened the instance for a
 	// long time to pass the captcha before the client boots.
 	EnableCaptchaGate bool `db:"enableCaptchaGate"`
+	// CaptchaGateTTLSeconds is how long a passed open-screen captcha gate
+	// stays valid, in seconds. A nil value keeps the configured default.
+	CaptchaGateTTLSeconds *int `db:"captchaGateTtlSeconds"`
 	// GoogleAnalyticsMeasurementID is the key of the analytics.
 	GoogleAnalyticsMeasurementID *string `db:"googleAnalyticsMeasurementId"`
 	// MicrosoftClarityProjectID is the key of the analytics of Microsoft.
@@ -704,6 +707,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		CapInstanceURL:                         row.CapInstanceURL,
 		CapDifficulty:                          intPtrOf(row.CapDifficulty),
 		EnableCaptchaGate:                      row.EnableCaptchaGate,
+		CaptchaGateTTLSeconds:                  intPtrOf(row.CaptchaGateTTLSeconds),
 		GoogleAnalyticsMeasurementID:           row.GoogleAnalyticsMeasurementID,
 		SwPublicKey:                            row.SwPublicKey,
 		SwPrivateKey:                           row.SwPrivateKey,

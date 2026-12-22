@@ -27,6 +27,15 @@ import { globalEvents } from '@/events.js';
 import { translateText } from '@/utility/translate.js';
 import type { TranslationResult } from '@/utility/translate.js';
 import { translate as aiTranslate } from '@/ai-chat/i18n/index.js';
+import { getStorageName } from '@/ai-chat/services/storage.js';
+
+function isNoteAssistantEnabled(): boolean {
+	try {
+		return localStorage.getItem(`${getStorageName()}:note-assistant-enabled`) !== 'false';
+	} catch {
+		return true;
+	}
+}
 
 export async function setNoteFavorite(noteId: string, add: boolean) {
 	await misskeyApi(add ? 'notes/favorites/create' : 'notes/favorites/delete', { noteId });
@@ -392,33 +401,35 @@ export function getNoteMenu(props: {
 			});
 		}
 
-		menuItems.push({
-			type: 'parent',
-			icon: 'ti ti-sparkles',
-			text: aiTranslate('noteAssistant'),
-			children: [
-				{
-					icon: 'ti ti-message-circle',
-					text: aiTranslate('noteAskAssistant'),
-					action: askAssistant,
-				},
-				{
-					icon: 'ti ti-bulb',
-					text: aiTranslate('noteExplain'),
-					action: explainWithAssistant,
-				},
-				{
-					icon: 'ti ti-language-hiragana',
-					text: aiTranslate('noteAssistantTranslate'),
-					action: translateWithAssistant,
-				},
-				{
-					icon: 'ti ti-volume',
-					text: aiTranslate('noteAssistantTts'),
-					action: speakNote,
-				},
-			],
-		});
+		if (isNoteAssistantEnabled()) {
+			menuItems.push({
+				type: 'parent',
+				icon: 'ti ti-sparkles',
+				text: aiTranslate('noteAssistant'),
+				children: [
+					{
+						icon: 'ti ti-message-circle',
+						text: aiTranslate('noteAskAssistant'),
+						action: askAssistant,
+					},
+					{
+						icon: 'ti ti-bulb',
+						text: aiTranslate('noteExplain'),
+						action: explainWithAssistant,
+					},
+					{
+						icon: 'ti ti-language-hiragana',
+						text: aiTranslate('noteAssistantTranslate'),
+						action: translateWithAssistant,
+					},
+					{
+						icon: 'ti ti-volume',
+						text: aiTranslate('noteAssistantTts'),
+						action: speakNote,
+					},
+				],
+			});
+		}
 
 		menuItems.push({ type: 'divider' });
 

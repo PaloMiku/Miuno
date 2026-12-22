@@ -31,8 +31,6 @@ type UpdaterConfig struct {
 	BackupDir string `yaml:"backupDir"`
 	// BackupKeep is the number of database dumps kept in BackupDir.
 	BackupKeep int `yaml:"backupKeep"`
-	// HelperPath is the root-owned helper invoked by the updater.
-	HelperPath string `yaml:"helperPath"`
 }
 
 func (c *Config) applyUpdaterDefaults() {

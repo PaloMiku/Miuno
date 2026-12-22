@@ -92,9 +92,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label>{{ t('settingsEditorAi') }}</template>
 					<template #caption>{{ t('settingsEditorAiDescription') }}</template>
 				</MkSwitch>
-				<MkSelect v-if="editorAiEnabled" v-model="editorAiModelModel" :items="editorAiModelOptions">
-					<template #label>{{ t('settingsEditorAiModel') }}</template>
-				</MkSelect>
+				<div v-if="editorAiEnabled" class="_gaps_s">
+					<div>{{ t('settingsEditorAiModel') }}</div>
+					<ModelSelector target="editor" variant="field"/>
+				</div>
+				<MkSwitch v-model="noteAssistantEnabledModel">
+					<template #label>{{ t('settingsNoteAssistant') }}</template>
+					<template #caption>{{ t('settingsNoteAssistantDescription') }}</template>
+				</MkSwitch>
+				<div v-if="noteAssistantEnabled" class="_gaps_s">
+					<div>{{ t('settingsNoteAssistantModel') }}</div>
+					<ModelSelector target="note" variant="field"/>
+				</div>
 			</div>
 		</MkFolder>
 		<MkFolder @opened="ensureChatLoaded">
@@ -195,7 +204,7 @@ import { initChat, useChatStore } from '../../services/chat/store.js';
 import {
 	setContextWindow,
 	setEditorAiEnabled,
-	setEditorAiModel,
+	setNoteAssistantEnabled,
 	setSafetyCheck,
 	setShowMiu,
 	setThinkingDisplay,
@@ -208,9 +217,8 @@ import {
 	useSettings,
 } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
-import { getModelsForProvider, getProviderModel } from '../../services/providers/catalog.js';
-import { isOpenRouterChinaBillingRestrictedModel } from '../../services/providers/openrouter/models.js';
 import AccountPanel from './AccountPanel.vue';
+import ModelSelector from '../chatInput/ModelSelector.vue';
 import BalanceCard from './BalanceCard.vue';
 import SessionStoragePanel from './SessionStoragePanel.vue';
 import { useHistoryImport } from './useHistoryImport.js';
@@ -273,26 +281,10 @@ const editorAiEnabledModel = computed({
 	get: () => editorAiEnabled.value,
 	set: (value: boolean) => setEditorAiEnabled(value),
 });
-const editorAiModel = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel,
-);
-const editorAiModelModel = computed({
-	get: () => editorAiModel.value,
-	set: (value: string) => setEditorAiModel(value),
-});
-const openrouterChinaBillingRegion = useSettings((state) => state.openrouterChinaBillingRegion);
-const editorAiModelOptions = computed(() => {
-	const hideRestricted = provider.value === 'openrouter' && openrouterChinaBillingRegion.value;
-	const list = getModelsForProvider(provider.value).filter(
-		(model) => !hideRestricted || !isOpenRouterChinaBillingRestrictedModel(model.value),
-	);
-	const current = getProviderModel(provider.value, editorAiModel.value);
-	const showCurrent = !hideRestricted || !isOpenRouterChinaBillingRestrictedModel(current.value);
-	const options = list.some((model) => model.value === current.value) || !showCurrent ? list : [...list, current];
-	return options.map((model) => ({
-		value: model.value,
-		label: [model.name, model.version].filter(Boolean).join(' '),
-	}));
+const noteAssistantEnabled = useSettings((state) => state.noteAssistantEnabled);
+const noteAssistantEnabledModel = computed({
+	get: () => noteAssistantEnabled.value,
+	set: (value: boolean) => setNoteAssistantEnabled(value),
 });
 const safetyCheck = useSettings((state) => state.safetyCheck);
 const safetyCheckModel = computed({

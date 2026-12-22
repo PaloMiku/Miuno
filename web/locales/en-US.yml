@@ -434,6 +434,8 @@ capUseBuiltin: "Use built-in Cap"
 capUseBuiltinDescription: "Use the Cap-compatible challenge service built into Miuno. No external Cap server is required."
 enableCaptchaGate: "Verify before opening"
 enableCaptchaGateDescription: "Ask visitors who have not opened this site for a long time to pass the human verification before the app loads."
+captchaGateTtlSeconds: "Verification validity (seconds)"
+captchaGateTtlSecondsDescription: "How many seconds a passed verification stays valid before asking again. Defaults to 86400 (24 hours); 0 disables the open-screen verification."
 capDifficulty: "Cap difficulty"
 capDifficultyDescription: "Difficulty of the built-in Cap challenge, from 1 to 16 (default 4). Higher values take longer to solve."
 _capVerification:

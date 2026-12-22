@@ -6,28 +6,31 @@ requests. An installation that never deploys the updater keeps its current
 deployment process.
 
 The updater is an explicitly administrator-driven single-host service. It
-deliberately does not install itself, upgrade itself, download or install
-releases in the background, schedule automatic upgrades, or support
-multi-node, container or Kubernetes orchestration. Phase 1 is read-only: the
-core can report updater capability and verified release metadata, and the
-administration page displays it without applying anything.
+deliberately does not install itself, upgrade itself, download releases from
+the network, schedule automatic upgrades, or support multi-node, container or
+Kubernetes orchestration. In the current phase an administrator provides a
+local signed manifest and release package; the core and updater verify,
+back up, activate and roll back that package.
 
 ## Components and permission boundary
 
 - **Core `miuno`** runs as the ordinary service user (`miuno`). It never
   replaces its own files, invokes `systemctl`, or holds upgrade privileges.
-  It owns database backups, task confirmation, audit records and the
-  administration API. It does not pass database credentials to the updater.
+  It owns the database backup and retention, durable task summaries and
+  append-only audit records, and the administration API. It does not pass
+  database credentials to the updater; it passes the local paths of the
+  backup, manifest and package.
 - **`miuno-updater`** runs as the dedicated system user
-  `miuno-updater`. It owns updater state, trusted public key loading, signed
-  manifest verification, release staging and task state persistence.
-- **Privileged helper** (planned for the controlled upgrade phases, not part
-  of the Phase 1 installation) is a root-owned executable called by
-  `miuno-updater` through a fixed `sudoers` rule. It accepts only the
-  whitelisted actions `activate <release-id>` and `restart`: it revalidates
-  that the staged release lives under the managed releases directory,
-  rechecks its signed manifest and package hash, atomically switches the
-  managed release link and restarts only `miuno.service`. It accepts no
+  `miuno-updater`. It owns updater state, trusted public-key loading, signed
+  manifest and package verification, task staging and task execution.
+- **Privileged helper** is a root-owned executable called by
+  `miuno-updater` through a fixed `sudoers` rule. It requires effective
+  UID 0 and accepts only `status`, `restart`,
+  `activate <release-id> <task-id>` and `rollback <release-id>`. It
+  revalidates that the staged release lives under the managed releases
+  directory, rechecks the signed manifest and package, activates only a
+  validated release directory under the managed layout, atomically switches
+  the release links and restarts only `miuno.service`. It accepts no
   arbitrary paths, units or shell commands.
 - **Local IPC**: the core and updater communicate only through a Unix domain
   socket (`/run/miuno-updater/updater.sock` by default), mode `0660`,
@@ -36,11 +39,24 @@ administration page displays it without applying anything.
   `SO_PEERCRED` against `-allowed-uids` (default `miuno`) and never listens
   on a network address.
 
-The administration endpoints are `GET /api/admin/updater/status` and
-`GET /api/admin/updater/releases` (and their `/api/miuno/v1` bindings).
-Both require an administrator credential and the application permission
-`read:admin:meta`; ordinary users are rejected. Phase 1 exposes no write
-action.
+## Administration endpoints
+
+All endpoints require an administrator credential. Reading also requires the
+application permission `read:admin:meta`; creating a task requires
+`write:admin:meta`. Ordinary users are rejected.
+
+- `GET /api/admin/updater/status`: capability state, updater metadata,
+  current core version and recent durable tasks.
+- `GET /api/admin/updater/releases`: signed releases verified by the
+  updater for the configured channel.
+- `POST /api/admin/updater/tasks`: create one explicit task. Parameters:
+  `kind` (`upgrade` or `rollback`), `version`, and for upgrades the
+  absolute local paths `manifestPath` and `packagePath`.
+- `GET /api/admin/updater/tasks?taskId=...`: one durable task and its audit
+  records, including backup path and recovery instructions when relevant.
+
+The same operations have `/api/miuno/v1` bindings and generated TypeScript
+SDK methods.
 
 ## Core configuration
 
@@ -52,6 +68,8 @@ updater:
   releaseSource: https://releases.example.com/miuno/
   publicKeys:
     - /etc/miuno-updater/keys/release-1.pub
+  backupDir: /var/lib/miuno/updater-backups
+  backupKeep: 5
 ```
 
 - `enabled` defaults to `false`. While disabled the status answer is
@@ -66,6 +84,12 @@ updater:
   validation requires at least one entry when enabled; the core does not read
   the key files. The updater loads them itself and supports rotating several
   keys by listing each `-public-key` flag.
+- `backupDir` defaults to `/var/lib/miuno/updater-backups` and must be
+  writable by the core. The updater must be able to inspect files in it, so
+  create it for the core with group `miuno-updater` and mode `0750` as
+  shown below.
+- `backupKeep` defaults to `5` and must be between 1 and 100. After a
+  successful backup the core removes older managed dumps beyond this count.
 
 The updater accepts the same channel via `-channel` and key files via repeated
 `-public-key` flags. Run `miuno-updater -help` for all flags.
@@ -102,15 +126,16 @@ Protocol name: `miuno-updater/1`.
   "channel": "stable",
   "releaseSource": "https://releases.example.com/miuno/",
   "publicKeys": [{"id": "0123456789ABCDEF", "algorithm": "ed25519"}],
-  "capabilities": ["status", "releases"],
+  "capabilities": ["status", "releases", "tasks"],
   "tasks": []
 }
 ```
 
 `publicKeys` exposes only key ID and algorithm, never key file paths.
-`tasks` contains recent task summaries with `id`, `kind`, `state`,
-`fromVersion`, `toVersion`, `createdAt`, `updatedAt` and nullable
-`errorCode`. Phase 1 always answers an empty list.
+`tasks` contains up to 20 recent task summaries with `id`, `kind`,
+`state`, `fromVersion`, `toVersion`, timestamps, nullable `errorCode`,
+and, when present, `manifestSha256`, `packageSha256`, `backupPath` and
+`recoveryInstructions`.
 
 `releases` accepts `{"channel":"stable"}` (or `beta` / `rc`; an omitted
 channel uses the updater's configured channel) and returns
@@ -121,7 +146,12 @@ The updater scans `-manifest-dir` (default `<state-dir>/releases`) for
 then validates the manifest. A missing or failing signature, malformed JSON,
 unknown manifest fields or invalid values fails with `verification_failed`.
 Only manifests whose channel matches the requested channel are listed.
-Phase 1 does not download packages.
+
+`tasks/create` accepts an explicit upgrade or rollback request:
+`taskId` (24 lowercase hex characters supplied by the core for idempotent
+submission), `kind`, `version`, `channel`, `fromVersion`, an absolute
+`backupPath`, and for upgrades absolute `manifestPath` and `packagePath`.
+At most one unfinished task may exist.
 
 Manifest schema v1:
 
@@ -147,7 +177,7 @@ channel, an absolute `https://` `packageUrl`, a 64-character hexadecimal
 
 Error codes: `invalid_request`, `incompatible_protocol`,
 `unsupported_action`, `invalid_params`, `verification_failed`,
-`internal_error`.
+`internal_error`, `task_active` and `backup_required`.
 
 The core administration status is one of:
 
@@ -165,85 +195,115 @@ task summaries. The releases response returns the same status values; when
 the updater fails manifest verification it reports `incompatible` and the
 core logs the local failure without exposing socket paths.
 
-## Task state machine
+## Task execution and recovery
 
-A task is one upgrade or rollback operation. Only one task may be active at a
-time; attempts to create a second active task are rejected. Tasks and their
-states are persisted so they remain queryable after a core restart.
+1. The administrator submits an explicit upgrade or rollback. The core
+   validates the request, acquires the single-task lock, writes a `pending`
+   task and `created` audit record, then creates a `pg_dump` custom-format
+   database backup under `backupDir`. Older managed dumps beyond
+   `backupKeep` are pruned. The core records the backup path and audit event
+   before submitting the task to the updater.
+2. The updater verifies the task's source version against the running
+   service and its health. For an upgrade it verifies the signed manifest
+   and package hash using the trusted keys, copies the verified files into a
+   private staging directory, and records the manifest/package digests and
+   rollback compatibility declaration.
+3. The updater invokes the privileged helper to activate the staged release
+   (or roll back to the previous compatible release), switches the managed
+   links and restarts only `miuno.service`. It then polls the helper's
+   status until the service is active, healthy and reports the target version
+   through `/api/meta`.
+4. On success the task is `succeeded`. If activation or the post-switch
+   health/version check fails and the upgrade declared
+   `migrationRollbackCompatible: true` with a known previous release, the
+   updater tries to activate the previous release and check its health; this
+   ends as `rolled_back` when healthy, or a recovery-required failure when
+   not. A release without that declaration, or any failed rollback, ends as
+   `failed` with a durable error code, backup path and manual recovery
+   instructions. The running release is never stopped merely to report a
+   failed validation.
 
-States:
+A task interrupted by an updater restart is marked failed with
+`manual_recovery_required` unless it had already reached a terminal state.
+The core can synchronize task states reported by the updater after a core
+restart and keeps task summaries and audit records queryable.
+
+Task states:
 
 `pending` → `preparing` → `backing_up` → `downloading` →
 `verifying` → `migrating` → `switching` → `verifying_health` →
 `succeeded`
 
-Failure transitions:
+Terminal states are `succeeded`, `failed` and `rolled_back`. Common task
+error codes include `source_mismatch`, `signature_invalid`,
+`hash_mismatch`, `min_version_unsupported`, `backup_failed`,
+`helper_failed`, `health_check_failed`, `rollback_failed`,
+`manual_recovery_required` and `internal_error`.
 
-- Any active state may go to `failed` with an `errorCode`.
-- If the target release declares `migrationRollbackCompatible: true` and
-  the database was already migrated, the task may go from `failed` through
-  `verifying_health` on the restored previous release to `rolled_back`.
-- If migration is incompatible, unconfirmed or the rollback itself fails,
-  the task stays in a recovery state (`failed` with
-  `manual_recovery_required` / `rollback_failed`) instead of blindly
-  switching binaries. The answer exposes the database backup location and
-  manual recovery steps.
+### Manual recovery
 
-Task kinds are `upgrade` and `rollback`. Typical task error codes are
-`cancelled`, `source_mismatch`, `downgrade_refused`,
-`min_version_unsupported`, `download_failed`, `signature_invalid`,
-`hash_mismatch`, `backup_failed`, `deep_migration_failed`,
-`helper_failed`, `health_check_failed`, `rollback_failed` and
-`manual_recovery_required`.
+When a task records `manual_recovery_required` or `rollback_failed`, do not
+retry blindly. Read the task detail for the recorded `backupPath` and
+instructions. Stop the service, restore the recorded custom-format dump with
+`pg_restore` to the database configured in the core, verify the previous or
+compatible release directory and its signature, activate it through the
+updater/helper workflow (or reinstall the release), then restart the service
+and confirm `/healthz` and the version reported by `/api/meta` before
+clearing the task.
 
-`migrationRollbackCompatible: true` means the signed release asserts that
-the migration path to that release is tested for automatic downgrade back to
-the directly preceding supported release. It does not authorize automatic
-rollback across multiple skipped versions. Absent or false always requires
-manual recovery once an irreversible migration ran.
+## Persistence
 
-## Planned audit and summary fields
+Migration `0012` adds:
 
-Phase 1 does not create new database tables. The Phase 2 persistence contract
-is:
+- `updater_task`: durable task summary and lookup with a partial unique
+  constraint allowing at most one non-terminal task.
+- `updater_task_audit`: append-only audit records with actor, action,
+  from/to state, optional error code, bounded structured JSON detail and
+  timestamp.
 
-- `updater_task` (recent task summary and lookup): `id`, `kind`,
-  `state`, `fromVersion`, `toVersion`, `channel`, `operatorId`,
-  `manifestSha256`, `packageSha256`, `backupPath` (nullable), `errorCode`
-  (nullable), `createdAt`, `updatedAt`, `startedAt`, `finishedAt`.
-- `updater_task_audit` (append-only audit): `id`, `taskId`,
-  `actorUserId` (nullable for system transitions), `action`, `fromState`,
-  `toState`, `errorCode` (nullable), `detail` (bounded structured JSON
-  without credentials or tokens), `createdAt`.
+The updater keeps its own local state under `<state-dir>` (including
+`tasks.json` and staged files). The core database stores task summaries and
+audit records; database credentials are never handed to the updater.
 
-The updater keeps its own local state under `<state-dir>`; the core database
-holds only audit records and task summaries. The core database credentials are
-never handed to the updater.
+## Install the updater
 
-## Install the updater (Phase 1)
-
-The unit template is `distribution/miuno-updater.service`. Transfer the
-updater binary (packaged separately from the core) to
-`/opt/miuno-updater/bin/miuno-updater`.
+The templates are `distribution/miuno-updater.service`,
+`distribution/miuno-updater.sudoers` and
+`distribution/config.example.yaml`. Transfer the updater and helper binaries
+(to `/opt/miuno-updater/bin/miuno-updater` and
+`/opt/miuno-updater/bin/miuno-updater-helper`) and the core release, then:
 
 1. Create the dedicated account and directories:
    ```sh
    useradd --system --home-dir /var/lib/miuno-updater --shell /usr/sbin/nologin miuno-updater
    install -d -m 0755 /opt/miuno-updater/bin
-   install -d -m 0750 -o miuno-updater -g miuno-updater /var/lib/miuno-updater /var/lib/miuno-updater/releases
+   install -d -m 0750 -o miuno-updater -g miuno-updater \
+     /var/lib/miuno-updater /var/lib/miuno-updater/releases \
+     /var/lib/miuno-updater/staged
+   install -d -m 0750 -o miuno -g miuno-updater /var/lib/miuno/updater-backups
    install -d -m 0755 -o root -g root /etc/miuno-updater/keys
-   install -o miuno-updater -g miuno-updater -m 0755 /path/to/miuno-updater /opt/miuno-updater/bin/miuno-updater
+   install -o miuno-updater -g miuno-updater -m 0755 \
+     /path/to/miuno-updater /opt/miuno-updater/bin/miuno-updater
+   install -o root -g root -m 0755 \
+     /path/to/miuno-updater-helper /opt/miuno-updater/bin/miuno-updater-helper
    ```
+   Ensure `miuno` can write `/var/lib/miuno/updater-backups` and that its
+   parent directories are searchable by both service accounts.
 2. Put trusted minisign public keys in `/etc/miuno-updater/keys/`
    (root-owned, not writable by `miuno-updater`). Never place a private key
    on the instance. The unit template names `release-1.pub`; add one
    `-public-key` flag per key for rotation.
-3. Let the core user reach the socket:
+3. Install the restricted sudoers rule as root, then validate it:
+   ```sh
+   install -o root -g root -m 0440 distribution/miuno-updater.sudoers /etc/sudoers.d/miuno-updater
+   visudo -cf /etc/sudoers.d/miuno-updater
+   ```
+4. Let the core user reach the socket:
    ```sh
    usermod -aG miuno-updater miuno
    ```
    Restart the core service after changing its supplementary groups.
-4. Install the unit and start it:
+5. Install and start the unit:
    ```sh
    install -m 0644 distribution/miuno-updater.service /etc/systemd/system/miuno-updater.service
    systemctl daemon-reload
@@ -251,15 +311,13 @@ updater binary (packaged separately from the core) to
    systemctl status miuno-updater.service
    ```
    The unit creates `/run/miuno-updater`, binds the socket mode `0660`,
-   and applies `NoNewPrivileges`, read-only system files, private tmp/devices
-   and `AF_UNIX` only address family restrictions. The unit does not listen
-   on any port.
-5. Enable the core configuration block shown above and restart `miuno`.
-   Open the administration **Updater** page to confirm `ready`, or leave the
-   block disabled to keep the `not_configured` hint.
-6. To publish a signed manifest for testing, place
-   `<version>.json` and its detached `<version>.json.minisig` in
-   `/var/lib/miuno-updater/releases`.
+   runs as `miuno-updater`, and allows the sudo helper while keeping the
+   updater unprivileged. It does not listen on any network port.
+6. Enable the core configuration block shown above and restart `miuno`.
+   Open the administration **Updater** page to confirm `ready`; place a
+   signed manifest and package on the host, enter their absolute paths in the
+   upgrade form, and confirm the task. Recent tasks and their audit/backup
+   details remain visible after a core restart.
 
 If the updater is stopped, the management page reports `not_installed`; the
 core and all other endpoints continue normally until the 2 second probe
@@ -273,22 +331,24 @@ deadline.
 2. Stop and remove the unit:
    ```sh
    systemctl disable --now miuno-updater.service
-   rm -f /etc/systemd/system/miuno-updater.service
+   rm -f /etc/systemd/system/miuno-updater.service /etc/sudoers.d/miuno-updater
    systemctl daemon-reload
    ```
-3. Optionally remove `/opt/miuno-updater`, `/etc/miuno-updater` and
-   `/var/lib/miuno-updater`, remove the `miuno` user from the
-   `miuno-updater` group (restart core afterwards), and delete the
-   `miuno-updater` system account. Any signed manifests or staged files are
-   deleted with those directories.
+3. Optionally remove `/opt/miuno-updater`, `/etc/miuno-updater`,
+   `/var/lib/miuno-updater` and `/var/lib/miuno/updater-backups`, remove the
+   `miuno` user from the `miuno-updater` group (restart core afterwards),
+   and delete the `miuno-updater` system account.
 4. Existing releases and the current `miuno` deployment layout are left
    untouched; the instance returns to the existing release/upgrade process.
 
 ## Phase status
 
-Phase 0 contracts and Phase 1 read-only skeleton are implemented: core
-configuration, admin status/releases endpoints, administration page,
-`miuno-updater` Unix socket service with peer UID verification and minisign
-verification, configuration template and systemd unit. Download, staging,
-privileged activation, database backup orchestration, task persistence and
-rollback are Phase 2/3 work.
+Phase 0 contracts, Phase 1 read-only skeleton, and the Phase 2 local signed
+package upgrade/rollback path are implemented: core configuration, admin
+status/releases/task endpoints and page, independent `miuno-updater`
+(socket peer UID check, minisign verification, staging, task persistence),
+restricted root helper with sudoers template, database backup and retention,
+durable task/audit records, health/version checks and automatic rollback for
+declared-compatible migrations. Online release checking/downloads (Phase 3)
+and broader maintenance notifications/operations polish (Phase 4) remain
+outside this implementation.

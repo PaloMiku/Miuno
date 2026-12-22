@@ -541,7 +541,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "admin/avatar-decorations/list": { method: "GET", path: "/admin/avatar-decorations", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate", "userId"], bodyParams: [], multipart: false },
   "admin/avatar-decorations/update": { method: "PATCH", path: "/admin/avatar-decorations/{id}", pathParams: ["id"], queryParams: [], bodyParams: ["category", "description", "name", "roleIdsThatCanBeUsedThisDecoration", "url"], multipart: false },
   "admin/captcha/current": { method: "GET", path: "/admin/captcha", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
-  "admin/captcha/save": { method: "PATCH", path: "/admin/captcha", pathParams: [], queryParams: [], bodyParams: ["captchaResult", "difficulty", "gate", "instanceUrl", "provider", "secret", "sitekey"], multipart: false },
+  "admin/captcha/save": { method: "PATCH", path: "/admin/captcha", pathParams: [], queryParams: [], bodyParams: ["captchaResult", "difficulty", "gate", "gateTtlSeconds", "instanceUrl", "provider", "secret", "sitekey"], multipart: false },
   "admin/delete-account": { method: "DELETE", path: "/admin/accounts/{userId}", pathParams: ["userId"], queryParams: [], bodyParams: [], multipart: false },
   "admin/delete-all-files-of-a-user": { method: "POST", path: "/admin/users/by-id/{userId}/files/delete", pathParams: ["userId"], queryParams: [], bodyParams: [], multipart: false },
   "admin/drive/clean-remote-files": { method: "POST", path: "/admin/drive/clean-remote-files", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
@@ -1038,7 +1038,7 @@ export interface OperationInputs {
   "admin/avatar-decorations/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "userId"?: string | null; };
   "admin/avatar-decorations/update": { "id": string; "category"?: string | null; "description"?: string; "name"?: string; "roleIdsThatCanBeUsedThisDecoration"?: Array<unknown>; "url"?: string; };
   "admin/captcha/current": Record<string, never>;
-  "admin/captcha/save": { "captchaResult"?: string | null; "difficulty"?: number | null; "gate"?: boolean | null; "instanceUrl"?: string | null; "provider": string; "secret"?: string | null; "sitekey"?: string | null; };
+  "admin/captcha/save": { "captchaResult"?: string | null; "difficulty"?: number | null; "gate"?: boolean | null; "gateTtlSeconds"?: number | null; "instanceUrl"?: string | null; "provider": string; "secret"?: string | null; "sitekey"?: string | null; };
   "admin/delete-account": { "userId": string; };
   "admin/delete-all-files-of-a-user": { "userId": string; };
   "admin/drive/clean-remote-files": Record<string, never>;
@@ -1534,7 +1534,7 @@ export interface OperationOutputs {
   "admin/avatar-decorations/delete": void;
   "admin/avatar-decorations/list": Array<{ "category"?: string | null; "createdAt": string; "description": string; "id": string; "name": string; "roleIdsThatCanBeUsedThisDecoration": Array<string>; "updatedAt": string | null; "url": string; }>;
   "admin/avatar-decorations/update": void;
-  "admin/captcha/current": { "cap": { "difficulty": number; "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "gate": boolean; "hcaptcha": { "secretKey": string | null; "siteKey": string | null; }; "mcaptcha": { "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "provider": "cap" | "hcaptcha" | "mcaptcha" | "none" | "recaptcha" | "turnstile"; "recaptcha": { "secretKey": string | null; "siteKey": string | null; }; "turnstile": { "secretKey": string | null; "siteKey": string | null; }; };
+  "admin/captcha/current": { "cap": { "difficulty": number; "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "gate": boolean; "gateTtlSeconds": number; "hcaptcha": { "secretKey": string | null; "siteKey": string | null; }; "mcaptcha": { "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "provider": "cap" | "hcaptcha" | "mcaptcha" | "none" | "recaptcha" | "turnstile"; "recaptcha": { "secretKey": string | null; "siteKey": string | null; }; "turnstile": { "secretKey": string | null; "siteKey": string | null; }; };
   "admin/captcha/save": void;
   "admin/delete-account": void;
   "admin/delete-all-files-of-a-user": void;
@@ -2211,7 +2211,7 @@ export interface AdminOperations {
   /** Update a decoration of the avatars. */
   avatarDecorationsUpdate(input: OperationInputs["admin/avatar-decorations/update"]): Promise<void>;
   /** Show the settings of the captcha of the instance. */
-  captchaCurrent(): Promise<{ "cap": { "difficulty": number; "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "gate": boolean; "hcaptcha": { "secretKey": string | null; "siteKey": string | null; }; "mcaptcha": { "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "provider": "cap" | "hcaptcha" | "mcaptcha" | "none" | "recaptcha" | "turnstile"; "recaptcha": { "secretKey": string | null; "siteKey": string | null; }; "turnstile": { "secretKey": string | null; "siteKey": string | null; }; }>;
+  captchaCurrent(): Promise<{ "cap": { "difficulty": number; "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "gate": boolean; "gateTtlSeconds": number; "hcaptcha": { "secretKey": string | null; "siteKey": string | null; }; "mcaptcha": { "instanceUrl": string | null; "secretKey": string | null; "siteKey": string | null; }; "provider": "cap" | "hcaptcha" | "mcaptcha" | "none" | "recaptcha" | "turnstile"; "recaptcha": { "secretKey": string | null; "siteKey": string | null; }; "turnstile": { "secretKey": string | null; "siteKey": string | null; }; }>;
   /** Change the settings of the captcha of the instance. */
   captchaSave(input: OperationInputs["admin/captcha/save"]): Promise<void>;
   /** Delete an account. */

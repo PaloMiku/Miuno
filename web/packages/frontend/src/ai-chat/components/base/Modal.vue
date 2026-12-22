@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<Teleport v-if="portal" :to="portal">
+<Teleport :to="teleportTarget">
 	<dialog
 		ref="dialogEl"
 		:class="styles.overlay"
@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconCloseOutline16 } from './icons.js';
 import IconButton from './IconButton.vue';
@@ -65,6 +65,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const t = useTranslate();
 const portal = usePortalTarget();
+const teleportTarget = computed(() => portal.value ?? 'body');
 const dialogEl = useTemplateRef('dialogEl');
 const layerPortalTarget = useTemplateRef('layerPortalTarget');
 providePortalTarget(layerPortalTarget);

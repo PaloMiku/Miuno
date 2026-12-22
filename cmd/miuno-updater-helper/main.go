@@ -68,6 +68,10 @@ func fail(code string, format string, args ...any) error {
 }
 
 func main() {
+	if os.Geteuid() != 0 {
+		writeError(fail("permission_denied", "helper must run as root"))
+		os.Exit(1)
+	}
 	if len(os.Args) < 2 {
 		writeError(fail("invalid_request", "action is required"))
 		os.Exit(1)
@@ -204,6 +208,13 @@ func activate(releaseID, taskID string) error {
 		if err := validateExistingRelease(finalPath); err != nil {
 			return fail("hash_mismatch", "existing release %s is invalid: %v", releaseID, err)
 		}
+		version, err := releaseVersion(finalPath)
+		if err != nil {
+			return fail("hash_mismatch", "read existing release version: %v", err)
+		}
+		if version != manifest.Version {
+			return fail("hash_mismatch", "existing release %s reports version %q instead of %q", releaseID, version, manifest.Version)
+		}
 		return switchRelease(releaseID)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fail("helper_failed", "inspect release path: %v", err)
@@ -218,6 +229,13 @@ func activate(releaseID, taskID string) error {
 	}
 	if err := validateExtractedRelease(tempDir, manifest.Version); err != nil {
 		return fail("hash_mismatch", "%v", err)
+	}
+	version, err := releaseVersion(tempDir)
+	if err != nil {
+		return fail("hash_mismatch", "read extracted release version: %v", err)
+	}
+	if version != manifest.Version {
+		return fail("hash_mismatch", "extracted release reports version %q instead of %q", version, manifest.Version)
 	}
 	if err := makeRootOwned(tempDir); err != nil {
 		return fail("helper_failed", "set release ownership: %v", err)
@@ -368,6 +386,13 @@ func switchRelease(releaseID string) error {
 	if err := validateExistingRelease(targetDir); err != nil {
 		return fail("invalid_request", "%v", err)
 	}
+	targetVersion, err := releaseVersion(targetDir)
+	if err != nil {
+		return fail("hash_mismatch", "read release %s version: %v", releaseID, err)
+	}
+	if strings.TrimSpace(targetVersion) == "" || (updater.ValidVersion(releaseID) && targetVersion != releaseID) {
+		return fail("hash_mismatch", "release %s reports version %q", releaseID, targetVersion)
+	}
 	legacyID := "legacy-" + time.Now().UTC().Format("20060102-150405.000000000")
 	linkPaths := []string{frontendLink, binaryLink, emojiLink}
 	snapshots := make([]*linkSnapshot, 0, len(linkPaths))
@@ -475,18 +500,19 @@ func currentRelease() string {
 
 func printStatus() error {
 	status := helperStatus{CurrentRelease: currentRelease()}
-	checkCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	command := exec.CommandContext(checkCtx, "/usr/bin/systemctl", "is-active", "--quiet", serviceUnit)
+	activeCtx, activeCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	command := exec.CommandContext(activeCtx, "/usr/bin/systemctl", "is-active", "--quiet", serviceUnit)
 	if err := command.Run(); err == nil {
 		status.ServiceActive = true
 	} else {
 		status.Detail = "service is not active"
 	}
+	activeCancel()
 	if status.ServiceActive {
-		request, err := http.NewRequestWithContext(checkCtx, http.MethodGet, healthURL, nil)
+		healthCtx, healthCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		request, err := http.NewRequestWithContext(healthCtx, http.MethodGet, healthURL, nil)
 		if err == nil {
-			client := &http.Client{Timeout: 2 * time.Second}
+			client := &http.Client{Timeout: 3 * time.Second}
 			response, reqErr := client.Do(request)
 			if reqErr == nil {
 				_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
@@ -499,9 +525,12 @@ func printStatus() error {
 				status.Detail = reqErr.Error()
 			}
 		}
+		healthCancel()
 	}
 	if status.Healthy {
-		version, err := fetchRunningVersion(checkCtx)
+		versionCtx, versionCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		version, err := fetchRunningVersion(versionCtx)
+		versionCancel()
 		if err != nil {
 			status.Healthy = false
 			status.Detail = "running version check failed: " + err.Error()

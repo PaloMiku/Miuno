@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Miuno
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Install as /etc/sudoers.d/miuno-updater, owned by root:root with mode 0440,
+# and validate it with visudo -cf. miuno-updater may invoke only the fixed
+# helper and argument forms; the helper validates every value again.
+Defaults:miuno-updater !requiretty
+miuno-updater ALL=(root) NOPASSWD: /opt/miuno-updater/bin/miuno-updater-helper status "", /opt/miuno-updater/bin/miuno-updater-helper restart "", /opt/miuno-updater/bin/miuno-updater-helper activate *, /opt/miuno-updater/bin/miuno-updater-helper rollback *

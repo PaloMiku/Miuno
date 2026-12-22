@@ -196,6 +196,36 @@ func (q *Queries) UpdaterTaskGet(ctx context.Context, id string) (UpdaterTask, e
 	return i, err
 }
 
+const updaterTaskGetForUpdate = `-- name: UpdaterTaskGetForUpdate :one
+SELECT id, kind, state, "fromVersion", "toVersion", channel, "operatorId", "manifestSha256", "packageSha256", "backupPath", "errorCode", "createdAt", "updatedAt", "startedAt", "finishedAt" FROM updater_task WHERE id = $1 FOR UPDATE
+`
+
+// UpdaterTaskGetForUpdate
+//
+//	SELECT id, kind, state, "fromVersion", "toVersion", channel, "operatorId", "manifestSha256", "packageSha256", "backupPath", "errorCode", "createdAt", "updatedAt", "startedAt", "finishedAt" FROM updater_task WHERE id = $1 FOR UPDATE
+func (q *Queries) UpdaterTaskGetForUpdate(ctx context.Context, id string) (UpdaterTask, error) {
+	row := q.db.QueryRow(ctx, updaterTaskGetForUpdate, id)
+	var i UpdaterTask
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.State,
+		&i.FromVersion,
+		&i.ToVersion,
+		&i.Channel,
+		&i.OperatorID,
+		&i.ManifestSHA256,
+		&i.PackageSHA256,
+		&i.BackupPath,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const updaterTaskListRecent = `-- name: UpdaterTaskListRecent :many
 SELECT id, kind, state, "fromVersion", "toVersion", channel, "operatorId", "manifestSha256", "packageSha256", "backupPath", "errorCode", "createdAt", "updatedAt", "startedAt", "finishedAt" FROM updater_task
 ORDER BY "createdAt" DESC, id DESC

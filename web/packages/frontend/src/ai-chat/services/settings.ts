@@ -4,7 +4,7 @@
  */
 
 import { getStorageName } from './storage.js';
-import { createStore } from './store.js';
+import { createLazyStore } from './store.js';
 import {
 	getDefaultModel,
 	isModelForProvider,
@@ -25,7 +25,7 @@ export type WebSearchProvider = (typeof WEB_SEARCH_PROVIDERS)[number];
 export const isWebSearchProvider = (value: unknown): value is WebSearchProvider =>
 	typeof value === 'string' && (WEB_SEARCH_PROVIDERS as readonly string[]).includes(value);
 
-/** 本机设置，存 localStorage：AI 提供商、API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、侧边栏收起状态 */
+/** 本机设置，存 localStorage：AI 提供商、API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、帖文列表助手、侧边栏收起状态 */
 type Settings = {
 	aiProvider: ProviderId
 	apiKey: string | null
@@ -48,6 +48,9 @@ type Settings = {
 	editorAiEnabled: boolean
 	editorAiModel: ChatModel
 	openrouterEditorAiModel: ChatModel
+	noteAssistantEnabled: boolean
+	noteAssistantModel: ChatModel
+	openrouterNoteAssistantModel: ChatModel
 	safetyCheck: boolean
 	siderCollapsed: boolean
 };
@@ -73,6 +76,9 @@ const KEYS = {
 	editorAiEnabled: 'editor-ai-enabled',
 	editorAiModel: 'editor-ai-model',
 	openrouterEditorAiModel: 'openrouter-editor-ai-model',
+	noteAssistantEnabled: 'note-assistant-enabled',
+	noteAssistantModel: 'note-assistant-model',
+	openrouterNoteAssistantModel: 'openrouter-note-assistant-model',
 	safetyCheck: 'safety-check',
 	siderCollapsed: 'sider-collapsed',
 } as const;
@@ -156,11 +162,14 @@ const initialContextWindow = (): number => {
 const initialThinkingDisplay = (): ThinkingDisplay =>
 	read(KEYS.thinkingDisplay) === 'detailed' ? 'detailed' : 'brief';
 
-export const useSettings = createStore<Settings>(() => {
+export const useSettings = createLazyStore<Settings>(() => {
 	const position = Number(read(KEYS.miuPosition) ?? NaN);
 	const webSearchProvider = initialWebSearchProvider();
 	const savedOpenrouterEditor =
 		read(KEYS.openrouterEditorAiModel)?.trim() || getDefaultModel('openrouter');
+	const savedOpenrouterNoteAssistant =
+		read(KEYS.openrouterNoteAssistantModel)?.trim() || getDefaultModel('openrouter');
+	const savedNoteAssistantModel = read(KEYS.noteAssistantModel) ?? '';
 	return {
 		aiProvider: initialProvider(),
 		apiKey: read(KEYS.apiKey),
@@ -183,6 +192,11 @@ export const useSettings = createStore<Settings>(() => {
 		editorAiEnabled: read(KEYS.editorAiEnabled) === 'true',
 		editorAiModel: read(KEYS.editorAiModel) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash',
 		openrouterEditorAiModel: savedOpenrouterEditor,
+		noteAssistantEnabled: read(KEYS.noteAssistantEnabled) !== 'false',
+		noteAssistantModel: isModelForProvider('deepseek', savedNoteAssistantModel)
+			? savedNoteAssistantModel
+			: getDefaultModel('deepseek'),
+		openrouterNoteAssistantModel: savedOpenrouterNoteAssistant,
 		safetyCheck: read(KEYS.safetyCheck) === 'true',
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
@@ -196,6 +210,9 @@ export const getActiveModel = (state: Settings = useSettings.getState()): ChatMo
 
 export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel =>
 	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel;
+
+export const getActiveNoteAssistantModel = (state: Settings = useSettings.getState()): ChatModel =>
+	state.aiProvider === 'openrouter' ? state.openrouterNoteAssistantModel : state.noteAssistantModel;
 
 export const setAIProvider = (aiProvider: ProviderId) => {
 	write(KEYS.aiProvider, aiProvider);
@@ -308,6 +325,21 @@ export const setEditorAiModel = (editorAiModel: ChatModel) => {
 	}
 	write(KEYS.editorAiModel, editorAiModel);
 	useSettings.setState({ editorAiModel });
+};
+
+export const setNoteAssistantEnabled = (noteAssistantEnabled: boolean) => {
+	write(KEYS.noteAssistantEnabled, String(noteAssistantEnabled));
+	useSettings.setState({ noteAssistantEnabled });
+};
+
+export const setNoteAssistantModel = (noteAssistantModel: ChatModel) => {
+	if (useSettings.getState().aiProvider === 'openrouter') {
+		write(KEYS.openrouterNoteAssistantModel, noteAssistantModel);
+		useSettings.setState({ openrouterNoteAssistantModel: noteAssistantModel });
+		return;
+	}
+	write(KEYS.noteAssistantModel, noteAssistantModel);
+	useSettings.setState({ noteAssistantModel });
 };
 
 export const setSafetyCheck = (safetyCheck: boolean) => {

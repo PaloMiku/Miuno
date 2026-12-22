@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/updater"
@@ -374,6 +375,7 @@ func (s *service) runTask(ctx context.Context, task *storedTask) {
 			s.activeID = ""
 		}
 		s.tasksMu.Unlock()
+		s.cleanupStaged(task.Summary.ID)
 	}()
 	if err := s.executeTask(ctx, task); err != nil {
 		code := "internal_error"
@@ -579,8 +581,18 @@ func (s *service) failTask(task *storedTask, code string, _ error) {
 	if backup == "" {
 		backup = task.Summary.BackupPath
 	}
-	if task.Summary.RecoveryInstructions == "" && task.Summary.State == updater.TaskStateSwitching {
-		task.Summary.RecoveryInstructions = recoveryInstructions(backup, "switching the release failed; manual recovery is required")
+	state := task.Summary.State
+	switch state {
+	case updater.TaskStateSwitching:
+		if task.Summary.RecoveryInstructions == "" {
+			task.Summary.RecoveryInstructions = recoveryInstructions(backup, "switching the release failed; verify which release is active and follow the manual recovery steps")
+		}
+	case updater.TaskStateVerifyingHealth:
+		if task.Summary.RecoveryInstructions == "" {
+			task.Summary.RecoveryInstructions = recoveryInstructions(backup, "the new release did not become healthy and automatic rollback was not available; manual recovery is required")
+		}
+	default:
+		task.Summary.RecoveryInstructions = recoveryInstructions(backup, fmt.Sprintf("the task failed during %s before switching the running release; the running release was not changed. Resolve %s and retry", state, code))
 	}
 	task.Summary.State = updater.TaskStateFailed
 	task.Summary.ErrorCode = stringPointer(code)
@@ -620,13 +632,38 @@ func (s *service) waitHealthy(ctx context.Context, expected string) error {
 	}
 }
 
+func (s *service) cleanupStaged(taskID string) {
+	if !validTaskID(taskID) {
+		return
+	}
+	if err := os.RemoveAll(filepath.Join(s.stateDir, "staged", taskID)); err != nil {
+		s.logger.Warn("failed to clean staged updater task", "taskId", taskID, "error", err)
+	}
+}
+
 func (s *service) runHelper(ctx context.Context, action string, args ...string) (HelperStatus, error) {
 	if strings.TrimSpace(s.helperPath) == "" {
 		return HelperStatus{}, &helperInvocationError{code: "helper_not_configured", message: "updater helper is not configured"}
 	}
 	commandArgs := []string{"-n", s.helperPath, action}
 	commandArgs = append(commandArgs, args...)
-	cmd := exec.CommandContext(ctx, s.sudoPath, commandArgs...)
+	commandCtx := ctx
+	cancelCommand := func() {}
+	if action != updater.ActionStatus {
+		// A privileged switch or restart must finish or restore its links even
+		// when the task context is canceled during updater shutdown.
+		commandCtx, cancelCommand = context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	}
+	defer cancelCommand()
+	cmd := exec.CommandContext(commandCtx, s.sudoPath, commandArgs...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	cmd.WaitDelay = 5 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

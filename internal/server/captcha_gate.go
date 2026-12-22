@@ -99,15 +99,32 @@ func (s *Server) captchaGatePassed(r *http.Request, settings captcha.Settings, n
 	return hmac.Equal(expected, given)
 }
 
+// captchaGateTTL is how long a passed gate stays valid for the settings.
+//
+// An instance setting overrides the configured default, and zero turns the
+// gate off.
+func (s *Server) captchaGateTTL(settings captcha.Settings) time.Duration {
+	if settings.GateTTLSeconds != nil {
+		if *settings.GateTTLSeconds <= 0 {
+			return 0
+		}
+		return time.Duration(*settings.GateTTLSeconds) * time.Second
+	}
+	if s.cfg == nil {
+		return 0
+	}
+	return s.cfg.CaptchaGateTTL()
+}
+
 // serveCaptchaGateStatus tells the client whether it has to pass the
 // open-screen captcha gate before booting.
 func (s *Server) serveCaptchaGateStatus(w http.ResponseWriter, r *http.Request) {
 	required := false
-	if s.cfg != nil && s.cfg.CaptchaGateTTL() > 0 {
+	if s.cfg != nil {
 		settings, err := s.captchaGateSettings(r.Context())
 		if err != nil {
 			s.logger.Warn("read the captcha settings of the gate", "error", err)
-		} else if settings.Enabled() && settings.EnableGate && !s.captchaGatePassed(r, settings, time.Now()) {
+		} else if settings.Enabled() && settings.EnableGate && s.captchaGateTTL(settings) > 0 && !s.captchaGatePassed(r, settings, time.Now()) {
 			required = true
 		}
 	}
@@ -117,8 +134,7 @@ func (s *Server) serveCaptchaGateStatus(w http.ResponseWriter, r *http.Request) 
 // serveCaptchaGateVerify checks the answer of the client and remembers the
 // passed gate in a signed cookie.
 func (s *Server) serveCaptchaGateVerify(w http.ResponseWriter, r *http.Request) {
-	ttl := s.cfg.CaptchaGateTTL()
-	if ttl <= 0 {
+	if s.cfg == nil {
 		writeGateJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
@@ -128,7 +144,8 @@ func (s *Server) serveCaptchaGateVerify(w http.ResponseWriter, r *http.Request) 
 		writeGateJSON(w, http.StatusInternalServerError, map[string]any{"ok": false})
 		return
 	}
-	if !settings.Enabled() || !settings.EnableGate {
+	ttl := s.captchaGateTTL(settings)
+	if ttl <= 0 || !settings.Enabled() || !settings.EnableGate {
 		writeGateJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}

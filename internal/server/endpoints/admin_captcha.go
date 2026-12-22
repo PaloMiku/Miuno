@@ -7,12 +7,16 @@ package endpoints
 
 import (
 	"context"
+	"time"
 
 	"github.com/PaloMiku/miuno/internal/captcha"
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 )
+
+// maxCaptchaGateTTLSeconds bounds the lifetime of a passed open-screen gate.
+const maxCaptchaGateTTLSeconds = 10 * 365 * 24 * 60 * 60
 
 // The identifiers of the errors of the endpoints of the captcha of the
 // administration.
@@ -69,9 +73,19 @@ func adminCaptchaCurrent(ctx context.Context, req *api.Request) (any, error) {
 		difficulty = int(value)
 	}
 
+	gateTTLSeconds := int(24 * time.Hour / time.Second)
+	if req.Deps != nil && req.Deps.Config != nil {
+		gateTTLSeconds = int(req.Deps.Config.CaptchaGateTTL() / time.Second)
+	}
+	if value, ok := settings["captchaGateTtlSeconds"].(float64); ok &&
+		value >= 0 && value <= maxCaptchaGateTTLSeconds {
+		gateTTLSeconds = int(value)
+	}
+
 	return map[string]any{
-		"provider": provider,
-		"gate":     settings["enableCaptchaGate"],
+		"provider":       provider,
+		"gate":           settings["enableCaptchaGate"],
+		"gateTtlSeconds": gateTTLSeconds,
 		"hcaptcha": map[string]any{
 			"siteKey":   settings["hcaptchaSiteKey"],
 			"secretKey": settings["hcaptchaSecretKey"],
@@ -142,6 +156,16 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	gateTTL, err := optionalNumberParam(req.Params, "gateTtlSeconds")
+	if err != nil {
+		return nil, err
+	}
+	if gateTTL.Set && !gateTTL.Null {
+		value, ok := gateTTL.Value.(int)
+		if !ok || value < 0 || value > maxCaptchaGateTTLSeconds {
+			return nil, apierr.NewInvalidParam()
+		}
+	}
 	difficulty, err := optionalNumberParam(req.Params, "difficulty")
 	if err != nil {
 		return nil, err
@@ -174,6 +198,13 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 	if gate.Set && !gate.Null {
 		if value, ok := gate.Value.(bool); ok {
 			sets["enableCaptchaGate"] = value
+		}
+	}
+	if gateTTL.Set {
+		if gateTTL.Null {
+			sets["captchaGateTtlSeconds"] = nil
+		} else {
+			sets["captchaGateTtlSeconds"] = int32(gateTTL.Value.(int))
 		}
 	}
 

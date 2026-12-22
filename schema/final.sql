@@ -3399,7 +3399,8 @@ CREATE TABLE public.meta (
     "ipLoggingHeader" text,
     "enableCaptchaGate" boolean DEFAULT true NOT NULL,
     "capDifficulty" integer,
-    "maxNoteTextLength" integer DEFAULT 3000 NOT NULL
+    "maxNoteTextLength" integer DEFAULT 3000 NOT NULL,
+    "captchaGateTtlSeconds" integer
 );
 
 

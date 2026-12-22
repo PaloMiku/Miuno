@@ -1749,6 +1749,14 @@ export interface Locale extends ILocale {
      */
     "enableCaptchaGateDescription": string;
     /**
+     * 認証の有効期間（秒）
+     */
+    "captchaGateTtlSeconds": string;
+    /**
+     * 認証通過後、再度認証を求めずに済む秒数。既定は 86400（24 時間）、0 で起動前認証を無効にします。
+     */
+    "captchaGateTtlSecondsDescription": string;
+    /**
      * Capの難易度
      */
     "capDifficulty": string;

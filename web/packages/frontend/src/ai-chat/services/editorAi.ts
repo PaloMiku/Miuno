@@ -50,6 +50,14 @@ export const runEditorAi = async (
 		output_config: { effort: 'none' },
 		tools: [],
 		safety_check: { level: settings.safetyCheck ? 'high' : 'low' },
+		...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
+			? {
+				provider: {
+					only: [settings.openrouterProvider],
+					allow_fallbacks: false,
+				},
+			}
+			: {}),
 	};
 	let output = '';
 	for await (const event of getProvider().streamMessage(credential, body, signal)) {

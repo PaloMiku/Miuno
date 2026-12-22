@@ -682,6 +682,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/updater/service.go",
+   "key": "774981e35f5d6c62",
+   "line": 8,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for transaction and error types only (pgx.Tx, pgx.ErrNoRows, pgtype)"
+  },
+  {
    "file": "internal/core/user/admin.go",
    "key": "774981e35f5d6c62",
    "line": 6,

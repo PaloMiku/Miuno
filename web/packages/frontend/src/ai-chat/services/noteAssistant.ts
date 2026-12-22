@@ -7,7 +7,7 @@ import { getLocale, translate } from '../i18n/index.js';
 import { getProvider } from './providers/index.js';
 import { classifyApiError } from './providers/errors.js';
 import { getCredential } from './credential.js';
-import { getActiveModel, useSettings } from './settings.js';
+import { getActiveNoteAssistantModel, useSettings } from './settings.js';
 import { setStorageUserId } from './storage.js';
 import type { CreateMessageRequest } from './providers/types.js';
 import { $i } from '@/i.js';
@@ -48,13 +48,21 @@ const completeNote = async (system: string, text: string, signal?: AbortSignal):
 	}
 	const settings = useSettings.getState();
 	const body: CreateMessageRequest = {
-		model: getActiveModel(settings),
+		model: getActiveNoteAssistantModel(settings),
 		system,
 		messages: [{ role: 'user', content: text }],
 		thinking: { type: 'disabled' },
 		output_config: { effort: 'none' },
 		tools: [],
 		safety_check: { level: settings.safetyCheck ? 'high' : 'low' },
+		...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
+			? {
+				provider: {
+					only: [settings.openrouterProvider],
+					allow_fallbacks: false,
+				},
+			}
+			: {}),
 	};
 	let output = '';
 	const requestSignal = signal ?? new AbortController().signal;

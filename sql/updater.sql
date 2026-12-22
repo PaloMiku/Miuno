@@ -19,6 +19,9 @@ INSERT INTO updater_task (
 -- name: UpdaterTaskGet :one
 SELECT * FROM updater_task WHERE id = $1;
 
+-- name: UpdaterTaskGetForUpdate :one
+SELECT * FROM updater_task WHERE id = $1 FOR UPDATE;
+
 -- name: UpdaterTaskListRecent :many
 SELECT * FROM updater_task
 ORDER BY "createdAt" DESC, id DESC
