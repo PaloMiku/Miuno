@@ -14,6 +14,7 @@ export type Keys = (
 	'lastUsed' |
 	'lang' |
 	'drafts' |
+	'composerMode' |
 	'hashtags' |
 	'colorScheme' |
 	'useSystemFont' |

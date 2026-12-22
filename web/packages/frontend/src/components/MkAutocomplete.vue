@@ -138,7 +138,7 @@ type PropsType<T extends keyof CompleteInfo> = {
 	type: T;
 	q: CompleteInfo[T]['query'];
 	// なぜかわからないけど HTMLTextAreaElement | HTMLInputElement だと addEventListener/removeEventListenerがエラー
-	textarea: (HTMLTextAreaElement | HTMLInputElement) & HTMLElement;
+	textarea: HTMLElement;
 	close: () => void;
 	x: number;
 	y: number;
@@ -327,9 +327,10 @@ function onMousedown(event: MouseEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+	if (event.isComposing || event.keyCode === 229) return;
 	const cancel = () => {
 		event.preventDefault();
-		event.stopPropagation();
+		event.stopImmediatePropagation();
 	};
 
 	switch (event.key) {
@@ -420,7 +421,7 @@ onMounted(() => {
 	showPopover(rootEl.value);
 	setPosition();
 
-	props.textarea.addEventListener('keydown', onKeydown);
+	props.textarea.addEventListener('keydown', onKeydown, true);
 
 	window.document.body.addEventListener('mousedown', onMousedown);
 
@@ -437,7 +438,7 @@ onBeforeUnmount(() => {
 	hidePopover(rootEl.value);
 	if (queryDebounce != null) window.clearTimeout(queryDebounce);
 	requestGate.invalidate();
-	props.textarea.removeEventListener('keydown', onKeydown);
+	props.textarea.removeEventListener('keydown', onKeydown, true);
 
 	window.document.body.removeEventListener('mousedown', onMousedown);
 });

@@ -288,6 +288,18 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 							style = `transform: translateX(${x}em) translateY(${y}em);`;
 							break;
 						}
+						case 'crop': {
+							const percent = (value: string | boolean | undefined) => {
+								const n = safeParseFloat(value);
+								return n == null ? 0 : Math.min(Math.max(n, 0), 100);
+							};
+							const top = percent(token.props.args.top);
+							const right = percent(token.props.args.right);
+							const bottom = percent(token.props.args.bottom);
+							const left = percent(token.props.args.left);
+							style = `clip-path: inset(${top}% ${right}% ${bottom}% ${left}%);`;
+							break;
+						}
 						case 'scale': {
 							if (!advancedMfm) {
 								style = '';

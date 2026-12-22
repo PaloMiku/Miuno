@@ -14981,4 +14981,238 @@ export interface Locale extends ILocale {
          */
         "manageTokens": string;
     };
+    "_composerEditor": {
+        /**
+         * 切り取り
+         */
+        "crop": string;
+        /**
+         * 上辺（%）
+         */
+        "cropTop": string;
+        /**
+         * 下辺（%）
+         */
+        "cropBottom": string;
+        /**
+         * 左辺（%）
+         */
+        "cropLeft": string;
+        /**
+         * 右辺（%）
+         */
+        "cropRight": string;
+        /**
+         * ビジュアル
+         */
+        "visual": string;
+        /**
+         * ソース
+         */
+        "source": string;
+        /**
+         * 太字
+         */
+        "bold": string;
+        /**
+         * 斜体
+         */
+        "italic": string;
+        /**
+         * 取り消し線
+         */
+        "strike": string;
+        /**
+         * インラインコード
+         */
+        "inlineCode": string;
+        /**
+         * コードブロック
+         */
+        "blockCode": string;
+        /**
+         * 引用
+         */
+        "quote": string;
+        /**
+         * リンク
+         */
+        "link": string;
+        /**
+         * 中央揃え
+         */
+        "center": string;
+        /**
+         * 書式をクリア
+         */
+        "clear": string;
+        /**
+         * 元に戻す
+         */
+        "undo": string;
+        /**
+         * やり直す
+         */
+        "redo": string;
+        /**
+         * その他の書式
+         */
+        "more": string;
+        /**
+         * MFM エフェクト
+         */
+        "effects": string;
+        /**
+         * 外側に追加
+         */
+        "outer": string;
+        /**
+         * アニメーション
+         */
+        "animation": string;
+        /**
+         * 変形
+         */
+        "transform": string;
+        /**
+         * 外観
+         */
+        "appearance": string;
+        /**
+         * 特殊
+         */
+        "special": string;
+        /**
+         * サンプル
+         */
+        "example": string;
+        /**
+         * 周期（秒）
+         */
+        "speed": string;
+        /**
+         * 遅延（秒）
+         */
+        "delay": string;
+        /**
+         * 色
+         */
+        "color": string;
+        /**
+         * 幅
+         */
+        "width": string;
+        /**
+         * スタイル
+         */
+        "style": string;
+        /**
+         * 角丸
+         */
+        "radius": string;
+        /**
+         * 角度
+         */
+        "deg": string;
+        /**
+         * 逆方向
+         */
+        "left": string;
+        /**
+         * 交互
+         */
+        "alternate": string;
+        /**
+         * はみ出しを許可
+         */
+        "noclip": string;
+        /**
+         * 読み仮名
+         */
+        "reading": string;
+        /**
+         * 日時
+         */
+        "time": string;
+        /**
+         * じゃーん
+         */
+        "tada": string;
+        /**
+         * ぷるぷる
+         */
+        "jelly": string;
+        /**
+         * びくびく
+         */
+        "twitch": string;
+        /**
+         * ぶるぶる
+         */
+        "shake": string;
+        /**
+         * 回転
+         */
+        "spin": string;
+        /**
+         * ジャンプ
+         */
+        "jump": string;
+        /**
+         * バウンド
+         */
+        "bounce": string;
+        /**
+         * 虹色
+         */
+        "rainbow": string;
+        /**
+         * きらきら
+         */
+        "sparkle": string;
+        /**
+         * 反転
+         */
+        "flip": string;
+        /**
+         * 拡大縮小
+         */
+        "scale": string;
+        /**
+         * 位置
+         */
+        "position": string;
+        /**
+         * 傾き
+         */
+        "rotate": string;
+        /**
+         * 文字色
+         */
+        "fg": string;
+        /**
+         * 背景色
+         */
+        "bg": string;
+        /**
+         * 枠線
+         */
+        "border": string;
+        /**
+         * フォント
+         */
+        "font": string;
+        /**
+         * ぼかし
+         */
+        "blur": string;
+        /**
+         * ルビ
+         */
+        "ruby": string;
+        /**
+         * タイムスタンプ
+         */
+        "unixtime": string;
+    };
 }

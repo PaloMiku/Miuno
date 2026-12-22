@@ -618,6 +618,10 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/qr.vue')),
 	loginRequired: true,
 }, {
+	path: '/composer',
+	component: page(() => import('@/pages/composer-preview.vue')),
+	loginRequired: true,
+}, {
 	path: '/debug',
 	component: page(() => import('@/pages/debug.vue')),
 	loginRequired: false,

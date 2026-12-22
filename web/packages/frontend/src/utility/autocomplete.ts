@@ -24,6 +24,13 @@ function isCompleteType<T extends keyof CompleteInfo>(expectedType: T, props: Co
 	return props.type === expectedType;
 }
 
+type InputAdapter = ReturnType<typeof createTextareaAdapter>;
+type ComposerInput = {
+	el: HTMLElement;
+	adapter: InputAdapter;
+	coords?: () => { left: number; top: number };
+};
+
 export class Autocomplete {
 	private suggestion: {
 		x: Ref<number>;
@@ -31,8 +38,10 @@ export class Autocomplete {
 		q: Ref<any>;
 		close: () => void;
 	} | null;
-	private textarea: HTMLInputElement | HTMLTextAreaElement;
-	private input: ReturnType<typeof createTextareaAdapter>;
+	private textarea: HTMLElement;
+	private managed = false;
+	private coordinates?: () => { left: number; top: number };
+	private input: InputAdapter;
 	private currentType: keyof CompleteInfo | undefined;
 	private opening: boolean;
 	private onlyType: SuggestionType[];
@@ -52,7 +61,7 @@ export class Autocomplete {
 	/**
 	 * 対象のテキストエリアを与えてインスタンスを初期化します。
 	 */
-	constructor(textarea: HTMLInputElement | HTMLTextAreaElement, textRef: Ref<string | number | null>, onlyType?: SuggestionType[]) {
+	constructor(textarea: HTMLInputElement | HTMLTextAreaElement | ComposerInput, textRef: Ref<string | number | null>, onlyType?: SuggestionType[]) {
 		//#region BIND
 		this.onInput = this.onInput.bind(this);
 		this.complete = this.complete.bind(this);
@@ -60,9 +69,11 @@ export class Autocomplete {
 		//#endregion
 
 		this.suggestion = null;
-		this.textarea = textarea;
-		this.input = createTextareaAdapter(
-			() => this.textarea,
+		this.textarea = 'adapter' in textarea ? textarea.el : textarea;
+		this.managed = 'adapter' in textarea;
+		if ('adapter' in textarea) this.coordinates = textarea.coords;
+		this.input = 'adapter' in textarea ? textarea.adapter : createTextareaAdapter(
+			() => textarea,
 			() => String(textRef.value ?? ''),
 			text => { textRef.value = text; },
 		);
@@ -76,7 +87,7 @@ export class Autocomplete {
 	 * このインスタンスにあるテキストエリアの入力のキャプチャを開始します。
 	 */
 	public attach() {
-		this.textarea.addEventListener('input', this.onInput);
+		if (!this.managed) this.textarea.addEventListener('input', this.onInput);
 	}
 
 	/**
@@ -90,7 +101,7 @@ export class Autocomplete {
 	/**
 	 * テキスト入力時
 	 */
-	private onInput() {
+	public onInput() {
 		const caret = this.input.getSelection().start;
 		const currentLine = this.text.substring(0, caret).split('\n').pop()!;
 		const trigger = getAutocompleteTrigger(currentLine, this.onlyType);
@@ -115,12 +126,10 @@ export class Autocomplete {
 		this.currentType = type;
 
 		//#region サジェストを表示すべき位置を計算
-		const caretPosition = getCaretCoordinates(this.textarea, this.input.getSelection().start);
-
 		const rect = this.textarea.getBoundingClientRect();
-
-		const x = rect.left + caretPosition.left - this.textarea.scrollLeft;
-		const y = rect.top + caretPosition.top - this.textarea.scrollTop;
+		const caret = this.coordinates?.() ?? getCaretCoordinates(this.textarea as HTMLTextAreaElement, this.input.getSelection().start);
+		const x = this.coordinates ? caret.left : rect.left + caret.left - this.textarea.scrollLeft;
+		const y = this.coordinates ? caret.top : rect.top + caret.top - this.textarea.scrollTop;
 		//#endregion
 
 		if (this.suggestion) {
@@ -162,7 +171,7 @@ export class Autocomplete {
 	/**
 	 * サジェストを閉じます。
 	 */
-	private close() {
+	public close() {
 		if (this.suggestion == null) return;
 
 		this.suggestion.close();

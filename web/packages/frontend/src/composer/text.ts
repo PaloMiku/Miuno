@@ -23,17 +23,6 @@ export function replaceTextRange(text: string, range: TextRange, replacement: st
 	};
 }
 
-export function wrapTextRange(text: string, range: TextRange, before: string, after: string): { text: string; selection: TextRange } {
-	const prefix = text.substring(0, range.start);
-	const selected = text.substring(range.start, range.end);
-	const selectionStart = prefix.length + before.length;
-
-	return {
-		text: `${prefix}${before}${selected}${after}${text.substring(range.end)}`,
-		selection: { start: selectionStart, end: selectionStart },
-	};
-}
-
 export function applyAutocompleteCompletion(
 	text: string,
 	caret: number,
