@@ -430,6 +430,8 @@ turnstileSecretKey: "turnstileSecretKey"
 capSiteKey: "網站金鑰"
 capSecretKey: "私密金鑰"
 capInstanceUrl: "Cap 的實例網址"
+capUseBuiltin: "使用內建 Cap"
+capUseBuiltinDescription: "使用 Miuno 內建的 Cap 相容挑戰服務，無需外部 Cap 伺服器。"
 _capVerification:
   idle: "點擊驗證"
   checking: "Miu 正在驗證…"

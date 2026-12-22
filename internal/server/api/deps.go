@@ -8,6 +8,7 @@ package api
 import (
 	"log/slog"
 
+	"github.com/PaloMiku/miuno/internal/captcha"
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/abuse"
 	"github.com/PaloMiku/miuno/internal/core/accountmove"
@@ -106,6 +107,12 @@ type Deps struct {
 	// read them out of it.
 	//
 	Queue queue.Backend
+	// Captchas asks the providers of the captcha of the instance.
+	//
+	// The composition root builds one service for the sign up, the sign in and
+	// the administration, so that the built-in Cap challenge tokens issued by
+	// the instance are consumed by the same service.
+	Captchas *captcha.Service
 	// Limiter counts the hits of the actors that are limited.
 	//
 	// The upstream backend keeps the counters of the limits in Redis, so that

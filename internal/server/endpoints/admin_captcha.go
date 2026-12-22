@@ -130,7 +130,7 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 
 	// The upstream backend asks the provider of the captcha whether the answer
 	// of the client is a good one, and it writes the settings only when it is.
-	if err := captcha.NewService().Save(ctx, provider, captcha.SaveParams{
+	if err := req.Deps.Captchas.Save(ctx, provider, captcha.SaveParams{
 		SiteKey:       captchaText(sitekey),
 		Secret:        captchaText(secret),
 		InstanceURL:   captchaText(instanceURL),

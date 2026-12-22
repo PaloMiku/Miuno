@@ -84,13 +84,14 @@ defineExpose({ reset });
 
 <style module>
 .root {
-	display: flex;
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr) 38px;
 	align-items: center;
-	gap: 12px;
+	column-gap: 12px;
 	box-sizing: border-box;
 	width: min(260px, 100%);
 	min-height: 58px;
-	padding: 8px 10px 8px 14px;
+	padding: 9px 10px 9px 14px;
 	border: 1px solid var(--MI_THEME-divider);
 	border-radius: 10px;
 	background: var(--MI_THEME-panel);
@@ -114,24 +115,38 @@ defineExpose({ reset });
 
 .mark {
 	display: grid;
-	flex: none;
+	place-items: center;
 	box-sizing: border-box;
 	width: 24px;
 	height: 24px;
 	font-size: 24px;
+	line-height: 1;
 	color: var(--MI_THEME-accent);
+
+	& > svg, & > i {
+		display: block;
+		line-height: 1;
+	}
+
+	& > i {
+		transform: translateY(-2px);
+	}
 }
 
 .label {
-	flex: 1;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	min-height: 24px;
 	text-align: start;
 	font-size: .875em;
-	line-height: 1.4;
+	line-height: 24px;
 	overflow-wrap: anywhere;
+	transform: translateY(2px);
 }
 
 .miu {
-	flex: none;
+	display: block;
 	width: 38px;
 	height: 38px;
 	background: url('/client-assets/miuno/miu-cap.webp') left top / 200% 200% no-repeat;

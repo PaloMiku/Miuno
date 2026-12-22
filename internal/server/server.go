@@ -569,6 +569,12 @@ func (s *Server) routes() {
 	// the way the upstream backend serves it.
 	s.mux.HandleFunc("GET /manifest.json", s.serveManifest)
 
+	// The built-in Cap compatible challenge service serves the challenge and
+	// redeem endpoints under the site key of the Cap widget.
+	s.mux.HandleFunc("GET /cap/{sitekey}/challenge", s.serveCapChallenge)
+	s.mux.HandleFunc("POST /cap/{sitekey}/challenge", s.serveCapChallenge)
+	s.mux.HandleFunc("POST /cap/{sitekey}/redeem", s.serveCapRedeem)
+
 	// The description of the API and the page that reads it are served beside
 	// the endpoints, the way the upstream backend serves them. They answer
 	// from the registry, so they do not go through the middlewares of the API.

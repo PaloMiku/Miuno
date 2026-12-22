@@ -82,8 +82,12 @@ const mCaptchaIframeUrl = computed(() => {
 
 const capVerification = useTemplateRef('capVerification');
 const capApiEndpoint = computed(() => {
-	if (props.provider !== 'cap' || !props.instanceUrl || !props.sitekey) return null;
+	if (props.provider !== 'cap') return null;
 	try {
+		if (!props.instanceUrl) {
+			return new URL(`/cap/${encodeURIComponent(props.sitekey || 'builtin')}/`, window.location.origin).toString();
+		}
+		if (!props.sitekey) return null;
 		const url = new URL(props.instanceUrl);
 		url.pathname = url.pathname.replace(/\/+$/, '') + '/' + encodeURIComponent(props.sitekey) + '/';
 		url.search = '';

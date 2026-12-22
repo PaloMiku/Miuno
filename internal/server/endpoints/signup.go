@@ -51,7 +51,7 @@ func signup(ctx context.Context, req *api.Request) (any, error) {
 
 	// The upstream implementation asks the provider of the captcha whether the
 	// answer of the client is a good one, before it does anything else.
-	if err := captcha.NewService().Verify(ctx, captcha.SettingsOf(settings), captchaAnswers(req.Params)); err != nil {
+	if err := req.Deps.Captchas.Verify(ctx, captcha.SettingsOf(settings), captchaAnswers(req.Params)); err != nil {
 		return nil, captchaRawError(err)
 	}
 

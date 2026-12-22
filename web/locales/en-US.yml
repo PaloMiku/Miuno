@@ -430,6 +430,8 @@ turnstileSecretKey: "Secret key"
 capSiteKey: "Site key"
 capSecretKey: "Secret key"
 capInstanceUrl: "Cap server URL"
+capUseBuiltin: "Use built-in Cap"
+capUseBuiltinDescription: "Use the Cap-compatible challenge service built into Miuno. No external Cap server is required."
 _capVerification:
   idle: "Verify you’re human"
   checking: "Miu is checking…"

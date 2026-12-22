@@ -430,6 +430,8 @@ turnstileSecretKey: "シークレットキー"
 capSiteKey: "サイトキー"
 capSecretKey: "シークレットキー"
 capInstanceUrl: "CapのインスタンスのURL"
+capUseBuiltin: "Cap組み込みを使用"
+capUseBuiltinDescription: "Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。"
 _capVerification:
   idle: "クリックして認証"
   checking: "Miu が確認中…"

@@ -1732,6 +1732,14 @@ export interface Locale extends ILocale {
      * CapのインスタンスのURL
      */
     "capInstanceUrl": string;
+    /**
+     * Cap組み込みを使用
+     */
+    "capUseBuiltin": string;
+    /**
+     * Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。
+     */
+    "capUseBuiltinDescription": string;
     "_capVerification": {
         /**
          * クリックして認証
