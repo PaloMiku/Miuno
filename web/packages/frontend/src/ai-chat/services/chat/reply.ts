@@ -11,7 +11,7 @@ import type {
 	TextBlockParam,
 	ToolResultBlockParam,
 	ToolResultContentParam,
-} from '../api/types.js';
+} from '../providers/types.js';
 import type {
 	AssistantMessage,
 	ClientToolUsePart,

@@ -18,6 +18,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/appinfo"
 	"github.com/PaloMiku/miuno/internal/core/mail"
 	"github.com/PaloMiku/miuno/internal/core/meta"
+	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/moderationlog"
 	"github.com/PaloMiku/miuno/internal/core/policy"
 	"github.com/PaloMiku/miuno/internal/core/reactionbuffering"
@@ -699,6 +700,7 @@ var adminMetaParams = []adminMetaParam{
 	{name: "deeplAuthKey", kind: adminMetaString, empty: true},
 	{name: "deeplIsPro", kind: adminMetaBool},
 	{name: "enableIpLogging", kind: adminMetaBool},
+	{name: "ipLoggingHeader", kind: adminMetaString, empty: true},
 	{name: "enableActiveEmailValidation", kind: adminMetaBool},
 	{name: "enableVerifymailApi", kind: adminMetaBool},
 	{name: "verifymailAuthKey", kind: adminMetaString, empty: true},
@@ -722,6 +724,7 @@ var adminMetaParams = []adminMetaParam{
 	{name: "perUserListTimelineCacheMax", kind: adminMetaInt},
 	{name: "enableReactionsBuffering", kind: adminMetaBool},
 	{name: "notesPerOneAd", kind: adminMetaInt},
+	{name: "maxNoteTextLength", kind: adminMetaInt},
 	{name: "urlPreviewEnabled", kind: adminMetaBool},
 	{name: "urlPreviewAllowRedirect", kind: adminMetaBool},
 	{name: "urlPreviewTimeout", kind: adminMetaInt},
@@ -741,6 +744,18 @@ var adminMetaParams = []adminMetaParam{
 	{name: "remoteNotesCleaningMaxProcessingDurationInMinutes", kind: adminMetaInt},
 	{name: "showRoleBadgesOfRemoteUsers", kind: adminMetaBool},
 	{name: "defaultFollowApprovalLocalSeconds", kind: adminMetaInt},
+}
+
+// validIPLoggingHeader reports whether the name is a request header name.
+func validIPLoggingHeader(name string) bool {
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+		default:
+			return false
+		}
+	}
+	return name != ""
 }
 
 // readAdminMetaParams reads the settings that the caller wants to change.
@@ -852,6 +867,23 @@ func readAdminMetaParams(ctx context.Context, req *api.Request) (map[string]any,
 	if value, ok := out["repositoryUrl"].(string); ok {
 		if _, err := url.ParseRequestURI(value); err != nil {
 			out["repositoryUrl"] = nil
+		}
+	}
+
+	if value, ok := out["maxNoteTextLength"].(int32); ok {
+		if value < 1 || int(value) > note.DBMaxNoteTextLength {
+			return nil, apierr.NewInvalidParam()
+		}
+	}
+
+	if value, ok := out["ipLoggingHeader"].(string); ok {
+		header := strings.TrimSpace(value)
+		if header == "" {
+			out["ipLoggingHeader"] = nil
+		} else if !validIPLoggingHeader(header) {
+			return nil, apierr.NewInvalidParam()
+		} else {
+			out["ipLoggingHeader"] = header
 		}
 	}
 

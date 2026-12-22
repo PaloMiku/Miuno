@@ -4,7 +4,7 @@
  */
 
 import type { TranslationMessage } from '../../i18n/index.js';
-import type { ApiErrorKind } from '../api/client.js';
+import type { ApiErrorKind } from '../providers/errors.js';
 import type {
 	ChatModel,
 	MessageUsage,
@@ -14,7 +14,7 @@ import type {
 	TextCitation,
 	ThinkingEffort,
 	ToolResultContentParam,
-} from '../api/types.js';
+} from '../providers/types.js';
 
 /**
  * 消息附件。id 是本地标识（IndexedDB files 表的主键，原件按它存储，所有引用同一 id 的消息共用一份），
@@ -114,17 +114,7 @@ export type AssistantMessage = MessageBranch & {
 	effort?: ThinkingEffort
 	/** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
 	search?: boolean
-	/** 请求时是否启用 Miuno 只读工具 */
-	miunoRead?: boolean
-	/** 请求时是否启用 Miuno 通知读取工具 */
-	miunoNotifications?: boolean
-	/** 请求时是否启用 Miuno 设置项读写工具 */
-	miunoSettings?: boolean
-	/** 请求时是否启用 Miuno 自定义表情读取工具 */
-	miunoEmojis?: boolean
-	/** 请求时是否启用 Miuno 插件管理工具 */
-	miunoPlugins?: boolean
-	/** 请求时是否开启 safety_check high；缺省按开启处理 */
+	/** 请求时是否开启 safety_check high；缺省按关闭处理 */
 	safetyCheck?: boolean
 	/** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
 	latestReminder?: string

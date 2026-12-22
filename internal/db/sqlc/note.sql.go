@@ -626,38 +626,6 @@ func (q *Queries) NoteReactionsOfUser(ctx context.Context, arg NoteReactionsOfUs
 	return items, nil
 }
 
-const noteRemoteEditApply = `-- name: NoteRemoteEditApply :exec
-UPDATE note SET
-  text = $1::text,
-  cw = $2::text,
-  "updatedAt" = $3::timestamptz
-WHERE id = $4
-`
-
-type NoteRemoteEditApplyParams struct {
-	Text      *string
-	CW        *string
-	UpdatedAt pgtype.Timestamptz
-	ID        string
-}
-
-// NoteRemoteEditApply
-//
-//	UPDATE note SET
-//	  text = $1::text,
-//	  cw = $2::text,
-//	  "updatedAt" = $3::timestamptz
-//	WHERE id = $4
-func (q *Queries) NoteRemoteEditApply(ctx context.Context, arg NoteRemoteEditApplyParams) error {
-	_, err := q.db.Exec(ctx, noteRemoteEditApply,
-		arg.Text,
-		arg.CW,
-		arg.UpdatedAt,
-		arg.ID,
-	)
-	return err
-}
-
 const noteRenoteCountDecrease = `-- name: NoteRenoteCountDecrease :exec
 UPDATE note SET "renoteCount" = "renoteCount" - 1
 WHERE id = $1::text AND "renoteCount" > 0

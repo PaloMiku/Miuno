@@ -29,6 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div :class="$style.footerRight">
 			<button v-tooltip="i18n.ts.emoji" class="_button" :class="$style.footerButton" @click="emit('insertEmoji', $event)"><i class="ti ti-mood-happy"></i></button>
+			<slot name="footerRight"></slot>
 		</div>
 	</div>
 </template>
@@ -75,11 +76,14 @@ const emit = defineEmits<{
 .footerRight {
 	flex: 0;
 	margin-left: auto;
-	display: grid;
-	grid-auto-flow: row;
-	grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-	grid-auto-rows: 40px;
-	direction: rtl;
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: stretch;
+
+	> button {
+		width: 42px;
+		height: 40px;
+	}
 }
 
 .footerButton {
@@ -106,9 +110,11 @@ const emit = defineEmits<{
 }
 
 @container (max-width: 350px) {
-	.footerLeft,
-	.footerRight {
+	.footerLeft {
 		grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+	}
+	.footerRight > button {
+		width: 38px;
 	}
 }
 </style>

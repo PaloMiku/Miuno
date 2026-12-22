@@ -223,7 +223,14 @@ func Build(
 	featuredService := featured.NewService(pool, queries, cfg)
 	notificationService := notification.NewService(pool, queries, cfg)
 	webhookService := webhook.NewService(pool, queries, cfg, webhook.WithQueue(queueBackend))
-	captchas := captcha.NewService()
+	captchas := captcha.NewService(captcha.BuiltinOptions{
+		ChallengeCount:      cfg.Captcha.ChallengeCount,
+		ChallengeSize:       cfg.Captcha.ChallengeSize,
+		ChallengeDifficulty: cfg.Captcha.ChallengeDifficulty,
+		ChallengeTTL:        time.Duration(cfg.Captcha.ChallengeTTLSeconds) * time.Second,
+		TokenTTL:            time.Duration(cfg.Captcha.TokenTTLSeconds) * time.Second,
+		MaxPending:          cfg.Captcha.MaxPending,
+	})
 	pages := page.NewService(pool, queries)
 	var chatService *chat.Service
 	userService := user.NewService(pool, queries, cfg,
@@ -282,6 +289,7 @@ func Build(
 		Logger:     logger,
 		PerfConfig: perfConfig,
 		Cache:      perfCache,
+		Captchas:   captchas,
 
 		Abuses:             abuse.NewService(pool, queries, cfg, abuse.WithDeliverer(abuseDeliverer), abuse.WithQueue(queueBackend)),
 		AccountMoves:       accountmove.NewService(pool, queries, cfg, accountmove.WithDeliverer(accountmoveDeliverer), accountmove.WithQueue(queueBackend)),

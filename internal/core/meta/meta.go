@@ -26,11 +26,6 @@ import (
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
 
-// MaxNoteTextLength is the limit of the body of a note.
-//
-// The value is the one of the upstream const.ts.
-const MaxNoteTextLength = 3000
-
 // Meta holds the settings of the instance that the backend reads.
 type Meta struct {
 	// RootUserID is the identifier of the first account of the instance.
@@ -145,6 +140,12 @@ type Meta struct {
 	CapSecretKey *string `db:"capSecretKey"`
 	// CapInstanceURL is the address of the server of the cap.
 	CapInstanceURL *string `db:"capInstanceUrl"`
+	// CapDifficulty is the difficulty of the proof of work of the built-in
+	// Cap challenge service. A nil value keeps the configured default.
+	CapDifficulty *int `db:"capDifficulty"`
+	// EnableCaptchaGate asks a browser that has not opened the instance for a
+	// long time to pass the captcha before the client boots.
+	EnableCaptchaGate bool `db:"enableCaptchaGate"`
 	// GoogleAnalyticsMeasurementID is the key of the analytics.
 	GoogleAnalyticsMeasurementID *string `db:"googleAnalyticsMeasurementId"`
 	// MicrosoftClarityProjectID is the key of the analytics of Microsoft.
@@ -198,6 +199,9 @@ type Meta struct {
 	LogoImageURL *string `db:"logoImageUrl"`
 	// NotesPerOneAd is the number of notes between two advertisements.
 	NotesPerOneAd int `db:"notesPerOneAd"`
+	// MaxNoteTextLength is the longest body of a note that the accounts of
+	// the instance may send.
+	MaxNoteTextLength int `db:"maxNoteTextLength"`
 	// EnableEmail turns the email of the instance on.
 	EnableEmail bool `db:"enableEmail"`
 	// Email is the address that the mails of the instance come from.
@@ -368,6 +372,9 @@ type Meta struct {
 	// EnableIPLogging tells the instance to remember the addresses of its
 	// accounts.
 	EnableIPLogging bool `db:"enableIpLogging"`
+	// IPLoggingHeader is the request header that carries the address of the
+	// caller behind a reverse proxy.
+	IPLoggingHeader *string `db:"ipLoggingHeader"`
 	// SensitiveMediaDetection tells which accounts the instance asks about when
 	// it looks for the sensitive pictures of the drive.
 	//
@@ -695,6 +702,8 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		CapSiteKey:                             row.CapSitekey,
 		CapSecretKey:                           row.CapSecretKey,
 		CapInstanceURL:                         row.CapInstanceURL,
+		CapDifficulty:                          intPtrOf(row.CapDifficulty),
+		EnableCaptchaGate:                      row.EnableCaptchaGate,
 		GoogleAnalyticsMeasurementID:           row.GoogleAnalyticsMeasurementID,
 		SwPublicKey:                            row.SwPublicKey,
 		SwPrivateKey:                           row.SwPrivateKey,
@@ -719,6 +728,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		BackgroundImageURL:                     row.BackgroundImageURL,
 		LogoImageURL:                           row.LogoImageURL,
 		NotesPerOneAd:                          int(row.NotesPerOneAd),
+		MaxNoteTextLength:                      int(row.MaxNoteTextLength),
 		EnableEmail:                            row.EnableEmail,
 		Email:                                  row.Email,
 		SMTPSecure:                             row.SMTPSecure,
@@ -782,6 +792,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		TruemailInstance:                       row.TruemailInstance,
 		TruemailAuthKey:                        row.TruemailAuthKey,
 		EnableIPLogging:                        row.EnableIPLogging,
+		IPLoggingHeader:                        row.IPLoggingHeader,
 		SensitiveMediaDetection:                string(row.SensitiveMediaDetection),
 		SensitiveMediaDetectionSensitivity:     string(row.SensitiveMediaDetectionSensitivity),
 		SetSensitiveFlagAutomatically:          row.SetSensitiveFlagAutomatically,
@@ -975,7 +986,7 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 		"iconUrl":                         m.IconURL,
 		"backgroundImageUrl":              m.BackgroundImageURL,
 		"logoImageUrl":                    m.LogoImageURL,
-		"maxNoteTextLength":               MaxNoteTextLength,
+		"maxNoteTextLength":               m.MaxNoteTextLength,
 		"defaultLightTheme":               theme(m.DefaultLightTheme),
 		"defaultDarkTheme":                theme(m.DefaultDarkTheme),
 		"clientOptions":                   clientOptions(m.ClientOptions),

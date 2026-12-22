@@ -86,13 +86,6 @@ UPDATE note SET
   "updatedAt" = sqlc.arg('updated_at')::timestamptz
 WHERE id = sqlc.arg('id');
 
--- name: NoteRemoteEditApply :exec
-UPDATE note SET
-  text = sqlc.narg('text')::text,
-  cw = sqlc.narg('cw')::text,
-  "updatedAt" = sqlc.arg('updated_at')::timestamptz
-WHERE id = sqlc.arg('id');
-
 -- name: NoteRepliesCountIncrease :exec
 UPDATE note SET "repliesCount" = "repliesCount" + 1 WHERE id = sqlc.arg('id');
 

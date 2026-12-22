@@ -95,10 +95,12 @@ var responses = map[string]*api.Response{
 	"admin/avatar-decorations/update": api.NoBody(),
 	"admin/captcha/current": api.JSON(api.Object(map[string]api.Schema{
 		"cap": api.Object(map[string]api.Schema{
+			"difficulty":  api.Number(),
 			"instanceUrl": api.String().WithNullable(),
 			"secretKey":   api.String().WithNullable(),
 			"siteKey":     api.String().WithNullable(),
-		}, "siteKey", "secretKey", "instanceUrl"),
+		}, "siteKey", "secretKey", "instanceUrl", "difficulty"),
+		"gate": api.Boolean(),
 		"hcaptcha": api.Object(map[string]api.Schema{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
@@ -117,7 +119,7 @@ var responses = map[string]*api.Response{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
 		}, "siteKey", "secretKey"),
-	}, "provider", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
+	}, "provider", "gate", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
 	"admin/captcha/save":               api.NoBody(),
 	"admin/delete-account":             api.NoBody(),
 	"admin/delete-all-files-of-a-user": api.NoBody(),
@@ -233,6 +235,7 @@ var responses = map[string]*api.Response{
 		"enableHcaptcha":                            api.Boolean(),
 		"enableIdenticonGeneration":                 api.Boolean(),
 		"enableIpLogging":                           api.Boolean(),
+		"ipLoggingHeader":                           api.String().WithNullable(),
 		"enableMcaptcha":                            api.Boolean(),
 		"enableReactionsBuffering":                  api.Boolean(),
 		"enableRecaptcha":                           api.Boolean(),
@@ -270,6 +273,7 @@ var responses = map[string]*api.Response{
 		"name":                                      api.String().WithNullable(),
 		"notFoundImageUrl":                          api.String().WithNullable(),
 		"notesPerOneAd":                             api.Number(),
+		"maxNoteTextLength":                         api.Number(),
 		"objectStorageAccessKey":                    api.String().WithNullable(),
 		"objectStorageBaseUrl":                      api.String().WithNullable(),
 		"objectStorageBucket":                       api.String().WithNullable(),
@@ -341,7 +345,7 @@ var responses = map[string]*api.Response{
 		"useObjectStorage":                           api.Boolean(),
 		"verifymailAuthKey":                          api.String().WithNullable(),
 		"version":                                    api.String(),
-	}, "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "emailRequiredForSignup", "enableCap", "capSiteKey", "capInstanceUrl", "capSecretKey", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "enableEmail", "enableServiceWorker", "mediaSilencedHosts", "pinnedUsers", "hiddenTags", "blockedHosts", "sensitiveWords", "prohibitedWords", "prohibitedWordsForNameOfUser", "preservedUsernames", "hcaptchaSecretKey", "mcaptchaSecretKey", "recaptchaSecretKey", "turnstileSecretKey", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "proxyAccountId", "email", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "swPrivateKey", "useObjectStorage", "objectStorageBaseUrl", "objectStorageBucket", "objectStoragePrefix", "objectStorageEndpoint", "objectStorageRegion", "objectStoragePort", "objectStorageAccessKey", "objectStorageSecretKey", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "driveStorageBackend", "driveStorageConfig", "enableIpLogging", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableServerMachineStats", "enableIdenticonGeneration", "manifestJsonOverride", "policies", "enableFanoutTimeline", "enableFanoutTimelineDbFallback", "perLocalUserUserTimelineCacheMax", "perRemoteUserUserTimelineCacheMax", "perUserHomeTimelineCacheMax", "perUserListTimelineCacheMax", "enableReactionsBuffering", "notesPerOneAd", "backgroundImageUrl", "deeplAuthKey", "deeplIsPro", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "description", "disableRegistration", "impressumUrl", "maintainerEmail", "maintainerName", "name", "shortName", "objectStorageS3ForcePathStyle", "privacyPolicyUrl", "inquiryUrl", "repositoryUrl", "feedbackUrl", "summalyProxy", "themeColor", "tosUrl", "uri", "version", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "federation", "federationHosts", "deliverSuspendedSoftware", "singleUserMode", "ugcVisibilityForVisitor", "proxyRemoteFiles", "signToActivityPubGet", "allowExternalApRedirect", "enableRemoteNotesCleaning", "remoteNotesCleaningExpiryDaysForEachNotes", "remoteNotesCleaningMaxProcessingDurationInMinutes", "showRoleBadgesOfRemoteUsers", "approvalRequiredForRegistration", "defaultFollowApprovalLocalSeconds", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy")),
+	}, "cacheRemoteFiles", "cacheRemoteSensitiveFiles", "emailRequiredForSignup", "enableCap", "capSiteKey", "capInstanceUrl", "capSecretKey", "enableHcaptcha", "hcaptchaSiteKey", "enableMcaptcha", "mcaptchaSiteKey", "mcaptchaInstanceUrl", "enableRecaptcha", "recaptchaSiteKey", "enableTurnstile", "turnstileSiteKey", "googleAnalyticsMeasurementId", "swPublickey", "bannerUrl", "serverErrorImageUrl", "infoImageUrl", "notFoundImageUrl", "iconUrl", "app192IconUrl", "app512IconUrl", "enableEmail", "enableServiceWorker", "mediaSilencedHosts", "pinnedUsers", "hiddenTags", "blockedHosts", "sensitiveWords", "prohibitedWords", "prohibitedWordsForNameOfUser", "preservedUsernames", "hcaptchaSecretKey", "mcaptchaSecretKey", "recaptchaSecretKey", "turnstileSecretKey", "sensitiveMediaDetection", "sensitiveMediaDetectionSensitivity", "setSensitiveFlagAutomatically", "enableSensitiveMediaDetectionForVideos", "sensitiveMediaDetectionApiUrl", "sensitiveMediaDetectionApiKey", "sensitiveMediaDetectionTimeout", "sensitiveMediaDetectionMaxImagesPerRequest", "proxyAccountId", "email", "smtpSecure", "smtpHost", "smtpPort", "smtpUser", "smtpPass", "swPrivateKey", "useObjectStorage", "objectStorageBaseUrl", "objectStorageBucket", "objectStoragePrefix", "objectStorageEndpoint", "objectStorageRegion", "objectStoragePort", "objectStorageAccessKey", "objectStorageSecretKey", "objectStorageUseSSL", "objectStorageUseProxy", "objectStorageSetPublicRead", "driveStorageBackend", "driveStorageConfig", "enableIpLogging", "ipLoggingHeader", "enableActiveEmailValidation", "enableVerifymailApi", "verifymailAuthKey", "enableTruemailApi", "truemailInstance", "truemailAuthKey", "enableChartsForRemoteUser", "enableChartsForFederatedInstances", "enableStatsForFederatedInstances", "enableServerMachineStats", "enableIdenticonGeneration", "manifestJsonOverride", "policies", "enableFanoutTimeline", "enableFanoutTimelineDbFallback", "perLocalUserUserTimelineCacheMax", "perRemoteUserUserTimelineCacheMax", "perUserHomeTimelineCacheMax", "perUserListTimelineCacheMax", "enableReactionsBuffering", "notesPerOneAd", "maxNoteTextLength", "backgroundImageUrl", "deeplAuthKey", "deeplIsPro", "defaultDarkTheme", "defaultLightTheme", "clientOptions", "description", "disableRegistration", "impressumUrl", "maintainerEmail", "maintainerName", "name", "shortName", "objectStorageS3ForcePathStyle", "privacyPolicyUrl", "inquiryUrl", "repositoryUrl", "feedbackUrl", "summalyProxy", "themeColor", "tosUrl", "uri", "version", "urlPreviewEnabled", "urlPreviewAllowRedirect", "urlPreviewTimeout", "urlPreviewMaximumContentLength", "urlPreviewRequireContentLength", "urlPreviewUserAgent", "urlPreviewSummaryProxyUrl", "urlPreviewSensitiveList", "federation", "federationHosts", "deliverSuspendedSoftware", "singleUserMode", "ugcVisibilityForVisitor", "proxyRemoteFiles", "signToActivityPubGet", "allowExternalApRedirect", "enableRemoteNotesCleaning", "remoteNotesCleaningExpiryDaysForEachNotes", "remoteNotesCleaningMaxProcessingDurationInMinutes", "showRoleBadgesOfRemoteUsers", "approvalRequiredForRegistration", "defaultFollowApprovalLocalSeconds", "microsoftClarityProjectId", "cloudflareAnalyticsToken", "githubClientId", "githubClientSecret", "googleClientId", "googleClientSecret", "twoFactorPolicy")),
 	"admin/performance": api.JSON(api.Object(map[string]api.Schema{
 		"sampledAt":      api.String().WithFormat("date-time"),
 		"desiredVersion": api.Number().WithNullable(),

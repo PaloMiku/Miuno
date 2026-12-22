@@ -890,55 +890,8 @@ func (s *NoteService) CreateNote(ctx context.Context, value APObject, actor *Rem
 	}
 
 	// 添付ファイル
-	files := []*RemoteFile{}
-	for _, attach := range toArrayAP(object["attachment"]) {
-		attachment, ok := attach.(map[string]any)
-		if !ok {
-			continue
-		}
-
-		if value, ok := attachment["sensitive"]; !ok || value == nil {
-			if sensitive, ok := object["sensitive"].(bool); ok {
-				attachment["sensitive"] = sensitive
-			}
-		}
-
-		if s.Images == nil {
-			continue
-		}
-		file, err := s.Images.ResolveImage(ctx, actor, attachment)
-		if err != nil {
-			continue
-		}
-		if file != nil {
-			files = append(files, file)
-			continue
-		}
-
-		// The upstream backend writes the kind of the contents of a file
-		// that was not kept into the kinds of the note as well, because the
-		// kind of the attachment of the document is known even when the
-		// instance holds no copy of the file of it.
-		//
-		// Source: packages/backend/src/core/NoteCreateService.ts
-		if mediaType, ok := attachment["mediaType"].(string); ok && mediaType != "" {
-			note.AttachedFileTypes = append(note.AttachedFileTypes, mediaType)
-		}
-	}
-
-	// The kinds of the contents of the files of the note are the kinds the
-	// drive of the instance holds the files under, in the order of the files
-	// of it.
-	//
-	// The upstream backend reads them out of the files that the drive holds,
-	// which the instance of the port holds for the files it kept only.
-	//
-	// Source: packages/backend/src/core/NoteCreateService.ts
-	for _, file := range files {
-		if file.Type != "" {
-			note.AttachedFileTypes = append(note.AttachedFileTypes, file.Type)
-		}
-	}
+	files, fileTypes := s.readAttachments(ctx, object, actor)
+	note.AttachedFileTypes = fileTypes
 
 	// The upstream backend reads the note that the note answers out of the
 	// database of the instance, and it refuses the note when the note that
@@ -1116,6 +1069,155 @@ func (s *NoteService) CreateNote(ctx context.Context, value APObject, actor *Rem
 	}
 
 	return note, nil
+}
+
+// ReadNoteUpdate reads the fields that an edit of a note of another instance
+// changes.
+//
+// The body, the content warning, the mentions, the topics, the emojis, the
+// files and the question of the note are read out of the document of it. The
+// relations of the note, the visibility of it and the account that wrote it
+// stay as the instance holds them, because an edit of a note does not change
+// them.
+//
+// Source: packages/backend/src/core/activitypub/models/ApNoteService.ts (updateNote)
+func (s *NoteService) ReadNoteUpdate(ctx context.Context, object IObject, uri string, actor *RemoteAccount, resolver Resolver) (*RemoteNote, error) {
+	if resolver == nil {
+		resolver = s.Resolver
+	}
+	if resolver == nil {
+		return nil, newAPError("readNoteUpdate: the resolver is missing")
+	}
+	if actor == nil {
+		return nil, newAPError("readNoteUpdate: the author of the note is unknown")
+	}
+
+	note, err := s.ReadNoteDocument(ctx, object, uri, actor)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.Mentions != nil {
+		mentions, err := s.Mentions.ExtractApMentions(ctx, object["tag"], resolver)
+		if err != nil {
+			return nil, err
+		}
+		for _, mention := range mentions {
+			note.Mentions = append(note.Mentions, mention.ID)
+		}
+		note.MentionedRemoteUsers = mentionedRemoteUsersOf(mentions)
+	}
+	if note.Mentions == nil {
+		note.Mentions = []string{}
+	}
+	if note.MentionedRemoteUsers == nil {
+		note.MentionedRemoteUsers = []RemoteUser{}
+	}
+
+	var poll *RemotePoll
+	if object["oneOf"] != nil || object["anyOf"] != nil {
+		if s.Questions != nil {
+			poll, err = s.Questions.ExtractPollFromQuestion(ctx, object, resolver)
+			if err != nil {
+				if errors.Is(err, ErrUnreadableQuestionMoment) {
+					return nil, err
+				}
+				poll = nil
+			}
+		}
+	}
+	note.HasPoll = poll != nil
+	note.Poll = poll
+
+	if s.hasProhibitedWords(note, poll) {
+		return nil, newAPError("Note contains prohibited words")
+	}
+
+	files, fileTypes := s.readAttachments(ctx, object, actor)
+	for _, file := range files {
+		note.FileIDs = append(note.FileIDs, file.ID)
+	}
+	note.AttachedFileTypes = fileTypes
+
+	emojis := []Emoji{}
+	if extractor, ok := s.Persons.(EmojiExtractor); ok {
+		found, err := extractor.ExtractEmojis(ctx, object["tag"], actor.Host)
+		if err == nil {
+			emojis = found
+		}
+	}
+	for _, emoji := range emojis {
+		note.Emojis = append(note.Emojis, emoji.Name)
+	}
+	if note.Emojis == nil {
+		note.Emojis = []string{}
+	}
+
+	return note, nil
+}
+
+// readAttachments reads the files of a document of a note of another instance.
+//
+// The files are written into the drive of the instance as links, because the
+// port keeps no copy of the files of the other instances. The kinds of the
+// files are read as well, including the kind of a file that the instance does
+// not hold when the attachment of the document names one.
+//
+// Source: packages/backend/src/core/NoteCreateService.ts
+func (s *NoteService) readAttachments(ctx context.Context, object IObject, actor *RemoteAccount) ([]*RemoteFile, []string) {
+	files := []*RemoteFile{}
+	fileTypes := []string{}
+
+	for _, attach := range toArrayAP(object["attachment"]) {
+		attachment, ok := attach.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		if value, ok := attachment["sensitive"]; !ok || value == nil {
+			if sensitive, ok := object["sensitive"].(bool); ok {
+				attachment["sensitive"] = sensitive
+			}
+		}
+
+		if s.Images == nil {
+			continue
+		}
+		file, err := s.Images.ResolveImage(ctx, actor, attachment)
+		if err != nil {
+			continue
+		}
+		if file != nil {
+			files = append(files, file)
+			continue
+		}
+
+		// The upstream backend writes the kind of the contents of a file
+		// that was not kept into the kinds of the note as well, because the
+		// kind of the attachment of the document is known even when the
+		// instance holds no copy of the file of it.
+		//
+		// Source: packages/backend/src/core/NoteCreateService.ts
+		if mediaType, ok := attachment["mediaType"].(string); ok && mediaType != "" {
+			fileTypes = append(fileTypes, mediaType)
+		}
+	}
+
+	// The kinds of the contents of the files of the note are the kinds the
+	// drive of the instance holds the files under, in the order of the files
+	// of it.
+	//
+	// The upstream backend reads them out of the files that the drive holds,
+	// which the instance of the port holds for the files it kept only.
+	//
+	// Source: packages/backend/src/core/NoteCreateService.ts
+	for _, file := range files {
+		if file.Type != "" {
+			fileTypes = append(fileTypes, file.Type)
+		}
+	}
+
+	return files, fileTypes
 }
 
 // quoteURIsOf reads the addresses of the quote of a note out of the document

@@ -147,7 +147,31 @@ export const popups = ref<{
 	component: Component;
 	props: Record<string, any>;
 	events: Record<string, any>;
+	portalTarget: HTMLElement | null;
 }[]>([]);
+
+const popupPortalTargets: HTMLElement[] = [];
+
+export function pushPopupPortalTarget(target: HTMLElement): () => void {
+	popupPortalTargets.push(target);
+	let released = false;
+	return () => {
+		if (released) return;
+		released = true;
+		const index = popupPortalTargets.lastIndexOf(target);
+		if (index >= 0) popupPortalTargets.splice(index, 1);
+		const attached = popups.value.filter(p => p.portalTarget === target);
+		if (attached.length === 0) return;
+		popups.value = popups.value.filter(p => p.portalTarget !== target);
+		for (const attachedPopup of attached) {
+			try {
+				attachedPopup.events.closed?.();
+			} catch (err) {
+				console.error(err);
+			}
+		}
+	};
+}
 
 const zIndexes = {
 	veryLow: 500000,
@@ -203,6 +227,7 @@ export function popup<T extends Component>(
 		props,
 		events,
 		id,
+		portalTarget: popupPortalTargets.at(-1) ?? null,
 	};
 
 	popups.value.push(state);

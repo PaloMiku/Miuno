@@ -60,6 +60,8 @@ func (p Params) Has(name string) bool {
 
 // Request is the decoded request of an API endpoint.
 type Request struct {
+	// Misskey reports whether the request came through the compatibility API.
+	Misskey bool
 	// Params holds the merged body and query string parameters.
 	Params Params
 	// Header is the request header.

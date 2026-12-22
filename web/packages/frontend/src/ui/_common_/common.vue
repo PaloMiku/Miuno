@@ -57,13 +57,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 </Transition>
 
-<component
-	:is="popup.component"
-	v-for="popup in popups"
-	:key="popup.id"
-	v-bind="popup.props"
-	v-on="popup.events"
-/>
+<template v-for="popup in popups" :key="popup.id">
+	<Teleport v-if="popup.portalTarget" :to="popup.portalTarget">
+		<component :is="popup.component" v-bind="popup.props" v-on="popup.events"/>
+	</Teleport>
+	<component :is="popup.component" v-else v-bind="popup.props" v-on="popup.events"/>
+</template>
 
 <component
 	:is="prefer.s.animation ? TransitionGroup : 'div'"

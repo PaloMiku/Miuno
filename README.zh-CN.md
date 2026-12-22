@@ -33,10 +33,10 @@
 
 ### 1. 下载并校验
 
-从[发布页](https://github.com/PaloMiku/Miuno/releases)下载同一版本的完整包和 `SHA256SUMS`，放进空目录。下面以 v0.1.4 为例，按下载的文件调整 `version` 和 `arch`。`uname -m` 显示 `x86_64` 时选 `amd64`，显示 `aarch64` 时选 `arm64`。
+从[发布页](https://github.com/PaloMiku/Miuno/releases)下载同一版本的完整包和 `SHA256SUMS`，放进空目录。下面以 v0.1.5 为例，按下载的文件调整 `version` 和 `arch`。`uname -m` 显示 `x86_64` 时选 `amd64`，显示 `aarch64` 时选 `arm64`。
 
 ```sh
-version=v0.1.4
+version=v0.1.5
 arch=amd64
 bundle="miuno-$version-linux-$arch-full.tar.gz"
 awk -v file="$bundle" '$2 == file' SHA256SUMS | sha256sum -c - &&
@@ -79,6 +79,7 @@ drive:
 - **上传文件**默认保存在本地。请让运行账号能写入 `drive.folder`，并将它放在持久存储上。也可配置 S3、WebDAV、SFTP 或 FTPS，配置文件中的存储设置优先于管理页面。
 - **视频缩略图**依赖运行环境中的 FFmpeg。未安装时，视频会显示文件类型图标。
 - **表情图片**需单独准备。完整包未附带 Fluent Emoji 和 Twemoji。将 `frontend.emojiDir` 指向同时包含 `fluent-emoji/` 和 `twemoji/` 的目录，例如 `@misskey-dev/emoji-assets` 的 `built/`。
+- **内置人机验证**：内置 Cap 兼容挑战服务的待验证挑战与已通过令牌保存在单个进程的内存中。请运行单实例，或为 `/cap/` 路由配置会话粘性；也可以在后台填写外部 Cap 服务器。难度与有效期等设置见[配置模板](internal/config/template.go)中的 `captcha` 段。
 
 ### 3. 启动并创建管理员
 
@@ -86,7 +87,7 @@ drive:
 ./bin/miuno
 ```
 
-首次启动会初始化数据库。打开 [http://localhost:3000](http://localhost:3000) 或你配置的公网地址，输入 `setupPassword` 创建首个管理员。完成后可从配置文件移除该字段。
+首次启动会在空数据库中安装[快照](schema/snapshot.sql)，并执行后续迁移。已有实例只应用待执行的迁移。打开 [http://localhost:3000](http://localhost:3000) 或你配置的公网地址，输入 `setupPassword` 创建首个管理员。完成后可从配置文件移除该字段。
 
 在另一个终端检查服务。第一条命令确认进程能响应，第二条确认实例已就绪。
 
@@ -131,7 +132,7 @@ mkdir -p files
 
 1. 编辑 [`config.yaml`](distribution/config.example.yaml)，填写 `url`、`db`、`redis`，添加顶层 `setupPassword`。数据库和缓存地址要能从容器内访问。保留 `host: 0.0.0.0` 和 `frontend.dir: /opt/miuno/frontend`。
 2. 示例将宿主机的 `config.yaml` 挂载到 `/app/.config.yaml`。确保容器用户 `65532:65532` 能读取配置和 `frontend/`，能写入 `files/`。如需表情图片，另挂载资源目录并填写容器内路径。
-3. 示例默认发布主机的 3000 端口。仅供同机反向代理访问时，将端口映射改为 `127.0.0.1:3000:3000`。在 Compose 的 `.env` 中将 `MIUNO_VERSION` 设为与前端一致的标签，例如 `v0.1.4`，再启动服务。
+3. 示例默认发布主机的 3000 端口。仅供同机反向代理访问时，将端口映射改为 `127.0.0.1:3000:3000`。在 Compose 的 `.env` 中将 `MIUNO_VERSION` 设为与前端一致的标签，例如 `v0.1.5`，再启动服务。
 
 ```sh
 docker compose up -d
@@ -156,11 +157,11 @@ bash scripts/frontend-assets.sh
 
 ## 升级与迁移
 
-**升级已有 Miuno 实例**时，v0.1.4 支持从 v0.1.2 及之后的版本升级。更早的构建不在支持范围内。其他目标版本请先阅读对应的[发布说明](https://github.com/PaloMiku/Miuno/releases)。
+**升级已有 Miuno 实例**时，v0.1.5 支持从 v0.1.2 及之后的版本升级。更早的构建不在支持范围内。其他目标版本请先阅读对应的[发布说明](https://github.com/PaloMiku/Miuno/releases)。
 
 1. 停止写入，备份 PostgreSQL、配置和上传文件，确认备份可恢复。
 2. 在新目录校验并解压目标版本。同步更新服务端和前端，沿用现有配置，确保相对路径仍指向原来的持久存储。
-3. 启动时 Miuno 会在 [v0.1.2 基线](schema/schema.sql)之上应用待执行的[编号迁移](migrations/)。确认 `/readyz` 通过，登录后检查旧帖和附件再恢复流量。
+3. 启动时 Miuno 会在已安装的结构之上应用待执行的[编号迁移](migrations/)。确认 `/readyz` 通过，登录后检查旧帖和附件再恢复流量。
 
 **从其他项目迁入**时，请准备独立的 Miuno 空库，在创建管理员之前执行导入。先让 `.config.yaml` 指向目标库，将 `SOURCE_DSN` 设为源库的 PostgreSQL 连接地址。以下示例仅初始化目标结构并预览复制计划。
 

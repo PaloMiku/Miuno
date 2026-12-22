@@ -1733,6 +1733,52 @@ export interface Locale extends ILocale {
      */
     "capInstanceUrl": string;
     /**
+     * Cap組み込みを使用
+     */
+    "capUseBuiltin": string;
+    /**
+     * Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。
+     */
+    "capUseBuiltinDescription": string;
+    /**
+     * 起動前に認証する
+     */
+    "enableCaptchaGate": string;
+    /**
+     * しばらくこのサイトを開いていない訪問者に、アプリを読み込む前に人機認証を求めます。
+     */
+    "enableCaptchaGateDescription": string;
+    /**
+     * Capの難易度
+     */
+    "capDifficulty": string;
+    /**
+     * 組み込みCapチャレンジの難易度（1〜16、既定は4）。値が大きいほど計算に時間がかかります。
+     */
+    "capDifficultyDescription": string;
+    "_capVerification": {
+        /**
+         * クリックして認証
+         */
+        "idle": string;
+        /**
+         * Miu が確認中…
+         */
+        "checking": string;
+        /**
+         * 認証完了
+         */
+        "verified": string;
+        /**
+         * 認証失敗。再試行
+         */
+        "failed": string;
+        /**
+         * 期限切れ。再認証
+         */
+        "expired": string;
+    };
+    /**
      * 複数のCaptchaを使用すると干渉を起こす可能性があります。他のCaptchaを無効にしますか？キャンセルして複数のCaptchaを有効化したままにすることも可能です。
      */
     "avoidMultiCaptchaConfirm": string;
@@ -7488,6 +7534,14 @@ export interface Locale extends ILocale {
     };
     "_serverSettings": {
         /**
+         * ノートの最大文字数
+         */
+        "maxNoteTextLength": string;
+        /**
+         * ノート本文の最大文字数（UTF-16 換算）。範囲 1–8192、既定値 3000。
+         */
+        "maxNoteTextLengthDescription": string;
+        /**
          * アイコン画像のURL
          */
         "iconUrl": string;
@@ -10892,6 +10946,14 @@ export interface Locale extends ILocale {
     };
     "_postForm": {
         /**
+         * ALTテキストが未入力のメディアがあります
+         */
+        "mediaMissingAlt": string;
+        /**
+         * ALTテキストが未入力のメディアがあります。このまま投稿しますか？
+         */
+        "confirmPostWithMediaMissingAlt": string;
+        /**
          * アップロードされていないファイルがありますが、破棄してフォームを閉じますか？
          */
         "quitInspiteOfThereAreUnuploadedFilesConfirm": string;
@@ -13111,6 +13173,40 @@ export interface Locale extends ILocale {
              */
             "mimeType": string;
         };
+        "_database": {
+            /**
+             * テーブル
+             */
+            "tables": string;
+            /**
+             * 総レコード数
+             */
+            "totalRecords": string;
+            /**
+             * 総容量
+             */
+            "totalSize": string;
+            /**
+             * レコード数
+             */
+            "records": string;
+            /**
+             * 割合
+             */
+            "share": string;
+            /**
+             * テーブル名で絞り込み
+             */
+            "searchPlaceholder": string;
+            /**
+             * 一致するテーブルはありません
+             */
+            "noMatch": string;
+            /**
+             * テーブル統計の取得に失敗しました
+             */
+            "loadFailed": string;
+        };
         "_user": {
             /**
              * サイレンス
@@ -13158,6 +13254,22 @@ export interface Locale extends ILocale {
              * 測定ID
              */
             "measurementId": string;
+            /**
+             * Microsoft Clarity
+             */
+            "microsoftClarity": string;
+            /**
+             * プロジェクト ID
+             */
+            "projectId": string;
+            /**
+             * Cloudflare Web Analytics
+             */
+            "cloudflareAnalytics": string;
+            /**
+             * トークン
+             */
+            "token": string;
         };
         "_security": {
             /**
@@ -13200,6 +13312,38 @@ export interface Locale extends ILocale {
              * IPアドレスを記録
              */
             "logIpAddress": string;
+            /**
+             * リクエストヘッダー
+             */
+            "ipLoggingHeader": string;
+            /**
+             * クライアントのIPアドレスを取得するリクエストヘッダー。空欄の場合は X-Forwarded-For を使用します。信頼できるプロキシの設定が必要です。
+             */
+            "ipLoggingHeaderDescription": string;
+            /**
+             * 外部ログイン
+             */
+            "externalLogin": string;
+            /**
+             * 外部アカウントでのログインを設定します。GitHub / Google はここで認証情報を入力できます。OIDC / OAuth2 のプロバイダーは config.yaml の oauth.providers で設定してください。
+             */
+            "externalLoginDescription": string;
+            /**
+             * GitHub Client ID
+             */
+            "githubClientId": string;
+            /**
+             * GitHub Client Secret
+             */
+            "githubClientSecret": string;
+            /**
+             * Google Client ID
+             */
+            "googleClientId": string;
+            /**
+             * Google Client Secret
+             */
+            "googleClientSecret": string;
         };
         "_settings": {
             /**
@@ -13817,6 +13961,24 @@ export interface Locale extends ILocale {
              */
             "description": string;
         };
+    };
+    "_captchaGate": {
+        /**
+         * 人間であることを確認しています
+         */
+        "title": string;
+        /**
+         * サイトを開くために認証を完了してください。
+         */
+        "description": string;
+        /**
+         * 確認中...
+         */
+        "verifying": string;
+        /**
+         * 認証に失敗しました。もう一度お試しください。
+         */
+        "failed": string;
     };
     "_captcha": {
         /**
@@ -14597,6 +14759,14 @@ export interface Locale extends ILocale {
          */
         "noDrafts": string;
         /**
+         * 下書き箱
+         */
+        "draftBox": string;
+        /**
+         * 編集
+         */
+        "edit": string;
+        /**
          * {user}への返信
          */
         "replyTo": ParameterizedString<"user">;
@@ -14934,5 +15104,317 @@ export interface Locale extends ILocale {
          * アプリの権限を確認・取り消し
          */
         "manageTokens": string;
+    };
+    "_composerEditor": {
+        /**
+         * 切り取り
+         */
+        "crop": string;
+        /**
+         * 上辺（%）
+         */
+        "cropTop": string;
+        /**
+         * 下辺（%）
+         */
+        "cropBottom": string;
+        /**
+         * 左辺（%）
+         */
+        "cropLeft": string;
+        /**
+         * 右辺（%）
+         */
+        "cropRight": string;
+        /**
+         * ビジュアル
+         */
+        "visual": string;
+        /**
+         * ソース
+         */
+        "source": string;
+        /**
+         * 太字
+         */
+        "bold": string;
+        /**
+         * 斜体
+         */
+        "italic": string;
+        /**
+         * 取り消し線
+         */
+        "strike": string;
+        /**
+         * インラインコード
+         */
+        "inlineCode": string;
+        /**
+         * コードブロック
+         */
+        "blockCode": string;
+        /**
+         * 引用
+         */
+        "quote": string;
+        /**
+         * リンク
+         */
+        "link": string;
+        /**
+         * 中央揃え
+         */
+        "center": string;
+        /**
+         * 書式をクリア
+         */
+        "clear": string;
+        /**
+         * 元に戻す
+         */
+        "undo": string;
+        /**
+         * やり直す
+         */
+        "redo": string;
+        /**
+         * その他の書式
+         */
+        "more": string;
+        /**
+         * MFM エフェクト
+         */
+        "effects": string;
+        /**
+         * 外側に追加
+         */
+        "outer": string;
+        /**
+         * アニメーション
+         */
+        "animation": string;
+        /**
+         * 変形
+         */
+        "transform": string;
+        /**
+         * 外観
+         */
+        "appearance": string;
+        /**
+         * 特殊
+         */
+        "special": string;
+        /**
+         * サンプル
+         */
+        "example": string;
+        /**
+         * 周期（秒）
+         */
+        "speed": string;
+        /**
+         * 遅延（秒）
+         */
+        "delay": string;
+        /**
+         * 色
+         */
+        "color": string;
+        /**
+         * 幅
+         */
+        "width": string;
+        /**
+         * スタイル
+         */
+        "style": string;
+        /**
+         * 角丸
+         */
+        "radius": string;
+        /**
+         * 角度
+         */
+        "deg": string;
+        /**
+         * 逆方向
+         */
+        "left": string;
+        /**
+         * 交互
+         */
+        "alternate": string;
+        /**
+         * はみ出しを許可
+         */
+        "noclip": string;
+        /**
+         * 読み仮名
+         */
+        "reading": string;
+        /**
+         * 日時
+         */
+        "time": string;
+        /**
+         * じゃーん
+         */
+        "tada": string;
+        /**
+         * ぷるぷる
+         */
+        "jelly": string;
+        /**
+         * びくびく
+         */
+        "twitch": string;
+        /**
+         * ぶるぶる
+         */
+        "shake": string;
+        /**
+         * 回転
+         */
+        "spin": string;
+        /**
+         * ジャンプ
+         */
+        "jump": string;
+        /**
+         * バウンド
+         */
+        "bounce": string;
+        /**
+         * 虹色
+         */
+        "rainbow": string;
+        /**
+         * きらきら
+         */
+        "sparkle": string;
+        /**
+         * 反転
+         */
+        "flip": string;
+        /**
+         * 拡大縮小
+         */
+        "scale": string;
+        /**
+         * 位置
+         */
+        "position": string;
+        /**
+         * 傾き
+         */
+        "rotate": string;
+        /**
+         * 文字色
+         */
+        "fg": string;
+        /**
+         * 背景色
+         */
+        "bg": string;
+        /**
+         * 枠線
+         */
+        "border": string;
+        /**
+         * フォント
+         */
+        "font": string;
+        /**
+         * ぼかし
+         */
+        "blur": string;
+        /**
+         * ルビ
+         */
+        "ruby": string;
+        /**
+         * タイムスタンプ
+         */
+        "unixtime": string;
+    };
+    "_oauth": {
+        /**
+         * 外部サービスとの連携
+         */
+        "finishTitle": string;
+        /**
+         * ログインを完了しています...
+         */
+        "processing": string;
+        /**
+         * ログインしました
+         */
+        "success": string;
+        /**
+         * ホーム画面へ移動しています...
+         */
+        "redirecting": string;
+        /**
+         * 外部アカウントを連携しました
+         */
+        "bound": string;
+        /**
+         * これで外部サービスからもこのアカウントにログインできます。
+         */
+        "boundDescription": string;
+        /**
+         * アカウントが見つかりません
+         */
+        "unboundTitle": string;
+        /**
+         * この外部アカウントはまだ Miuno のアカウントに連携されていません。ログインしてからセキュリティ設定で連携してください。
+         */
+        "unbound": string;
+        /**
+         * 外部ログインに失敗しました
+         */
+        "failed": string;
+        /**
+         * 外部サービスでの認証を完了できませんでした。もう一度お試しください。
+         */
+        "failedDescription": string;
+        /**
+         * ホームへ戻る
+         */
+        "backHome": string;
+        /**
+         * セキュリティ設定へ戻る
+         */
+        "backToSettings": string;
+        /**
+         * 外部アカウントの連携
+         */
+        "connectTitle": string;
+        /**
+         * 外部アカウントを連携すると、このアカウントにそのままログインできます。
+         */
+        "connectDescription": string;
+        /**
+         * 連携する
+         */
+        "connect": string;
+        /**
+         * 連携を解除
+         */
+        "disconnect": string;
+        /**
+         * {username} として連携済み
+         */
+        "connectedAs": ParameterizedString<"username">;
+        /**
+         * {x} との連携を解除しますか？
+         */
+        "disconnectConfirm": ParameterizedString<"x">;
+        /**
+         * インスタンスに外部ログインサービスが設定されていません。
+         */
+        "noProviders": string;
     };
 }

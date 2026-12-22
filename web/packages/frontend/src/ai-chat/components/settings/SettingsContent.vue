@@ -4,339 +4,188 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="miuno-ai-chat" :class="[styles.settings, theme]">
-	<div role="tablist" :aria-label="t('settings')" :class="styles.navigation">
-		<button
-			v-for="(item, index) in sections"
-			:id="tabId + item.value"
-			:key="item.value"
-			type="button"
-			role="tab"
-			:aria-controls="tabId"
-			:tabindex="section === item.value ? 0 : -1"
-			:aria-selected="section === item.value"
-			:class="[styles.navItem, section === item.value && styles.navItemActive]"
-			@keydown="navigate($event, index)"
-			@click="section = item.value"
-		>
-			{{ t(item.label) }}
-		</button>
-	</div>
-	<div :id="tabId" role="tabpanel" :aria-labelledby="tabId + section" :class="styles.content">
-		<AccountPanel v-if="section === 'account'" :apiKeyEditor="apiKeyEditor"/>
-		<template v-else-if="section === 'general'">
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsShowMiu') }}</div>
-				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="showMiu"
-					:aria-label="t('settingsShowMiu')"
-					:class="[styles.switch, showMiu && styles.switchOn]"
-					@click="setShowMiu(!showMiu)"
+<div class="_gaps_m">
+	<BalanceCard/>
+	<div class="_gaps_s">
+		<MkFolder :defaultOpen="true">
+			<template #icon><i class="ti ti-wallet"></i></template>
+			<template #label>{{ t('settingDialogAsideAccountOptionLabel') }}</template>
+			<AccountPanel/>
+		</MkFolder>
+		<MkFolder>
+			<template #icon><i class="ti ti-search"></i></template>
+			<template #label>{{ t('settingsWebSearch') }}</template>
+			<div class="_gaps_m">
+				<MkSwitch v-model="webSearchEnabledModel">
+					<template #label>{{ t('settingsWebSearchEnable') }}</template>
+					<template #caption>{{ t('settingsWebSearchEnableDescription') }}</template>
+				</MkSwitch>
+				<MkSelect v-model="webSearchProviderModel" :items="webSearchProviderOptions">
+					<template #label>{{ t('settingsWebSearchProvider') }}</template>
+					<template #caption>{{ t('settingsWebSearchProviderDescription') }}</template>
+				</MkSelect>
+				<template v-if="webSearchProvider === 'searxng'">
+					<MkInput
+						v-model="webSearchEndpointModel"
+						type="url"
+						placeholder="https://"
+						:spellcheck="false"
+					>
+						<template #label>{{ t('settingsWebSearchEndpoint') }}</template>
+						<template #caption>{{ t('settingsWebSearchEndpointDescription') }}</template>
+					</MkInput>
+				</template>
+				<MkInput
+					v-else-if="webSearchProvider !== 'deepseek'"
+					v-model="webSearchApiKeyModel"
+					type="password"
+					autocomplete="off"
+					:spellcheck="false"
 				>
-					<span :class="styles.switchKnob"></span>
-				</button>
+					<template #label>{{ t('settingsWebSearchApiKey') }}</template>
+				</MkInput>
 			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsThinkingDisplay') }}</div>
-					<div :class="styles.description">{{ t('settingsThinkingDisplayDescription') }}</div>
-				</div>
+		</MkFolder>
+		<MkFolder>
+			<template #icon><i class="ti ti-adjustments"></i></template>
+			<template #label>{{ t('settingDialogAsideGeneralOptionLabel') }}</template>
+			<div class="_gaps_m">
+				<MkSwitch v-model="showMiuModel">
+					<template #label>{{ t('settingsShowMiu') }}</template>
+				</MkSwitch>
 				<MkRadios
 					v-model="thinkingDisplayModel"
 					:options="thinkingDisplayOptions"
 					:aria-label="t('settingsThinkingDisplay')"
-				/>
-			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsContextWindow') }}</div>
-					<div :class="styles.description">{{ t('settingsContextWindowDescription') }}</div>
-				</div>
-				<MkRadios
+				>
+					<template #label>{{ t('settingsThinkingDisplay') }}</template>
+					<template #caption>{{ t('settingsThinkingDisplayDescription') }}</template>
+				</MkRadios>
+				<MkInput
 					v-model="contextWindowModel"
-					:options="contextWindowOptions"
-					:aria-label="t('settingsContextWindow')"
-				/>
-			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('settingsTtsVoice') }}</div>
-				</div>
+					type="number"
+					:min="1"
+					step="1"
+				>
+					<template #label>{{ t('settingsContextWindow') }}</template>
+					<template #suffix>K</template>
+					<template #caption>{{ t('settingsContextWindowDescription') }}</template>
+				</MkInput>
 				<MkRadios
 					v-model="ttsVoiceModel"
 					:options="ttsVoiceOptions"
 					:aria-label="t('settingsTtsVoice')"
-				/>
+				>
+					<template #label>{{ t('settingsTtsVoice') }}</template>
+				</MkRadios>
+				<MkSwitch v-model="safetyCheckModel">
+					<template #label>{{ t('settingsSafetyCheck') }}</template>
+					<template #caption>{{ t('settingsSafetyCheckDescription') }}</template>
+				</MkSwitch>
 			</div>
-		</template>
-		<template v-else-if="section === 'capabilities'">
-			<div :class="[styles.cell, styles.row, styles.group]">
-				<div :class="[styles.row, styles.groupHeader]">
-					<div :class="styles.text">
-						<div :class="styles.label">{{ t('capabilityMiunoExtra') }}</div>
-						<div :class="styles.description">{{ t('capabilityMiunoExtraDescription') }}</div>
+		</MkFolder>
+		<MkFolder>
+			<template #icon><i class="ti ti-flask"></i></template>
+			<template #label>{{ t('settingDialogAsideLabOptionLabel') }}</template>
+			<div class="_gaps_m">
+				<MkSwitch v-model="editorAiEnabledModel">
+					<template #label>{{ t('settingsEditorAi') }}</template>
+					<template #caption>{{ t('settingsEditorAiDescription') }}</template>
+				</MkSwitch>
+				<MkSelect v-if="editorAiEnabled" v-model="editorAiModelModel" :items="editorAiModelOptions">
+					<template #label>{{ t('settingsEditorAiModel') }}</template>
+				</MkSelect>
+			</div>
+		</MkFolder>
+		<MkFolder @opened="ensureChatLoaded">
+			<template #icon><i class="ti ti-database"></i></template>
+			<template #label>{{ t('settingDialogAsideDataOptionLabel') }}</template>
+			<div class="_gaps_m">
+				<div :class="styles.row">
+					<div :class="styles.rowText">
+						<div :class="styles.rowTitle">{{ t('historyImport') }}</div>
+						<div role="status" class="_caption" :class="status?.error && styles.error">
+							{{
+								status
+									? t(status.key, status.reason ? { message: t(status.reason) } : status.params)
+									: t('historyImportDescription')
+							}}
+						</div>
 					</div>
-					<button
-						type="button"
-						role="switch"
-						:aria-checked="miunoCapabilities"
-						:aria-label="t('capabilityMiunoExtra')"
-						:class="[styles.switch, miunoCapabilities && styles.switchOn]"
-						@click="setMiunoCapabilities(!miunoCapabilities)"
+					<div :class="styles.actions">
+						<MkButton
+							small
+							:wait="historyImport.busy()"
+							:disabled="historyBusy || exportBusy"
+							@click="inputRef?.click()"
+						>
+							{{ t('upload') }}
+						</MkButton>
+						<input
+							ref="inputRef"
+							type="file"
+							accept=".zip,application/zip,application/x-zip-compressed"
+							hidden
+							@change="onSelectImportFile"
+						/>
+						<div v-if="progress?.total !== undefined" class="_caption">
+							{{ progress.processed }} / {{ progress.total }}
+						</div>
+					</div>
+				</div>
+				<div :class="styles.row">
+					<div :class="styles.rowText">
+						<div :class="styles.rowTitle">{{ t('exportAllLabel') }}</div>
+						<div role="status" class="_caption" :class="exportStatus?.error && styles.error">
+							{{
+								exportStatus
+									? t(
+										exportStatus.key,
+										exportStatus.reason ? { message: t(exportStatus.reason) } : exportStatus.params
+									)
+									: t('historyExportDescription')
+							}}
+						</div>
+					</div>
+					<MkButton
+						small
+						:disabled="historyBusy || exportBusy || empty"
+						@click="onExport"
 					>
-						<span :class="styles.switchKnob"></span>
-					</button>
+						{{ t('exportAllDownload') }}
+					</MkButton>
 				</div>
-				<div :class="[styles.subList, !miunoCapabilities && styles.subListDisabled]">
-					<div :class="[styles.subRow]">
-						<div :class="styles.text">
-							<div :class="styles.subLabel">{{ t('capabilityMiunoRead') }}</div>
-							<div :class="styles.description">{{ t('capabilityMiunoReadDescription') }}</div>
-						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoRead"
-							:aria-label="t('capabilityMiunoRead')"
-							:disabled="!miunoCapabilities"
-							:class="[styles.switch, miunoRead && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoRead(!miunoRead)"
-						>
-							<span :class="styles.switchKnob"></span>
-						</button>
+				<SessionStoragePanel :disabled="historyBusy || exportBusy"/>
+				<div :class="[styles.row, styles.dangerRow]">
+					<div :class="styles.rowText">
+						<div :class="styles.rowTitle">{{ t('deleteAllSessions') }}</div>
 					</div>
-					<div :class="[styles.subRow]">
-						<div :class="styles.text">
-							<div :class="styles.subLabel">{{ t('capabilityMiunoNotifications') }}</div>
-							<div :class="styles.description">{{ t('capabilityMiunoNotificationsDescription') }}</div>
-						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoNotifications"
-							:aria-label="t('capabilityMiunoNotifications')"
-							:disabled="!miunoCapabilities"
-							:class="[styles.switch, miunoNotifications && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoNotifications(!miunoNotifications)"
-						>
-							<span :class="styles.switchKnob"></span>
-						</button>
-					</div>
-					<div :class="[styles.subRow]">
-						<div :class="styles.text">
-							<div :class="styles.subLabel">{{ t('capabilityMiunoSettings') }}</div>
-							<div :class="styles.description">{{ t('capabilityMiunoSettingsDescription') }}</div>
-						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoSettings"
-							:aria-label="t('capabilityMiunoSettings')"
-							:disabled="!miunoCapabilities"
-							:class="[styles.switch, miunoSettings && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoSettings(!miunoSettings)"
-						>
-							<span :class="styles.switchKnob"></span>
-						</button>
-					</div>
-
-					<div :class="[styles.subRow]">
-						<div :class="styles.text">
-							<div :class="styles.subLabel">{{ t('capabilityMiunoEmojis') }}</div>
-							<div :class="styles.description">{{ t('capabilityMiunoEmojisDescription') }}</div>
-						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoEmojis"
-							:aria-label="t('capabilityMiunoEmojis')"
-							:disabled="!miunoCapabilities"
-							:class="[styles.switch, miunoEmojis && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoEmojis(!miunoEmojis)"
-						>
-							<span :class="styles.switchKnob"></span>
-						</button>
-					</div>
-					<div :class="[styles.subRow]">
-						<div :class="styles.text">
-							<div :class="styles.subLabel">{{ t('capabilityMiunoPlugins') }}</div>
-							<div :class="styles.description">{{ t('capabilityMiunoPluginsDescription') }}</div>
-						</div>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="miunoPlugins"
-							:aria-label="t('capabilityMiunoPlugins')"
-							:disabled="!miunoCapabilities"
-							:class="[styles.switch, miunoPlugins && miunoCapabilities && styles.switchOn]"
-							@click="setMiunoPlugins(!miunoPlugins)"
-						>
-							<span :class="styles.switchKnob"></span>
-						</button>
-					</div>
-				</div>
-			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('capabilitySafetyCheck') }}</div>
-					<div :class="styles.description">{{ t('capabilitySafetyCheckDescription') }}</div>
-				</div>
-				<button
-					type="button"
-					role="switch"
-					:aria-checked="safetyCheck"
-					:aria-label="t('capabilitySafetyCheck')"
-					:class="[styles.switch, safetyCheck && styles.switchOn]"
-					@click="setSafetyCheck(!safetyCheck)"
-				>
-					<span :class="styles.switchKnob"></span>
-				</button>
-			</div>
-		</template>
-		<template v-else>
-			<div :class="[styles.cell, styles.row, progress && styles.importing]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('historyImport') }}</div>
-					<div role="status" :class="[styles.description, status?.error && styles.error]">
-						{{
-							status
-								? t(status.key, status.reason ? { message: t(status.reason) } : status.params)
-								: t('historyImportDescription')
-						}}
-					</div>
-				</div>
-				<div>
-					<Button
-						variant="outlined"
-						size="m"
-						:class="[styles.cellButton, styles.uploadButton]"
-						:aria-busy="historyImport.busy()"
-						:aria-label="historyImport.busy() ? t('historyImport') : undefined"
-						:disabled="historyBusy || exportBusy"
-						@click="inputRef?.click()"
+					<MkButton
+						small
+						danger
+						:wait="deleteBusy"
+						:disabled="historyBusy || exportBusy || empty"
+						@click="onDeleteAll"
 					>
-						<IconLoadingOutline16 v-if="progress"/>
-						<template v-else>{{ t('upload') }}</template>
-					</Button>
-					<input
-						ref="inputRef"
-						type="file"
-						accept=".zip,application/zip,application/x-zip-compressed"
-						hidden
-						@change="onSelectImportFile"
-					/>
-					<div v-if="progress?.total !== undefined" :class="styles.importProgress">
-						<div
-							:class="styles.importTrack"
-							role="progressbar"
-							:aria-label="t('historyImport')"
-							aria-valuemin="0"
-							:aria-valuemax="progress.total"
-							:aria-valuenow="progress.processed"
-						>
-							<span
-								:style="{
-									width: `${progress.total ? (progress.processed / progress.total) * 100 : 0}%`,
-								}"
-							></span>
-						</div>
-						<span>{{ progress.processed }} / {{ progress.total }}</span>
-					</div>
+						{{ t('delete') }}
+					</MkButton>
 				</div>
 			</div>
-			<div :class="[styles.cell, styles.row]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('exportAllLabel') }}</div>
-					<div role="status" :class="[styles.description, exportStatus?.error && styles.error]">
-						{{
-							exportStatus
-								? t(
-									exportStatus.key,
-									exportStatus.reason ? { message: t(exportStatus.reason) } : exportStatus.params
-								)
-								: t('historyExportDescription')
-						}}
-					</div>
-				</div>
-				<Button
-					variant="outlined"
-					size="m"
-					:class="styles.cellButton"
-					:disabled="historyBusy || exportBusy || empty"
-					@click="onExport"
-				>
-					{{ t('exportAllDownload') }}
-				</Button>
-			</div>
-			<SessionStoragePanel :disabled="historyBusy || exportBusy"/>
-			<div :class="[styles.cell, styles.row, styles.dangerRow]">
-				<div :class="styles.text">
-					<div :class="styles.label">{{ t('deleteAllSessions') }}</div>
-				</div>
-				<Button
-					variant="dangerOutlined"
-					size="m"
-					:class="styles.cellButton"
-					:disabled="historyBusy || exportBusy || empty"
-					@click="deleteOpened = true"
-				>
-					{{ t('delete') }}
-				</Button>
-			</div>
-		</template>
+		</MkFolder>
 	</div>
-	<Toast/>
-	<div ref="portalTarget"></div>
 </div>
-<Modal
-	v-if="historyImport.file.value"
-	:title="t('historyImportConfirmTitle')"
-	:className="styles.importConfirm"
-	@close="historyImport.cancel"
->
-	<template #footer>
-		<Button variant="outlined" size="m" autofocus @click="historyImport.cancel">
-			{{ t('cancel') }}
-		</Button>
-		<Button variant="dangerOutlined" size="m" @click="historyImport.confirm">
-			{{ t('historyImportConfirm') }}
-		</Button>
-	</template>
-	<div :class="styles.importConfirmText">{{ t('historyImportConfirmDescription') }}</div>
-</Modal>
-<Modal
-	v-if="deleteOpened"
-	:title="t('deleteAllSessionsModalTitle')"
-	:className="styles.deleteConfirm"
-	@close="deleteCancel"
->
-	<template #footer>
-		<div :class="styles.deleteActions" :aria-busy="deleteBusy">
-			<Button variant="outlined" autofocus :disabled="deleteBusy" @click="deleteCancel">
-				{{ t('cancel') }}
-			</Button>
-			<Button variant="danger" :disabled="deleteBusy" @click="deleteConfirm">
-				{{ t(deleteBusy ? 'historyDeleting' : 'deleteAllSessions') }}
-			</Button>
-		</div>
-	</template>
-	{{ t('deleteAllSessionsModalDescription') }}
-</Modal>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useId, watch } from 'vue';
-import '../../app/global.css';
-import '../../app/theme.css';
-import { useTheme } from '../../app/theme.js';
+import { computed, ref, watch } from 'vue';
+import * as os from '@/os.js';
+import MkButton from '@/components/MkButton.vue';
+import MkFolder from '@/components/MkFolder.vue';
+import MkInput from '@/components/MkInput.vue';
+import MkRadios from '@/components/MkRadios.vue';
+import MkSelect from '@/components/MkSelect.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import { refreshBalance } from '../../services/balance.js';
-import { providePortalTarget } from '../base/portal.js';
-import Toast from '../base/Toast.vue';
-import { IconLoadingOutline16 } from '../base/icons.js';
 import {
 	BackupError,
 	clearHistory,
@@ -344,108 +193,96 @@ import {
 } from '../../services/chat/backup.js';
 import { initChat, useChatStore } from '../../services/chat/store.js';
 import {
-	CONTEXT_WINDOW_OPTIONS,
 	setContextWindow,
-	setMiunoCapabilities,
-	setMiunoEmojis,
-	setMiunoPlugins,
-	setMiunoNotifications,
-	setMiunoRead,
-	setMiunoSettings,
+	setEditorAiEnabled,
+	setEditorAiModel,
 	setSafetyCheck,
 	setShowMiu,
 	setThinkingDisplay,
 	setTtsVoice,
+	setWebSearchApiKey,
+	setWebSearchEnabled,
+	setWebSearchEndpoint,
+	isWebSearchProvider,
+	setWebSearchProvider,
 	useSettings,
 } from '../../services/settings.js';
-import { formatTokenCount } from '../../utils/format.js';
 import { useTranslate } from '../../i18n/index.js';
-import Button from '../base/Button.vue';
-import Modal from '../base/Modal.vue';
-import { showToast } from '../base/toastState.js';
-import MkRadios from '@/components/MkRadios.vue';
-import { useApiKeyEditor } from './useApiKeyEditor.js';
+import { MODELS } from '../../services/providers/deepseek/models.js';
 import AccountPanel from './AccountPanel.vue';
+import BalanceCard from './BalanceCard.vue';
 import SessionStoragePanel from './SessionStoragePanel.vue';
 import { useHistoryImport } from './useHistoryImport.js';
 import styles from './Settings.module.css';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { Status } from './useHistoryImport.js';
-import type { TtsVoice } from '../../services/api/speech.js';
-
-type SettingsSection = 'account' | 'general' | 'capabilities' | 'data';
-
-const portalTarget = ref<HTMLElement | null>(null);
-providePortalTarget(portalTarget);
-const theme = useTheme();
-const historyImport = useHistoryImport();
+import type { TtsVoice } from '../../services/providers/types.js';
 
 const t = useTranslate();
-const tabId = useId();
-const section = ref<SettingsSection>('account');
-watch(section, (value) => {
-	if (value === 'data') void initChat();
-});
-const apiKeyEditor = useApiKeyEditor();
-watch(apiKeyEditor.apiKey, () => { void refreshBalance(true); }, { immediate: true });
-const replacingHistory = useChatStore((state) => state.importingHistory);
-const exportBusy = ref(false);
-const exportStatus = ref<Status>(null);
-const empty = useChatStore((state) => state.sessions.length === 0);
-const inputRef = ref<HTMLInputElement | null>(null);
-
-const historyBusy = computed(
-	() => historyImport.busy() || deleteBusy.value || replacingHistory.value,
-);
-
-const deleteOpened = ref(false);
-const deleteBusy = ref(false);
-let deleting = false;
-const deleteCancel = () => {
-	if (!deleting) {
-		deleteOpened.value = false;
-	}
-};
-const deleteConfirm = async () => {
-	if (deleting) {
-		return;
-	}
-	deleting = true;
-	deleteBusy.value = true;
-	try {
-		await clearHistory();
-		deleteOpened.value = false;
-		showToast({ key: 'historyDeleted' });
-	} catch {
-		showToast({ key: 'historyDeleteFailed', type: 'error' });
-	} finally {
-		deleting = false;
-		deleteBusy.value = false;
-	}
+const historyImport = useHistoryImport();
+const ensureChatLoaded = () => {
+	void initChat();
 };
 
-const sections: { value: SettingsSection; label: TranslationKey }[] = [
-	{ value: 'account', label: 'settingDialogAsideAccountOptionLabel' },
-	{ value: 'general', label: 'settingDialogAsideGeneralOptionLabel' },
-	{ value: 'capabilities', label: 'settingDialogAsideCapabilityOptionLabel' },
-	{ value: 'data', label: 'settingDialogAsideDataOptionLabel' },
-];
-
-function navigate(event: KeyboardEvent, index: number) {
-	const count = sections.length;
-	switch (event.key) {
-		case 'ArrowLeft': index = (index + count - 1) % count; break;
-		case 'ArrowRight': index = (index + 1) % count; break;
-		case 'Home': index = 0; break;
-		case 'End': index = count - 1; break;
-		default: return;
-	}
-	event.preventDefault();
-	section.value = sections[index]!.value;
-	window.document.getElementById(tabId + section.value)?.focus();
-}
+const apiKey = useSettings((state) => state.apiKey);
+watch(apiKey, () => { void refreshBalance(true); }, { immediate: true });
 
 const showMiu = useSettings((state) => state.showMiu);
+const showMiuModel = computed({
+	get: () => showMiu.value,
+	set: (value: boolean) => setShowMiu(value),
+});
+const webSearchEnabled = useSettings((state) => state.webSearchEnabled);
+const webSearchEnabledModel = computed({
+	get: () => webSearchEnabled.value,
+	set: (value: boolean) => setWebSearchEnabled(value),
+});
+const webSearchProvider = useSettings((state) => state.webSearchProvider);
+const webSearchProviderModel = computed({
+	get: () => webSearchProvider.value,
+	set: (value: string) => {
+		if (isWebSearchProvider(value)) {
+			setWebSearchProvider(value);
+		}
+	},
+});
+const webSearchProviderOptions = computed(() => [
+	{ value: 'deepseek', label: t('settingsWebSearchProviderDeepSeek') },
+	{ value: 'tavily', label: t('settingsWebSearchProviderTavily') },
+	{ value: 'brave', label: t('settingsWebSearchProviderBrave') },
+	{ value: 'exa', label: t('settingsWebSearchProviderExa') },
+	{ value: 'bocha', label: t('settingsWebSearchProviderBocha') },
+	{ value: 'searxng', label: t('settingsWebSearchProviderSearxng') },
+]);
+const webSearchEndpoint = useSettings((state) => state.webSearchEndpoint);
+const webSearchEndpointModel = computed({
+	get: () => webSearchEndpoint.value,
+	set: (value: string) => setWebSearchEndpoint(value),
+});
+const webSearchApiKey = useSettings((state) => state.webSearchApiKey);
+const webSearchApiKeyModel = computed({
+	get: () => webSearchApiKey.value ?? '',
+	set: (value: string) => setWebSearchApiKey(value === '' ? null : value),
+});
+const editorAiEnabled = useSettings((state) => state.editorAiEnabled);
+const editorAiEnabledModel = computed({
+	get: () => editorAiEnabled.value,
+	set: (value: boolean) => setEditorAiEnabled(value),
+});
+const editorAiModel = useSettings((state) => state.editorAiModel);
+const editorAiModelModel = computed({
+	get: () => editorAiModel.value,
+	set: (value: string) => setEditorAiModel(value === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'),
+});
+const editorAiModelOptions = MODELS.map((model) => ({
+	value: model.value,
+	label: `${model.name} ${model.version}`,
+}));
+const safetyCheck = useSettings((state) => state.safetyCheck);
+const safetyCheckModel = computed({
+	get: () => safetyCheck.value,
+	set: (value: boolean) => setSafetyCheck(value),
+});
 const thinkingDisplay = useSettings((state) => state.thinkingDisplay);
 const thinkingDisplayModel = computed({
 	get: () => thinkingDisplay.value,
@@ -457,40 +294,52 @@ const thinkingDisplayOptions = computed(() => [
 ]);
 const contextWindow = useSettings((state) => state.contextWindow);
 const contextWindowModel = computed({
-	get: () => String(contextWindow.value),
-	set: (value: string) => setContextWindow(Number(value)),
+	get: () => Math.round(contextWindow.value / 1000),
+	set: (value: number) => {
+		if (Number.isFinite(value) && value > 0) {
+			setContextWindow(Math.round(value * 1000));
+		}
+	},
 });
-const contextWindowOptions = computed(() =>
-	CONTEXT_WINDOW_OPTIONS.map((value) => ({
-		value: String(value),
-		label: formatTokenCount(value),
-	})),
-);
 const ttsVoice = useSettings((state) => state.ttsVoice);
 const ttsVoiceModel = computed({
 	get: () => ttsVoice.value,
 	set: (value: TtsVoice) => setTtsVoice(value),
 });
-const miunoCapabilities = useSettings((state) => state.miunoCapabilities);
-const miunoRead = useSettings((state) => state.miunoRead);
-const miunoNotifications = useSettings((state) => state.miunoNotifications);
-const miunoSettings = useSettings((state) => state.miunoSettings);
-const miunoEmojis = useSettings((state) => state.miunoEmojis);
-const miunoPlugins = useSettings((state) => state.miunoPlugins);
-const safetyCheck = useSettings((state) => state.safetyCheck);
-
 const ttsVoiceOptions = computed(() => [
 	{ value: 'stella', label: t('settingsTtsVoiceStella') },
 	{ value: 'tide', label: t('settingsTtsVoiceTide') },
 ]);
 
-const onSelectImportFile = (event: Event) => {
+const replacingHistory = useChatStore((state) => state.importingHistory);
+const exportBusy = ref(false);
+const exportStatus = ref<Status>(null);
+const empty = useChatStore((state) => state.sessions.length === 0);
+const inputRef = ref<HTMLInputElement | null>(null);
+const deleteBusy = ref(false);
+
+const historyBusy = computed(
+	() => historyImport.busy() || deleteBusy.value || replacingHistory.value,
+);
+
+const onSelectImportFile = async (event: Event) => {
 	const input = event.target as HTMLInputElement;
 	const file = input.files?.[0];
 	input.value = '';
-	if (file) {
-		historyImport.select(file);
+	if (!file) return;
+	historyImport.select(file);
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		title: t('historyImportConfirmTitle'),
+		text: t('historyImportConfirmDescription'),
+		okText: t('historyImportConfirm'),
+		cancelText: t('cancel'),
+	});
+	if (canceled) {
+		historyImport.cancel();
+		return;
 	}
+	await historyImport.confirm();
 };
 
 const errorStatus = (key: TranslationKey, error: unknown): Status => ({
@@ -516,6 +365,26 @@ const onExport = async () => {
 		exportStatus.value = errorStatus('historyExportFailed', error);
 	} finally {
 		exportBusy.value = false;
+	}
+};
+
+const onDeleteAll = async () => {
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		title: t('deleteAllSessionsModalTitle'),
+		text: t('deleteAllSessionsModalDescription'),
+		okText: t('deleteAllSessions'),
+		cancelText: t('cancel'),
+	});
+	if (canceled) return;
+	deleteBusy.value = true;
+	try {
+		await clearHistory();
+		os.toast(t('historyDeleted'));
+	} catch {
+		os.toast(t('historyDeleteFailed'));
+	} finally {
+		deleteBusy.value = false;
 	}
 };
 

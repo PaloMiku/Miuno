@@ -317,6 +317,9 @@ export const ROUTE_DEF = [{
 	path: '/oauth/authorize',
 	component: page(() => import('@/pages/oauth.vue')),
 }, {
+	path: '/oauth-finish',
+	component: page(() => import('@/pages/oauth-finish.vue')),
+}, {
 	path: '/tags/:tag',
 	component: page(() => import('@/pages/tag.vue')),
 }, {
@@ -616,6 +619,10 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/qr',
 	component: page(() => import('@/pages/qr.vue')),
+	loginRequired: true,
+}, {
+	path: '/composer',
+	component: page(() => import('@/pages/composer-preview.vue')),
 	loginRequired: true,
 }, {
 	path: '/debug',

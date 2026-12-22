@@ -7,6 +7,7 @@ import { h } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { host } from './config.js';
+import { MfmMath } from './math.js';
 import type { Component, VNode, SetupContext } from 'vue';
 
 function safeParseFloat(str: unknown): number | null {
@@ -165,6 +166,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				case 'fn': {
 					// TODO: CSSを文字列で組み立てていくと token.props.args.~~~ 経由でCSSインジェクションできるのでよしなにやる
 					let style: string | undefined;
+					let childScale = scale;
 					switch (token.props.name) {
 						case 'tada': {
 							const speed = validTime(token.props.args.speed) ?? '1s';
@@ -287,6 +289,18 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 							style = `transform: translateX(${x}em) translateY(${y}em);`;
 							break;
 						}
+						case 'crop': {
+							const percent = (value: string | boolean | undefined) => {
+								const n = safeParseFloat(value);
+								return n == null ? 0 : Math.min(Math.max(n, 0), 100);
+							};
+							const top = percent(token.props.args.top);
+							const right = percent(token.props.args.right);
+							const bottom = percent(token.props.args.bottom);
+							const left = percent(token.props.args.left);
+							style = `clip-path: inset(${top}% ${right}% ${bottom}% ${left}%);`;
+							break;
+						}
 						case 'scale': {
 							if (!advancedMfm) {
 								style = '';
@@ -295,7 +309,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 							const x = Math.min(safeParseFloat(token.props.args.x) ?? 1, 5);
 							const y = Math.min(safeParseFloat(token.props.args.y) ?? 1, 5);
 							style = `transform: scale(${x}, ${y});`;
-							scale = scale * Math.max(x, y);
+							childScale = scale * Math.max(x, y);
 							break;
 						}
 						case 'fg': {
@@ -333,8 +347,8 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 								}
 								return h('ruby', {}, [text.split(' ')[0], h('rt', text.split(' ')[1])]);
 							} else {
-								const rt = token.children.at(-1)!;
-								let text = rt.type === 'text' ? rt.props.text : '';
+								const rt = token.children.at(-1);
+								let text = rt?.type === 'text' ? rt.props.text : '';
 								if (!disableNyaize && shouldNyaize) {
 									text = Misskey.nyaize(text);
 								}
@@ -375,7 +389,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 					} else {
 						return h('span', {
 							style: 'display: inline-block; ' + style,
-						}, genEl(token.children, scale));
+						}, genEl(token.children, childScale));
 					}
 				}
 
@@ -506,11 +520,18 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				}
 
 				case 'mathInline': {
-					return [h('code', token.props.formula)];
+					return [h(MfmMath, {
+						key: Math.random(),
+						formula: token.props.formula,
+					})];
 				}
 
 				case 'mathBlock': {
-					return [h('code', token.props.formula)];
+					return [h(MfmMath, {
+						key: Math.random(),
+						formula: token.props.formula,
+						block: true,
+					})];
 				}
 
 				case 'search': {

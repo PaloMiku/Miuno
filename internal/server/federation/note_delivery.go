@@ -51,12 +51,25 @@ func (s *Service) RecordNoteDelivery(ctx context.Context, q *sqlc.Queries, n *sq
 	if err != nil {
 		return err
 	}
+
+	targetIDs := remoteTargetIDs(n.Mentions, reply, renote)
+	if change == note.FederationUpdate && (n.Visibility == "public" || n.Visibility == "home") {
+		interactors, err := q.NoteRemoteInteractors(ctx, sqlc.NoteRemoteInteractorsParams{
+			NoteID: n.ID,
+			UserID: n.UserID,
+		})
+		if err != nil {
+			return fmt.Errorf("federation: read the accounts that interacted with the note: %w", err)
+		}
+		targetIDs = uniqueTargetIDs(append(targetIDs, interactors...))
+	}
+
 	payload, err := json.Marshal(noteDelivery{
 		AuthorID:   n.UserID,
 		Visibility: string(n.Visibility),
 		Activity:   activity,
-		TargetIDs:  remoteTargetIDs(n.Mentions, reply, renote),
-		Relay:      change == note.FederationDelete || (change == note.FederationCreate && n.Visibility == "public"),
+		TargetIDs:  targetIDs,
+		Relay:      change == note.FederationDelete || n.Visibility == "public",
 	})
 	if err != nil {
 		return fmt.Errorf("federation: encode note delivery: %w", err)

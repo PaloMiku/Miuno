@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="open && portal" :to="portal">
 	<div
 		ref="floatingRef"
+		:popover="supportsPopover ? 'manual' : undefined"
 		:class="[styles.menu, menuClassName]"
 		:style="position ?? undefined"
 		role="menu"
@@ -37,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref } from 'vue';
-import { useAnchoredPosition, useDismiss } from './anchored.js';
+import { supportsPopover, useAnchoredPosition, useDismiss } from './anchored.js';
 import { IconCheckOutline16 } from './icons.js';
 import { usePortalTarget } from './portal.js';
 import styles from './Menu.module.css';

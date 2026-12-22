@@ -29,11 +29,17 @@ import (
 //go:embed migration_sql/create.sql
 var createMigrationsSQL string
 
+//go:embed migration_sql/installation.sql
+var installationSQL string
+
 //go:embed migration_sql/applied.sql
 var appliedMigrationsSQL string
 
 //go:embed migration_sql/applied_version.sql
 var appliedMigrationVersionSQL string
+
+//go:embed migration_sql/renumber.sql
+var renumberMigrationSQL string
 
 //go:embed migration_sql/lock.sql
 var migrationLockSQL string
@@ -44,21 +50,15 @@ var recordMigrationSQL string
 //go:embed migration_sql/reset.sql
 var resetSearchPathSQL string
 
-// Migrator applies the installation baseline and subsequent releases in order.
+// Migrator installs the snapshot and applies subsequent releases in order.
 type Migrator struct {
 	pool       *Pool
 	migrations []Migration
 }
 
-// NewMigrator returns a Migrator that carries the embedded schema and
-// migrations.
+// NewMigrator returns a Migrator that carries the embedded migrations.
 func NewMigrator(pool *Pool) *Migrator {
 	m := &Migrator{pool: pool}
-	m.migrations = append(m.migrations, Migration{
-		Version: schema.Version,
-		Name:    "Miuno baseline",
-		SQL:     schema.SQL,
-	})
 
 	entries, err := fs.ReadDir(migrations.FS, ".")
 	if err != nil {
@@ -101,23 +101,42 @@ type Migration struct {
 	SQL string
 }
 
-// Up applies every migration that has not been applied yet.
+// Up installs the snapshot into an empty database and applies every migration
+// that has not been applied yet.
+//
+// A migration is identified by its name as well as its version. Renaming or
+// renumbering an applied migration is forbidden, but a local draft may be
+// renumbered before it is published: the record keeps the old version and the
+// name of the migration. The record is moved to the current version instead of
+// running the SQL again, so a draft that grew a number does not fail at start
+// up against the columns it already created.
 func (m *Migrator) Up(ctx context.Context) error {
 	if err := m.ensureMigrationsTable(ctx); err != nil {
 		return err
 	}
 
-	applied, err := m.appliedVersions(ctx)
+	applied, err := m.appliedMigrations(ctx)
 	if err != nil {
 		return err
 	}
 
-	if len(applied) > 0 && !applied[schema.Version] {
-		return errors.New("db: database was initialized with a different Miuno baseline; use a fresh database or migrate existing data separately")
+	byVersion := map[string]bool{}
+	byName := map[string]string{}
+	for _, record := range applied {
+		byVersion[record.Version] = true
+		byName[record.Name] = record.Version
 	}
 
 	for _, migration := range m.migrations {
-		if applied[migration.Version] {
+		if byVersion[migration.Version] {
+			continue
+		}
+		if old, ok := byName[migration.Name]; ok && old != migration.Version {
+			if err := m.renumber(ctx, old, migration.Version); err != nil {
+				return err
+			}
+			delete(byVersion, old)
+			byVersion[migration.Version] = true
 			continue
 		}
 		if err := m.apply(ctx, migration); err != nil {
@@ -128,7 +147,8 @@ func (m *Migrator) Up(ctx context.Context) error {
 	return nil
 }
 
-// ensureMigrationsTable creates the bookkeeping table.
+// ensureMigrationsTable creates the bookkeeping table and installs the
+// snapshot into an empty database.
 func (m *Migrator) ensureMigrationsTable(ctx context.Context) error {
 	conn, err := m.pool.Acquire(ctx)
 	if err != nil {
@@ -143,6 +163,19 @@ func (m *Migrator) ensureMigrationsTable(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, createMigrationsSQL); err != nil {
 			return fmt.Errorf("db: create the migrations table: %w", err)
 		}
+		var recorded, occupied bool
+		if err := tx.QueryRow(ctx, installationSQL).Scan(&recorded, &occupied); err != nil {
+			return fmt.Errorf("db: inspect installation state: %w", err)
+		}
+		if recorded {
+			return nil
+		}
+		if occupied {
+			return errors.New("db: non-empty database has no Miuno migration history; check the database or restore its migration records")
+		}
+		if _, err := tx.Exec(ctx, schema.Snapshot); err != nil {
+			return fmt.Errorf("db: install schema snapshot: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -151,23 +184,49 @@ func (m *Migrator) ensureMigrationsTable(ctx context.Context) error {
 	return nil
 }
 
-// appliedVersions returns the versions that were already applied.
-func (m *Migrator) appliedVersions(ctx context.Context) (map[string]bool, error) {
+// appliedMigration is one migration that the database recorded.
+type appliedMigration struct {
+	Version string
+	Name    string
+}
+
+// appliedMigrations returns the migrations that were already applied.
+func (m *Migrator) appliedMigrations(ctx context.Context) ([]appliedMigration, error) {
 	rows, err := m.pool.Query(ctx, appliedMigrationsSQL)
 	if err != nil {
 		return nil, fmt.Errorf("db: read the applied migrations: %w", err)
 	}
 	defer rows.Close()
 
-	out := map[string]bool{}
+	var out []appliedMigration
 	for rows.Next() {
-		var version string
-		if err := rows.Scan(&version); err != nil {
+		var record appliedMigration
+		if err := rows.Scan(&record.Version, &record.Name); err != nil {
 			return nil, err
 		}
-		out[version] = true
+		out = append(out, record)
 	}
 	return out, rows.Err()
+}
+
+// renumber moves the record of an applied migration to a new version.
+func (m *Migrator) renumber(ctx context.Context, from, to string) error {
+	conn, err := m.pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("db: acquire a connection: %w", err)
+	}
+	defer conn.Release()
+
+	err = Transaction(ctx, conn.Conn(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, migrationLockSQL); err != nil {
+			return fmt.Errorf("db: lock the migrations: %w", err)
+		}
+		if _, err := tx.Exec(ctx, renumberMigrationSQL, from, to); err != nil {
+			return fmt.Errorf("db: renumber the migration %s to %s: %w", from, to, err)
+		}
+		return nil
+	})
+	return err
 }
 
 // apply runs one migration inside a transaction.

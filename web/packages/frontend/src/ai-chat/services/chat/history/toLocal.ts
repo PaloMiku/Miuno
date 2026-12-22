@@ -10,7 +10,7 @@ import type {
 	ServerToolUseBlock,
 	WebFetchResult,
 	WebFetchToolResultBlock,
-} from '../../api/types.js';
+} from '../../providers/types.js';
 import type {
 	AssistantMessage,
 	FileAttachment,

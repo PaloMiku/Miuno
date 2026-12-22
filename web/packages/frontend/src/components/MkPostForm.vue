@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 		<div :class="$style.headerRight">
+			<button v-tooltip="composerMode === 'visual' ? i18n.ts._composerEditor.source : i18n.ts._composerEditor.visual" class="_button" :class="$style.headerRightItem" :aria-label="composerMode === 'visual' ? i18n.ts._composerEditor.source : i18n.ts._composerEditor.visual" :aria-pressed="composerMode === 'source'" @click="composerMode = composerMode === 'visual' ? 'source' : 'visual'"><i :class="composerMode === 'visual' ? 'ti ti-code' : 'ti ti-pencil'"></i></button>
 			<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="isEditing" @click="setVisibility">
 				<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 				<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
@@ -76,8 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div :class="[$style.textOuter, { [$style.withCw]: useCw }]">
 		<div v-if="targetChannel" :class="$style.colorBar" :style="{ background: targetChannel.color }"></div>
-		<textarea ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-testid="post-form-text" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"></textarea>
-		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
+		<MkComposerEditor ref="editor" v-model="text" v-model:preview="showPreview" v-model:mode="composerMode" :locked="posting || posted || textAreaReadOnly" :placeholder="placeholder" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"/>
 	</div>
 	<div v-show="withHashtags && !isEditing" :class="$style.hashtagsOuter">
 		<MkHashtagInput v-model="hashtags" :placeholder="i18n.ts.hashtags"/>
@@ -119,7 +119,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@insertMfmFunction="insertMfmFunction"
 			@showActions="showActions"
 			@insertEmoji="insertEmoji"
-		/>
+		>
+			<template #footerRight>
+				<EditorAiControl :getEditor="getEditor"/>
+			</template>
+		</MkPostFormToolbar>
+		<button type="button" class="_button" :class="[$style.textCount, { [$style.countWarn]: textLength > maxTextLength * 0.9 && textLength <= maxTextLength, [$style.countOver]: textLength > maxTextLength, [$style.countOpen]: countOpen }]" :style="{ '--countProgress': `${Math.min(100, textLength / maxTextLength * 100)}%` }" :aria-label="`${textLength} / ${maxTextLength}`" :aria-expanded="countOpen" @click="countOpen = !countOpen" @blur="countOpen = false">
+			<span :class="$style.countRing"></span>
+			<span :class="$style.countTip">{{ textLength }} / {{ maxTextLength }}</span>
+		</button>
 	</footer>
 </div>
 </template>
@@ -143,6 +151,7 @@ import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
 import { extractMentions } from '@/utility/extract-mentions.js';
+import { isAltTextMissing } from '@/utility/media-alt.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
@@ -159,7 +168,7 @@ import MkRippleEffect from '@/components/MkRippleEffect.vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
-import { mfmFunctionPicker } from '@/utility/mfm-function-picker.js';
+import MkComposerEditor from '@/components/MkComposerEditor.vue';
 import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { DI } from '@/di.js';
@@ -179,7 +188,6 @@ import { createNote, editNote } from '@/composer/publication-infrastructure.js';
 import { addVisibleUserToList, hasMissingSpecifiedMention, removeVisibleUserFromList, resolveInitialVisibility } from '@/composer/visibility.js';
 import { useComposerMedia } from '@/composer/use-media.js';
 import { useComposerSession } from '@/composer/use-session.js';
-import { createTextareaAdapter } from '@/composer/textarea-adapter.js';
 
 const $i = ensureSignin();
 
@@ -208,7 +216,9 @@ const emit = defineEmits<{
 	(ev: 'fileChangeSensitive', fileId: string, to: boolean): void;
 }>();
 
-const textareaEl = useTemplateRef('textareaEl');
+const editor = useTemplateRef('editor');
+const EditorAiControl = defineAsyncComponent(() => import('@/ai-chat/components/editor/EditorAiControl.vue'));
+const getEditor = () => editor.value;
 const cwInputEl = useTemplateRef('cwInputEl');
 const visibilityButton = useTemplateRef('visibilityButton');
 const otherSettingsButton = useTemplateRef('otherSettingsButton');
@@ -243,7 +253,6 @@ const cw = toRef(sessionState, 'cw');
 const localOnly = toRef(sessionState, 'localOnly');
 const visibility = toRef(sessionState, 'visibility');
 const files = media.files;
-const textInput = createTextareaAdapter(() => textareaEl.value, () => text.value, value => { text.value = value; });
 const renoteTargetNote = toRef(sessionContext, 'renote');
 const replyTargetNote = toRef(sessionContext, 'reply');
 const quoteId = toRef(sessionContext, 'quoteId');
@@ -256,6 +265,8 @@ const publishLifecycle = createPublishLifecycle(phase => { publishState.value = 
 const poll = ref<PollEditorModelValue | null>(null);
 const showPreview = ref(store.s.showPreview);
 watch(showPreview, () => store.set('showPreview', showPreview.value));
+const composerMode = ref<'visual' | 'source'>(miLocalStorage.getItem('composerMode') === 'source' ? 'source' : 'visual');
+const countOpen = ref(false);
 const showAddMfmFunction = ref(prefer.s.enableQuickAddMfmFunction);
 watch(showAddMfmFunction, () => prefer.commit('enableQuickAddMfmFunction', showAddMfmFunction.value));
 const visibleUsers = ref<Misskey.entities.UserDetailed[]>([]);
@@ -273,7 +284,6 @@ const justEndedComposition = ref(false);
 const serverDraftId = ref<string | null>(null);
 const postFormActions = getPluginHandlers('post_form_action');
 
-let textAutocomplete: Autocomplete | null = null;
 let cwAutocomplete: Autocomplete | null = null;
 
 const uploader = media.uploader;
@@ -506,15 +516,14 @@ function togglePoll() {
 }
 
 function addTag(tag: string) {
-	if (textareaEl.value == null) return;
-	textInput.insertText(` #${tag} `);
+	editor.value?.insertText(` #${tag} `);
 }
 
 function focus() {
-	if (textareaEl.value) {
-		const end = textInput.getText().length;
-		textInput.focus();
-		textInput.setSelection({ start: end, end });
+	if (editor.value) {
+		const end = editor.value.getText().length;
+		editor.value.focus();
+		editor.value.setSelection({ start: end, end });
 	}
 }
 
@@ -701,6 +710,13 @@ function showOtherSettings() {
 			}
 			saveServerDraft();
 		},
+	}, {
+		type: 'button',
+		text: i18n.ts._drafts.draftBox,
+		icon: 'ti ti-archive',
+		action: () => {
+			showDraftsDialog(false);
+		},
 	}, ...($i.policies.scheduledNoteLimit > 0 ? [{
 		icon: 'ti ti-calendar-time',
 		text: i18n.ts.schedulePost + '...',
@@ -761,11 +777,15 @@ function clear() {
 }
 
 function onKeydown(ev: KeyboardEvent) {
-	if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && canPost.value) post();
+	if (ev.isComposing || ev.keyCode === 229 || justEndedComposition.value || ev.defaultPrevented) return;
+	if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && canPost.value) {
+		ev.preventDefault();
+		post();
+	}
 
 	// justEndedComposition.value is for Safari, which keyDown occurs after compositionend.
 	// ev.isComposing is for another browsers.
-	if (ev.key === 'Escape' && !justEndedComposition.value && !ev.isComposing) emit('esc');
+	if (ev.key === 'Escape') emit('esc');
 }
 
 function onKeyup(ev: KeyboardEvent) {
@@ -779,6 +799,7 @@ function onCompositionUpdate(ev: CompositionEvent) {
 function onCompositionEnd(ev: CompositionEvent) {
 	imeText.value = '';
 	justEndedComposition.value = true;
+	window.setTimeout(() => { justEndedComposition.value = false; }, 0);
 }
 
 const pastedFileName = 'yyyy-MM-dd HH-mm-ss [{{number}}]';
@@ -786,7 +807,7 @@ const pastedFileName = 'yyyy-MM-dd HH-mm-ss [{{number}}]';
 async function onPaste(ev: ClipboardEvent) {
 	if (props.mock) return;
 	if (ev.clipboardData == null) return;
-	if (textareaEl.value == null) return;
+	if (editor.value == null) return;
 
 	let pastedFiles: File[] = [];
 	for (const { item, i } of Array.from(ev.clipboardData.items, (data, x) => ({ item: data, i: x }))) {
@@ -817,7 +838,7 @@ async function onPaste(ev: ClipboardEvent) {
 		});
 
 		if (canceled) {
-			textInput.insertText(paste);
+			editor.value?.insertText(paste);
 			return;
 		}
 
@@ -833,7 +854,7 @@ async function onPaste(ev: ClipboardEvent) {
 		});
 
 		if (canceled) {
-			textInput.insertText(paste);
+			editor.value?.insertText(paste);
 			return;
 		}
 
@@ -1076,6 +1097,17 @@ async function uploadFiles() {
 	await media.upload();
 }
 
+async function confirmMissingAltText(): Promise<boolean> {
+	if (!files.value.some(isAltTextMissing)) return true;
+
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.ts._postForm.confirmPostWithMediaMissingAlt,
+	});
+
+	return !canceled;
+}
+
 async function post(ev?: PointerEvent) {
 	if (!canPost.value || !publishLifecycle.begin()) return;
 
@@ -1107,6 +1139,8 @@ async function post(ev?: PointerEvent) {
 					return;
 				}
 			}
+
+			if (!(await confirmMissingAltText())) return;
 
 			await postAsScheduled();
 			clear();
@@ -1151,6 +1185,8 @@ async function post(ev?: PointerEvent) {
 				return;
 			}
 		}
+
+		if (!(await confirmMissingAltText())) return;
 
 		if (hasBlockingComposerIssues(validationIssues.value)) return;
 
@@ -1293,65 +1329,39 @@ function cancel() {
 
 function insertMention() {
 	os.selectUser({ localOnly: localOnly.value, includeSelf: true }).then(user => {
-		if (textareaEl.value == null) return;
-		textInput.insertText('@' + Misskey.acct.toString(user) + ' ');
+		editor.value?.insertText('@' + Misskey.acct.toString(user) + ' ');
 	});
 }
 
 async function insertEmoji(ev: PointerEvent) {
-	textAreaReadOnly.value = true;
 	const target = ev.currentTarget ?? ev.target;
-	if (target == null) return;
+	if (target == null || !editor.value) return;
+	textAreaReadOnly.value = true;
 
-	// emojiPickerはダイアログが閉じずにtextareaとやりとりするので、
-	// focustrapをかけているとinsertTextAtCursorが効かない
-	// そのため、投稿フォームのテキストに直接注入する
-	// See: https://github.com/misskey-dev/misskey/pull/14282
-	//      https://github.com/misskey-dev/misskey/issues/14274
-
-	const initialSelection = textInput.getSelection();
+	const initialSelection = editor.value.getSelection();
 	let pos = initialSelection.start;
 	let posEnd = initialSelection.end;
 	emojiPicker.show(
 		target as HTMLElement,
 		emoji => {
-			textInput.replaceRange({ start: pos, end: posEnd }, emoji);
+			editor.value?.replaceRange({ start: pos, end: posEnd }, emoji);
 			pos += emoji.length;
-			posEnd += emoji.length;
+			posEnd = pos;
 		},
 		() => {
 			textAreaReadOnly.value = false;
 			nextTick(() => {
-				if (textareaEl.value) {
-					textInput.focus();
-					textInput.setSelection({ start: pos, end: posEnd });
+				if (editor.value) {
+					editor.value.focus();
+					editor.value.setSelection({ start: pos, end: posEnd });
 				}
 			});
 		},
 	);
 }
 
-async function insertMfmFunction(ev: PointerEvent) {
-	if (textareaEl.value == null) return;
-	const initialSelection = textInput.getSelection();
-	let pos = initialSelection.start;
-	let posEnd = initialSelection.end;
-	mfmFunctionPicker(
-		ev.currentTarget ?? ev.target,
-		(tag) => {
-			const result = textInput.wrapRange({ start: pos, end: posEnd }, `$[${tag} `, ']');
-			pos = result.selection.start;
-			posEnd = result.selection.end;
-		},
-		() => {
-			nextTick(() => {
-				if (textareaEl.value) {
-					textInput.focus();
-					textInput.setSelection({ start: pos, end: posEnd });
-				}
-			});
-		},
-	);
+function insertMfmFunction() {
+	editor.value?.showEffects();
 }
 
 function showActions(ev: PointerEvent) {
@@ -1370,67 +1380,65 @@ function showActions(ev: PointerEvent) {
 	})), ev.currentTarget ?? ev.target);
 }
 
+function showDraftsDialog(scheduled: boolean) {
+	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteDraftsDialog.vue')), {
+		scheduled,
+	}, {
+		restore: (draft: Misskey.entities.NoteDraft) => {
+			restoreServerDraft(draft);
+		},
+		cancel: () => {
+
+		},
+		closed: () => {
+			dispose();
+		},
+	});
+}
+
+function restoreServerDraft(draft: Misskey.entities.NoteDraft) {
+	text.value = draft.text ?? '';
+	useCw.value = draft.cw != null;
+	cw.value = draft.cw ?? null;
+	visibility.value = draft.visibility;
+	localOnly.value = draft.localOnly ?? false;
+	media.replaceFiles(draft.files ?? []);
+	hashtags.value = draft.hashtag ?? '';
+	withHashtags.value = draft.hashtag != null && draft.hashtag !== '';
+	if (draft.poll) {
+		// 投票を一時的に空にしないと反映されないため
+		poll.value = null;
+		nextTick(() => {
+			poll.value = {
+				choices: draft.poll!.choices,
+				multiple: draft.poll!.multiple,
+				expiresAt: draft.poll!.expiresAt ? (new Date(draft.poll!.expiresAt)).getTime() : null,
+				expiredAfter: null,
+			};
+		});
+	} else {
+		poll.value = null;
+	}
+	visibleUsers.value = [];
+	if (draft.visibleUserIds && draft.visibleUserIds.length > 0) {
+		misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
+			users.forEach(u => pushVisibleUser(u));
+		});
+	}
+	quoteId.value = draft.renoteId ?? null;
+	renoteTargetNote.value = draft.renote ?? null;
+	replyTargetNote.value = draft.reply ?? null;
+	reactionAcceptance.value = draft.reactionAcceptance;
+	scheduledAt.value = draft.scheduledAt ?? null;
+	if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
+
+	serverDraftId.value = draft.id;
+}
+
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 
 async function openAccountMenu(ev: PointerEvent) {
 	if (props.mock || isEditing.value) return;
-
-	function showDraftsDialog(scheduled: boolean) {
-		const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteDraftsDialog.vue')), {
-			scheduled,
-		}, {
-			restore: async (draft: Misskey.entities.NoteDraft) => {
-				text.value = draft.text ?? '';
-				useCw.value = draft.cw != null;
-				cw.value = draft.cw ?? null;
-				visibility.value = draft.visibility;
-				localOnly.value = draft.localOnly ?? false;
-				media.replaceFiles(draft.files ?? []);
-				hashtags.value = draft.hashtag ?? '';
-				if (draft.hashtag) withHashtags.value = true;
-				if (draft.poll) {
-					// 投票を一時的に空にしないと反映されないため
-					poll.value = null;
-					nextTick(() => {
-						poll.value = {
-							choices: draft.poll!.choices,
-							multiple: draft.poll!.multiple,
-							expiresAt: draft.poll!.expiresAt ? (new Date(draft.poll!.expiresAt)).getTime() : null,
-							expiredAfter: null,
-						};
-					});
-				}
-				if (draft.visibleUserIds) {
-					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
-						users.forEach(u => pushVisibleUser(u));
-					});
-				}
-				quoteId.value = draft.renoteId ?? null;
-				renoteTargetNote.value = draft.renote ?? null;
-				replyTargetNote.value = draft.reply ?? null;
-				reactionAcceptance.value = draft.reactionAcceptance;
-				scheduledAt.value = draft.scheduledAt ?? null;
-				if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
-
-				visibleUsers.value = [];
-				draft.visibleUserIds?.forEach(uid => {
-					if (!visibleUsers.value.some(u => u.id === uid)) {
-						misskeyApi('users/show', { userId: uid }).then(user => {
-							pushVisibleUser(user);
-						});
-					}
-				});
-
-				serverDraftId.value = draft.id;
-			},
-			cancel: () => {
-
-			},
-			closed: () => {
-				dispose();
-			},
-		});
-	}
 
 	const items = await getAccountMenu({
 		withExtraOperation: false,
@@ -1487,7 +1495,8 @@ function cancelSchedule() {
 }
 
 function showTour() {
-	if (textareaEl.value == null ||
+	const input = editor.value?.element();
+	if (!input ||
 		footerEl.value == null ||
 		accountMenuEl.value == null ||
 		visibilityButton.value == null ||
@@ -1497,7 +1506,7 @@ function showTour() {
 	}
 
 	startTour([{
-		element: textareaEl.value,
+		element: input,
 		title: i18n.ts._postForm._howToUse.content_title,
 		description: i18n.ts._postForm._howToUse.content_description,
 	}, {
@@ -1534,7 +1543,6 @@ onMounted(() => {
 		});
 	}
 
-	if (textareaEl.value) textAutocomplete = new Autocomplete(textareaEl.value, text);
 	if (cwInputEl.value) cwAutocomplete = new Autocomplete(cwInputEl.value, cw);
 
 	nextTick(async () => {
@@ -1576,9 +1584,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	uploader.abortAll();
-	if (textAutocomplete) {
-		textAutocomplete.detach();
-	}
 	if (cwAutocomplete) {
 		cwAutocomplete.detach();
 	}
@@ -1602,6 +1607,7 @@ defineExpose({
 	clear,
 	abortUploader: () => uploader.abortAll(),
 	canClose,
+	restoreServerDraft,
 });
 </script>
 
@@ -1816,8 +1822,7 @@ html[data-color-scheme=light] .preview {
 	margin: 0 20px 16px 20px;
 }
 
-.cw,
-.text {
+.cw {
 	display: block;
 	box-sizing: border-box;
 	padding: 0 24px;
@@ -1847,7 +1852,6 @@ html[data-color-scheme=light] .preview {
 .cw {
 	z-index: 1;
 	padding-bottom: 8px;
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
 }
 
 .cwTextCount {
@@ -1887,39 +1891,63 @@ html[data-color-scheme=light] .preview {
 	}
 }
 
-.text {
-	max-width: 100%;
-	min-width: 100%;
-	width: 100%;
-	min-height: 90px;
-	max-height: 500px;
-	field-sizing: content;
+.textCount {
+	--countColor: var(--MI_THEME-accent);
+
+	position: relative;
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border-radius: 50%;
+
+	&.countWarn {
+		--countColor: var(--MI_THEME-warn);
+	}
+
+	&.countOver {
+		--countColor: var(--MI_THEME-error);
+	}
+
+	&:hover .countTip,
+	&:focus-visible .countTip,
+	&.countOpen .countTip {
+		display: block;
+	}
 }
 
-.textCount {
-	position: absolute;
-	top: 0;
-	right: 2px;
-	padding: 4px 6px;
-	font-size: .9em;
-	color: var(--MI_THEME-warn);
-	border-radius: 6px;
-	min-width: 1.6em;
-	text-align: center;
+.countRing {
+	display: block;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: conic-gradient(var(--countColor) var(--countProgress), var(--MI-overlay15) 0);
+	mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
 
-	&.textOver {
-		color: #ff2a2a;
-	}
+.countTip {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 4px);
+	display: none;
+	padding: 4px 8px;
+	font-size: .85em;
+	white-space: nowrap;
+	color: var(--MI_THEME-fg);
+	background: var(--MI_THEME-popup);
+	border-radius: 6px;
+	box-shadow: 0 0 0 0.5px var(--MI_THEME-divider), 0 2px 8px var(--MI_THEME-shadow);
+	pointer-events: none;
 }
 
 .footer {
 	display: flex;
 	padding: 0 16px 16px 16px;
 	font-size: 1em;
-}
-
-.previewButtonActive {
-	color: var(--MI_THEME-accent);
 }
 
 @container (max-width: 500px) {
@@ -1946,18 +1974,13 @@ html[data-color-scheme=light] .preview {
 	.preview {
 		padding: 16px 14px 0 14px;
 	}
-	.cw,
-	.text {
+	.cw {
 		padding: 0 16px;
 	}
 
 	.hashtagsOuter {
 		padding-left: 16px;
 		padding-right: 16px;
-	}
-
-	.text {
-		min-height: 80px;
 	}
 
 	.footer {

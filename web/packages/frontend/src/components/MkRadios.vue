@@ -4,26 +4,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="{ [$style.vertical]: vertical }">
+<div :class="{ [$style.vertical]: vertical }" role="radiogroup">
 	<div :class="$style.label">
 		<slot name="label"></slot>
 	</div>
 
 	<div :class="$style.body">
-		<div
+		<label
 			v-for="option in options"
 			:key="getKey(option.value)"
 			v-adaptive-border
 			:class="[$style.optionRoot, { [$style.disabled]: option.disabled, [$style.checked]: model === option.value }]"
-			:aria-checked="model === option.value"
-			:aria-disabled="option.disabled"
-			role="checkbox"
-			@click="toggle(option)"
 		>
 			<input
 				type="radio"
+				:name="groupName"
+				:value="option.value ?? undefined"
+				:checked="model === option.value"
 				:disabled="option.disabled"
 				:class="$style.optionInput"
+				@change="model = option.value"
 			>
 			<span :class="$style.optionButton">
 				<span></span>
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 				</div>
 			</div>
-		</div>
+		</label>
 	</div>
 
 	<div :class="$style.caption">
@@ -64,6 +64,8 @@ export type MkRadiosOption<T = OptionValue, S = string> = {
 </script>
 
 <script setup lang="ts" generic="const T extends MkRadiosOption">
+import { useId } from 'vue';
+
 defineProps<{
 	options: T[];
 	vertical?: boolean;
@@ -79,15 +81,11 @@ defineSlots<{
 }>();
 
 const model = defineModel<T['value']>({ required: true });
+const groupName = useId();
 
 function getKey(value: OptionValue): PropertyKey {
 	if (value === null) return '___null___';
 	return value;
-}
-
-function toggle(o: MkRadiosOption): void {
-	if (o.disabled) return;
-	model.value = o.value;
 }
 </script>
 
@@ -108,9 +106,9 @@ function toggle(o: MkRadiosOption): void {
 	gap: 2px;
 	max-width: 100%;
 	box-sizing: border-box;
-	padding: 3px;
-	border-radius: var(--MI-radiusControl);
-	background-color: var(--MI_THEME-panel);
+	padding: 2px;
+	border-radius: 9px;
+	background-color: color-mix(in srgb, var(--MI_THEME-fg) 4%, transparent);
 	box-shadow: inset 0 0 0 1px var(--MI_THEME-divider);
 }
 
@@ -127,7 +125,7 @@ function toggle(o: MkRadiosOption): void {
 .vertical > .body {
 	flex-direction: column;
 	flex-wrap: nowrap;
-	border-radius: var(--MI-radius);
+	align-items: stretch;
 }
 
 .optionRoot {
@@ -136,17 +134,21 @@ function toggle(o: MkRadiosOption): void {
 	flex: 1 0 auto;
 	align-items: center;
 	justify-content: center;
-	text-align: left;
-	cursor: pointer;
 	box-sizing: border-box;
-	padding: 6px 12px;
-	min-width: 48px;
+	min-width: 44px;
 	max-width: 100%;
-	border-radius: var(--MI-radiusControl);
+	min-height: 30px;
+	padding: 4px 11px;
+	border-radius: 7px;
 	font-size: 90%;
+	font-weight: 500;
+	line-height: 1.3;
+	text-align: left;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
 	white-space: normal;
 	overflow-wrap: anywhere;
-	transition: background-color 0.2s, color 0.2s;
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease;
 	user-select: none;
 
 	@media (max-width: 340px) {
@@ -155,17 +157,18 @@ function toggle(o: MkRadiosOption): void {
 	}
 
 	&.disabled {
-		opacity: 0.6;
+		opacity: 0.45;
 		cursor: not-allowed !important;
 	}
 
 	&:hover {
 		background-color: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
+		color: var(--MI_THEME-fg);
 	}
 
-	&:focus-within {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--MI_THEME-focus);
+	&:has(.optionInput:focus-visible) {
+		outline: 2px solid var(--MI_THEME-focus);
+		outline-offset: 1px;
 	}
 
 	&.checked {
@@ -177,6 +180,11 @@ function toggle(o: MkRadiosOption): void {
 			color: color(from var(--MI_THEME-accent) srgb r g b / 0.75);
 		}
 	}
+}
+
+.vertical > .body > .optionRoot {
+	flex: 0 0 auto;
+	justify-content: flex-start;
 }
 
 .optionInput {
@@ -206,7 +214,7 @@ function toggle(o: MkRadiosOption): void {
 	font-size: 0.85em;
 	padding: 2px 0 0 0;
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.75);
-	transition: all 0.2s;
+	transition: color 0.15s ease;
 }
 
 .optionIcon {

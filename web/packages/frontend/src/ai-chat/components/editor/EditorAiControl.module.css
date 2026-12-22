@@ -1,0 +1,18 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  font-size: 1em;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.button:hover {
+  background: var(--MI-overlay05);
+}
+
+.active {
+  color: var(--MI_THEME-accent);
+}

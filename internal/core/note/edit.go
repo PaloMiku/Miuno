@@ -41,6 +41,33 @@ type EditOptions struct {
 	ReplacePoll bool
 }
 
+// RemoteEditOptions describes the fields of a note of another instance that
+// an edit of the other instance changes.
+type RemoteEditOptions struct {
+	// Text is the body of the note.
+	Text *string
+	// CW is the content warning of the note.
+	CW *string
+	// FileIDs are the files of the note, in the order the other instance
+	// sent them.
+	FileIDs []string
+	// AttachedFileTypes are the kinds of the contents of the files.
+	AttachedFileTypes []string
+	// Mentions are the identifiers of the accounts the note mentions.
+	Mentions []string
+	// Emojis are the names of the emojis of the note.
+	Emojis []string
+	// Tags are the topics of the note.
+	Tags []string
+	// MentionedRemoteUsers are the accounts of the other instances that the
+	// note mentions, as the JSON the note column holds.
+	MentionedRemoteUsers []byte
+	// Poll is the poll of the note, and it is nil when the note holds none.
+	Poll *PollOptions
+	// UpdatedAt is the moment of the edit.
+	UpdatedAt time.Time
+}
+
 // Edit rewrites a note without deleting it.
 //
 // The body, the content warning, the files and the poll may change. The
@@ -261,7 +288,7 @@ func (s *Service) Edit(ctx context.Context, author *sqlc.User, n *sqlc.Note, opt
 	s.publishChange(n, "updated", body)
 
 	// The account of the note that the note answers hears of the change.
-	if err := s.publishEdited(ctx, n, author); err != nil {
+	if err := s.publishEdited(ctx, n, author.ID); err != nil {
 		return err
 	}
 
@@ -284,8 +311,8 @@ func (s *Service) Edit(ctx context.Context, author *sqlc.User, n *sqlc.Note, opt
 // The rules are the ones of the upstream NoteEditService: the account of the
 // note that is answered hears of the change of the answer, unless it muted the
 // thread of the note.
-func (s *Service) publishEdited(ctx context.Context, n *sqlc.Note, author *sqlc.User) error {
-	if n.ReplyUserID == nil || *n.ReplyUserID == "" || *n.ReplyUserID == author.ID {
+func (s *Service) publishEdited(ctx context.Context, n *sqlc.Note, authorID string) error {
+	if n.ReplyUserID == nil || *n.ReplyUserID == "" || *n.ReplyUserID == authorID {
 		return nil
 	}
 
@@ -315,31 +342,178 @@ func (s *Service) publishEdited(ctx context.Context, n *sqlc.Note, author *sqlc.
 
 // ApplyRemoteEdit writes the changes of a note of another instance down.
 //
-// Only the body, the content warning and the moment of the change may change:
-// the files, the poll, the visibility and the relations of a note of another
-// instance stay as the other instance wrote them.
-func (s *Service) ApplyRemoteEdit(ctx context.Context, n *sqlc.Note, text *string, cw *string, updatedAt time.Time) error {
-	if err := s.queries.NoteRemoteEditApply(ctx, sqlc.NoteRemoteEditApplyParams{
-		Text:      text,
-		CW:        cw,
-		UpdatedAt: sqlc.At(updatedAt),
-		ID:        n.ID,
-	}); err != nil {
-		return fmt.Errorf("note: edit the note of the other instance: %w", err)
+// The body, the content warning, the files, the poll, the mentions, the
+// topics and the emojis of the note change, while the visibility of the note
+// and the relations of it stay as the other instance wrote them. An edit that
+// changes what the note shows keeps the version that it replaces, the way an
+// edit of a note of the instance does.
+//
+// Source: packages/backend/src/core/NoteEditService.ts
+func (s *Service) ApplyRemoteEdit(ctx context.Context, n *sqlc.Note, opts RemoteEditOptions) error {
+	fileIDs := nonNilStrings(opts.FileIDs)
+	fileTypes := nonNilStrings(opts.AttachedFileTypes)
+	mentions := nonNilStrings(opts.Mentions)
+	emojis := nonNilStrings(opts.Emojis)
+	tags := nonNilStrings(opts.Tags)
+	mentioned := opts.MentionedRemoteUsers
+	if len(mentioned) == 0 {
+		mentioned = []byte("[]")
 	}
 
-	n.Text = text
-	n.CW = cw
-	n.UpdatedAt = sqlc.At(updatedAt)
+	editedAt := opts.UpdatedAt
+	if editedAt.IsZero() {
+		editedAt = time.Now()
+	}
 
-	s.publishChange(n, "updated", map[string]any{
-		"text":      text,
-		"cw":        cw,
-		"updatedAt": isoString(updatedAt),
+	existingPoll, err := s.pollOfNote(ctx, n.ID)
+	if err != nil {
+		return err
+	}
+	poll := opts.Poll
+	pollChanged := !samePoll(existingPoll, poll)
+	filesChanged := !sameFileIDs(n.FileIDs, fileIDs)
+	replaced := noteChanged(n, opts.Text, opts.CW, fileIDs, pollChanged)
+
+	versionMoment := editedAt
+	if sqlc.HasMoment(n.UpdatedAt) {
+		versionMoment = sqlc.Moment(n.UpdatedAt)
+	} else if created, err := mid.ParseAID(n.ID); err == nil {
+		versionMoment = created
+	}
+
+	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if replaced {
+			previousFiles := nonNilStrings(n.FileIDs)
+			if err := q.NoteEditCreate(ctx, sqlc.NoteEditCreateParams{
+				ID:        mid.AID(time.Now()),
+				NoteID:    n.ID,
+				Text:      n.Text,
+				CW:        n.CW,
+				FileIDs:   previousFiles,
+				UpdatedAt: sqlc.At(versionMoment),
+			}); err != nil {
+				return fmt.Errorf("note: keep the version of the note: %w", err)
+			}
+		}
+
+		if err := q.NoteEditApply(ctx, sqlc.NoteEditApplyParams{
+			Text:                 opts.Text,
+			CW:                   opts.CW,
+			FileIDs:              fileIDs,
+			AttachedFileTypes:    fileTypes,
+			Mentions:             mentions,
+			Emojis:               emojis,
+			Tags:                 tags,
+			HasPoll:              poll != nil,
+			MentionedRemoteUsers: mentioned,
+			UpdatedAt:            sqlc.At(editedAt),
+			ID:                   n.ID,
+		}); err != nil {
+			return fmt.Errorf("note: edit the note of the other instance: %w", err)
+		}
+
+		if !pollChanged {
+			return nil
+		}
+		if err := q.NotePollDelete(ctx, n.ID); err != nil {
+			return fmt.Errorf("note: take the poll of the note away: %w", err)
+		}
+		if poll == nil {
+			return nil
+		}
+
+		votes := make([]int32, len(poll.Choices))
+		if err := q.NotePollCreate(ctx, sqlc.NotePollCreateParams{
+			NoteID:         n.ID,
+			ExpiresAt:      momentAt(poll.ExpiresAt),
+			Multiple:       poll.Multiple,
+			Choices:        poll.Choices,
+			Votes:          votes,
+			NoteVisibility: sqlc.PollNotevisibilityEnum(n.Visibility),
+			UserID:         n.UserID,
+			ChannelID:      n.ChannelID,
+			UserHost:       n.UserHost,
+		}); err != nil {
+			return fmt.Errorf("note: insert the poll of the note of the other instance: %w", err)
+		}
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	n.Text = opts.Text
+	n.CW = opts.CW
+	n.FileIDs = fileIDs
+	n.AttachedFileTypes = fileTypes
+	n.Mentions = mentions
+	n.Emojis = emojis
+	n.Tags = tags
+	n.HasPoll = poll != nil
+	n.MentionedRemoteUsers = string(mentioned)
+	n.UpdatedAt = sqlc.At(editedAt)
+
+	body := map[string]any{
+		"text":      opts.Text,
+		"cw":        opts.CW,
+		"updatedAt": isoString(editedAt),
+	}
+	if filesChanged {
+		body["fileIds"] = fileIDs
+		if files, err := s.packFiles(ctx, fileIDs); err != nil {
+			slog.Default().Warn("pack the files of the edited note of the other instance", "error", err)
+		} else {
+			body["files"] = files
+		}
+	}
+	if pollChanged {
+		if poll == nil {
+			body["poll"] = nil
+		} else if packed, err := s.packPoll(ctx, n, nil); err != nil {
+			slog.Default().Warn("pack the poll of the edited note of the other instance", "error", err)
+		} else {
+			body["poll"] = packed
+		}
+	}
+	s.publishChange(n, "updated", body)
+
+	if err := s.publishEdited(ctx, n, n.UserID); err != nil {
+		return err
+	}
+
 	search.IndexNote(s.cfg, n)
 
+	if pollChanged && poll != nil && poll.ExpiresAt != nil {
+		if err := pollqueue.Enqueue(ctx, s.currentQueue(), n.ID, *poll.ExpiresAt); err != nil {
+			slog.Default().Warn("put the notification of the end of the edited poll into the queue", "error", err)
+		}
+	}
+
 	return nil
+}
+
+// sameFileIDs tells whether two lists of files name the same files in the
+// same order.
+func sameFileIDs(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// nonNilStrings answers with the list, or with an empty list when the list is
+// nothing, because the list columns of a note may not be null.
+func nonNilStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 // pollOfNote reads the poll of a note.

@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # .SYNOPSIS
-# Checks that the schema of the instance is the schema the migrations make.
+# Checks that the schema of the instance is the schema the snapshot and migrations make.
 #
 # .DESCRIPTION
-# The compiler of the queries reads schema/final.sql, which is the base
-# schema with the migrations of the port applied on top of it. The file is
-# written by the tool, and a file that was written by hand differs from
-# the one the tool writes.
+# The compiler of the queries reads schema/final.sql, which is the
+# installation snapshot with the migrations of the port applied on top of
+# it. The file is written by the tool, and a file that was written by hand
+# differs from the one the tool writes.
 #
 # The check needs a PostgreSQL, because the schema of the instance is a
 # thing a database holds. The environment names the server.
@@ -71,8 +71,8 @@ case "$(cat "$log")" in
         ;;
 esac
 
-if ! diff -u --label schema/final.sql --label 'the schema the migrations make' schema/final.sql "$dump"; then
-    printf 'check-schema-final: the schema of the instance differs from the one the migrations make\n' >&2
+if ! diff -u --label schema/final.sql --label 'the schema the snapshot and migrations make' schema/final.sql "$dump"; then
+    printf 'check-schema-final: the schema of the instance differs from the one the snapshot and migrations make\n' >&2
     exit 1
 fi
-printf 'check-schema-final: the schema of the instance is the schema the migrations make\n'
+printf 'check-schema-final: the schema of the instance is the schema the snapshot and migrations make\n'

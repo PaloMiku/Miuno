@@ -154,6 +154,21 @@ redis:
 # fulltextSearch:
 #   provider: sqlLike
 
+# The built-in Cap-compatible proof-of-work challenge service. A zero field
+# keeps the default of the reference server of Cap. The pending challenges
+# and verified tokens live in the memory of one process, so a deployment with
+# several instances needs sticky routing for the /cap/ routes or an external
+# Cap server named in the administration.
+#
+# captcha:
+#   challengeCount: 50
+#   challengeSize: 32
+#   challengeDifficulty: 4
+#   challengeTtlSeconds: 600
+#   tokenTtlSeconds: 1200
+#   maxPending: 10000
+#   gateTtlSeconds: 86400
+
 # The external services an account may sign in with or bind itself to.
 #
 # The type names the protocol: github and google use the built-in endpoint
@@ -429,6 +444,10 @@ func (c *Config) effective() map[string]any {
 		set("frontend", frontend)
 	}
 
+	if captcha := captchaSettings(c.Captcha); len(captcha) > 0 {
+		set("captcha", captcha)
+	}
+
 	if c.Proxy != "" {
 		set("proxy", c.Proxy)
 	}
@@ -527,8 +546,34 @@ func redisSettings(redis RedisConfig) map[string]any {
 	return settings
 }
 
-// oauthSettings returns the settings of the external sign in services.
-//
+// captchaSettings returns the settings of the built-in challenge service.
+func captchaSettings(captcha CaptchaConfig) map[string]any {
+	settings := map[string]any{}
+	if captcha.ChallengeCount != 0 {
+		settings["challengeCount"] = captcha.ChallengeCount
+	}
+	if captcha.ChallengeSize != 0 {
+		settings["challengeSize"] = captcha.ChallengeSize
+	}
+	if captcha.ChallengeDifficulty != 0 {
+		settings["challengeDifficulty"] = captcha.ChallengeDifficulty
+	}
+	if captcha.ChallengeTTLSeconds != 0 {
+		settings["challengeTtlSeconds"] = captcha.ChallengeTTLSeconds
+	}
+	if captcha.TokenTTLSeconds != 0 {
+		settings["tokenTtlSeconds"] = captcha.TokenTTLSeconds
+	}
+	if captcha.MaxPending != 0 {
+		settings["maxPending"] = captcha.MaxPending
+	}
+	if captcha.GateTTLSeconds != nil {
+		settings["gateTtlSeconds"] = *captcha.GateTTLSeconds
+	}
+	return settings
+}
+
+// oauthSettings returns the settings of the external sign in services.//
 // The client secret of a service is left out of the rendering, the way the
 // other secrets of the instance are.
 func oauthSettings(oauth OAuthConfig) map[string]any {
@@ -699,6 +744,7 @@ var settingOrder = []string{
 	"oauth",
 	"drive",
 	"frontend",
+	"captcha",
 	"proxy", "proxySmtp", "proxyBypassHosts",
 	"allowedPrivateNetworks",
 	"mediaProxy", "videoThumbnailGenerator",

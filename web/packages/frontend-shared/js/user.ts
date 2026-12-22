@@ -11,7 +11,7 @@ export const acct = (user: Misskey.Acct) => {
 };
 
 export const userName = (user: Misskey.entities.User) => {
-	return user.name || user.username;
+	return user.name === '' ? user.username : user.name ?? user.username;
 };
 
 export const userPage = (user: Misskey.Acct, path?: string, absolute = false) => {

@@ -4,7 +4,7 @@
  */
 
 import { isTranslationKey, translate } from '../../i18n/index.js';
-import { classifyStatus } from '../api/errors.js';
+import { classifyStatus } from '../providers/errors.js';
 import type { AssistantMessage } from './types.js';
 
 export type Notice = {

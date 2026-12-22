@@ -10,7 +10,7 @@ Read the [repository guide](../AGENTS.md). Put new business queries in `sql/<dom
 
 ## Migrations and schema
 
-- Follow [the baseline guide](../schema/AGENTS.md) and [the release migration guide](../migrations/AGENTS.md). Until the first formal release, edit `schema/schema.sql` directly and keep `migrations/` free of SQL. Regenerate `schema/final.sql` before running sqlc.
+- Follow [the schema guide](../schema/AGENTS.md) and [the release migration guide](../migrations/AGENTS.md). Edit `schema/desired.sql` for application DDL, add numbered release migrations under `migrations/`, and regenerate `schema/final.sql` before running sqlc.
 - Check defaults, NULLs, constraints, indexes and initial data on fresh databases. Once the baseline is frozen, also verify existing rows on supported upgrades.
 - Tie an index to a concrete filter, join, sort, or uniqueness requirement. For material query-performance changes, inspect the plan on representative data and consider write and storage costs as well as read benefit. Use existing database and performance checks where they apply. Keep environment-sensitive timing thresholds out of the general gate.
 

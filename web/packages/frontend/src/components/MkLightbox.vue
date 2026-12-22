@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@afterLeave="onAfterLeave"
 >
 	<!-- v-ifを使うとfalseになったとき(transitionが行われている間)子コンポーネントの更新が停止するのか子コンポーネントがアニメーションされなくなる -->
-	<div v-show="showing" ref="rootEl" v-hotkey.global="keymap" :class="$style.root" :style="{ zIndex }">
+	<dialog v-show="showing" ref="rootEl" v-hotkey.global="keymap" :class="$style.root" :style="{ zIndex }" tabindex="-1" @cancel.prevent="onNativeCancel">
 		<div :class="[$style.bg]" class="_modalBg"></div>
 		<div ref="mainEl" :class="$style.main">
 			<div
@@ -45,7 +45,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="!isTouchUsing && currentIndex > 0" class="_button" :class="[$style.prevButton]" @click="onPrev"><div :class="$style.buttonIcon"><i class="ti ti-arrow-left"></i></div></button>
 			<button v-if="!isTouchUsing && currentIndex < contents.length - 1" class="_button" :class="[$style.nextButton]" @click="onNext"><div :class="$style.buttonIcon"><i class="ti ti-arrow-right"></i></div></button>
 		</div>
-	</div>
+		<div ref="popupHostEl" :class="$style.popupHost"></div>
+	</dialog>
 </Transition>
 </template>
 
@@ -58,7 +59,6 @@ import type { Keymap } from '@/utility/hotkey.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { isTouchUsing } from '@/utility/touch.js';
-import { focusTrap } from '@/utility/focus-trap.js';
 
 const props = withDefaults(defineProps<{
 	defaultIndex?: number;
@@ -73,6 +73,7 @@ const emit = defineEmits<{
 }>();
 
 const rootEl = useTemplateRef('rootEl');
+const popupHostEl = useTemplateRef('popupHostEl');
 const activatedIndexes = ref(new Set<number>());
 const items = new Map<number, InstanceType<typeof XItem> | null>();
 const currentIndex = ref(props.defaultIndex ?? 0);
@@ -186,7 +187,30 @@ function onItemClose() {
 	closeGallery();
 }
 
+function openNativeDialog() {
+	const el = rootEl.value;
+	if (!(el instanceof HTMLDialogElement) || el.open || !el.isConnected || !showing.value) return;
+	el.showModal();
+	if (popupHostEl.value != null) {
+		releasePopupPortalHost = os.pushPopupPortalTarget(popupHostEl.value);
+	}
+}
+
+function closeNativeDialog() {
+	const el = rootEl.value;
+	if (el instanceof HTMLDialogElement && el.open) {
+		el.close();
+	}
+	releasePopupPortalHost?.();
+	releasePopupPortalHost = null;
+}
+
+function onNativeCancel() {
+	close();
+}
+
 function onAfterLeave() {
+	closeNativeDialog();
 	for (const content of props.contents) {
 		if (content.sourceElement != null) {
 			content.sourceElement.style.visibility = '';
@@ -201,28 +225,15 @@ function onPopState() {
 	}
 }
 
-let releaseFocusTrap: (() => void) | null = null;
+let releasePopupPortalHost: (() => void) | null = null;
 
 onMounted(() => {
-	watch([showing], ([showing]) => {
-		if (showing === true) {
-			if (rootEl.value != null) {
-				const { release } = focusTrap(rootEl.value);
-
-				releaseFocusTrap = release;
-				rootEl.value.focus();
-			}
-		} else {
-			releaseFocusTrap?.();
-		}
-	}, { immediate: true });
-
 	window.history.pushState(null, '', '#pswp');
 	window.addEventListener('popstate', onPopState);
+	openNativeDialog();
 });
 
 const keymap = {
-	'esc': () => close(),
 	'arrowleft': {
 		allowRepeat: true,
 		callback: () => onPrev(),
@@ -234,6 +245,7 @@ const keymap = {
 } as const satisfies Keymap;
 
 onBeforeUnmount(() => {
+	closeNativeDialog();
 	items.clear();
 	window.removeEventListener('resize', onResize);
 	window.removeEventListener('popstate', onPopState);
@@ -265,6 +277,34 @@ defineExpose({
 	left: 0;
 	width: 100%;
 	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	overflow: visible;
+
+	&:not([open]) {
+		display: none;
+	}
+
+	&::backdrop {
+		background: transparent;
+	}
+}
+
+.popupHost {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483647;
+	pointer-events: none;
+}
+
+:where(.popupHost > *) {
+	pointer-events: auto;
 }
 
 .bg {

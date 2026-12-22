@@ -27,16 +27,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				/>
 			</template>
 		</Menu>
-		<IconButton
-			size="m"
-			tone="primary"
-			:icon="IconGlobeLanguageOutline14"
-			:tooltip="t('search')"
-			:aria-pressed="search"
-			:class="styles.search"
-			:disabled="importingHistory"
-			@click="setSearch(!search)"
-		/>
 		<input
 			ref="fileInputRef"
 			type="file"
@@ -106,12 +96,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
 	IconAddOutline16,
 	IconFileTextOutline16,
-	IconGlobeLanguageOutline14,
 	IconPaperclipOutline16,
 	IconSendOutline16,
 	IconStopFill16,
 } from '../base/icons.js';
-import { setSearch, useSettings } from '../../services/settings.js';
 import { useIsMobile } from '../../app/viewport.js';
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js';
 import {
@@ -157,7 +145,6 @@ const streaming = useChatStore(
 );
 const importingHistory = useChatStore((state) => state.importingHistory);
 const isMobile = useIsMobile();
-const search = useSettings((state) => state.search);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const documentInputRef = ref<HTMLInputElement | null>(null);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
@@ -227,7 +214,11 @@ onBeforeUnmount(unsubscribeImport);
 onMounted(() => {
 	// 移动端不自动聚焦，避免一打开就弹出键盘
 	if (!isMobile.value) {
-		textareaRef.value?.focus();
+		const textarea = textareaRef.value;
+		textarea?.focus();
+		if (textarea && text.value !== '') {
+			textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+		}
 	}
 });
 

@@ -4,7 +4,7 @@
 -- The shape of a Firefish: the schema of the fork of 2022.
 --
 -- The file is applied to the schema of the upstream backend
--- (schema/schema.sql), after the seed of the instance. It is the
+-- (schema/snapshot.sql), after the seed of the instance. It is the
 -- shape of the fork and not the shape of a real instance of the fork: the
 -- rehearsal proves what the copy does with a schema, not what a real fork
 -- holds.

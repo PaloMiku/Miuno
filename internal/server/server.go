@@ -27,6 +27,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/auth"
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db"
@@ -141,6 +142,9 @@ type Server struct {
 	// what the rate limit of the instance and the history of the addresses
 	// of an account are counted by.
 	proxies proxyaddr.Trust
+	// captchaGateFallback signs the open-screen captcha gate when the active
+	// provider keeps no secret of its own (the built-in Cap service).
+	captchaGateFallback []byte
 	// runtimeProbe holds the state of the run of the instance that the
 	// readiness of it reads: the mode it runs in, and the background
 	// components that are not well. The start up of the instance hands it
@@ -205,6 +209,7 @@ func New(cfg *config.Config) *Server {
 			AllowedPrivateNetworks: cfg.AllowedPrivateNetworks,
 			MaxFileSize:            cfg.MaxFileSize,
 		}),
+		captchaGateFallback: captchaGateFallbackKey(),
 	}
 	s.pages = web.New(web.Options{
 		Pool:   s.pool,
@@ -569,6 +574,17 @@ func (s *Server) routes() {
 	// the way the upstream backend serves it.
 	s.mux.HandleFunc("GET /manifest.json", s.serveManifest)
 
+	// The built-in Cap compatible challenge service serves the challenge and
+	// redeem endpoints under the site key of the Cap widget.
+	s.mux.HandleFunc("GET /cap/{sitekey}/challenge", s.serveCapChallenge)
+	s.mux.HandleFunc("POST /cap/{sitekey}/challenge", s.serveCapChallenge)
+	s.mux.HandleFunc("POST /cap/{sitekey}/redeem", s.serveCapRedeem)
+
+	// The open-screen captcha gate asks a browser that has not opened the
+	// instance for a long time to pass the captcha before the client boots.
+	s.mux.HandleFunc("GET /captcha-gate/status", s.serveCaptchaGateStatus)
+	s.mux.HandleFunc("POST /captcha-gate/verify", s.serveCaptchaGateVerify)
+
 	// The description of the API and the page that reads it are served beside
 	// the endpoints, the way the upstream backend serves them. They answer
 	// from the registry, so they do not go through the middlewares of the API.
@@ -735,6 +751,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		api.CoerceParams(spec.Name, params)
 
 		req := &api.Request{
+			Misskey:        native == nil,
 			Params:         params,
 			Header:         r.Header,
 			ResponseHeader: http.Header{},
@@ -827,6 +844,17 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 			s.logger.Error("the endpoint failed", "endpoint", spec.Name, "error", err)
 			writeError(w, err)
 			return
+		}
+
+		// Aria sends editId instead of noteId. Keep the shared validator
+		// and the native path parameter rules unchanged.
+		if req.Misskey && spec.Name == "notes/edit" && params.Has("editId") {
+			id, ok := params.String("editId")
+			if !ok || (params.Has("noteId") && params["noteId"] != id) {
+				writeError(w, apierr.NewInvalidParamWithReason("editId must be a string matching noteId when both are supplied"))
+				return
+			}
+			params["noteId"] = id
 		}
 
 		// The request is held to the rules of the schema of the endpoint
@@ -936,7 +964,15 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 //
 // Source: packages/backend/src/server/ServerService.ts
 func (s *Server) clientAddress(r *http.Request) string {
-	return s.proxies.Client(r.RemoteAddr, r.Header.Get("X-Forwarded-For"))
+	header := "X-Forwarded-For"
+	if pool := s.pool(); pool != nil {
+		if instance, err := meta.Load(r.Context(), pool); err == nil && instance.IPLoggingHeader != nil {
+			if name := strings.TrimSpace(*instance.IPLoggingHeader); name != "" {
+				header = name
+			}
+		}
+	}
+	return s.proxies.Client(r.RemoteAddr, r.Header.Get(header))
 }
 
 // ClientAddress returns the address of the caller of a request, with the

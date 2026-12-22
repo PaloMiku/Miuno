@@ -180,13 +180,8 @@ const compressing = useChatStore(
 const settingsKey = useSettings((state) =>
 	[
 		state.contextWindow,
-		state.search,
-		state.miunoCapabilities,
-		state.miunoRead,
-		state.miunoNotifications,
-		state.miunoSettings,
-		state.miunoEmojis,
-		state.miunoPlugins,
+		state.webSearchEnabled,
+		state.webSearchProvider,
 	].join('|'),
 );
 const usage = computed(() => {

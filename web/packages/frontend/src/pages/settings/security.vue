@@ -24,6 +24,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<X2fa/>
 
+		<SearchMarker :keywords="['oauth', 'oidc', 'external', 'sso', 'login']">
+			<FormSection>
+				<template #label><i class="ti ti-key"></i> <SearchLabel>{{ i18n.ts._oauth.connectTitle }}</SearchLabel></template>
+				<template #description>{{ i18n.ts._oauth.connectDescription }}</template>
+
+				<div v-if="providers.length === 0" class="oauthEmpty">{{ i18n.ts._oauth.noProviders }}</div>
+				<div v-else class="_gaps_s">
+					<div v-for="provider in providers" :key="provider.id" class="oauthRow">
+						<div class="oauthInfo">
+							<i :class="iconOf(provider.type)"></i>
+							<div>
+								<div>{{ provider.name }}</div>
+								<div v-if="bindingOf(provider.id)" class="oauthSub">
+									{{ i18n.tsx._oauth.connectedAs({ username: bindingOf(provider.id)!.username }) }}
+								</div>
+							</div>
+						</div>
+						<MkButton v-if="bindingOf(provider.id)" danger @click="unbind(bindingOf(provider.id)!)">
+							{{ i18n.ts._oauth.disconnect }}
+						</MkButton>
+						<MkButton v-else primary @click="bind(provider)">
+							{{ i18n.ts._oauth.connect }}
+						</MkButton>
+					</div>
+				</div>
+			</FormSection>
+		</SearchMarker>
+
 		<SearchMarker :keywords="['signin', 'login', 'history', 'log']">
 			<FormSection>
 				<template #label><SearchLabel>{{ i18n.ts.signinHistory }}</SearchLabel></template>
@@ -57,18 +85,81 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, markRaw } from 'vue';
+import { computed, markRaw, onMounted, ref } from 'vue';
 import X2fa from './2fa.vue';
 import FormSection from '@/components/form/section.vue';
 import FormSlot from '@/components/form/slot.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { misskeyApi, miunoApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
 import { Paginator } from '@/utility/paginator.js';
+
+type OAuthProvider = {
+	id: string;
+	name: string;
+	type: string;
+};
+
+type OAuthBinding = {
+	id: string;
+	provider: string;
+	username: string;
+	createdAt: string;
+};
+
+const providers = ref<OAuthProvider[]>([]);
+const bindings = ref<OAuthBinding[]>([]);
+
+function bindingOf(provider: string): OAuthBinding | undefined {
+	return bindings.value.find((binding) => binding.provider === provider);
+}
+
+function iconOf(type: string): string {
+	switch (type) {
+		case 'github': return 'ti ti-brand-github';
+		case 'google': return 'ti ti-brand-google';
+		default: return 'ti ti-key';
+	}
+}
+
+async function bind(provider: OAuthProvider): Promise<void> {
+	try {
+		const { url } = await miunoApi('miuno/oauth/url', { provider: provider.id, binding: true });
+		window.location.href = url;
+	} catch (err) {
+		os.alert({
+			type: 'error',
+			title: i18n.ts._oauth.failed,
+			text: err instanceof Error ? err.message : i18n.ts._oauth.failedDescription,
+		});
+	}
+}
+
+async function unbind(binding: OAuthBinding): Promise<void> {
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		title: i18n.ts._oauth.disconnect,
+		text: i18n.tsx._oauth.disconnectConfirm({ x: binding.username }),
+	});
+	if (canceled) return;
+
+	await os.promiseDialog(miunoApi('miuno/oauth/unbind', { provider: binding.provider }).then(() => {
+		bindings.value = bindings.value.filter((item) => item.provider !== binding.provider);
+	}));
+}
+
+onMounted(() => {
+	miunoApi('miuno/oauth/providers', {}, null).then((res) => {
+		providers.value = res;
+	}).catch(() => {});
+	miunoApi('miuno/oauth/bindings', {}).then((res) => {
+		bindings.value = res;
+	}).catch(() => {});
+});
 
 const paginator = markRaw(new Paginator('i/signin-history', {
 	limit: 5,
@@ -128,6 +219,36 @@ definePage(() => ({
 </script>
 
 <style lang="scss" scoped>
+.oauthEmpty {
+	opacity: 0.7;
+	font-size: 0.9em;
+}
+
+.oauthRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.oauthInfo {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+
+	> i {
+		font-size: 1.3em;
+		opacity: 0.8;
+	}
+}
+
+.oauthSub {
+	font-size: 0.85em;
+	opacity: 0.65;
+	word-break: break-all;
+}
+
 .timnmucd {
 	padding: 12px;
 

@@ -14,21 +14,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			style="border: none; max-width: 320px; width: 100%; height: 100%; max-height: 80px;"
 		></iframe>
 	</div>
-	<component
-		:is="'cap-widget'"
-		v-else-if="available && props.provider === 'cap' && capApiEndpoint != null"
-		ref="capWidgetEl"
-		:data-cap-api-endpoint="capApiEndpoint"
-		@solve="onCapSolve"
-		@reset="callback(undefined)"
-		@error="callback(undefined)"
-	></component>
-	<div v-else-if="props.provider !== 'cap'" ref="captchaEl"></div>
+	<MkCapVerification v-else-if="props.provider === 'cap'" ref="capVerification" :endpoint="capApiEndpoint" @update:modelValue="callback"/>
+	<div v-else ref="captchaEl"></div>
 </div>
 </template>
 
 <script lang="ts" setup>
 import { ref, useTemplateRef, computed, onMounted, onBeforeUnmount, watch, onUnmounted } from 'vue';
+import MkCapVerification from './MkCapVerification.vue';
 import type Reciever_typeReferenceOnly from '@mcaptcha/core-glue';
 import { store } from '@/store.js';
 
@@ -87,10 +80,14 @@ const mCaptchaIframeUrl = computed(() => {
 	return null;
 });
 
-const capWidgetEl = useTemplateRef<HTMLElement & { reset?: () => void }>('capWidgetEl');
+const capVerification = useTemplateRef('capVerification');
 const capApiEndpoint = computed(() => {
-	if (props.provider !== 'cap' || !props.instanceUrl || !props.sitekey) return null;
+	if (props.provider !== 'cap') return null;
 	try {
+		if (!props.instanceUrl) {
+			return new URL(`/cap/${encodeURIComponent(props.sitekey || 'builtin')}/`, window.location.origin).toString();
+		}
+		if (!props.sitekey) return null;
 		const url = new URL(props.instanceUrl);
 		url.pathname = url.pathname.replace(/\/+$/, '') + '/' + encodeURIComponent(props.sitekey) + '/';
 		url.search = '';
@@ -112,7 +109,7 @@ const variable = computed(() => {
 });
 
 function isLoaded() {
-	if (props.provider === 'cap') return customElements.get('cap-widget') != null;
+	if (props.provider === 'cap') return true;
 	const name = variable.value;
 	return name != null && !!(window as any)[name];
 }
@@ -125,7 +122,7 @@ const src = computed(() => {
 		case 'recaptcha': return 'https://www.recaptcha.net/recaptcha/api.js?render=explicit';
 		case 'turnstile': return 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 		case 'mcaptcha': return null;
-		case 'cap': return 'https://cdn.jsdelivr.net/npm/cap-widget@0.1.68';
+		case 'cap': return null;
 	}
 });
 
@@ -166,15 +163,7 @@ function reset() {
 		}
 	}
 
-	if (props.provider === 'cap') {
-		callback(undefined);
-		try {
-			capWidgetEl.value?.reset?.();
-		} catch (error: unknown) {
-			// ignore
-			if (_DEV_) console.warn(error);
-		}
-	}
+	capVerification.value?.reset();
 
 	if (mCaptchaReciever != null) {
 		mCaptchaReciever.destroy();
@@ -253,12 +242,8 @@ function onReceivedMessage(message: MessageEvent) {
 	}
 }
 
-function onCapSolve(event: Event) {
-	const detail = (event as CustomEvent<{ token?: unknown }>).detail;
-	callback(typeof detail?.token === 'string' ? detail.token : undefined);
-}
-
 onMounted(() => {
+	if (props.provider === 'cap') return;
 	if (available.value) {
 		window.addEventListener('message', onReceivedMessage);
 		requestRender();

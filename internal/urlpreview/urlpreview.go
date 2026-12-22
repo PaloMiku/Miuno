@@ -170,9 +170,10 @@ func Summaly(ctx context.Context, rawURL string, opts Options) (*Result, error) 
 	}
 
 	// A HEAD request can redirect a Bilibili video to a verification page
-	// and lose the ID needed for the metadata request.
+	// and lose the ID needed for the metadata request. It can redirect a
+	// Bangumi subject to a page without the ID as well.
 	actualURL := rawURL
-	if opts.FollowRedirects && !testBilibili(target) {
+	if opts.FollowRedirects && !testBilibili(target) && !testBangumi(target) {
 		if resolved, err := f.resolve(ctx, rawURL); err == nil && resolved != rawURL {
 			target, err = url.Parse(resolved)
 			if err != nil {
@@ -269,6 +270,7 @@ type plugin struct {
 // Site-specific parsers run before the general HTML parser.
 var plugins = []plugin{
 	{test: testBilibili, summarize: summarizeBilibili},
+	{test: testBangumi, summarize: summarizeBangumi},
 	{test: testAmazon, summarize: summarizeAmazon},
 	{test: testBluesky, summarize: summarizeBluesky},
 	{test: testWikipedia, summarize: summarizeWikipedia},

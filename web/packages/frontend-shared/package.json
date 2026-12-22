@@ -23,6 +23,7 @@
 		"@misskey-dev/emoji-data": "17.0.3",
 		"i18n": "workspace:*",
 		"json5": "2.2.3",
+		"katex": "0.18.2",
 		"mfm-js": "0.27.0",
 		"misskey-js": "workspace:*",
 		"punycode.js": "2.3.1",

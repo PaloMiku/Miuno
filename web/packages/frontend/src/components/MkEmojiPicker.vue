@@ -5,19 +5,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="omfetrab" :class="['s' + size, 'w' + width, 'h' + height, { asDrawer, asWindow }]" :style="{ maxHeight: maxHeight ? maxHeight + 'px' : undefined }">
-	<input
-		ref="searchEl"
-		:value="q"
-		class="search"
-		data-prevent-emoji-insert
-		:class="{ filled: q != null && q != '' }"
-		:placeholder="i18n.ts.search"
-		type="search"
-		autocapitalize="off"
-		@input="input()"
-		@paste.stop="paste"
-		@keydown="onKeydown"
-	>
+	<label class="searchBar">
+		<i class="ti ti-search"></i>
+		<input
+			ref="searchEl"
+			:value="q"
+			class="search"
+			data-prevent-emoji-insert
+			:placeholder="i18n.ts.search"
+			type="search"
+			autocapitalize="off"
+			@input="input()"
+			@paste.stop="paste"
+			@keydown="onKeydown"
+		>
+	</label>
 	<!-- FirefoxのTabフォーカスが想定外の挙動となるためtabindex="-1"を追加 https://github.com/misskey-dev/misskey/issues/10744 -->
 	<div ref="emojisEl" class="emojis" tabindex="-1">
 		<section class="result">
@@ -48,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</section>
 
-		<div v-if="tab === 'index'" class="group index">
+		<div class="group index">
 			<section v-if="showPinned && (pinned && pinned.length > 0)">
 				<div class="body">
 					<button
@@ -69,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</section>
 
 			<section>
-				<header class="_acrylic"><i class="ti ti-clock ti-fw"></i> {{ i18n.ts.recentUsed }}</header>
+				<header><i class="ti ti-clock ti-fw"></i> {{ i18n.ts.recentUsed }}</header>
 				<div class="body">
 					<button
 						v-for="emoji in recentlyUsedEmojisDef"
@@ -87,7 +89,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</section>
 		</div>
 		<div class="group">
-			<header class="_acrylic">{{ i18n.ts.customEmojis }}</header>
+			<header>{{ i18n.ts.customEmojis }}</header>
 			<XSection
 				v-for="child in customEmojiFolderRoot.children"
 				:key="`custom:${child.category}`"
@@ -102,15 +104,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</XSection>
 		</div>
 		<div v-once class="group">
-			<header class="_acrylic">{{ i18n.ts.emoji }}</header>
+			<header>{{ i18n.ts.emoji }}</header>
 			<XSection v-for="category in categories" :key="category" :emojis="emojiCharByCategory.get(category) ?? []" :hasChildSection="false" @chosen="chosen">{{ category }}</XSection>
 		</div>
-	</div>
-	<div class="tabs">
-		<button class="_button tab" :class="{ active: tab === 'index' }" @click="tab = 'index'"><i class="ti ti-asterisk ti-fw"></i></button>
-		<button class="_button tab" :class="{ active: tab === 'custom' }" @click="tab = 'custom'"><i class="ti ti-mood-happy ti-fw"></i></button>
-		<button class="_button tab" :class="{ active: tab === 'unicode' }" @click="tab = 'unicode'"><i class="ti ti-leaf ti-fw"></i></button>
-		<button class="_button tab" :class="{ active: tab === 'tags' }" @click="tab = 'tags'"><i class="ti ti-hash ti-fw"></i></button>
 	</div>
 </div>
 </template>
@@ -188,7 +184,6 @@ const height = computed(() => emojiPickerHeight.value);
 const q = ref<string>('');
 const searchResultCustom = ref<Misskey.entities.EmojiSimple[]>([]);
 const searchResultUnicode = ref<UnicodeEmojiDef[]>([]);
-const tab = ref<'index' | 'custom' | 'unicode' | 'tags'>('index');
 
 const customEmojiFolderRoot = computed<CustomEmojiFolderTree>(() => {
 	const root: CustomEmojiFolderTree = { value: '', category: '', children: [] };
@@ -534,211 +529,104 @@ defineExpose({
 
 <style lang="scss" scoped>
 .omfetrab {
-	$pad: 8px;
+	$pad: 12px;
+	$searchHeight: 56px;
+
+	--cellGap: 2px;
 
 	display: flex;
 	flex-direction: column;
+	box-sizing: border-box;
+	width: calc(var(--eachSize) * var(--columns) + #{$pad * 2});
+	height: calc(var(--eachSize) * var(--rows) + #{$searchHeight});
 
-	&.s1 {
-		--eachSize: 40px;
-	}
+	&.s1 { --eachSize: 40px; }
+	&.s2 { --eachSize: 45px; }
+	&.s3 { --eachSize: 50px; }
+	&.s4 { --eachSize: 55px; }
+	&.s5 { --eachSize: 60px; }
 
-	&.s2 {
-		--eachSize: 45px;
-	}
+	&.w1 { --columns: 5; }
+	&.w2 { --columns: 6; }
+	&.w3 { --columns: 7; }
+	&.w4 { --columns: 8; }
+	&.w5 { --columns: 9; }
 
-	&.s3 {
-		--eachSize: 50px;
-	}
+	&.h1 { --rows: 4; }
+	&.h2 { --rows: 6; }
+	&.h3 { --rows: 8; }
+	&.h4 { --rows: 10; }
 
-	&.s4 {
-		--eachSize: 55px;
-	}
-
-	&.s5 {
-		--eachSize: 60px;
-	}
-
-	&.w1 {
-		--columns: 5;
-	}
-
-	&.w2 {
-		--columns: 6;
-	}
-
-	&.w3 {
-		--columns: 7;
-	}
-
-	&.w4 {
-		--columns: 8;
-	}
-
-	&.w5 {
-		--columns: 9;
-	}
-
-	&.h1 {
-		--rows: 4;
-	}
-
-	&.h2 {
-		--rows: 6;
-	}
-
-	&.h3 {
-		--rows: 8;
-	}
-
-	&.h4 {
-		--rows: 10;
-	}
-
-	width: calc((var(--eachSize) * var(--columns)) + (#{$pad} * 2));
-	height: calc((var(--eachSize) * var(--rows)) + (#{$pad} * 2));
-
-	&.asDrawer {
-		width: 100% !important;
-
-		> .emojis {
-			::v-deep(section) {
-				> header {
-					height: 32px;
-					line-height: 32px;
-					padding: 0 12px;
-					font-size: 15px;
-				}
-
-				> .body {
-					display: grid;
-					grid-template-columns: repeat(var(--columns), 1fr);
-					font-size: 30px;
-
-					> .config {
-						aspect-ratio: 1 / 1;
-						width: auto;
-						height: auto;
-						min-width: 0;
-						font-size: 14px;
-					}
-
-					> .item {
-						aspect-ratio: 1 / 1;
-						width: auto;
-						height: auto;
-						min-width: 0;
-
-						&:disabled {
-							cursor: not-allowed;
-							background: linear-gradient(-45deg, transparent 0% 48%, var(--MI-overlay25) 48% 52%, transparent 52% 100%);
-							opacity: 1;
-
-							> .emoji {
-								filter: grayscale(1);
-								mix-blend-mode: exclusion;
-								opacity: 0.8;
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	&.asWindow {
-		width: 100% !important;
-		height: 100% !important;
-
-		> .emojis {
-			::v-deep(section) {
-				> .body {
-					display: grid;
-					grid-template-columns: repeat(var(--columns), 1fr);
-					font-size: 30px;
-
-					> .item {
-						aspect-ratio: 1 / 1;
-						width: auto;
-						height: auto;
-						min-width: 0;
-						padding: 0;
-
-						&:disabled {
-							cursor: not-allowed;
-							background: linear-gradient(-45deg, transparent 0% 48%, var(--MI-overlay25) 48% 52%, transparent 52% 100%);
-							opacity: 1;
-
-							> .emoji {
-								filter: grayscale(1);
-								mix-blend-mode: exclusion;
-								opacity: 0.8;
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	> .search {
-		width: 100%;
-		padding: 12px;
-		box-sizing: border-box;
-		font-size: 1em;
-		outline: none;
-		border: none;
-		background: transparent;
-		color: var(--MI_THEME-fg);
-
-		&:not(:focus):not(.filled) {
-			margin-bottom: env(safe-area-inset-bottom, 0px);
-		}
-
-		&:not(.filled) {
-			order: 1;
-			z-index: 2;
-			box-shadow: 0px -1px 0 0px var(--MI_THEME-divider);
-		}
-	}
-
-	> .tabs {
+	> .searchBar {
 		display: flex;
-		display: none;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: 8px;
+		box-sizing: border-box;
+		height: $searchHeight;
+		padding: 0 $pad;
+		color: color-mix(in srgb, var(--MI_THEME-fg) 55%, transparent);
+		background: var(--MI_THEME-popup);
+		border-bottom: solid 0.5px var(--MI_THEME-divider);
 
-		> .tab {
+		> i {
+			font-size: 1em;
+		}
+
+		> .search {
 			flex: 1;
-			height: 38px;
-			border-top: solid 0.5px var(--MI_THEME-divider);
+			min-width: 0;
+			box-sizing: border-box;
+			padding: 7px 12px;
+			font-family: inherit;
+			font-size: .95em;
+			color: var(--MI_THEME-fg);
+			background: var(--MI-overlay05);
+			border: none;
+			border-radius: 999px;
+			outline: none;
+			transition: background .15s, box-shadow .15s;
 
-			&.active {
-				border-top: solid 1px var(--MI_THEME-accent);
-				color: var(--MI_THEME-accent);
+			&:focus {
+				background: var(--MI-overlay10);
+				box-shadow: inset 0 0 0 1px var(--MI-softAccentBorder);
+			}
+
+			&::placeholder {
+				color: color-mix(in srgb, var(--MI_THEME-fg) 55%, transparent);
 			}
 		}
 	}
 
 	> .emojis {
-		height: 100%;
+		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
 		overflow-x: hidden;
-		scrollbar-width: none;
+		scrollbar-width: thin;
 
 		> .group {
-			&:not(.index) {
-				padding: 4px 0 8px 0;
+			padding-bottom: 4px;
+
+			& + .group {
 				border-top: solid 0.5px var(--MI_THEME-divider);
 			}
 
 			> header {
-				/*position: sticky;
-				top: 0;
-				left: 0;*/
 				height: 32px;
+				padding: 0 $pad;
 				line-height: 32px;
-				z-index: 2;
-				padding: 0 8px;
 				font-size: 12px;
+				font-weight: 700;
+				color: color-mix(in srgb, var(--MI_THEME-fg) 60%, transparent);
+			}
+		}
+
+		> section.result {
+			border-bottom: solid 0.5px var(--MI_THEME-divider);
+
+			&:empty {
+				display: none;
 			}
 		}
 
@@ -746,79 +634,122 @@ defineExpose({
 			> header {
 				position: sticky;
 				top: 0;
-				left: 0;
-				line-height: 28px;
-				z-index: 1;
-				padding: 0 8px;
+				z-index: 2;
+				height: 32px;
+				padding: 0 $pad;
+				line-height: 32px;
 				font-size: 12px;
+				color: color-mix(in srgb, var(--MI_THEME-fg) 65%, transparent);
+				background: var(--MI_THEME-popup);
 				cursor: pointer;
+				user-select: none;
 
 				&:hover {
 					color: var(--MI_THEME-accent);
 				}
+
+				> .toggle {
+					width: 18px;
+				}
+			}
+
+			> .children {
+				padding-left: 12px;
 			}
 
 			> .body {
-				position: relative;
-				padding: $pad;
+				display: grid;
+				grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+				gap: var(--cellGap);
+				padding: 4px $pad 8px;
+			}
 
-				> .config {
-					position: relative;
-					padding: 0 3px;
-					width: var(--eachSize);
-					height: var(--eachSize);
-					contain: strict;
-					opacity: 0.5;
+			> .body > .config,
+			> .body > .item {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				box-sizing: border-box;
+				width: auto;
+				height: auto;
+				min-width: 0;
+				aspect-ratio: 1 / 1;
+				padding: 4px;
+				font-size: calc(var(--eachSize) * .5);
+				border-radius: 8px;
+				transition: background .12s;
+
+				&:hover {
+					background: var(--MI-overlay05);
 				}
 
-				> .item {
-					position: relative;
-					padding: 0 3px;
-					width: var(--eachSize);
-					height: var(--eachSize);
-					contain: strict;
-					border-radius: 4px;
-					font-size: 24px;
+				&:active {
+					background: var(--MI-softAccentBg);
+				}
 
-					&:hover {
-						background: rgba(0, 0, 0, 0.05);
-					}
+				&:focus-visible {
+					outline: 2px solid var(--MI_THEME-accent);
+					outline-offset: -2px;
+				}
 
-					&:active {
-						background: var(--MI_THEME-accent);
-						box-shadow: inset 0 0.15em 0.3em rgba(27, 31, 35, 0.15);
-					}
+				&:disabled {
+					cursor: not-allowed;
+					background: none;
 
-					&:disabled {
-						cursor: not-allowed;
-						background: linear-gradient(-45deg, transparent 0% 48%, var(--MI-overlay25) 48% 52%, transparent 52% 100%);
-						opacity: 1;
-
-						> .emoji {
-							filter: grayscale(1);
-							mix-blend-mode: exclusion;
-							opacity: 0.8;
-						}
+					&::after {
+						content: '';
+						position: absolute;
+						inset: 14%;
+						pointer-events: none;
+						background: linear-gradient(-45deg, transparent 47%, var(--MI-overlay25) 47% 53%, transparent 53%);
 					}
 
 					> .emoji {
-						height: 1.25em;
-						vertical-align: -.25em;
-						pointer-events: none;
-						width: 100%;
-						object-fit: contain;
+						filter: grayscale(1);
+						opacity: .5;
 					}
+				}
+
+				> .emoji {
+					width: 100%;
+					height: 1.25em;
+					object-fit: contain;
+					vertical-align: -.25em;
+					pointer-events: none;
 				}
 			}
 
-			&.result {
-				border-bottom: solid 0.5px var(--MI_THEME-divider);
+			> .body > .config {
+				font-size: calc(var(--eachSize) * .35);
+				opacity: .5;
 
-				&:empty {
-					display: none;
+				&:hover {
+					opacity: 1;
 				}
 			}
 		}
+	}
+
+	&.asDrawer {
+		width: 100% !important;
+
+		> .emojis {
+			padding-bottom: env(safe-area-inset-bottom, 0px);
+		}
+	}
+
+	&.asDrawer,
+	&.asWindow {
+		width: 100% !important;
+
+		> .emojis ::v-deep(section) > .body {
+			grid-template-columns: repeat(auto-fill, minmax(var(--eachSize), 1fr));
+		}
+	}
+
+	&.asWindow {
+		height: 100% !important;
 	}
 }
 </style>

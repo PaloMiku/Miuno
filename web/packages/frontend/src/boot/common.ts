@@ -27,11 +27,13 @@ import { getAccountFromId } from '@/utility/get-account-from-id.js';
 import { deckStore } from '@/ui/deck/deck-store.js';
 import { analytics, initAnalytics } from '@/analytics.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { runCaptchaGate } from '@/utility/captcha-gate.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
 import { initTelemetry } from '@/telemetry.js';
+import { setStorageUserId } from '@/ai-chat/services/storage.js';
 
 export async function common(createVue: () => Promise<App<Element>>) {
 	console.info(`Misskey v${version}`);
@@ -143,6 +145,11 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	}
 	//#endregion
 
+	// 助手相关模块可在任意页面按需加载，先按当前账号初始化本地存储命名空间。
+	if ($i) {
+		setStorageUserId($i.id);
+	}
+
 	//#region Sync dark mode
 	if (prefer.s.syncDeviceDarkMode) {
 		store.set('darkMode', isDeviceDarkmode());
@@ -246,6 +253,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	});
 
 	reportSplashProgress(68, 'interface');
+
+	await runCaptchaGate();
 
 	const app = await createVue();
 	reportSplashProgress(85, 'mount');

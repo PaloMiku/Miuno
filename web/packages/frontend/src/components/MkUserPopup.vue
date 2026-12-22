@@ -9,9 +9,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:leaveActiveClass="prefer.s.animation ? $style.transition_popup_leaveActive : ''"
 	:enterFromClass="prefer.s.animation ? $style.transition_popup_enterFrom : ''"
 	:leaveToClass="prefer.s.animation ? $style.transition_popup_leaveTo : ''"
-	appear @afterLeave="emit('closed')"
+	appear @afterLeave="onAfterLeave"
 >
-	<div v-if="showing" :class="$style.root" class="_popup _shadow" :style="{ zIndex, top: top + 'px', left: left + 'px' }" @mouseover="() => { emit('mouseover'); }" @mouseleave="() => { emit('mouseleave'); }">
+	<div v-if="showing" ref="rootEl" :popover="supportsPopover ? 'manual' : undefined" :class="$style.root" class="_popup _shadow" :style="{ zIndex, top: top + 'px', left: left + 'px' }" @mouseover="() => { emit('mouseover'); }" @mouseleave="() => { emit('mouseleave'); }">
 		<MkError v-if="error" @retry="fetchUser()"/>
 		<div v-else-if="user != null">
 			<div :class="$style.banner" :style="user.bannerUrl ? { backgroundImage: `url(${prefer.s.disableShowingAnimatedImages ? getStaticImageUrl(user.bannerUrl) : user.bannerUrl})` } : ''">
@@ -58,7 +58,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkFollowButton from '@/components/MkFollowButton.vue';
 import { userPage } from '@@/js/user.js';
@@ -71,6 +71,7 @@ import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { isFollowingVisibleForMe, isFollowersVisibleForMe } from '@/utility/isFfVisibleForMe.js';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 
 const props = defineProps<{
 	showing: boolean;
@@ -86,9 +87,15 @@ const emit = defineEmits<{
 
 const zIndex = os.claimZIndex('middle');
 const user = ref<Misskey.entities.UserDetailed | null>(null);
+const rootEl = useTemplateRef('rootEl');
 const top = ref(0);
 const left = ref(0);
 const error = ref(false);
+
+function onAfterLeave() {
+	hidePopover(rootEl.value);
+	emit('closed');
+}
 
 function showMenu(ev: PointerEvent) {
 	if (user.value == null) return;
@@ -125,6 +132,16 @@ onMounted(() => {
 
 	top.value = y;
 	left.value = x;
+	showPopover(rootEl.value);
+});
+
+watch(() => props.showing, (showing) => {
+	if (!showing) return;
+	showPopover(rootEl.value);
+});
+
+onBeforeUnmount(() => {
+	hidePopover(rootEl.value);
 });
 </script>
 

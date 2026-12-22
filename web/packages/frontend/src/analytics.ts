@@ -79,9 +79,58 @@ class AnalyticsProxy implements AnalyticsInstance {
 
 export const analytics = new AnalyticsProxy();
 
+type AnalyticsMeta = {
+	googleAnalyticsMeasurementId?: string | null;
+	microsoftClarityProjectId?: string | null;
+	cloudflareAnalyticsToken?: string | null;
+};
+
+type ClarityFunction = ((...args: unknown[]) => void) & { q: unknown[][] };
+
+function initClarity(projectId: string) {
+	const w = window as Window & { clarity?: ClarityFunction };
+	if (w.clarity != null) return;
+
+	const clarity = ((...args: unknown[]) => {
+		clarity.q.push(args);
+	}) as ClarityFunction;
+	clarity.q = [];
+	w.clarity = clarity;
+
+	const script = window.document.createElement('script');
+	script.async = true;
+	script.src = `https://www.clarity.ms/tag/${encodeURIComponent(projectId)}`;
+	script.dataset.clarityProject = projectId;
+	window.document.head.appendChild(script);
+}
+
+function initCloudflareAnalytics(token: string) {
+	if (window.document.querySelector('script[src="https://static.cloudflareinsights.com/beacon.min.js"]') != null) return;
+
+	const script = window.document.createElement('script');
+	script.defer = true;
+	script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+	script.dataset.cfBeacon = JSON.stringify({ token });
+	window.document.head.appendChild(script);
+}
+
 export async function initAnalytics(instance: Misskey.entities.MetaDetailed) {
+	const meta: AnalyticsMeta = instance;
+
 	// アナリティクスプロバイダに関する設定がひとつもない場合は、アナリティクスモジュールを読み込まない
-	if (!instance.googleAnalyticsMeasurementId) {
+	if (!meta.googleAnalyticsMeasurementId && !meta.microsoftClarityProjectId && !meta.cloudflareAnalyticsToken) {
+		return;
+	}
+
+	if (meta.microsoftClarityProjectId) {
+		initClarity(meta.microsoftClarityProjectId);
+	}
+
+	if (meta.cloudflareAnalyticsToken) {
+		initCloudflareAnalytics(meta.cloudflareAnalyticsToken);
+	}
+
+	if (!meta.googleAnalyticsMeasurementId) {
 		return;
 	}
 
@@ -89,15 +138,13 @@ export async function initAnalytics(instance: Misskey.entities.MetaDetailed) {
 	const plugins: AnalyticsPlugin[] = [];
 
 	// Google Analytics
-	if (instance.googleAnalyticsMeasurementId) {
-		//@ts-expect-error Dynamic import
-		const { default: googleAnalytics } = await import('@analytics/google-analytics');
+	//@ts-expect-error Dynamic import
+	const { default: googleAnalytics } = await import('@analytics/google-analytics');
 
-		plugins.push(googleAnalytics({
-			measurementIds: [instance.googleAnalyticsMeasurementId],
-			debug: _DEV_,
-		}));
-	}
+	plugins.push(googleAnalytics({
+		measurementIds: [meta.googleAnalyticsMeasurementId],
+		debug: _DEV_,
+	}));
 
 	analytics.setAnalytics(Analytics({
 		app: 'misskey',

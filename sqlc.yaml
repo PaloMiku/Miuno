@@ -85,6 +85,7 @@ sql:
           "infoImageUrl": InfoImageURL
           "inquiryUrl": InquiryURL
           "ip": IP
+          "ipLoggingHeader": IPLoggingHeader
           "itemId": ItemID
           "keyId": KeyID
           "logoImageUrl": LogoImageURL

@@ -1,0 +1,500 @@
+<!--
+SPDX-FileCopyrightText: Miuno
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div ref="root" :class="$style.editor">
+	<div :class="[$style.bar, $style.tools, expanded && $style.expanded]">
+		<button v-for="(icon, key) in tools" :key="key" type="button" class="_button" :disabled="locked" :title="t[key]" :aria-label="t[key]" :aria-pressed="isActive(key)" @mousedown.prevent @click="command(key)"><i :class="icon"></i></button>
+		<button type="button" class="_button" :class="$style.more" :aria-expanded="expanded" :aria-label="t.more" @mousedown.prevent @click="expanded = !expanded"><i class="ti ti-dots"></i></button>
+	</div>
+	<div v-if="layers.length" :class="[$style.bar, $style.layers]">
+		<button v-for="part in layers" :key="part.start" type="button" class="_button" @mousedown.prevent @click="panel = { kind: 'effects', part }"><i class="ti ti-chevron-right"></i>{{ part.tag }}</button>
+		<button type="button" class="_button" @mousedown.prevent @click="panel = { kind: 'effects', wrap: layers[0] }"><i class="ti ti-plus"></i>{{ t.outer }}</button>
+	</div>
+	<div @keydown="!visual && keydown($event)" @keyup="emit('keyup', $event)" @paste.capture="paste" @compositionstart="startComposition" @compositionupdate="emit('compositionupdate', $event)" @compositionend="finishComposition">
+		<textarea v-if="!visual" ref="source" :class="$style.input" :value="text" :placeholder="placeholder" :readonly="locked" data-testid="post-form-text" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
+		<div v-else ref="host" :class="[$style.input, !text && $style.empty]" :data-placeholder="placeholder" @beforeinput.capture="beforeInput"></div>
+	</div>
+	<MkComposerPanel v-if="panel" :kind="panel.kind" :part="panel.part" :content="selected(panel.part ?? panel.wrap)" @cancel="dismiss" @apply="applyPanel"/>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import type { TextRange } from '@/composer/text.js';
+import type { Part } from '@/composer/mfm-source.js';
+import type { mountVisualEditor } from '@/composer/visual-editor.js';
+import { ancestors, body, readParts } from '@/composer/mfm-source.js';
+import { Autocomplete } from '@/utility/autocomplete.js';
+import { miLocalStorage } from '@/local-storage.js';
+import { i18n } from '@/i18n.js';
+
+const MkComposerPanel = defineAsyncComponent(() => import('./MkComposerPanel.vue'));
+type Mode = 'visual' | 'source';
+const props = defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean }>();
+const emit = defineEmits<{
+	'update:modelValue': [value: string];
+	'update:preview': [value: boolean];
+	keydown: [event: KeyboardEvent];
+	keyup: [event: KeyboardEvent];
+	paste: [event: ClipboardEvent];
+	compositionupdate: [event: CompositionEvent];
+	compositionend: [event: CompositionEvent];
+}>();
+const t = i18n.ts._composerEditor;
+const visual = computed(() => props.mode === 'visual');
+const expanded = ref(false);
+const source = useTemplateRef('source');
+const host = useTemplateRef('host');
+const root = useTemplateRef('root');
+const context = getCurrentInstance()!.appContext;
+let editor: ReturnType<typeof mountVisualEditor> | undefined;
+let autocomplete: Autocomplete | undefined;
+let composing = false;
+let justComposed = false;
+let needsFocus = false;
+const text = ref(props.modelValue);
+const parts = computed(() => readParts(text.value));
+const caret = (n: number) => ({ start: n, end: n });
+const range = shallowRef<TextRange>(caret(text.value.length));
+const path = computed(() => ancestors(parts.value, range.value));
+const layers = computed(() => path.value.filter(p => p.kind === 'fn'));
+const panel = shallowRef<{ kind: 'effects' | 'link' | 'blockCode'; part?: Part; wrap?: Part }>();
+const tools = {
+	bold: 'ti ti-bold', italic: 'ti ti-italic', strike: 'ti ti-strikethrough', effects: 'ti ti-palette', link: 'ti ti-link',
+	inlineCode: 'ti ti-code', blockCode: 'ti ti-source-code', quote: 'ti ti-blockquote', center: 'ti ti-align-center',
+};
+type Tool = keyof typeof tools | 'clear' | 'undo' | 'redo';
+const wrappers = {
+	bold: ['**', '**'], italic: ['<i>', '</i>'], strike: ['~~', '~~'], inlineCode: ['`', '`'],
+	quote: ['> ', ''], center: ['<center>', '</center>'],
+};
+type Snapshot = { text: string; range: TextRange };
+const past: Snapshot[] = [];
+const future: Snapshot[] = [];
+const pending = ref(new Set<keyof typeof wrappers>());
+let lastTyped = 0;
+
+function snapshot() {
+	return { text: text.value, range: range.value };
+}
+
+function focus() {
+	if (editor) editor.view.focus();
+	else if (source.value) source.value.focus();
+	else needsFocus = true;
+}
+
+function sync() {
+	if (composing) return;
+	if (source.value) {
+		const el = source.value;
+		if (el.value !== text.value) el.value = text.value;
+		if (el.selectionStart !== range.value.start || el.selectionEnd !== range.value.end) {
+			el.setSelectionRange(range.value.start, range.value.end);
+		}
+	}
+	editor?.sync(range.value);
+}
+
+function select(r: TextRange) {
+	if (r.start === range.value.start && r.end === range.value.end) return;
+	range.value = r;
+	lastTyped = 0;
+	pending.value.clear();
+}
+
+function setSelection(r: TextRange) {
+	select(r);
+	sync();
+}
+
+function restore(s: Snapshot) {
+	text.value = s.text;
+	range.value = s.range;
+	emit('update:modelValue', s.text);
+	sync();
+}
+
+function change(value: string, r: TextRange, typing = false) {
+	if (composing) return;
+	if (typing && pending.value.size && value.length > text.value.length && r.start > range.value.start) {
+		applyPending(value.slice(range.value.start, r.start));
+		return;
+	}
+	if (value !== text.value) {
+		const now = Date.now();
+		if (!typing || now - lastTyped > 600) past.push(snapshot());
+		if (past.length > 150) past.shift();
+		lastTyped = typing ? now : 0;
+		future.length = 0;
+		restore({ text: value, range: r });
+		if (typing) autocomplete?.onInput();
+	} else setSelection(r);
+}
+
+function replaceRange(r: TextRange, value: string, after = caret(r.start + value.length)) {
+	change(text.value.slice(0, r.start) + value + text.value.slice(r.end), after);
+}
+
+function insertText(value: string) {
+	applyPending(value);
+}
+
+function sourceSelection() {
+	const el = source.value;
+	if (el && !composing && el === window.document.activeElement) select({ start: el.selectionStart, end: el.selectionEnd });
+}
+
+function sourceInput() {
+	const el = source.value;
+	if (el && !composing) change(el.value, { start: el.selectionStart, end: el.selectionEnd }, true);
+}
+
+function startComposition() {
+	composing = true;
+}
+
+function finishComposition(event: CompositionEvent) {
+	justComposed = true;
+	window.setTimeout(() => { justComposed = false; }, 0);
+	emit('compositionend', event);
+	queueMicrotask(() => {
+		composing = false;
+		if (editor) editor.flush();
+		else sourceInput();
+	});
+}
+
+function beforeInput(event: InputEvent) {
+	if (composing || event.isComposing || props.locked) return;
+	if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+		event.preventDefault();
+		command(event.inputType === 'historyUndo' ? 'undo' : 'redo');
+	} else if (editor && (event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward')) {
+		if (event.cancelable && editor.deleteAtBoundary(event.inputType === 'deleteContentBackward')) event.preventDefault();
+	} else if ((pending.value.size || editor?.atBoundary()) && event.cancelable && event.data && event.inputType === 'insertText') {
+		event.preventDefault();
+		applyPending(event.data);
+	}
+}
+
+function applyPending(value: string) {
+	let prefix = '';
+	let suffix = '';
+	for (const key of pending.value) {
+		prefix += wrappers[key][0];
+		suffix = wrappers[key][1] + suffix;
+	}
+	if (pending.value.has('quote') || pending.value.has('center')) {
+		if (range.value.start && text.value[range.value.start - 1] !== '\n') prefix = '\n' + prefix;
+		if (range.value.end < text.value.length && text.value[range.value.end] !== '\n') suffix += '\n';
+	}
+	pending.value.clear();
+	replaceRange(range.value, prefix + value + suffix, caret(range.value.start + prefix.length + value.length));
+}
+
+function paste(event: ClipboardEvent) {
+	if (props.locked) {
+		event.preventDefault();
+		return;
+	}
+	emit('paste', event);
+	if (!event.defaultPrevented && event.clipboardData) {
+		event.preventDefault();
+		const plain = event.clipboardData.getData('text/plain');
+		if (plain) applyPending(plain.replaceAll('\r\n', '\n'));
+	}
+}
+
+function keydown(event: KeyboardEvent) {
+	if (event.defaultPrevented || event.isComposing || composing || event.keyCode === 229 || props.locked) return;
+	if (justComposed) {
+		if (event.key === 'Enter') event.preventDefault();
+		return;
+	}
+	if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+		const keys: Partial<Record<string, Tool>> = event.shiftKey ? { x: 'strike', z: 'redo' } :
+			{ b: 'bold', i: 'italic', k: 'link', e: 'inlineCode', z: 'undo', y: 'redo' };
+		const key = keys[event.key.toLowerCase()];
+		if (key) {
+			event.preventDefault();
+			command(key);
+			return;
+		}
+	}
+	emit('keydown', event);
+}
+
+function isActive(key: Tool) {
+	return path.value.some(p => p.kind === (key === 'effects' ? 'fn' : key)) || pending.value.has(key as keyof typeof wrappers);
+}
+
+function selected(part?: Part) {
+	const r = part ? body(part) : range.value;
+	return text.value.slice(r.start, r.end);
+}
+
+function wrap(open: string, close: string, inner: string, r: TextRange) {
+	const start = r.start + open.length;
+	replaceRange(r, open + inner + close, { start, end: start + inner.length });
+}
+
+function command(key: Tool) {
+	if (props.locked || composing) return;
+	autocomplete?.close();
+	const part = path.value.findLast(p => p.kind === (key === 'effects' ? 'fn' : key));
+	const r = range.value;
+	if (key === 'link' || key === 'effects' || key === 'blockCode') {
+		panel.value = { kind: key, part };
+		return;
+	}
+	focus();
+	if (key === 'undo' || key === 'redo') {
+		const undo = key === 'undo';
+		const item = (undo ? past : future).pop();
+		if (!item) return;
+		(undo ? future : past).push(snapshot());
+		lastTyped = 0;
+		pending.value.clear();
+		restore(item);
+	} else if (key === 'clear') {
+		pending.value.clear();
+		const target = path.value.find(p => body(p).start === r.start && body(p).end === r.end) ?? (r.start === r.end ? path.value[0] : null) ?? r;
+		let value = text.value.slice(target.start, target.end);
+		const remove = (items: Part[]) => {
+			for (const p of items.slice().reverse()) {
+				if (p.start < target.start || p.end > target.end || p.kind === 'raw') continue;
+				const start = p.start - target.start;
+				const end = p.end - target.start;
+				value = value.slice(0, end - p.close.length) + value.slice(end);
+				remove(p.children);
+				value = value.slice(0, start) + value.slice(start + p.open.length);
+			}
+		};
+		remove(parts.value);
+		replaceRange(target, value);
+	} else if (part && r.start === r.end && part.close && visual.value) {
+		const inner = body(part);
+		if (r.start === inner.end || r.start === inner.start) {
+			setSelection(caret(r.start === inner.end ? part.end : part.start));
+		} else {
+			replaceRange(r, part.close + part.open, caret(r.start + part.close.length));
+		}
+	} else if (part) {
+		wrap('', '', selected(part), part);
+	} else if (r.start === r.end && visual.value) {
+		if (pending.value.has(key)) pending.value.delete(key);
+		else pending.value.add(key);
+	} else {
+		const prefix = (key === 'quote' || key === 'center') && r.start && text.value[r.start - 1] !== '\n' ? '\n' : '';
+		const suffix = (key === 'quote' || key === 'center') && r.end < text.value.length && text.value[r.end] !== '\n' ? '\n' : '';
+		wrap(prefix + wrappers[key][0], wrappers[key][1] + suffix, key === 'quote' ? selected().replaceAll('\n', '\n> ') : selected(), r);
+	}
+}
+
+function dismiss() {
+	panel.value = undefined;
+	nextTick(focus);
+}
+
+function applyPanel(open: string, close: string, content: string) {
+	const r = panel.value?.part ?? panel.value?.wrap ?? range.value;
+	const block = open.startsWith('```');
+	wrap(block && r.start && text.value[r.start - 1] !== '\n' ? '\n' + open : open,
+		block && r.end < text.value.length && text.value[r.end] !== '\n' ? close + '\n' : close, content, r);
+	if (visual.value && panel.value?.kind === 'effects' && open) setSelection(caret(r.start + open.length + content.length + close.length));
+	dismiss();
+}
+
+function disconnect() {
+	autocomplete?.detach();
+	autocomplete = undefined;
+	editor?.destroy();
+	editor = undefined;
+}
+
+async function connect() {
+	const adapter = {
+		getSelection: () => range.value,
+		setSelection, focus,
+		getText: () => text.value,
+		setText: (value: string) => change(value, range.value),
+	};
+	if (source.value) {
+		autocomplete = new Autocomplete({ el: source.value, adapter }, text);
+	} else {
+		const el = host.value;
+		const { mountVisualEditor: mount } = await import('@/composer/visual-editor.js');
+		if (!el || el !== host.value) return;
+		editor = mount(el, context, {
+			read: () => ({ text: text.value, parts: parts.value }),
+			select, keydown, editingPanel: () => !!panel.value, change: (value, r) => change(value, r, true), locked: () => props.locked,
+			enter: () => insertText(path.value.at(-1)?.kind === 'quote' ? '\n> ' : '\n'),
+		});
+		const { view } = editor;
+		view.dom.setAttribute('aria-label', props.placeholder);
+		autocomplete = new Autocomplete({
+			el: view.dom, coords: () => view.coordsAtPos(view.state.selection.head),
+			adapter,
+		}, text);
+	}
+	sync();
+	if (needsFocus) focus();
+	needsFocus = false;
+}
+
+async function applyMode(next: Mode) {
+	if (composing) return;
+	pending.value.clear();
+	lastTyped = 0;
+	const scrollTop = (source.value ?? host.value)?.scrollTop ?? 0;
+	disconnect();
+	miLocalStorage.setItem('composerMode', next);
+	await nextTick();
+	await connect();
+	focus();
+	const el = source.value ?? host.value;
+	if (el) el.scrollTop = scrollTop;
+}
+
+watch(() => props.mode, next => { void applyMode(next); });
+watch(() => props.modelValue, value => {
+	if (value === text.value) return;
+	past.length = future.length = 0;
+	pending.value.clear();
+	text.value = value;
+	range.value = caret(value.length);
+	sync();
+});
+watch(() => props.placeholder, value => editor?.view.dom.setAttribute('aria-label', value));
+watch(() => props.locked, () => editor?.view.updateState(editor.view.state));
+onMounted(connect);
+onBeforeUnmount(disconnect);
+defineExpose({ focus, getText: () => text.value, getSelection: () => range.value, setSelection, insertText, replaceRange,
+															showEffects: () => command('effects'), element: () => source.value ?? host.value ?? root.value });
+</script>
+
+<style lang="scss" module>
+.editor {
+	container-type: inline-size;
+
+	--pad: 24px;
+}
+
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: 4px calc(var(--pad) - 8px);
+	gap: 2px;
+
+	button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-height: 32px;
+		min-width: 32px;
+		padding: 4px 8px;
+		border-radius: 6px;
+
+		&:hover {
+			background: var(--MI-overlay05);
+		}
+
+		&[aria-pressed=true] {
+			color: var(--MI_THEME-accent);
+		}
+
+		&:disabled {
+			opacity: .5;
+		}
+	}
+}
+
+.layers {
+	padding-block: 0;
+	font-size: .85em;
+
+	button {
+		min-width: 0;
+		min-height: 28px;
+		padding: 2px 8px;
+	}
+}
+
+.tools {
+	border-block-start: solid 0.5px var(--MI_THEME-divider);
+}
+
+.bar .more { display: none; }
+
+@container (max-width: 500px) {
+	.bar, .input { --pad: 16px; }
+}
+
+@container (max-width: 475px) {
+	.tools:not(.expanded) button:nth-child(n+6):not(.more) { display: none; }
+	.bar .more { display: inline-flex; }
+	.bar button { min-height: 38px; }
+	.tools button { min-width: 36px; }
+}
+
+.input {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 12px var(--pad);
+	min-height: 110px;
+	max-height: min(500px, 50dvh);
+	overflow-y: auto;
+	field-sizing: content;
+	font: inherit;
+	font-size: 110%;
+	color: inherit;
+	background: transparent;
+	border: none;
+	outline: none;
+	overflow-wrap: anywhere;
+	scroll-padding-block: 1em;
+
+	:global(.ProseMirror) {
+		min-height: 86px;
+		white-space: pre-wrap;
+		outline: none;
+	}
+
+	[data-format=bold] { font-weight: bold; }
+	[data-format=italic] { font-style: italic; }
+	[data-format=strike] { text-decoration: line-through; }
+	[data-format=small] { font-size: .8em; }
+	[data-format=link], [data-format=mention], [data-format=hashtag], [data-format=url] { color: var(--MI_THEME-accent); }
+	[data-format=link] { text-decoration: underline; }
+	[data-format=inlineCode], [data-format=blockCode], [data-format=raw] {
+		font-family: var(--MI-font-monospace);
+		background: var(--MI_THEME-bg);
+		border-radius: 4px;
+	}
+	[data-format=raw] { outline: 1px dashed var(--MI_THEME-divider); }
+	[data-format=center] { display: inline-block; width: 100%; text-align: center; }
+	[data-format=quote] { border-inline-start: 3px solid var(--MI_THEME-divider); padding-inline-start: .5em; }
+	:global(.mfm-example) { cursor: text; }
+	:global(.mfm-offscreen) * { animation-play-state: paused !important; }
+	@media (prefers-reduced-motion: reduce) {
+		:global(.mfm-example) * { animation: none !important; }
+	}
+	:global(.mfm-example) * { pointer-events: none; }
+	:global(.mfm-example + .mfm-playing) { display: none; }
+	:global(.mfm-active) { outline: 1px solid var(--MI_THEME-accent); border-radius: 3px; }
+}
+
+.empty::before {
+	position: absolute;
+	content: attr(data-placeholder);
+	pointer-events: none;
+	opacity: .55;
+}
+</style>

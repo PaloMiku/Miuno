@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_gaps_m">
 				<SearchMarker v-slot="slotProps">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.googleAnalytics }}</SearchLabel><span class="_beta">{{ i18n.ts.beta }}</span></template>
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.googleAnalytics }}</SearchLabel></template>
 
 						<div class="_gaps_m">
 							<SearchMarker>
@@ -24,6 +24,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
+				<SearchMarker v-slot="slotProps">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.microsoftClarity }}</SearchLabel></template>
+
+						<div class="_gaps_m">
+							<SearchMarker>
+								<MkInput v-model="microsoftClarityProjectId">
+									<template #prefix><i class="ti ti-key"></i></template>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.projectId }}</SearchLabel></template>
+								</MkInput>
+							</SearchMarker>
+
+							<MkButton primary @click="save_microsoftClarity">{{ i18n.ts.save }}</MkButton>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
+				<SearchMarker v-slot="slotProps">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.cloudflareAnalytics }}</SearchLabel></template>
+
+						<div class="_gaps_m">
+							<SearchMarker>
+								<MkInput v-model="cloudflareAnalyticsToken">
+									<template #prefix><i class="ti ti-key"></i></template>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._externalServices.token }}</SearchLabel></template>
+								</MkInput>
+							</SearchMarker>
+
+							<MkButton primary @click="save_cloudflareAnalytics">{{ i18n.ts.save }}</MkButton>
+						</div>
+					</MkFolder>
+				</SearchMarker>
 			</div>
 		</SearchMarker>
 	</div>
@@ -32,6 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, computed } from 'vue';
+import type * as Misskey from 'misskey-js';
 import MkInput from '@/components/MkInput.vue';
 import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
@@ -41,14 +76,38 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkFolder from '@/components/MkFolder.vue';
 
-const meta = await misskeyApi('admin/meta');
+type ExternalServicesMeta = {
+	googleAnalyticsMeasurementId: string | null;
+	microsoftClarityProjectId?: string | null;
+	cloudflareAnalyticsToken?: string | null;
+};
+
+const meta = await misskeyApi('admin/meta') as ExternalServicesMeta;
 
 const googleAnalyticsMeasurementId = ref(meta.googleAnalyticsMeasurementId ?? '');
+const microsoftClarityProjectId = ref(meta.microsoftClarityProjectId ?? '');
+const cloudflareAnalyticsToken = ref(meta.cloudflareAnalyticsToken ?? '');
 
 function save_googleAnalytics() {
 	os.apiWithDialog('admin/update-meta', {
 		googleAnalyticsMeasurementId: googleAnalyticsMeasurementId.value,
-	}).then(() => {
+	} as unknown as Misskey.Endpoints['admin/update-meta']['req']).then(() => {
+		fetchInstance(true);
+	});
+}
+
+function save_microsoftClarity() {
+	os.apiWithDialog('admin/update-meta', {
+		microsoftClarityProjectId: microsoftClarityProjectId.value,
+	} as unknown as Misskey.Endpoints['admin/update-meta']['req']).then(() => {
+		fetchInstance(true);
+	});
+}
+
+function save_cloudflareAnalytics() {
+	os.apiWithDialog('admin/update-meta', {
+		cloudflareAnalyticsToken: cloudflareAnalyticsToken.value,
+	} as unknown as Misskey.Endpoints['admin/update-meta']['req']).then(() => {
 		fetchInstance(true);
 	});
 }

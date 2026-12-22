@@ -7,10 +7,12 @@ import { embeddedHtmlPrompt } from '../embeddedHtmlPrompt.js';
 import { intelligentUiPrompt } from '../intelligent-ui/prompt.js';
 import { useSettings } from '../settings.js';
 import { getStorageName } from '../storage.js';
+import type { WebSearchProvider } from '../settings.js';
+import { getProvider } from '../providers/index.js';
 import { createClientToolGroups, selectClientTools } from '../tools/registry.js';
 import { getVisibleMessages } from './branches.js';
 import { getContextRounds } from './reply.js';
-import type { CreateMessageRequest } from '../api/types.js';
+import type { CreateMessageRequest } from '../providers/types.js';
 import type {
 	AssistantMessage,
 	ContextSummary,
@@ -26,34 +28,28 @@ export const SYSTEM_PROMPT = `你是 Miu，Miuno 内置的 AI 助手。像朋友
 写动态或润色时，保留用户的口吻，直接给成稿。
 Miuno 的自定义表情写作 :名称:；读取到实例表情后可在回复中自然使用。
 需要用户决定方向、补充关键信息或明确授权时，可以调用 ask_user 提出少量清晰选项并等待回答；能从上下文、工具或合理默认继续时不要提问，一次只问真正影响结果的问题。
+Miuno 站内读写能力通过内置 MCP 提供：先用 miuno_search_endpoints 查找接口，用 miuno_describe_endpoint 查看参数，再用 miuno_call_endpoint 调用；只读取完成任务所需的数据并尽量使用较小的 limit。发帖、删除、关注等写操作必须先得到用户明确同意。
 正文默认使用普通 Markdown。下方列出的 openui 交互组件和 html 代码块都可以按需使用，但只在确实比普通 Markdown 更合适时使用，不要为了展示能力而使用。`;
 
-/** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
-export const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
-	const tools: CreateMessageRequest['tools'] = [
-		{ type: 'deepseek_read_url', name: 'deepseek_read_url' },
-	];
-	if (search) {
-		tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' });
-	}
-	return tools;
+export type WebSearchSettings = {
+	webSearchEnabled: boolean
+	webSearchProvider: WebSearchProvider
 };
+
+/**
+ * 阅读链接始终开启；网页搜索开启且选择 DeepSeek 时声明内置搜索工具（含边想边搜），
+ * 第三方搜索服务在客户端工具列表中提供 web_search 工具。
+ */
+export const serverTools = (settings: WebSearchSettings): CreateMessageRequest['tools'] =>
+	getProvider().buildServerTools(settings);
 
 /** 服务端工具始终可用，客户端工具只附带本次请求命中的分组，避免干扰联网搜索等普通对话。 */
 export const requestTools = (
-	search: boolean,
+	settings: WebSearchSettings,
 	clientTools: CreateMessageRequest['tools'],
-): CreateMessageRequest['tools'] => [...serverTools(search), ...clientTools];
+): CreateMessageRequest['tools'] => [...serverTools(settings), ...clientTools];
 
-export type ContextSettings = {
-	search: boolean
-	miunoCapabilities: boolean
-	miunoRead: boolean
-	miunoNotifications: boolean
-	miunoSettings: boolean
-	miunoEmojis: boolean
-	miunoPlugins: boolean
-};
+export type ContextSettings = WebSearchSettings;
 
 export const buildSystemPrompt = (summary?: string): string =>
 	[
@@ -184,15 +180,8 @@ export const applyContextSummary = (
 const toTokens = (text: string) => estimateTokens(text);
 
 const contextTools = (settings: ContextSettings) => {
-	const groups = createClientToolGroups({
-		miunoRead: settings.miunoCapabilities && settings.miunoRead,
-		miunoNotifications: settings.miunoCapabilities && settings.miunoNotifications,
-		miunoSettings: settings.miunoCapabilities && settings.miunoSettings,
-		miunoEmojis: settings.miunoCapabilities && settings.miunoEmojis,
-		miunoPlugins: settings.miunoCapabilities && settings.miunoPlugins,
-	});
-	const selected = selectClientTools(groups);
-	return requestTools(settings.search, selected.tools);
+	const selected = selectClientTools(createClientToolGroups(settings));
+	return requestTools(settings, selected.tools);
 };
 
 /**

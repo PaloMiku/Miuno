@@ -126,4 +126,3 @@ async function writeFrontendLocalesJson(destDir: string, version: string, source
 
 export { locales, languages, build, writeFrontendLocalesJson };
 export type { Language, Locale, ILocale, ParameterizedString };
-export default locales;

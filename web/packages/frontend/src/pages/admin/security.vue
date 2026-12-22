@@ -170,6 +170,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<SearchMarker v-slot="slotProps" :keywords="['log', 'ipAddress']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-map-pin"></i></SearchIcon></template>
 						<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.logIpAddress }}</SearchLabel></template>
 						<template v-if="ipLoggingForm.savedState.enableIpLogging" #suffix>{{ i18n.ts.enabled }}</template>
 						<template v-else #suffix>{{ i18n.ts.disabled }}</template>
@@ -183,6 +184,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.enable }}</SearchLabel></template>
 								</MkSwitch>
 							</SearchMarker>
+
+							<SearchMarker :keywords="['header', 'request', 'ip']">
+								<MkInput v-model="ipLoggingForm.state.ipLoggingHeader" debounce>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.ipLoggingHeader }}</SearchLabel></template>
+									<template #caption><SearchText>{{ i18n.ts._adminPanel._security.ipLoggingHeaderDescription }}</SearchText></template>
+								</MkInput>
+							</SearchMarker>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
+				<SearchMarker v-slot="slotProps" :keywords="['oauth', 'oidc', 'github', 'google', 'login']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-key"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.externalLogin }}</SearchLabel></template>
+						<template v-if="externalLoginForm.modified.value" #footer>
+							<MkFormFooter :form="externalLoginForm"/>
+						</template>
+
+						<div class="_gaps_m">
+							<MkInfo><SearchText>{{ i18n.ts._adminPanel._security.externalLoginDescription }}</SearchText></MkInfo>
+
+							<MkInput v-model="externalLoginForm.state.githubClientId" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.githubClientId }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.githubClientSecret" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.githubClientSecret }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.googleClientId" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.googleClientId }}</SearchLabel></template>
+							</MkInput>
+							<MkInput v-model="externalLoginForm.state.googleClientSecret" debounce>
+								<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.googleClientSecret }}</SearchLabel></template>
+							</MkInput>
 						</div>
 					</MkFolder>
 				</SearchMarker>
@@ -247,9 +282,28 @@ const sensitiveMediaDetectionForm = useForm({
 
 const ipLoggingForm = useForm({
 	enableIpLogging: meta.enableIpLogging,
+	ipLoggingHeader: meta.ipLoggingHeader ?? '',
 }, async (state) => {
+	const header = state.ipLoggingHeader.trim();
 	await os.apiWithDialog('admin/update-meta', {
 		enableIpLogging: state.enableIpLogging,
+		ipLoggingHeader: header === '' ? null : header,
+	});
+	fetchInstance(true);
+});
+
+const externalLoginForm = useForm({
+	githubClientId: meta.githubClientId ?? '',
+	githubClientSecret: meta.githubClientSecret ?? '',
+	googleClientId: meta.googleClientId ?? '',
+	googleClientSecret: meta.googleClientSecret ?? '',
+}, async (state) => {
+	const clean = (value: string) => value.trim() === '' ? null : value.trim();
+	await os.apiWithDialog('admin/update-meta', {
+		githubClientId: clean(state.githubClientId),
+		githubClientSecret: clean(state.githubClientSecret),
+		googleClientId: clean(state.googleClientId),
+		googleClientSecret: clean(state.googleClientSecret),
 	});
 	fetchInstance(true);
 });

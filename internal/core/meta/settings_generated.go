@@ -94,6 +94,12 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Cacheremotesensitivefiles = &value
 		}
 	},
+	"capDifficulty": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenCapdifficulty = true
+		if value, ok := v.(int32); ok {
+			p.Capdifficulty = &value
+		}
+	},
 	"capInstanceUrl": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		p.GivenCapinstanceurl = true
 		if value, ok := v.(string); ok {
@@ -296,6 +302,15 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 		p.GivenEnablecap = true
 		if value, ok := v.(bool); ok {
 			p.Enablecap = &value
+		}
+	},
+	"enableCaptchaGate": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenEnablecaptchagate = true
+		if value, ok := v.(bool); ok {
+			p.Enablecaptchagate = &value
 		}
 	},
 	"enableChartsForFederatedInstances": func(p *sqlc.MetaAdminUpdateParams, v any) {
@@ -568,6 +583,12 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Inquiryurl = &value
 		}
 	},
+	"ipLoggingHeader": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenIploggingheader = true
+		if value, ok := v.(string); ok {
+			p.Iploggingheader = &value
+		}
+	},
 	"langs": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		if v == nil {
 			return
@@ -623,6 +644,15 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 		p.GivenManifestjsonoverride = true
 		if value, ok := v.(string); ok {
 			p.Manifestjsonoverride = &value
+		}
+	},
+	"maxNoteTextLength": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenMaxnotetextlength = true
+		if value, ok := v.(int32); ok {
+			p.Maxnotetextlength = &value
 		}
 	},
 	"mcaptchaInstanceUrl": func(p *sqlc.MetaAdminUpdateParams, v any) {

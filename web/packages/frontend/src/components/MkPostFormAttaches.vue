@@ -26,6 +26,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="item.isSensitive" :class="$style.sensitive" style="pointer-events: none;">
 					<i class="ti ti-eye-exclamation" style="margin: auto;"></i>
 				</div>
+				<div v-if="isAltTextMissing(item)" :class="$style.altMissing" :title="i18n.ts._postForm.mediaMissingAlt" style="pointer-events: none;">
+					<span>ALT</span>
+				</div>
 			</div>
 		</template>
 	</MkDraggable>
@@ -51,6 +54,7 @@ import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
 import type { Content } from '@/components/MkLightbox.item.vue';
+import { isAltTextMissing } from '@/utility/media-alt.js';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
 
 const props = defineProps<{
@@ -241,6 +245,23 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 	z-index: 2;
 	background: rgba(17, 17, 17, .7);
 	color: #fff;
+}
+
+.altMissing {
+	display: flex;
+	align-items: center;
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	z-index: 2;
+	padding: 1px 4px;
+	border-radius: 0 4px 0 0;
+	background: var(--MI_THEME-error);
+	color: #fff;
+	font-size: 8px;
+	font-weight: bold;
+	line-height: 1.2;
+	text-decoration: line-through;
 }
 
 .remain {

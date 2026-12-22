@@ -9,6 +9,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
@@ -110,8 +111,12 @@ func notesEdit(ctx context.Context, req *api.Request) (any, error) {
 		if len(finalFiles) == 0 && !finalHasPoll && target.RenoteID == nil {
 			return nil, apierr.NewInvalidParam()
 		}
-	} else if len([]rune(*text)) > note.MaxNoteTextLength {
-		return nil, apierr.NewInvalidParam()
+	} else {
+		if settings, err := meta.Load(ctx, req.Deps.Pool); err != nil {
+			return nil, err
+		} else if utf16Length(*text) > settings.MaxNoteTextLength {
+			return nil, apierr.NewInvalidParam()
+		}
 	}
 	if cw != nil && len([]rune(*cw)) > maxNoteContentWarning {
 		return nil, apierr.NewInvalidParam()
@@ -129,6 +134,10 @@ func notesEdit(ctx context.Context, req *api.Request) (any, error) {
 		return nil, noteCreateError(err)
 	}
 
+	// Edit updates target in place. Only editId callers expect a Note.
+	if req.Misskey && req.Params.Has("editId") {
+		return service.PackCreated(ctx, target, me), nil
+	}
 	return nil, nil
 }
 

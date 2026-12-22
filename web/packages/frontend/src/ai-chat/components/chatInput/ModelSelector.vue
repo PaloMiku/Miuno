@@ -25,14 +25,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
-import { useBillingPeriod } from '../../services/pricing.js';
+import { useBillingPeriod } from '../../services/providers/deepseek/pricing.js';
 import { useSettings } from '../../services/settings.js';
 import Menu from '../base/Menu.vue';
 import { IconChevronDownOutline14 } from '../base/icons.js';
 import { EFFORT_LABELS } from './effort.js';
 import ModelPicker from './ModelPicker.vue';
 import BillingInfo from './BillingInfo.vue';
-import { MODELS } from './models.js';
+import { MODELS } from '../../services/providers/deepseek/models.js';
 import styles from './ModelSelector.module.css';
 import type { MenuOption } from '../base/types.js';
 

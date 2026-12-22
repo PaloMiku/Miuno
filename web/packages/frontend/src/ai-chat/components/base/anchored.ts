@@ -49,6 +49,20 @@ export type AnchoredOptions = {
 
 const px = (value: number) => `${value}px`;
 
+/** Popover API 从 Safari 17 起可用；旧版保留 Teleport + fixed 定位回退。 */
+export const supportsPopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+
+type PopoverElement = HTMLElement & { showPopover?: () => void };
+
+/** 使用原生 Popover 的浮层进入顶层，避免被祖先 overflow / 层叠上下文裁切。 */
+const showPopover = (element: HTMLElement) => {
+	if (!element.hasAttribute('popover')) return;
+	const popover = element as PopoverElement;
+	if (popover.showPopover && !element.matches(':popover-open')) {
+		popover.showPopover();
+	}
+};
+
 type Bounds = {
 	top: number
 	right: number
@@ -66,6 +80,17 @@ type LocalAnchor = {
 
 /** position: fixed 的包含块。页面容器可能带有 transform 或 contain: paint，此时坐标相对它而不是视口。 */
 export const getFixedContainingBlock = (element: HTMLElement | null): Bounds => {
+	// Popover 处于顶层时以视口为包含块，祖先的 transform / filter 不再参与。
+	if (element?.hasAttribute('popover')) {
+		return {
+			top: 0,
+			left: 0,
+			right: window.innerWidth,
+			bottom: window.innerHeight,
+			width: window.innerWidth,
+			height: window.innerHeight,
+		};
+	}
 	for (let ancestor = element?.parentElement ?? null; ancestor; ancestor = ancestor.parentElement) {
 		const style = getComputedStyle(ancestor);
 		const contained = /(?:^|\s)(?:paint|layout|content|strict)(?:\s|$)/.test(style.contain);
@@ -178,6 +203,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
 		if (!anchor || !floating) {
 			return;
 		}
+		showPopover(floating);
 		const rect = anchor.getBoundingClientRect();
 		const container = getFixedContainingBlock(floating);
 		const anchorTop = rect.top - container.top;

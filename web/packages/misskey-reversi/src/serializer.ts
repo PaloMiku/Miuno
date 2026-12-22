@@ -21,14 +21,7 @@ export function serializeLogs(logs: Log[]) {
 		const log = logs[i];
 		const timeDelta = i === 0 ? log.time : log.time - logs[i - 1].time;
 
-		switch (log.operation) {
-			case 'put':
-				_logs.push([timeDelta, log.player ? 1 : 0, 0, log.pos]);
-				break;
-			//case 'surrender':
-			//	_logs.push([timeDelta, log.player, 1]);
-			//	break;
-		}
+		_logs.push([timeDelta, log.player ? 1 : 0, 0, log.pos]);
 	}
 
 	return _logs;
@@ -84,14 +77,7 @@ export function restoreGame(env: {
 	});
 
 	for (const log of logs) {
-		switch (log.operation) {
-			case 'put':
-				game.putStone(log.pos);
-				break;
-			//case 'surrender':
-			//	game.surrender(log.player);
-			//	break;
-		}
+		game.putStone(log.pos);
 	}
 
 	return game;

@@ -704,8 +704,20 @@ func (r *Renderer) RenderDelete(object any, userID string) IObject {
 //
 // Source: packages/backend/src/core/activitypub/ApRendererService.ts
 func (r *Renderer) RenderUpdate(object any, userID string) IObject {
+	// The upstream backend names the activity after the moment the note was
+	// edited, so that an activity that is sent again is of no account to the
+	// instance that heard it already.
+	updated := r.now()
+	if document, ok := object.(map[string]any); ok {
+		if raw, ok := document["updated"].(string); ok {
+			if moment, ok := ParseAPTime(raw); ok {
+				updated = moment
+			}
+		}
+	}
+
 	return IObject{
-		"id":        r.InstanceURL + "/users/" + userID + "#updates/" + strconv.FormatInt(r.now().UnixMilli(), 10),
+		"id":        r.InstanceURL + "/users/" + userID + "#updates/" + strconv.FormatInt(updated.UnixMilli(), 10),
 		"actor":     r.userURI(userID),
 		"type":      "Update",
 		"to":        []any{PublicCollection},

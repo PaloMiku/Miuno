@@ -7,7 +7,7 @@ import { getVisibleMessages, normalizeSession } from '../branches.js';
 import { describeReply } from '../describe.js';
 import { fail } from './errors.js';
 import type { AssistantMessage, Message, ReplyBlock, Session, UserMessage } from '../types.js';
-import type { ServerToolUseBlock } from '../../api/types.js';
+import type { ServerToolUseBlock } from '../../providers/types.js';
 import type {
 	ChatMessage,
 	ChatMessageStatus,

@@ -168,7 +168,15 @@ func Write(r *api.Registry, serverURL string) ([]byte, error) {
 			contentType = "multipart/form-data"
 		}
 
-		item := map[string]operation{"post": operationOf(spec, "post", body, contentType)}
+		post := operationOf(spec, "post", body, contentType)
+		if spec.Name == "notes/edit" {
+			post.Responses["200"] = response{
+				Description: "Edited note when editId is supplied",
+				Content:     map[string]media{"application/json": {Schema: schemaOf(api.Ref("Note"))}},
+			}
+			post.Responses["204"] = response{Description: "Edited using noteId alone"}
+		}
+		item := map[string]operation{"post": post}
 		if spec.AllowGet {
 			item["get"] = operationOf(spec, "get", body, contentType)
 		}
@@ -360,6 +368,15 @@ func requestSchemaOf(spec api.Spec) (schema, error) {
 	params, ok := api.ParamsOf(spec.Name)
 	if !ok {
 		return schema{}, fmt.Errorf("openapi: the endpoint %q has no entry in the table of the parameters", spec.Name)
+	}
+	if spec.Name == "notes/edit" {
+		params = append([]api.Param(nil), params...)
+		for i := range params {
+			if params[i].Name == "noteId" {
+				params[i].Alternatives = []string{"editId"}
+			}
+		}
+		params = append(params, api.Param{Name: "editId", Type: "String", Alternatives: []string{"noteId"}})
 	}
 	return schemaOfParams(spec.Name, params, spec.RequireFile), nil
 }

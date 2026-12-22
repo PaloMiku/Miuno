@@ -146,6 +146,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker v-slot="slotProps" :keywords="['note', 'length', 'composer']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-pencil"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._serverSettings.maxNoteTextLength }}</SearchLabel></template>
+						<template v-if="composerForm.modified.value" #footer>
+							<MkFormFooter :form="composerForm"/>
+						</template>
+
+						<div class="_gaps">
+							<SearchMarker>
+								<MkInput v-model="composerForm.state.maxNoteTextLength" :min="1" :max="8192" type="number">
+									<template #label><SearchLabel>{{ i18n.ts._serverSettings.maxNoteTextLength }}</SearchLabel><span v-if="composerForm.modifiedStates.maxNoteTextLength" class="_modified">{{ i18n.ts.modified }}</span></template>
+									<template #caption>{{ i18n.ts._serverSettings.maxNoteTextLengthDescription }}</template>
+								</MkInput>
+							</SearchMarker>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker v-slot="slotProps" :keywords="['ads']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #icon><SearchIcon><i class="ti ti-ad"></i></SearchIcon></template>
@@ -451,6 +470,15 @@ const serviceWorkerForm = useForm({
 		enableServiceWorker: state.enableServiceWorker,
 		swPublicKey: state.swPublicKey,
 		swPrivateKey: state.swPrivateKey,
+	});
+	fetchInstance(true);
+});
+
+const composerForm = useForm({
+	maxNoteTextLength: meta.maxNoteTextLength,
+}, async (state) => {
+	await os.apiWithDialog('admin/update-meta', {
+		maxNoteTextLength: state.maxNoteTextLength,
 	});
 	fetchInstance(true);
 });

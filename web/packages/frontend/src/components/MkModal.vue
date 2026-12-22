@@ -32,17 +32,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 	})"
 	:duration="transitionDuration" appear @afterLeave="onClosed" @enter="emit('opening')" @afterEnter="onOpened"
 >
-	<div v-show="manualShowing != null ? manualShowing : showing" ref="modalRootEl" v-hotkey.global="keymap" :class="[$style.root, { [$style.drawer]: type === 'drawer', [$style.dialog]: type === 'dialog', [$style.popup]: type === 'popup' }]" :style="{ zIndex, pointerEvents: (manualShowing != null ? manualShowing : showing) ? 'auto' : 'none', '--transformOrigin': transformOrigin }">
+	<component
+		:is="type === 'dialog' ? 'dialog' : 'div'"
+		v-show="visible"
+		ref="modalRootEl"
+		v-hotkey.global="keymap"
+		:popover="usesPopover ? 'manual' : undefined"
+		:class="[$style.root, { [$style.popoverRoot]: usesPopover, [$style.drawer]: type === 'drawer', [$style.dialog]: type === 'dialog', [$style.popup]: type === 'popup' }]"
+		:style="{ zIndex, pointerEvents: visible ? 'auto' : 'none', '--transformOrigin': transformOrigin }"
+		:tabindex="type === 'dialog' ? -1 : undefined"
+		@cancel="onNativeCancel"
+	>
 		<div data-testid="bg" :data-test-is-transparent="isEnableBgTransparent" class="_modalBg" :class="[$style.bg, { [$style.bgTransparent]: isEnableBgTransparent }]" :style="{ zIndex }" @click="onBgClick" @mousedown="onBgClick" @contextmenu.prevent.stop="() => {}"></div>
 		<div ref="content" :class="[$style.content, { [$style.fixed]: fixed }]" :style="{ zIndex }" @click.self="onBgClick">
 			<slot :max-height="maxHeight" :type="type"></slot>
 		</div>
-	</div>
+		<div v-if="type === 'dialog'" ref="popupHostEl" :class="$style.popupHost"></div>
+	</component>
 </Transition>
 </template>
 
 <script lang="ts" setup>
-import { nextTick, normalizeClass, onMounted, onUnmounted, provide, watch, ref, useTemplateRef, computed } from 'vue';
+import { nextTick, normalizeClass, onBeforeUnmount, onMounted, onUnmounted, provide, watch, ref, useTemplateRef, computed } from 'vue';
 import type { Keymap } from '@/utility/hotkey.js';
 import * as os from '@/os.js';
 import { isTouchUsing } from '@/utility/touch.js';
@@ -50,6 +61,7 @@ import { deviceKind } from '@/utility/device-kind.js';
 import { focusTrap } from '@/utility/focus-trap.js';
 import { focusParent } from '@/utility/focus.js';
 import { prefer } from '@/preferences.js';
+import { hidePopover, showPopover, supportsPopover } from '@/utility/popover.js';
 import { DI } from '@/di.js';
 
 function getFixedContainer(el: Element | null): Element | null {
@@ -101,8 +113,10 @@ const maxHeight = ref<number>();
 const fixed = ref(false);
 const transformOrigin = ref('center');
 const showing = ref(true);
-const modalRootEl = useTemplateRef('modalRootEl');
+const visible = computed(() => props.manualShowing != null ? props.manualShowing : showing.value);
+const modalRootEl = useTemplateRef<HTMLElement>('modalRootEl');
 const content = useTemplateRef('content');
+const popupHostEl = useTemplateRef('popupHostEl');
 const zIndex = os.claimZIndex(props.zPriority);
 const useSendAnime = ref(false);
 const type = computed<ModalTypes>(() => {
@@ -117,6 +131,7 @@ const type = computed<ModalTypes>(() => {
 	}
 });
 const isEnableBgTransparent = computed(() => props.transparentBg && (type.value === 'popup'));
+const usesPopover = computed(() => type.value !== 'dialog' && supportsPopover);
 const transitionName = computed((() =>
 	prefer.s.animation
 		? useSendAnime.value
@@ -141,7 +156,30 @@ const transitionDuration = computed((() =>
 ));
 
 let releaseFocusTrap: (() => void) | null = null;
+let releasePopupPortalHost: (() => void) | null = null;
 let contentClicking = false;
+
+function openNativeDialog() {
+	const el = modalRootEl.value;
+	if (!(el instanceof HTMLDialogElement) || el.open || !el.isConnected || !visible.value) return;
+	el.showModal();
+	if (popupHostEl.value != null) {
+		releasePopupPortalHost = os.pushPopupPortalTarget(popupHostEl.value);
+	}
+}
+
+function closeNativeDialog() {
+	const el = modalRootEl.value;
+	if (el instanceof HTMLDialogElement && el.open) {
+		el.close();
+		const focusTarget = props.returnFocusTo ?? props.anchorElement;
+		if (focusTarget != null) {
+			focusParent(focusTarget, true, false);
+		}
+	}
+	releasePopupPortalHost?.();
+	releasePopupPortalHost = null;
+}
 
 function close(opts: { useSendAnimation?: boolean } = {}) {
 	if (opts.useSendAnimation) {
@@ -162,10 +200,30 @@ if (type.value === 'drawer') {
 	maxHeight.value = window.innerHeight / 1.5;
 }
 
+let lastEscEmit = 0;
+
+function emitEsc() {
+	lastEscEmit = performance.now();
+	emit('esc');
+}
+
+function onNativeCancel(ev: Event) {
+	if (type.value !== 'dialog') return;
+	ev.preventDefault();
+	const active = window.document.activeElement;
+	if (active instanceof HTMLElement && active.closest('input, textarea, [contenteditable="true"]') != null) return;
+	if (performance.now() - lastEscEmit < 50) return;
+	emitEsc();
+}
+
 const keymap = {
 	'esc': {
 		allowRepeat: true,
-		callback: () => emit('esc'),
+		callback: () => {
+			if (type.value === 'dialog') return;
+			if (performance.now() - lastEscEmit < 50) return;
+			emitEsc();
+		},
 	},
 } as const satisfies Keymap;
 
@@ -309,6 +367,8 @@ const onOpened = () => {
 };
 
 const onClosed = () => {
+	closeNativeDialog();
+	hidePopover(modalRootEl.value);
 	emit('closed');
 };
 
@@ -321,15 +381,21 @@ onMounted(() => {
 		if (props.anchorElement) {
 			props.anchorElement.style.pointerEvents = 'none';
 		}
-		fixed.value = (type.value === 'drawer') || (getFixedContainer(props.anchorElement) != null);
+		fixed.value = (type.value === 'drawer') || usesPopover.value || (getFixedContainer(props.anchorElement) != null);
 
 		await nextTick();
 
 		align();
 	}, { immediate: true });
 
-	watch([showing, () => props.manualShowing], ([showing, manualShowing]) => {
-		if (manualShowing === true || (manualShowing == null && showing === true)) {
+	watch(visible, (isVisible) => {
+		if (type.value === 'dialog') {
+			if (isVisible) openNativeDialog();
+			else closeNativeDialog();
+			return;
+		}
+		if (isVisible) {
+			showPopover(modalRootEl.value);
 			if (modalRootEl.value != null) {
 				const { release } = focusTrap(modalRootEl.value, props.hasInteractionWithOtherFocusTrappedEls);
 
@@ -338,13 +404,48 @@ onMounted(() => {
 			}
 		} else {
 			releaseFocusTrap?.();
+			releaseFocusTrap = null;
 			focusParent(props.returnFocusTo ?? props.anchorElement, true, false);
 		}
 	}, { immediate: true });
 
+	watch(type, (newType, oldType) => {
+		if (newType === 'dialog') {
+			hidePopover(modalRootEl.value);
+			openNativeDialog();
+		} else if (oldType === 'dialog') {
+			closeNativeDialog();
+		}
+		if (usesPopover.value && visible.value) {
+			nextTick(() => showPopover(modalRootEl.value));
+		}
+	}, { flush: 'post' });
+
+	watch(usesPopover, (enabled) => {
+		if (enabled && visible.value) {
+			nextTick(() => {
+				fixed.value = true;
+				showPopover(modalRootEl.value);
+			});
+		}
+	}, { flush: 'post' });
+
+	if (type.value === 'dialog' && visible.value) {
+		openNativeDialog();
+	} else if (visible.value) {
+		nextTick(() => showPopover(modalRootEl.value));
+	}
+
 	nextTick(() => {
 		alignObserver.observe(content.value!);
 	});
+});
+
+onBeforeUnmount(() => {
+	closeNativeDialog();
+	hidePopover(modalRootEl.value);
+	releaseFocusTrap?.();
+	releaseFocusTrap = null;
 });
 
 onUnmounted(() => {
@@ -462,7 +563,34 @@ defineExpose({
 }
 
 .root {
+	&.popoverRoot {
+		position: fixed;
+		inset: 0;
+	}
+
 	&.dialog {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		overflow: visible;
+
+		&:not([open]) {
+			display: none;
+		}
+
+		&::backdrop {
+			background: transparent;
+		}
+
 		> .content {
 			position: fixed;
 			top: 0;
@@ -506,6 +634,17 @@ defineExpose({
 			margin: auto;
 		}
 	}
+}
+
+.popupHost {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483647;
+	pointer-events: none;
+}
+
+:where(.popupHost > *) {
+	pointer-events: auto;
 }
 
 .bg {

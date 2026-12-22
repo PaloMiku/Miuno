@@ -67,7 +67,7 @@ internal/core -> db/sqlc, db, config and leaf I/O packages
 Focused guides:
 - Miuno v1, Misskey compatibility, streaming, retired routes and ActivityPub: [`internal/server/AGENTS.md`](internal/server/AGENTS.md).
 - Domain/core responsibilities: [`internal/core/AGENTS.md`](internal/core/AGENTS.md).
-- PostgreSQL and sqlc follow [sql/AGENTS.md](sql/AGENTS.md). The v0.1.2 installation baseline in [schema/schema.sql](schema/schema.sql) is frozen together with its digest; add later database changes as numbered release migrations under `migrations/` and regenerate the final schema. Read [schema/AGENTS.md](schema/AGENTS.md) and [migrations/AGENTS.md](migrations/AGENTS.md) before changing either directory.
+- PostgreSQL and sqlc follow [sql/AGENTS.md](sql/AGENTS.md). The installation snapshot is [schema/snapshot.sql](schema/snapshot.sql), the desired structure is [schema/desired.sql](schema/desired.sql), and database changes ship as numbered release migrations under `migrations/`. Regenerate the final schema from the snapshot and migrations. Read [schema/AGENTS.md](schema/AGENTS.md) and [migrations/AGENTS.md](migrations/AGENTS.md) before changing either directory.
 - Client source, translations and shipping checks: [`web/AGENTS.md`](web/AGENTS.md).
 
 ## Delivery

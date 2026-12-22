@@ -55,9 +55,9 @@ export class Game {
 		this.opts = opts;
 
 		/* eslint-disable @typescript-eslint/no-unnecessary-condition */
-		if (this.opts.isLlotheo == null) this.opts.isLlotheo = false;
-		if (this.opts.canPutEverywhere == null) this.opts.canPutEverywhere = false;
-		if (this.opts.loopedBoard == null) this.opts.loopedBoard = false;
+		this.opts.isLlotheo ??= false;
+		this.opts.canPutEverywhere ??= false;
+		this.opts.loopedBoard ??= false;
 		/* eslint-enable */
 
 		//#endregion

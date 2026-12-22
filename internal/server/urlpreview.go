@@ -105,20 +105,22 @@ func (s *Server) serveURLPreview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The upstream backend holds the icon and the picture of the page behind
-	// the proxy of the media of the instance.
+	// the proxy of the media of the instance. The cache keeps the summary as
+	// the port reads it, so the answer is the copy of it.
+	result := *summary
 	proxy := s.cfg.MediaProxyURL()
-	summary.Icon = wrapMedia(proxy, summary.Icon)
-	summary.Thumbnail = wrapMedia(proxy, summary.Thumbnail)
+	result.Icon = wrapMedia(proxy, summary.Icon)
+	result.Thumbnail = wrapMedia(proxy, summary.Thumbnail)
 
 	// The upstream backend marks a page as sensitive when it holds one of the
 	// words of the list of the instance, unless the page says so itself.
-	if !summary.Sensitive {
-		summary.Sensitive = keyword.Included(summary.URL, settings.URLPreviewSensitiveList)
+	if !result.Sensitive {
+		result.Sensitive = keyword.Included(result.URL, settings.URLPreviewSensitiveList)
 	}
 
 	w.Header().Set("Cache-Control", "max-age=86400, immutable")
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(summary); err != nil {
+	if err := json.NewEncoder(w).Encode(result); err != nil {
 		s.logger.Error("failed to encode the preview of the page", "url", address, "error", err)
 	}
 }

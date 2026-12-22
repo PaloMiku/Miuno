@@ -648,6 +648,30 @@ type SigninOutcome struct {
 // sends a password of an account with two factor authentication is told to
 // send the one time password as well.
 func (s *Service) Signin(ctx context.Context, req SigninRequest) (*SigninOutcome, error) {
+	instance, err := meta.Load(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	captchaSettings := captcha.SettingsOf(instance)
+	captchaEnabled := captchaSettings.Enabled()
+
+	// An instance that asks a captcha answers the step query without looking
+	// up the account, so a caller that names no password cannot tell whether
+	// an account exists before it passes the captcha.
+	if req.Password == nil && captchaEnabled {
+		return &SigninOutcome{Next: "captcha"}, nil
+	}
+
+	// A request that carries a password passes the captcha before the account
+	// is looked up and before the password or the second factor is checked.
+	// The check covers every account, including the ones whose second factor
+	// comes in a later step.
+	if req.Password != nil {
+		if err := s.captchas.Verify(ctx, captchaSettings, req.Captcha); err != nil {
+			return nil, err
+		}
+	}
+
 	account, err := s.FindByUsername(ctx, req.Username)
 	if err != nil {
 		return nil, err
@@ -696,13 +720,6 @@ func (s *Service) Signin(ctx context.Context, req SigninRequest) (*SigninOutcome
 	}
 
 	if !profile.TwoFactorEnabled {
-		// The upstream backend asks the provider of the captcha of the
-		// instance whether the answer of the client is a good one, before it
-		// tells whether the password was right.
-		if err := s.verifyCaptcha(ctx, req.Captcha); err != nil {
-			return nil, err
-		}
-
 		if same {
 			return s.finishSignin(ctx, account, req)
 		}
@@ -753,20 +770,6 @@ func (s *Service) Signin(ctx context.Context, req SigninRequest) (*SigninOutcome
 		return nil, s.failSignin(ctx, account, req, ErrWrongPassword)
 	}
 	return &SigninOutcome{Next: "totp"}, nil
-}
-
-// verifyCaptcha asks the provider of the captcha of the instance whether the
-// answer of the client is a good one.
-//
-// The rules are the ones of the upstream SigninApiService, which asks the
-// provider of the captcha of the instance.
-func (s *Service) verifyCaptcha(ctx context.Context, answers captcha.Answers) error {
-	instance, err := meta.Load(ctx, s.pool)
-	if err != nil {
-		return err
-	}
-
-	return s.captchas.Verify(ctx, captcha.SettingsOf(instance), answers)
 }
 
 // FinishSignin records a successful sign in and returns its outcome.

@@ -7,6 +7,7 @@ package federation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -1230,15 +1231,38 @@ func (a *inboxActions) DeleteActor(ctx context.Context, actor *activitypub.Remot
 // and an error would retry it for good.
 //
 // Source: packages/backend/src/core/activitypub/ApInboxService.ts
-func (a *inboxActions) Update(ctx context.Context, actor *activitypub.RemoteAccount, _ activitypub.IObject, object activitypub.IObject, resolver activitypub.Resolver) (string, error) {
+func (a *inboxActions) Update(ctx context.Context, actor *activitypub.RemoteAccount, activity activitypub.IObject, object activitypub.IObject, resolver activitypub.Resolver) (string, error) {
 	kind, _ := activitypub.APType(object)
 
-	if kind == "Note" {
-		return a.updateNote(ctx, actor, object)
-	}
 	if kind == "Question" {
 		if a.questions == nil {
 			return "", errors.New("federation: the service of the questions of the other instances is missing")
+		}
+
+		uri, err := activitypub.APID(object)
+		if err != nil {
+			return "", err
+		}
+		target, err := a.noteOf(ctx, uri)
+		if err != nil {
+			return "", err
+		}
+		if target == nil {
+			// The upstream backend writes the note of a question that the
+			// instance does not hold yet, so that a question whose creation
+			// was missed is still there when its votes change.
+			return a.Create(ctx, actor, activity, object, resolver)
+		}
+		if actor != nil && target.UserID == actor.ID {
+			// An edit of a question sends the whole document of the question
+			// again, while the change of the counts of the votes sends the
+			// same document with a moment that is not newer. Only the edit
+			// changes the text and the choices of the question.
+			if updatedAt, newer := newerUpdate(object, target); newer {
+				if err := a.applyNoteUpdate(ctx, actor, target, object, resolver, updatedAt); err != nil {
+					return "", err
+				}
+			}
 		}
 
 		// The upstream backend keeps the activity when the counts of the votes
@@ -1252,6 +1276,10 @@ func (a *inboxActions) Update(ctx context.Context, actor *activitypub.RemoteAcco
 			slog.Error("federation: the counts of the votes of a question could not be written", "error", err)
 		}
 		return "ok: Question updated", nil
+	}
+
+	if activitypub.IsPost(object) {
+		return a.updateNote(ctx, actor, activity, object, resolver)
 	}
 
 	// An account of another instance that changed its profile, its avatar or
@@ -1283,7 +1311,7 @@ func (a *inboxActions) Update(ctx context.Context, actor *activitypub.RemoteAcco
 // editing of a note of another instance makes.
 //
 // Source: packages/backend/src/core/activitypub/ApInboxService.ts
-func (a *inboxActions) updateNote(ctx context.Context, actor *activitypub.RemoteAccount, object activitypub.IObject) (string, error) {
+func (a *inboxActions) updateNote(ctx context.Context, actor *activitypub.RemoteAccount, activity activitypub.IObject, object activitypub.IObject, resolver activitypub.Resolver) (string, error) {
 	if actor == nil {
 		return "", errors.New("federation: the account of the activity is missing")
 	}
@@ -1298,46 +1326,114 @@ func (a *inboxActions) updateNote(ctx context.Context, actor *activitypub.Remote
 		return "", err
 	}
 	if target == nil {
-		return "message not found", nil
+		// The upstream backend writes the note of an edit that the instance
+		// does not hold yet, because the creation of the note may have been
+		// missed while the edit arrived.
+		return a.Create(ctx, actor, activity, object, resolver)
 	}
 	if target.UserID != actor.ID {
 		return "skip", nil
 	}
 
-	var text *string
-	if content, ok := object["content"].(string); ok && content != "" {
-		text = &content
+	updatedAt, hasUpdated := updatedMomentOf(object)
+	if hasUpdated && target.UpdatedAt.Valid && !updatedAt.After(target.UpdatedAt.Time) {
+		// The instance may hear of one change of a note more than once,
+		// because the other instance sends the activity again when it does
+		// not hear the answer, and the changes of a note that was changed
+		// twice may arrive out of their order. A change that is not newer
+		// than the one the row holds already must not take it back.
+		return "skip: edit already applied", nil
 	}
-	var cw *string
-	if summary, ok := object["summary"].(string); ok && summary != "" && summary != "\u200B" {
-		cw = &summary
-	}
-
-	updatedAt := time.Now()
-	if raw, ok := object["updated"].(string); ok {
-		if moment, err := time.Parse(time.RFC3339, raw); err == nil {
-			// The instance may hear of one change of a note more than once,
-			// because the other instance sends the activity again when it
-			// does not hear the answer, and the changes of a note that was
-			// changed twice may arrive out of their order: a change that is
-			// not newer than the one the row holds already must not take it
-			// back, as the reader of Mastodon holds the change that it heard
-			// of already.
-			if target.UpdatedAt.Valid && !moment.After(target.UpdatedAt.Time) {
-				return "skip: edit already applied", nil
-			}
-			updatedAt = moment
-		}
+	if !hasUpdated {
+		updatedAt = time.Now()
 	}
 
-	if a.notes == nil {
-		return "", errors.New("federation: the service of the notes is missing")
-	}
-	if err := a.notes.ApplyRemoteEdit(ctx, target, text, cw, updatedAt); err != nil {
-		return "", fmt.Errorf("federation: write the change of the note: %w", err)
+	if err := a.applyNoteUpdate(ctx, actor, target, object, resolver, updatedAt); err != nil {
+		return "", err
 	}
 
 	return "ok: Note updated", nil
+}
+
+// updatedMomentOf reads the moment of the change of the document of a note.
+func updatedMomentOf(object activitypub.IObject) (time.Time, bool) {
+	raw, ok := object["updated"].(string)
+	if !ok || raw == "" {
+		return time.Time{}, false
+	}
+	moment, ok := activitypub.ParseAPTime(raw)
+	if !ok {
+		return time.Time{}, false
+	}
+	return moment, true
+}
+
+// newerUpdate reports whether the document of a note was changed after the
+// moment the row holds, and answers with the moment of the change.
+func newerUpdate(object activitypub.IObject, target *sqlc.Note) (time.Time, bool) {
+	updatedAt, ok := updatedMomentOf(object)
+	if !ok {
+		return time.Time{}, false
+	}
+	if target.UpdatedAt.Valid && !updatedAt.After(target.UpdatedAt.Time) {
+		return time.Time{}, false
+	}
+	return updatedAt, true
+}
+
+// applyNoteUpdate writes the edit of a note of another instance down.
+func (a *inboxActions) applyNoteUpdate(ctx context.Context, actor *activitypub.RemoteAccount, target *sqlc.Note, object activitypub.IObject, resolver activitypub.Resolver, updatedAt time.Time) error {
+	if a.apNotes == nil {
+		return errors.New("federation: the service of the notes of the other instances is missing")
+	}
+	if a.notes == nil {
+		return errors.New("federation: the service of the notes is missing")
+	}
+
+	remote, err := a.apNotes.ReadNoteUpdate(ctx, object, remoteNoteURI(target), actor, resolver)
+	if err != nil {
+		return fmt.Errorf("federation: read the change of the note: %w", err)
+	}
+
+	mentioned, err := json.Marshal(remote.MentionedRemoteUsers)
+	if err != nil {
+		return fmt.Errorf("federation: write the mentioned accounts of the changed note: %w", err)
+	}
+
+	var poll *note.PollOptions
+	if remote.Poll != nil {
+		poll = &note.PollOptions{
+			Choices:   remote.Poll.Choices,
+			Multiple:  remote.Poll.Multiple,
+			ExpiresAt: remote.Poll.ExpiresAt,
+		}
+	}
+
+	if err := a.notes.ApplyRemoteEdit(ctx, target, note.RemoteEditOptions{
+		Text:                 remote.Text,
+		CW:                   remote.CW,
+		FileIDs:              remote.FileIDs,
+		AttachedFileTypes:    remote.AttachedFileTypes,
+		Mentions:             remote.Mentions,
+		Emojis:               remote.Emojis,
+		Tags:                 remote.Tags,
+		MentionedRemoteUsers: mentioned,
+		Poll:                 poll,
+		UpdatedAt:            updatedAt,
+	}); err != nil {
+		return fmt.Errorf("federation: write the change of the note: %w", err)
+	}
+
+	return nil
+}
+
+// remoteNoteURI returns the address of a note of another instance as the
+// database holds it.
+func remoteNoteURI(n *sqlc.Note) string {
+	if n != nil && n.URI != nil {
+		return *n.URI
+	}
+	return ""
 }
 
 // Add adds a note of another instance to the collection of the featured notes

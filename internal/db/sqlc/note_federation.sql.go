@@ -142,3 +142,75 @@ func (q *Queries) NoteFederationEventRelease(ctx context.Context, arg NoteFedera
 	_, err := q.db.Exec(ctx, noteFederationEventRelease, arg.IDs, arg.LeaseToken)
 	return err
 }
+
+const noteRemoteInteractors = `-- name: NoteRemoteInteractors :many
+SELECT DISTINCT uid FROM (
+    SELECT n."userId"::text AS uid
+    FROM note n
+    WHERE n."replyId" = $1::text
+      AND n."userId" <> $2::text
+      AND n."userHost" IS NOT NULL
+    UNION
+    SELECT n."userId"::text AS uid
+    FROM note n
+    WHERE n."renoteId" = $1::text
+      AND n."userId" <> $2::text
+      AND n."userHost" IS NOT NULL
+    UNION
+    SELECT r."userId"::text AS uid
+    FROM note_reaction r
+    JOIN "user" u ON u.id = r."userId"
+    WHERE r."noteId" = $1::text
+      AND r."userId" <> $2::text
+      AND u.host IS NOT NULL
+) interactors
+`
+
+type NoteRemoteInteractorsParams struct {
+	NoteID string
+	UserID string
+}
+
+// The accounts of the other instances that replied to, renoted or reacted to
+// a note. The upstream backend sends the change of a note to them as well,
+// so that they hear that the note was edited.
+//
+//	SELECT DISTINCT uid FROM (
+//	    SELECT n."userId"::text AS uid
+//	    FROM note n
+//	    WHERE n."replyId" = $1::text
+//	      AND n."userId" <> $2::text
+//	      AND n."userHost" IS NOT NULL
+//	    UNION
+//	    SELECT n."userId"::text AS uid
+//	    FROM note n
+//	    WHERE n."renoteId" = $1::text
+//	      AND n."userId" <> $2::text
+//	      AND n."userHost" IS NOT NULL
+//	    UNION
+//	    SELECT r."userId"::text AS uid
+//	    FROM note_reaction r
+//	    JOIN "user" u ON u.id = r."userId"
+//	    WHERE r."noteId" = $1::text
+//	      AND r."userId" <> $2::text
+//	      AND u.host IS NOT NULL
+//	) interactors
+func (q *Queries) NoteRemoteInteractors(ctx context.Context, arg NoteRemoteInteractorsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, noteRemoteInteractors, arg.NoteID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var uid string
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		items = append(items, uid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

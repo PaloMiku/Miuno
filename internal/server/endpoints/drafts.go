@@ -60,7 +60,7 @@ func notesDraftsCreate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 
-	opts, err := readDraftOptions(req, true)
+	opts, err := readDraftOptions(ctx, req, true)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func notesDraftsUpdate(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 
-	opts, err := readDraftOptions(req, false)
+	opts, err := readDraftOptions(ctx, req, false)
 	if err != nil {
 		return nil, err
 	}
@@ -243,8 +243,13 @@ func readDraftPageParams(req *api.Request) (draft.ListOptions, error) {
 // The rules are the ones of the upstream param definitions. A new draft holds
 // every value, even when the caller names none of them, while a change holds
 // only the values the caller names.
-func readDraftOptions(req *api.Request, create bool) (draft.Options, error) {
+func readDraftOptions(ctx context.Context, req *api.Request, create bool) (draft.Options, error) {
 	var out draft.Options
+
+	settings, err := meta.Load(ctx, req.Deps.Pool)
+	if err != nil {
+		return out, err
+	}
 
 	// visibility
 	if raw, present := req.Params["visibility"]; present {
@@ -386,7 +391,7 @@ func readDraftOptions(req *api.Request, create bool) (draft.Options, error) {
 			out.Text = draft.Some[*string](nil)
 		} else {
 			value, ok := raw.(string)
-			if !ok || len(value) > meta.MaxNoteTextLength {
+			if !ok || utf16Length(value) > settings.MaxNoteTextLength {
 				return out, apierr.NewInvalidParam()
 			}
 			out.Text = draft.Some(&value)

@@ -119,18 +119,6 @@
   }
 }
 
-.search {
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  &[aria-pressed="true"] {
-    background-color: var(--dsw-alias-button-ghost-active-fill);
-    color: var(--dsw-alias-brand-text);
-  }
-}
-
 .attachments {
   position: relative;
   z-index: 1;
@@ -201,17 +189,6 @@
     max-height: calc(var(--app-viewport-height, 100dvh) - 132px);
   }
 
-  .search {
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  &[aria-pressed="true"] {
-    background-color: var(--dsw-alias-button-ghost-active-fill);
-    color: var(--dsw-alias-brand-text);
-  }
-}
 
 .attachments {
     flex-shrink: 0;

@@ -2,32 +2,17 @@
 # SPDX-FileCopyrightText: Miuno
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Before the first release only the installation baseline may change.
-# The first release pins its digest. Later releases append numbered SQL.
+# Release migrations are numbered SQL files. Published migrations are immutable
+# and new ones append above every committed version.
 set -eu
 # shellcheck source=_layout.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/_layout.sh"
 cd "$MIUNO_ROOT"
 
 rel=${MIUNO_MIGRATIONS_DIR#"$MIUNO_ROOT"/}
-lock=${MIUNO_BASE_SCHEMA#"$MIUNO_ROOT"/}.sha256
 shopt -s nullglob
 files=("$rel"/*.sql)
 
-if ! git cat-file -e "HEAD:$lock" 2>/dev/null; then
-    if (( ${#files[@]} )); then
-        echo "check-migrations: edit schema/schema.sql until the first release freezes it" >&2
-        exit 1
-    fi
-    if [[ -f $lock ]]; then
-        sha256sum -c "$lock"
-    fi
-    echo "check-migrations: single pre-release baseline"
-    exit 0
-fi
-
-git diff --exit-code HEAD -- "$lock" "$MIUNO_BASE_SCHEMA"
-sha256sum -c "$lock"
 max=0
 while read -r path; do
     name=${path##*/}
@@ -57,4 +42,4 @@ for path in "${files[@]}"; do
         exit 1
     fi
 done
-printf 'check-migrations: frozen baseline and %d release migrations\n' "${#files[@]}"
+printf 'check-migrations: %d release migrations\n' "${#files[@]}"

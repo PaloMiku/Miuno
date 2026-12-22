@@ -29,6 +29,14 @@ type Overwrite<T, U extends { [Key in keyof T]?: unknown }> = Omit<
 	keyof U
 > & U;
 
+type AdminSecuritySettings = {
+	ipLoggingHeader: string | null;
+	githubClientId: string | null;
+	githubClientSecret: string | null;
+	googleClientId: string | null;
+	googleClientSecret: string | null;
+};
+
 type SwitchCase<Condition = unknown, Result = unknown> = {
 	$switch: {
 		$cases: [Condition, Result][],
@@ -120,6 +128,14 @@ export type Endpoints = Overwrite<
 		'i/2fa/key-done': {
 			req: I2faKeyDoneRequest;
 			res: I2faKeyDoneResponse;
+		},
+		'admin/meta': {
+			req: EmptyRequest;
+			res: Gen['admin/meta']['res'] & AdminSecuritySettings;
+		},
+		'admin/update-meta': {
+			req: Gen['admin/update-meta']['req'] & Partial<AdminSecuritySettings>;
+			res: EmptyResponse;
 		},
 		'admin/roles/create': {
 			req: Overwrite<AdminRolesCreateRequest, { policies: PartialRolePolicyOverride }>;
