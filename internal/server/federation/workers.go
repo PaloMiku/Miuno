@@ -336,6 +336,22 @@ func remoteTargetIDs(mentioned []string, reply, renote *sqlc.Note) []string {
 	return ids
 }
 
+// uniqueTargetIDs drops the empty identifiers and the identifiers that
+// repeat, so that an account that is both mentioned and an interactor of a
+// note is handed the activity once.
+func uniqueTargetIDs(ids []string) []string {
+	seen := make(map[string]bool, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
+}
+
 func remoteTargetsOf(ctx context.Context, q *sqlc.Queries, ids []string) ([]*activitypub.RemoteAccount, error) {
 	if len(ids) == 0 {
 		return nil, nil

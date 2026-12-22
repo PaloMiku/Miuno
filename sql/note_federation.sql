@@ -36,3 +36,29 @@ WHERE id = ANY(sqlc.arg('ids')::bigint[]) AND "leaseToken" = sqlc.arg('lease_tok
 UPDATE note_federation_event
 SET "leaseToken" = NULL, "leaseUntil" = CURRENT_TIMESTAMP + interval '5 seconds'
 WHERE id = ANY(sqlc.arg('ids')::bigint[]) AND "leaseToken" = sqlc.arg('lease_token');
+
+-- name: NoteRemoteInteractors :many
+--
+-- The accounts of the other instances that replied to, renoted or reacted to
+-- a note. The upstream backend sends the change of a note to them as well,
+-- so that they hear that the note was edited.
+SELECT DISTINCT uid FROM (
+    SELECT n."userId"::text AS uid
+    FROM note n
+    WHERE n."replyId" = sqlc.arg('note_id')::text
+      AND n."userId" <> sqlc.arg('user_id')::text
+      AND n."userHost" IS NOT NULL
+    UNION
+    SELECT n."userId"::text AS uid
+    FROM note n
+    WHERE n."renoteId" = sqlc.arg('note_id')::text
+      AND n."userId" <> sqlc.arg('user_id')::text
+      AND n."userHost" IS NOT NULL
+    UNION
+    SELECT r."userId"::text AS uid
+    FROM note_reaction r
+    JOIN "user" u ON u.id = r."userId"
+    WHERE r."noteId" = sqlc.arg('note_id')::text
+      AND r."userId" <> sqlc.arg('user_id')::text
+      AND u.host IS NOT NULL
+) interactors;
