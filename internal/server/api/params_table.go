@@ -359,18 +359,23 @@ var EndpointParams = map[string][]Param{
 		{Name: "type", Type: "String", Enum: []string{"unused", "used", "expired", "all"}, Default: "all", HasDefault: true},
 		{Name: "sort", Type: "String", Enum: []string{"+createdAt", "-createdAt", "+usedAt", "-usedAt"}},
 	},
-	"admin/meta":          {},
-	"admin/performance":   {},
-	"admin/updater/check": {},
+	"admin/meta":        {},
+	"admin/performance": {},
+	"admin/updater/check": {
+		{Name: "channel", Type: "String", Enum: []string{"stable", "beta", "rc"}},
+	},
 	"admin/updater/create-task": {
+		{Name: "channel", Type: "String", Enum: []string{"stable", "beta", "rc"}},
 		{Name: "kind", Type: "String", Required: true, Enum: []string{"upgrade", "rollback"}},
 		{Name: "version", Type: "String", Required: true},
 		{Name: "source", Type: "String", Enum: []string{"local", "online"}},
 		{Name: "manifestPath", Type: "String"},
 		{Name: "packagePath", Type: "String"},
 	},
-	"admin/updater/releases": {},
-	"admin/updater/status":   {},
+	"admin/updater/releases": {
+		{Name: "channel", Type: "String", Enum: []string{"stable", "beta", "rc"}},
+	},
+	"admin/updater/status": {},
 	"admin/updater/task": {
 		{Name: "taskId", Type: "String", Required: true},
 	},

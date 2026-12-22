@@ -107,6 +107,20 @@ func adminUpdaterStatus(ctx context.Context, req *api.Request) (any, error) {
 	return out, nil
 }
 
+func updaterChannel(req *api.Request, defaultChannel string) (string, error) {
+	channel, err := optionalStringParam(req.Params, "channel")
+	if err != nil {
+		return "", err
+	}
+	if channel == nil {
+		return defaultChannel, nil
+	}
+	if !updater.ValidChannel(*channel) {
+		return "", apierr.NewInvalidParamWithReason("invalid release channel")
+	}
+	return *channel, nil
+}
+
 // adminUpdaterReleases lists the signed releases the local updater verified.
 // Reading it never downloads or applies a release.
 func adminUpdaterReleases(ctx context.Context, req *api.Request) (any, error) {
@@ -123,14 +137,18 @@ func adminUpdaterReleases(ctx context.Context, req *api.Request) (any, error) {
 	if cfg == nil {
 		return out, nil
 	}
-	out["channel"] = cfg.Updater.Channel
+	channel, err := updaterChannel(req, cfg.Updater.Channel)
+	if err != nil {
+		return nil, err
+	}
+	out["channel"] = channel
 	if !cfg.Updater.Enabled {
 		return out, nil
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, updater.DefaultTimeout)
 	defer cancel()
-	result, err := updater.NewClient(cfg.Updater.Socket).Releases(probeCtx, cfg.Updater.Channel)
+	result, err := updater.NewClient(cfg.Updater.Socket).Releases(probeCtx, channel)
 	if err != nil {
 		out["status"] = updaterFailureStatus(req, err)
 		return out, nil
@@ -144,8 +162,8 @@ func adminUpdaterReleases(ctx context.Context, req *api.Request) (any, error) {
 	return out, nil
 }
 
-// adminUpdaterCheck asks the local updater to verify the latest signed
-// manifest of the configured channel. It never downloads or applies a package.
+// adminUpdaterCheck asks the local updater to verify the signed releases
+// of the selected channel. It never downloads or applies a package.
 func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
 	if _, err := requireAdministrator(ctx, req); err != nil {
 		return nil, err
@@ -160,6 +178,7 @@ func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
 		"signatureValid":  nil,
 		"updateAvailable": false,
 		"release":         nil,
+		"releases":        []map[string]any{},
 		"errorCode":       nil,
 		"errorMessage":    nil,
 	}
@@ -168,7 +187,11 @@ func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
 		return out, nil
 	}
 	out["enabled"] = cfg.Updater.Enabled
-	out["channel"] = cfg.Updater.Channel
+	channel, err := updaterChannel(req, cfg.Updater.Channel)
+	if err != nil {
+		return nil, err
+	}
+	out["channel"] = channel
 	out["releaseSource"] = cfg.Updater.ReleaseSource
 	if !cfg.Updater.Enabled {
 		return out, nil
@@ -180,7 +203,7 @@ func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, updater.OnlineCheckTimeout+5*time.Second)
 	defer cancel()
-	result, err := core.CheckUpdates(checkCtx)
+	result, err := core.CheckUpdates(checkCtx, channel)
 	if err != nil {
 		code := updatercore.CodeOf(err)
 		switch code {
@@ -214,6 +237,11 @@ func adminUpdaterCheck(ctx context.Context, req *api.Request) (any, error) {
 	if result.ReleaseSource != "" {
 		out["releaseSource"] = result.ReleaseSource
 	}
+	releases := make([]map[string]any, 0, len(result.Releases))
+	for _, release := range result.Releases {
+		releases = append(releases, updaterReleaseView(release))
+	}
+	out["releases"] = releases
 	if result.Release != nil {
 		out["release"] = updaterReleaseView(*result.Release)
 		comparison, err := updater.CompareVersions(result.Release.Version, appinfo.Version)
@@ -275,7 +303,11 @@ func adminUpdaterCreateTask(ctx context.Context, req *api.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	input := updatercore.CreateTaskInput{Kind: kind, Version: version}
+	channel, err := updaterChannel(req, "")
+	if err != nil {
+		return nil, err
+	}
+	input := updatercore.CreateTaskInput{Kind: kind, Version: version, Channel: channel}
 	if manifestPath != nil {
 		input.ManifestPath = *manifestPath
 	}

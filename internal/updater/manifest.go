@@ -33,34 +33,51 @@ type Manifest struct {
 	ReleaseNotes                string `json:"releaseNotes,omitempty"`
 }
 
-// VerifyManifest checks a detached minisign signature and validates the signed manifest.
-func VerifyManifest(keys []TrustedKey, data, signature []byte) (Manifest, error) {
+// VerifyManifests authenticates the complete document before interpreting any
+// entry. A channel publishes either a single v1 manifest or an array of them.
+func VerifyManifests(keys []TrustedKey, data, signature []byte) ([]Manifest, error) {
 	if _, err := VerifyDetached(keys, data, signature); err != nil {
-		return Manifest{}, err
+		return nil, err
 	}
-	manifest, err := ParseManifest(data)
-	if err != nil {
-		return Manifest{}, err
-	}
-	return manifest, nil
-}
-
-// ParseManifest decodes and validates a release manifest.
-func ParseManifest(data []byte) (Manifest, error) {
-	var manifest Manifest
+	data = bytes.TrimSpace(data)
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&manifest); err != nil {
-		return Manifest{}, fmt.Errorf("updater: invalid manifest JSON: %w", err)
+	var manifests []Manifest
+	if bytes.HasPrefix(data, []byte("[")) {
+		if err := dec.Decode(&manifests); err != nil {
+			return nil, fmt.Errorf("updater: invalid release list: %w", err)
+		}
+	} else {
+		var manifest Manifest
+		if err := dec.Decode(&manifest); err != nil {
+			return nil, fmt.Errorf("updater: invalid manifest: %w", err)
+		}
+		manifests = []Manifest{manifest}
 	}
-	var extra any
-	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return Manifest{}, errors.New("updater: manifest has trailing data")
+	if !errors.Is(dec.Decode(new(any)), io.EOF) {
+		return nil, errors.New("updater: manifest has trailing data")
 	}
-	if err := manifest.Validate(); err != nil {
-		return Manifest{}, err
+	seen := make(map[string]bool, len(manifests))
+	for _, m := range manifests {
+		if err := m.Validate(); err != nil {
+			return nil, err
+		}
+		if m.Channel != manifests[0].Channel || seen[m.Version] {
+			return nil, errors.New("updater: mixed channels or duplicate version in release list")
+		}
+		seen[m.Version] = true
 	}
-	return manifest, nil
+	return manifests, nil
+}
+
+// SelectManifest matches the exact version in an authenticated document.
+func SelectManifest(manifests []Manifest, version string) (Manifest, bool) {
+	for _, m := range manifests {
+		if m.Version == version {
+			return m, true
+		}
+	}
+	return Manifest{}, false
 }
 
 // Validate reports whether the manifest is complete and safe to act on.

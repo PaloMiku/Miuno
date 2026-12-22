@@ -46,7 +46,7 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
-// Check asks the updater to verify and cache the latest release of one
+// Check asks the updater to verify and cache all releases of one
 // channel from the configured HTTPS release source.
 func (c *Client) Check(ctx context.Context, channel string) (CheckResult, error) {
 	client := *c
@@ -56,6 +56,10 @@ func (c *Client) Check(ctx context.Context, channel string) (CheckResult, error)
 	var result CheckResult
 	if err := client.call(ctx, ActionCheck, CheckParams{Channel: channel}, &result); err != nil {
 		return CheckResult{}, err
+	}
+	// Protocol v1 peers with a single manifest only send release.
+	if result.Releases == nil && result.Release != nil {
+		result.Releases = []Release{*result.Release}
 	}
 	return result, nil
 }

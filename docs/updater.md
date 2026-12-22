@@ -45,28 +45,32 @@ that release. Nothing is downloaded or installed in the background.
 ## Administration endpoints
 
 All endpoints require an administrator credential. Reading also requires the
-application permission `read:admin:meta`; creating a task requires
+application permission `read:admin:meta`. Checking online or creating a task requires
 `write:admin:meta`. Ordinary users are rejected.
 
 - `GET /api/admin/updater/status`: capability state, updater metadata,
   current core version and recent durable tasks.
 - `GET /api/admin/updater/releases`: signed releases verified by the
-  updater for the configured channel, including optional `releaseNotes`.
+  updater for the selected `channel`, including optional `releaseNotes`.
 - `POST /api/admin/updater/check`: explicitly ask the updater to fetch and
-  verify the latest signed manifest for the configured channel. It downloads
+  verify all signed releases for the selected `channel`. It downloads
   no package and changes no release. The response reports the probe status,
-  `checkedAt`, `signatureValid`, `updateAvailable`, the verified release
-  or an error code/message.
+  `checkedAt`, `signatureValid`, `updateAvailable`, the latest `release`, the full
+  verified `releases` list or an error code/message.
 - `POST /api/admin/updater/tasks`: create one explicit task. Parameters:
   `kind` (`upgrade` or `rollback`), `version`, and for upgrades optional
   `source` (`online` or `local`; omitted means `local` when paths are
-  present and `online` otherwise). An online upgrade accepts only
-  `kind`/`version` and uses the last verified manifest cache for the
-  configured channel, whose version must match; a local upgrade requires the
+  present and `online` otherwise). Upgrades accept a `channel`. An online
+  upgrade requires the exact version in the last verified list for that
+  channel. A local upgrade requires the
   absolute host paths `manifestPath` and `packagePath`. Rollback accepts
   only `kind` and `version`.
 - `GET /api/admin/updater/tasks?taskId=...`: one durable task and its audit
   records, including backup path and recovery instructions when relevant.
+
+The optional `channel` parameter accepts `stable`, `beta` or `rc` and defaults
+to the core configuration. Pass it in the query for GET or JSON for POST.
+Selecting a channel does not change the server default or other admins' tasks.
 
 The same operations have `/api/miuno/v1` bindings and generated TypeScript
 SDK methods.
@@ -166,10 +170,10 @@ then validates the manifest. A missing or failing signature, malformed JSON,
 unknown manifest fields or invalid values fails with `verification_failed`.
 Only manifests whose channel matches the requested channel are listed.
 
-`check` accepts `{"channel":"stable"}` (omitted uses the configured channel;
-another channel is rejected). The updater fetches the manifest and detached
+`check` accepts the same channel choices as `releases`. The updater fetches
+the manifest and detached
 signature from its HTTPS `releaseSource`, validates the signature, channel
-and same-origin `packageUrl`, then atomically caches the verified pair under
+and every same-origin `packageUrl`, then caches the verified pair under
 `<state-dir>/online/<channel>/`. It returns:
 
 ```json
@@ -178,7 +182,8 @@ and same-origin `packageUrl`, then atomically caches the verified pair under
   "releaseSource": "https://releases.example.com/miuno/",
   "checkedAt": "2026-12-22T00:00:00Z",
   "signatureValid": true,
-  "release": { "...": "validated manifest release fields" }
+  "release": { "...": "latest version" },
+  "releases": [{ "...": "validated manifest release fields" }]
 }
 ```
 
@@ -199,6 +204,21 @@ copy of the last verified cached manifest and signature into a task-specific
 directory and requires its channel and version to match the request. If no
 verified cache exists it returns `check_required`; a mismatched version or
 channel returns `source_mismatch`. At most one unfinished task may exist.
+
+### Publishing multiple versions
+
+Publish `<channel>/manifest.json` as a JSON array of the v1 objects below,
+one for each version still offered. Sign the exact bytes of the whole array
+with minisign and publish the detached `manifest.json.minisig` alongside it.
+A single v1 object still advertises one release. An empty signed array clears
+the list. The updater cannot discover versions omitted from this document.
+Keep the document and the resulting socket response within their 1 MiB limits.
+
+Each entry must belong to the requested channel and have a distinct version.
+A bad entry rejects the entire document. The updater pins the signed document
+for the task. Both the updater and the privileged helper verify its signature
+and select the exact requested version before checking the package. Update
+the core, updater and helper together before publishing arrays.
 
 Manifest schema v1:
 
@@ -376,12 +396,16 @@ The templates are `distribution/miuno-updater.service`,
 6. Enable the core configuration block shown above and restart `miuno`.
    Set the same HTTPS base URL with `-release-source` on `miuno-updater`
    (optional when only local packages are used). Open the administration
-   **Updater** page to confirm `ready`. To use online releases, click
-   **检查更新** to fetch and verify the configured channel's signed manifest,
-   review the available version, release notes and signature status, then
-   confirm an online upgrade. For offline installation, place a signed
-   manifest and package on the host, choose the local source and enter their
-   absolute paths in the upgrade form. Recent tasks and their audit/backup
+   **System updates** page to confirm `ready`. Choose Stable, Beta or RC to
+   check that channel immediately. The browser remembers this choice. Click
+   **Check for updates** to refresh the selected channel. Expand an online
+   release to review its notes and rollback support, then confirm the upgrade.
+   The list combines all checked releases with verified local manifests
+   for the selected channel. It shows newer versions whose
+   minimum version requirement is met, newest first. For offline installation,
+   select a local version or open **Advanced** and choose the local package
+   option. Enter the absolute paths of the signed manifest and package on
+   the host. Recent tasks and their audit/backup
    details remain visible after a core restart.
 
 If the updater is stopped, the management page reports `not_installed`; the
@@ -410,7 +434,7 @@ deadline.
 
 Phases 0-3 are implemented: core configuration, admin status/releases/check/
 task endpoints and page, independent `miuno-updater` (socket peer UID check,
-manual online check of the configured stable/beta/rc HTTPS channel, same-origin
+manual online checks of selectable stable/beta/rc HTTPS channels, same-origin
 manifest and package download, minisign verification, staging, task
 persistence), restricted root helper with sudoers template, database backup
 and retention, durable task/audit records, health/version checks and

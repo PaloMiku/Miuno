@@ -101,9 +101,10 @@ func registerPortComponents(r *api.Registry) {
 		"signatureValid":  api.Boolean().WithNullable(),
 		"updateAvailable": api.Boolean(),
 		"release":         api.Ref("UpdaterRelease").WithNullable(),
+		"releases":        api.ArrayOf(api.Ref("UpdaterRelease")),
 		"errorCode":       api.String().WithNullable(),
 		"errorMessage":    api.String().WithNullable(),
-	}, "currentVersion", "enabled", "status", "channel", "releaseSource", "checkedAt", "signatureValid", "updateAvailable", "release", "errorCode", "errorMessage"))
+	}, "currentVersion", "enabled", "status", "channel", "releaseSource", "checkedAt", "signatureValid", "updateAvailable", "release", "releases", "errorCode", "errorMessage"))
 
 	r.RegisterComponent("UpdaterTask", api.Object(map[string]api.Schema{
 		"id":                   api.String(),

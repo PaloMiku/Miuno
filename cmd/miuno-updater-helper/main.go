@@ -181,12 +181,9 @@ func activate(releaseID, taskID string) error {
 	if err := copyRegularFile(filepath.Join(staged, "manifest.json.minisig"), signaturePath, maxSignatureBytes); err != nil {
 		return fail("signature_invalid", "copy staged signature: %v", err)
 	}
-	manifest, _, err := updater.VerifySignedManifest(keys, manifestPath)
+	manifest, _, err := updater.VerifySignedManifest(keys, manifestPath, releaseID)
 	if err != nil {
 		return fail("signature_invalid", "%v", err)
-	}
-	if manifest.Version != releaseID {
-		return fail("hash_mismatch", "manifest version %q does not match release %q", manifest.Version, releaseID)
 	}
 	if err := copyRegularFile(filepath.Join(staged, "package.tar.gz"), packagePath, manifest.Size); err != nil {
 		return fail("hash_mismatch", "copy staged package: %v", err)

@@ -118,7 +118,7 @@ func CompareVersions(a, b string) (int, error) {
 
 // VerifySignedManifest reads a manifest and its adjacent detached minisign
 // signature and returns the validated signed manifest and raw bytes.
-func VerifySignedManifest(keys []TrustedKey, manifestPath string) (Manifest, []byte, error) {
+func VerifySignedManifest(keys []TrustedKey, manifestPath, version string) (Manifest, []byte, error) {
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return Manifest{}, nil, fmt.Errorf("updater: read manifest: %w", err)
@@ -127,9 +127,13 @@ func VerifySignedManifest(keys []TrustedKey, manifestPath string) (Manifest, []b
 	if err != nil {
 		return Manifest{}, nil, fmt.Errorf("updater: read manifest signature: %w", err)
 	}
-	manifest, err := VerifyManifest(keys, data, signature)
+	manifests, err := VerifyManifests(keys, data, signature)
 	if err != nil {
 		return Manifest{}, nil, err
+	}
+	manifest, ok := SelectManifest(manifests, version)
+	if !ok {
+		return Manifest{}, nil, fmt.Errorf("updater: release %q missing from signed manifest", version)
 	}
 	return manifest, data, nil
 }

@@ -109,6 +109,7 @@ type Audit struct {
 
 // CreateTaskInput is the administrator's explicit upgrade or rollback request.
 type CreateTaskInput struct {
+	Channel      string
 	Kind         string
 	Source       string
 	Version      string
@@ -172,7 +173,7 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 		"source":      normalized.Source,
 		"fromVersion": appinfo.Version,
 		"toVersion":   normalized.Version,
-		"channel":     s.cfg.Updater.Channel,
+		"channel":     normalized.Channel,
 	})
 	if err != nil {
 		return Task{}, fmt.Errorf("updater: encode task detail: %w", err)
@@ -190,7 +191,7 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 			State:       updaterproto.TaskStatePending,
 			FromVersion: appinfo.Version,
 			ToVersion:   normalized.Version,
-			Channel:     s.cfg.Updater.Channel,
+			Channel:     normalized.Channel,
 			OperatorID:  actorID,
 			CreatedAt:   pgtype.Timestamptz{Time: now, Valid: true},
 			UpdatedAt:   pgtype.Timestamptz{Time: now, Valid: true},
@@ -226,7 +227,7 @@ func (s *Service) CreateTask(ctx context.Context, actorID string, input CreateTa
 		State:       updaterproto.TaskStatePending,
 		FromVersion: appinfo.Version,
 		ToVersion:   normalized.Version,
-		Channel:     s.cfg.Updater.Channel,
+		Channel:     normalized.Channel,
 		OperatorID:  actorID,
 		CreatedAt:   createdAt,
 		UpdatedAt:   createdAt,
@@ -245,9 +246,11 @@ func (s *Service) validateInput(input CreateTaskInput) (CreateTaskInput, error) 
 	input.Version = strings.TrimSpace(input.Version)
 	input.ManifestPath = strings.TrimSpace(input.ManifestPath)
 	input.PackagePath = strings.TrimSpace(input.PackagePath)
-	channel := strings.TrimSpace(s.cfg.Updater.Channel)
-	if !updaterproto.ValidChannel(channel) {
-		return input, &Error{Code: CodeNotConfigured, Message: "local updater channel is invalid"}
+	if input.Channel == "" {
+		input.Channel = s.cfg.Updater.Channel
+	}
+	if !updaterproto.ValidChannel(input.Channel) {
+		return input, &Error{Code: CodeInvalidParams, Message: "invalid release channel"}
 	}
 	if input.Kind != updaterproto.TaskKindUpgrade && input.Kind != updaterproto.TaskKindRollback {
 		return input, &Error{Code: CodeInvalidParams, Message: "kind must be upgrade or rollback"}
@@ -377,7 +380,7 @@ func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID strin
 		Kind:         input.Kind,
 		Source:       input.Source,
 		Version:      input.Version,
-		Channel:      s.cfg.Updater.Channel,
+		Channel:      task.Channel,
 		FromVersion:  appinfo.Version,
 		ManifestPath: input.ManifestPath,
 		PackagePath:  input.PackagePath,

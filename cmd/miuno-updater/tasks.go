@@ -175,8 +175,8 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 	if !updater.ValidVersion(params.Version) || !updater.ValidVersion(params.FromVersion) {
 		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "version and fromVersion must be valid versions"}
 	}
-	if params.Channel != s.channel {
-		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel is not configured on this updater"}
+	if !updater.ValidChannel(params.Channel) {
+		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "unsupported channel"}
 	}
 	if strings.TrimSpace(params.BackupPath) == "" || !filepath.IsAbs(params.BackupPath) {
 		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorBackupRequired, Message: "an absolute database backup path is required"}
@@ -277,7 +277,7 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 	pinDir := ""
 	if params.Source == updater.TaskSourceOnline {
 		releaseSource = s.releaseSource
-		variant, apiErr := s.pinOnlineManifestLocked(id, params.Version)
+		variant, apiErr := s.pinOnlineManifestLocked(id, params.Channel, params.Version)
 		if apiErr != nil {
 			s.tasksMu.Unlock()
 			return updater.TaskSummary{}, apiErr
@@ -520,12 +520,9 @@ func (s *service) executeTask(ctx context.Context, task *storedTask) error {
 }
 
 func (s *service) prepareUpgrade(ctx context.Context, task *storedTask) error {
-	manifest, data, err := updater.VerifySignedManifest(s.keys, task.ManifestPath)
+	manifest, data, err := updater.VerifySignedManifest(s.keys, task.ManifestPath, task.Summary.ToVersion)
 	if err != nil {
 		return fail("signature_invalid", "verify manifest: %v", err)
-	}
-	if manifest.Version != task.Summary.ToVersion {
-		return fail("source_mismatch", "manifest version %q does not match requested version", manifest.Version)
 	}
 	if manifest.Channel != task.Channel {
 		return fail("source_mismatch", "manifest channel %q does not match %q", manifest.Channel, task.Channel)
@@ -713,11 +710,11 @@ func (s *service) waitHealthy(ctx context.Context, expected string) error {
 	}
 }
 
-func (s *service) pinOnlineManifestLocked(taskID, version string) (string, *updater.ResponseError) {
+func (s *service) pinOnlineManifestLocked(taskID, channel, version string) (string, *updater.ResponseError) {
 	if _, err := updater.ValidateReleaseSource(s.releaseSource); err != nil {
 		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source is not configured as a valid HTTPS URL"}
 	}
-	cacheDir := filepath.Join(s.stateDir, "online", s.channel)
+	cacheDir := filepath.Join(s.stateDir, "online", channel)
 	s.onlineMu.Lock()
 	manifestData, manifestErr := os.ReadFile(filepath.Join(cacheDir, updater.ReleaseManifestName))
 	signatureData, signatureErr := os.ReadFile(filepath.Join(cacheDir, updater.ReleaseManifestName+".minisig"))
@@ -728,12 +725,13 @@ func (s *service) pinOnlineManifestLocked(taskID, version string) (string, *upda
 	if manifestErr != nil || signatureErr != nil {
 		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to read the verified release manifest cache"}
 	}
-	manifest, err := updater.VerifyManifest(s.keys, manifestData, signatureData)
+	manifests, err := updater.VerifyManifests(s.keys, manifestData, signatureData)
 	if err != nil {
 		return "", &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "cached release manifest is not valid; check for updates again"}
 	}
-	if manifest.Channel != s.channel || manifest.Version != version {
-		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "requested version does not match the latest verified release; check for updates again"}
+	manifest, ok := updater.SelectManifest(manifests, version)
+	if !ok || manifest.Channel != channel {
+		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "requested version is not in the verified channel; check for updates again"}
 	}
 	if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
 		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release package URL is outside the configured HTTPS source"}

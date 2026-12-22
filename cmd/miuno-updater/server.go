@@ -234,8 +234,8 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 		if request.Channel == "" {
 			request.Channel = s.channel
 		}
-		if request.Channel != s.channel {
-			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel is not configured on this updater"}
+		if !updater.ValidChannel(request.Channel) {
+			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "unsupported channel"}
 		}
 		releases, err := s.listReleases(request.Channel)
 		if err != nil {
@@ -253,8 +253,8 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 		if request.Channel == "" {
 			request.Channel = s.channel
 		}
-		if request.Channel != s.channel {
-			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "channel is not configured on this updater"}
+		if !updater.ValidChannel(request.Channel) {
+			return nil, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "unsupported channel"}
 		}
 		result, err := s.checkUpdates(ctx, request.Channel)
 		if err != nil {
@@ -290,15 +290,32 @@ func (s *service) checkUpdates(ctx context.Context, channel string) (updater.Che
 	if err != nil {
 		return updater.CheckResult{}, err
 	}
-	manifest, err := updater.VerifyManifest(s.keys, manifestData, signatureData)
+	manifests, err := updater.VerifyManifests(s.keys, manifestData, signatureData)
 	if err != nil {
 		return updater.CheckResult{}, err
 	}
-	if manifest.Channel != channel {
-		return updater.CheckResult{}, errors.New("release manifest channel does not match the checked channel")
-	}
-	if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
-		return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
+	releases := make([]updater.Release, 0, len(manifests))
+	var latest *updater.Release
+	for _, manifest := range manifests {
+		if manifest.Channel != channel {
+			return updater.CheckResult{}, errors.New("release manifest channel does not match the checked channel")
+		}
+		if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
+			return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
+		}
+		release := manifest.Release()
+		releases = append(releases, release)
+		if latest == nil {
+			latest = &release
+			continue
+		}
+		order, err := updater.CompareVersions(release.Version, latest.Version)
+		if err != nil {
+			return updater.CheckResult{}, err
+		}
+		if order > 0 {
+			latest = &release
+		}
 	}
 	cacheDir := filepath.Join(s.stateDir, "online", channel)
 	s.onlineMu.Lock()
@@ -309,13 +326,13 @@ func (s *service) checkUpdates(ctx context.Context, channel string) (updater.Che
 	if err := updater.AtomicWriteFile(filepath.Join(cacheDir, updater.ReleaseManifestName+".minisig"), signatureData, 0o640); err != nil {
 		return updater.CheckResult{}, fmt.Errorf("cache verified manifest signature: %w", err)
 	}
-	release := manifest.Release()
 	return updater.CheckResult{
 		Channel:        channel,
 		ReleaseSource:  s.releaseSource,
 		CheckedAt:      time.Now().UTC().Format(time.RFC3339),
 		SignatureValid: true,
-		Release:        &release,
+		Release:        latest,
+		Releases:       releases,
 	}, nil
 }
 
@@ -356,14 +373,15 @@ func (s *service) listReleases(channel string) ([]updater.Release, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read signature for %s: %w", entry.Name(), err)
 		}
-		manifest, err := updater.VerifyManifest(s.keys, data, signature)
+		manifests, err := updater.VerifyManifests(s.keys, data, signature)
 		if err != nil {
 			return nil, fmt.Errorf("verify %s: %w", entry.Name(), err)
 		}
-		if manifest.Channel != channel {
-			continue
+		for _, manifest := range manifests {
+			if manifest.Channel == channel {
+				releases = append(releases, manifest.Release())
+			}
 		}
-		releases = append(releases, manifest.Release())
 	}
 	return releases, nil
 }

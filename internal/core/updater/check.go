@@ -8,21 +8,21 @@ package updater
 import (
 	"context"
 	"errors"
-	"strings"
 
 	updaterproto "github.com/PaloMiku/miuno/internal/updater"
 )
 
-// CheckUpdates asks the local updater to verify the latest release manifest
-// of the configured channel from its HTTPS release source. It never downloads
-// a package or changes the installed release.
-func (s *Service) CheckUpdates(ctx context.Context) (updaterproto.CheckResult, error) {
+// CheckUpdates asks the local updater to verify the selected channel's signed
+// releases without downloading any package.
+func (s *Service) CheckUpdates(ctx context.Context, channel string) (updaterproto.CheckResult, error) {
 	if s == nil || s.cfg == nil || !s.cfg.Updater.Enabled {
 		return updaterproto.CheckResult{}, &Error{Code: CodeNotConfigured, Message: "local updater service is not configured"}
 	}
-	channel := strings.TrimSpace(s.cfg.Updater.Channel)
+	if channel == "" {
+		channel = s.cfg.Updater.Channel
+	}
 	if !updaterproto.ValidChannel(channel) {
-		return updaterproto.CheckResult{}, &Error{Code: CodeNotConfigured, Message: "local updater channel is invalid"}
+		return updaterproto.CheckResult{}, &Error{Code: CodeInvalidParams, Message: "invalid release channel"}
 	}
 	result, err := updaterproto.NewClient(s.cfg.Updater.Socket).Check(ctx, channel)
 	if err != nil {

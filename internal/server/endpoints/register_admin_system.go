@@ -104,7 +104,7 @@ func registerAdminSystem(r *api.Registry) {
 		AppPermission:     "write:admin:meta",
 		RequireCredential: true,
 		RequireAdmin:      true,
-		Description:       "Check the configured release channel for a signed update of the instance.",
+		Description:       "Check the selected channel for signed releases. Defaults to the configured channel.",
 		Handler:           adminUpdaterCheck,
 	})
 	r.Register(api.Spec{

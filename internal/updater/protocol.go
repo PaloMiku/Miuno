@@ -205,18 +205,19 @@ type Release struct {
 	ReleaseNotes                string `json:"releaseNotes,omitempty"`
 }
 
-// CheckParams selects the configured channel for one explicit release check.
+// CheckParams selects the channel for one explicit release check.
 type CheckParams struct {
 	Channel string `json:"channel,omitempty"`
 }
 
-// CheckResult is the signature-verified latest release found by a check.
+// CheckResult is the verified releases and the latest release for single-release clients.
 type CheckResult struct {
-	Channel        string   `json:"channel"`
-	ReleaseSource  string   `json:"releaseSource"`
-	CheckedAt      string   `json:"checkedAt"`
-	SignatureValid bool     `json:"signatureValid"`
-	Release        *Release `json:"release,omitempty"`
+	Channel        string    `json:"channel"`
+	ReleaseSource  string    `json:"releaseSource"`
+	CheckedAt      string    `json:"checkedAt"`
+	SignatureValid bool      `json:"signatureValid"`
+	Release        *Release  `json:"release,omitempty"`
+	Releases       []Release `json:"releases"`
 }
 
 // ReleasesParams selects the channel whose verified releases are listed.
