@@ -157,12 +157,33 @@
 	//#endregion
 
 	//#region Script
+	const retryKey = 'miuno:appImportRetried';
+	const entry = CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts';
 	async function importAppScript() {
-		await import(CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts')
-			.catch(async e => {
-				console.error(e);
-				renderError('APP_IMPORT', e);
-			});
+		try {
+			await import(entry);
+		} catch (e) {
+			console.error(e);
+			// Reload once with a fresh module map and the current entry after a deployment.
+			if (CLIENT_ENTRY && e instanceof TypeError && navigator.onLine) {
+				try {
+					if (!sessionStorage.getItem(retryKey)) {
+						sessionStorage.setItem(retryKey, '1');
+						window.location.reload();
+						return;
+					}
+				} catch {
+					// Without a persistent retry guard, show the error immediately.
+				}
+			}
+			renderError('APP_IMPORT', e);
+			return;
+		}
+		try {
+			sessionStorage.removeItem(retryKey);
+		} catch {
+			// Storage may be unavailable.
+		}
 	}
 
 	// タイミングによっては、この時点でDOMの構築が済んでいる場合とそうでない場合とがある
@@ -294,6 +315,9 @@
 			`User agent: ${navigator.userAgent}`,
 		];
 		if (typeof VERSION !== 'undefined' && VERSION) lines.push(`Version: ${VERSION}`);
+		if (code === 'APP_IMPORT') {
+			lines.push(`Entry: ${entry}`, `Online: ${navigator.onLine}`);
+		}
 		const body = stringifyErrorDetails(details);
 		if (body) lines.push('', body);
 		return lines.join('\n');
