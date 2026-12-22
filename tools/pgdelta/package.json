@@ -1,0 +1,7 @@
+{
+  "name": "miuno-pgdelta",
+  "private": true,
+  "dependencies": {
+    "@supabase/pg-delta": "1.0.0-alpha.66"
+  }
+}

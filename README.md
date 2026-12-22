@@ -87,7 +87,7 @@ drive:
 ./bin/miuno
 ```
 
-Miuno initializes the database on first startup. Open [http://localhost:3000](http://localhost:3000) or your public URL and use `setupPassword` to create the first administrator. You can then remove that field from the configuration.
+On first startup, Miuno installs the [snapshot](schema/snapshot.sql) into an empty database and runs any later migrations. Existing instances apply only pending migrations. Open [http://localhost:3000](http://localhost:3000) or your public URL and use `setupPassword` to create the first administrator. You can then remove that field from the configuration.
 
 In another terminal, check that the process responds and that the instance is ready to serve requests.
 
@@ -161,7 +161,7 @@ The last step stages the client, embedded pages and service worker. It updates t
 
 1. Stop writes, back up PostgreSQL, the configuration and uploaded files, and verify that the backups can be restored.
 2. Verify and extract the new version in a separate directory. Update the server and client together. Keep your configuration and check that relative paths still point to the original persistent storage.
-3. On startup, Miuno applies pending [numbered migrations](migrations/) on top of the [v0.1.2 baseline](schema/schema.sql). Before restoring traffic, check `/readyz`, sign in and open older posts and attachments.
+3. On startup, Miuno applies pending [numbered migrations](migrations/) on top of the installed schema. Before restoring traffic, check `/readyz`, sign in and open older posts and attachments.
 
 **Importing from another project.** Prepare a separate empty Miuno database and import before creating an administrator. Point `.config.yaml` at the target and set `SOURCE_DSN` to the source PostgreSQL URL. These commands initialize the target schema and preview the copy plan.
 

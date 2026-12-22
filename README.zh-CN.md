@@ -87,7 +87,7 @@ drive:
 ./bin/miuno
 ```
 
-首次启动会初始化数据库。打开 [http://localhost:3000](http://localhost:3000) 或你配置的公网地址，输入 `setupPassword` 创建首个管理员。完成后可从配置文件移除该字段。
+首次启动会在空数据库中安装[快照](schema/snapshot.sql)，并执行后续迁移。已有实例只应用待执行的迁移。打开 [http://localhost:3000](http://localhost:3000) 或你配置的公网地址，输入 `setupPassword` 创建首个管理员。完成后可从配置文件移除该字段。
 
 在另一个终端检查服务。第一条命令确认进程能响应，第二条确认实例已就绪。
 
@@ -161,7 +161,7 @@ bash scripts/frontend-assets.sh
 
 1. 停止写入，备份 PostgreSQL、配置和上传文件，确认备份可恢复。
 2. 在新目录校验并解压目标版本。同步更新服务端和前端，沿用现有配置，确保相对路径仍指向原来的持久存储。
-3. 启动时 Miuno 会在 [v0.1.2 基线](schema/schema.sql)之上应用待执行的[编号迁移](migrations/)。确认 `/readyz` 通过，登录后检查旧帖和附件再恢复流量。
+3. 启动时 Miuno 会在已安装的结构之上应用待执行的[编号迁移](migrations/)。确认 `/readyz` 通过，登录后检查旧帖和附件再恢复流量。
 
 **从其他项目迁入**时，请准备独立的 Miuno 空库，在创建管理员之前执行导入。先让 `.config.yaml` 指向目标库，将 `SOURCE_DSN` 设为源库的 PostgreSQL 连接地址。以下示例仅初始化目标结构并预览复制计划。
 

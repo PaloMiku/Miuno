@@ -2,11 +2,11 @@
  * SPDX-FileCopyrightText: Miuno
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Command schemadump writes the schema made by Miuno's committed base schema
- * and migrations.
+ * Command schemadump writes the schema made by Miuno's installation snapshot
+ * and committed migrations.
  *
- * This command starts from the Miuno baseline, applies
- * only the migrations in this repository and writes schema/final.sql.
+ * This command installs the snapshot into a scratch database, applies only
+ * the migrations in this repository and writes schema/final.sql.
  *
  * Usage:
  *   go run ./tools/schemadump \
@@ -48,6 +48,7 @@ var databaseMarkerSQL string
 func main() {
 	dsn := flag.String("dsn", "", "connection string of the target database")
 	pgBin := flag.String("pgbin", defaultPgBin, "directory holding pg_dump")
+	snapshot := flag.Bool("snapshot", false, "write the installation snapshot instead of the schema-only dump")
 	out := flag.String("out", finalSchema, "path of the generated schema file")
 	drop := flag.Bool("drop", false, "drop the target database before applying the migrations")
 	force := flag.Bool("force", false, "drop the target database even when the tool did not make it")
@@ -98,7 +99,14 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	if err := runFinal(ctx, target, *pgBin, *out, *drop, *force); err != nil {
+	if *snapshot {
+		if *out != finalSchema {
+			fmt.Fprintln(os.Stderr, "schemadump: -snapshot has a fixed output path")
+			os.Exit(2)
+		}
+		*out = "schema/snapshot.sql"
+	}
+	if err := runFinal(ctx, target, *pgBin, *out, *drop, *force, *snapshot); err != nil {
 		fmt.Fprintf(os.Stderr, "schemadump: %v\n", err)
 		os.Exit(1)
 	}
@@ -302,13 +310,18 @@ func pgDumpBinary(pgBin string) (string, error) {
 // The client of the dump is told the server, the port, the account and the
 // database of the target, so that it reaches the same database the tool
 // worked on.
-func pgDump(ctx context.Context, pgBin string, target target) (string, error) {
+func pgDump(ctx context.Context, pgBin string, target target, snapshot bool) (string, error) {
 	binary, err := pgDumpBinary(pgBin)
 	if err != nil {
 		return "", err
 	}
 
-	args := []string{"--schema-only", "--no-owner", "--no-privileges"}
+	args := []string{"--no-owner", "--no-privileges"}
+	if snapshot {
+		args = append(args, "--inserts", "--exclude-table=public.misskey_go_migrations")
+	} else {
+		args = append(args, "--schema-only")
+	}
 	args = append(args, target.dumpArgs()...)
 
 	cmd := exec.CommandContext(ctx, binary, args...)
@@ -341,7 +354,7 @@ func pgDump(ctx context.Context, pgBin string, target target) (string, error) {
 func stripMetaCommands(dump string) string {
 	var b strings.Builder
 	for _, line := range strings.Split(dump, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "\\") {
+		if strings.HasPrefix(line, "\\restrict ") || strings.HasPrefix(line, "\\unrestrict ") {
 			continue
 		}
 		b.WriteString(versionPattern.ReplaceAllString(line, "${1}${2}"))

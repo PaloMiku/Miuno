@@ -771,6 +771,22 @@
   },
   {
    "file": "internal/db/migrate.go",
+   "key": "1bd52462a94694f3",
+   "line": 197,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "embedded snapshot from the controlled migration replay"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "43de97c6568b3aff",
+   "line": 188,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "inspect the migration ledger and application objects under the lock"
+  },
+  {
+   "file": "internal/db/migrate.go",
    "key": "774981e35f5d6c62",
    "line": 6,
    "count": 1,
@@ -781,9 +797,9 @@
    "file": "internal/db/migrate.go",
    "key": "776cb25835874e38",
    "line": 140,
-   "count": 2,
+   "count": 3,
    "disposition": "sql-asset",
-   "note": "controlled SQL assets (lock, init, version, search_path)"
+   "note": "controlled SQL assets (lock, init, version, renumber, search_path)"
   },
   {
    "file": "internal/db/migrate.go",
@@ -840,6 +856,14 @@
    "count": 1,
    "disposition": "sql-asset",
    "note": "controlled SQL assets (init, read, record of the migration table, search_path)"
+  },
+  {
+   "file": "internal/db/migrate.go",
+   "key": "c492c8d383a46e1b",
+   "line": 216,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL asset (record renumber of the migration table)"
   },
   {
    "file": "internal/db/sqlc/helpers.go",
@@ -1968,6 +1992,14 @@
    "count": 2,
    "disposition": "pending-tools",
    "note": "the performance seed builds SQL for synthetic data, plan step 8"
+  },
+  {
+   "file": "tools/schemadump/final.go",
+   "key": "bc56a4aabd8306c9",
+   "line": 109,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "export the migration manifest from the scratch database"
   },
   {
    "file": "tools/schemadump/main.go",
