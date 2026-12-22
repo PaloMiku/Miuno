@@ -25,20 +25,28 @@ SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.arg('user_id');
 -- name: FollowingExists :one
 SELECT EXISTS (SELECT 1 FROM following WHERE "followerId" = sqlc.arg('follower_id') AND "followeeId" = sqlc.arg('followee_id'));
 
--- name: NotificationTimelineAppend :execrows
-INSERT INTO notification_timeline ("id", "userId", "data")
-VALUES (sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('data')::jsonb)
-ON CONFLICT ("id") DO NOTHING;
-
--- name: NotificationTimelineTrim :exec
-DELETE FROM notification_timeline nt
-WHERE nt."userId" = sqlc.arg('user_id')
-  AND nt."id" NOT IN (
-      SELECT t."id" FROM notification_timeline t
-      WHERE t."userId" = sqlc.arg('user_id')
-      ORDER BY t."id" DESC
-      LIMIT sqlc.arg('limit')
-  );
+-- name: NotificationTimelineAppendTrim :one
+WITH inserted AS (
+    INSERT INTO notification_timeline ("id", "userId", "data")
+    VALUES (sqlc.arg('id')::text, sqlc.arg('user_id')::text, sqlc.arg('data')::jsonb)
+    ON CONFLICT ("id") DO NOTHING
+    RETURNING "id"
+  ),
+  cutoff AS (
+    SELECT t."id"
+    FROM notification_timeline t
+    WHERE t."userId" = sqlc.arg('user_id')::text
+    ORDER BY t."id" DESC
+    OFFSET sqlc.arg('limit')::integer - 1
+    LIMIT 1
+  ),
+  trimmed AS (
+    DELETE FROM notification_timeline nt
+    WHERE EXISTS (SELECT 1 FROM inserted)
+      AND nt."userId" = sqlc.arg('user_id')::text
+      AND nt."id" <= (SELECT "id" FROM cutoff)
+  )
+SELECT EXISTS (SELECT 1 FROM inserted) AS written;
 
 -- name: NotificationTimelinePageAsc :many
 SELECT id, "userId", data FROM notification_timeline

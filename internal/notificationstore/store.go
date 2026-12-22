@@ -111,37 +111,17 @@ func (s *Store) Append(ctx context.Context, userID string, n sqlc.Notification) 
 		return err
 	}
 
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("notificationstore: begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	q := sqlc.New(tx)
-
-	written, err := q.NotificationTimelineAppend(ctx, sqlc.NotificationTimelineAppendParams{
+	written, err := sqlc.New(s.pool).NotificationTimelineAppendTrim(ctx, sqlc.NotificationTimelineAppendTrimParams{
 		ID:     n.ID,
 		UserID: userID,
 		Data:   data,
+		Limit:  int32(s.limit()),
 	})
 	if err != nil {
 		return fmt.Errorf("notificationstore: write the notification: %w", err)
 	}
-	if written == 0 {
+	if !written {
 		return ErrDuplicate
-	}
-
-	// The oldest notifications fall out of the timeline when it grows over the
-	// limit.
-	if err := q.NotificationTimelineTrim(ctx, sqlc.NotificationTimelineTrimParams{
-		UserID: userID,
-		Limit:  int32(s.limit()),
-	}); err != nil {
-		return fmt.Errorf("notificationstore: trim the timeline: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("notificationstore: commit: %w", err)
 	}
 
 	return nil

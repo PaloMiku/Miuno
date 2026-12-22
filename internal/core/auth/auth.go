@@ -121,11 +121,15 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 		return user, nil, nil
 	}
 
-	accessToken, user, err := a.accessTokenAndUser(ctx, token)
+	row, err := a.accessTokenAndUser(ctx, token)
 	if err != nil {
 		return nil, nil, err
 	}
-	if accessToken == nil || user == nil || (!mcp && IsMCPSession(accessToken.Session)) {
+	if row == nil {
+		return nil, nil, ErrAuthenticationFailed
+	}
+	accessToken, user := &row.AccessToken, &row.User
+	if !mcp && IsMCPSession(accessToken.Session) {
 		return nil, nil, ErrAuthenticationFailed
 	}
 	if user.IsSuspended {
@@ -153,14 +157,10 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 	// and the permissions of the application are the ceiling it was made
 	// with rather than the ones of that sign in.
 	if accessToken.AppID != nil {
-		app, err := a.app(ctx, *accessToken.AppID)
-		if err != nil {
-			return nil, nil, err
-		}
-		if app == nil {
+		if row.AppID == nil {
 			return nil, nil, ErrAuthenticationFailed
 		}
-		accessToken.Permission = effectivePermission(accessToken.Permission, app.Permission)
+		accessToken.Permission = effectivePermission(accessToken.Permission, row.AppPermission)
 	}
 
 	// The date of the last activity is a fact about the account and not a
@@ -224,28 +224,16 @@ func (a *Authenticator) userByNativeToken(ctx context.Context, token string) (*s
 }
 
 // accessTokenAndUser looks up an access token by its hash or by the token
-// itself, together with the user that owns it.
-func (a *Authenticator) accessTokenAndUser(ctx context.Context, token string) (*sqlc.AccessToken, *sqlc.User, error) {
+// itself, together with the user that owns it and the application of it.
+func (a *Authenticator) accessTokenAndUser(ctx context.Context, token string) (*sqlc.AccessTokenWithUserOfTokenRow, error) {
 	row, err := a.queries.AccessTokenWithUserOfToken(ctx, token)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil, nil
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("auth: look up the access token: %w", err)
-	}
-	return &row.AccessToken, &row.User, nil
-}
-
-// app looks up an application.
-func (a *Authenticator) app(ctx context.Context, id string) (*sqlc.App, error) {
-	app, err := a.queries.AppOfID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("auth: look up the app: %w", err)
+		return nil, fmt.Errorf("auth: look up the access token: %w", err)
 	}
-	return &app, nil
+	return &row, nil
 }
 
 // BearerToken extracts the bearer token of a request.

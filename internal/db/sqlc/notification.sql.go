@@ -121,29 +121,70 @@ func (q *Queries) NotificationReadStateSet(ctx context.Context, arg Notification
 	return err
 }
 
-const notificationTimelineAppend = `-- name: NotificationTimelineAppend :execrows
-INSERT INTO notification_timeline ("id", "userId", "data")
-VALUES ($1, $2, $3::jsonb)
-ON CONFLICT ("id") DO NOTHING
+const notificationTimelineAppendTrim = `-- name: NotificationTimelineAppendTrim :one
+WITH inserted AS (
+    INSERT INTO notification_timeline ("id", "userId", "data")
+    VALUES ($1::text, $2::text, $3::jsonb)
+    ON CONFLICT ("id") DO NOTHING
+    RETURNING "id"
+  ),
+  cutoff AS (
+    SELECT t."id"
+    FROM notification_timeline t
+    WHERE t."userId" = $2::text
+    ORDER BY t."id" DESC
+    OFFSET $4::integer - 1
+    LIMIT 1
+  ),
+  trimmed AS (
+    DELETE FROM notification_timeline nt
+    WHERE EXISTS (SELECT 1 FROM inserted)
+      AND nt."userId" = $2::text
+      AND nt."id" <= (SELECT "id" FROM cutoff)
+  )
+SELECT EXISTS (SELECT 1 FROM inserted) AS written
 `
 
-type NotificationTimelineAppendParams struct {
+type NotificationTimelineAppendTrimParams struct {
 	ID     string
 	UserID string
 	Data   []byte
+	Limit  int32
 }
 
-// NotificationTimelineAppend
+// NotificationTimelineAppendTrim
 //
-//	INSERT INTO notification_timeline ("id", "userId", "data")
-//	VALUES ($1, $2, $3::jsonb)
-//	ON CONFLICT ("id") DO NOTHING
-func (q *Queries) NotificationTimelineAppend(ctx context.Context, arg NotificationTimelineAppendParams) (int64, error) {
-	result, err := q.db.Exec(ctx, notificationTimelineAppend, arg.ID, arg.UserID, arg.Data)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+//	WITH inserted AS (
+//	    INSERT INTO notification_timeline ("id", "userId", "data")
+//	    VALUES ($1::text, $2::text, $3::jsonb)
+//	    ON CONFLICT ("id") DO NOTHING
+//	    RETURNING "id"
+//	  ),
+//	  cutoff AS (
+//	    SELECT t."id"
+//	    FROM notification_timeline t
+//	    WHERE t."userId" = $2::text
+//	    ORDER BY t."id" DESC
+//	    OFFSET $4::integer - 1
+//	    LIMIT 1
+//	  ),
+//	  trimmed AS (
+//	    DELETE FROM notification_timeline nt
+//	    WHERE EXISTS (SELECT 1 FROM inserted)
+//	      AND nt."userId" = $2::text
+//	      AND nt."id" <= (SELECT "id" FROM cutoff)
+//	  )
+//	SELECT EXISTS (SELECT 1 FROM inserted) AS written
+func (q *Queries) NotificationTimelineAppendTrim(ctx context.Context, arg NotificationTimelineAppendTrimParams) (bool, error) {
+	row := q.db.QueryRow(ctx, notificationTimelineAppendTrim,
+		arg.ID,
+		arg.UserID,
+		arg.Data,
+		arg.Limit,
+	)
+	var written bool
+	err := row.Scan(&written)
+	return written, err
 }
 
 const notificationTimelineCount = `-- name: NotificationTimelineCount :one
@@ -374,37 +415,6 @@ func (q *Queries) NotificationTimelinePageNewest(ctx context.Context, arg Notifi
 		return nil, err
 	}
 	return items, nil
-}
-
-const notificationTimelineTrim = `-- name: NotificationTimelineTrim :exec
-DELETE FROM notification_timeline nt
-WHERE nt."userId" = $1
-  AND nt."id" NOT IN (
-      SELECT t."id" FROM notification_timeline t
-      WHERE t."userId" = $1
-      ORDER BY t."id" DESC
-      LIMIT $2
-  )
-`
-
-type NotificationTimelineTrimParams struct {
-	UserID string
-	Limit  int32
-}
-
-// NotificationTimelineTrim
-//
-//	DELETE FROM notification_timeline nt
-//	WHERE nt."userId" = $1
-//	  AND nt."id" NOT IN (
-//	      SELECT t."id" FROM notification_timeline t
-//	      WHERE t."userId" = $1
-//	      ORDER BY t."id" DESC
-//	      LIMIT $2
-//	  )
-func (q *Queries) NotificationTimelineTrim(ctx context.Context, arg NotificationTimelineTrimParams) error {
-	_, err := q.db.Exec(ctx, notificationTimelineTrim, arg.UserID, arg.Limit)
-	return err
 }
 
 const pollEndedRecipients = `-- name: PollEndedRecipients :many

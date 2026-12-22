@@ -22,17 +22,16 @@ SELECT * FROM "user" WHERE token = sqlc.arg('token');
 -- name: UserOfID :one
 SELECT * FROM "user" WHERE id = sqlc.arg('id');
 
--- The token and its account are read together, so that authenticating a
--- request reads both in one round trip rather than two.
+-- The token, its account and its application are read together, so that
+-- authenticating a request reads them in one round trip.
 -- name: AccessTokenWithUserOfToken :one
-SELECT sqlc.embed(t), sqlc.embed(u)
+SELECT sqlc.embed(t), sqlc.embed(u),
+  a.id AS app_id, a.permission AS app_permission
 FROM access_token AS t
 JOIN "user" AS u ON u.id = t."userId"
+LEFT JOIN app AS a ON a.id = t."appId"
 WHERE t.hash = lower(sqlc.arg('token')) OR t.token = sqlc.arg('token')
 LIMIT 1;
-
--- name: AppOfID :one
-SELECT * FROM app WHERE id = sqlc.arg('id');
 
 -- name: AccessTokenCreateFull :exec
 INSERT INTO access_token

@@ -172,24 +172,30 @@ func (q *Queries) AccessTokenTouch(ctx context.Context, id string) error {
 }
 
 const accessTokenWithUserOfToken = `-- name: AccessTokenWithUserOfToken :one
-SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope"
+SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope",
+  a.id AS app_id, a.permission AS app_permission
 FROM access_token AS t
 JOIN "user" AS u ON u.id = t."userId"
+LEFT JOIN app AS a ON a.id = t."appId"
 WHERE t.hash = lower($1) OR t.token = $1
 LIMIT 1
 `
 
 type AccessTokenWithUserOfTokenRow struct {
-	AccessToken AccessToken
-	User        User
+	AccessToken   AccessToken
+	User          User
+	AppID         *string
+	AppPermission []string
 }
 
-// The token and its account are read together, so that authenticating a
-// request reads both in one round trip rather than two.
+// The token, its account and its application are read together, so that
+// authenticating a request reads them in one round trip.
 //
-//	SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope"
+//	SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope",
+//	  a.id AS app_id, a.permission AS app_permission
 //	FROM access_token AS t
 //	JOIN "user" AS u ON u.id = t."userId"
+//	LEFT JOIN app AS a ON a.id = t."appId"
 //	WHERE t.hash = lower($1) OR t.token = $1
 //	LIMIT 1
 func (q *Queries) AccessTokenWithUserOfToken(ctx context.Context, token string) (AccessTokenWithUserOfTokenRow, error) {
@@ -250,28 +256,8 @@ func (q *Queries) AccessTokenWithUserOfToken(ctx context.Context, token string) 
 		&i.User.URI,
 		&i.User.FollowersURI,
 		&i.User.ChatScope,
-	)
-	return i, err
-}
-
-const appOfID = `-- name: AppOfID :one
-SELECT id, "userId", secret, name, description, permission, "callbackUrl" FROM app WHERE id = $1
-`
-
-// AppOfID
-//
-//	SELECT id, "userId", secret, name, description, permission, "callbackUrl" FROM app WHERE id = $1
-func (q *Queries) AppOfID(ctx context.Context, id string) (App, error) {
-	row := q.db.QueryRow(ctx, appOfID, id)
-	var i App
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Secret,
-		&i.Name,
-		&i.Description,
-		&i.Permission,
-		&i.CallbackURL,
+		&i.AppID,
+		&i.AppPermission,
 	)
 	return i, err
 }

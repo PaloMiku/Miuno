@@ -40,6 +40,12 @@ type PackCache struct {
 	assigned     map[string][]Role
 	assignedRead bool
 
+	// resolvedRoles holds the roles of the accounts already resolved in this
+	// cache. The packing of a single account reads them for the badges, the
+	// policies and the roles themselves, and each read would repeat the query
+	// without this map.
+	resolvedRoles map[string][]Role
+
 	decorationURLs map[string]string
 	emojiURLs      map[string]string
 
@@ -458,14 +464,6 @@ func (c *PackCache) prefetchRoles(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// assignedOf reads the roles of an account that are assigned by hand.
-func (c *PackCache) assignedOf(ctx context.Context, userID string) ([]Role, error) {
-	if c.assignedRead {
-		return c.assigned[userID], nil
-	}
-	return c.service.assignedRoles(ctx, userID)
-}
-
 // conditionalOf reads the roles that are assigned by a condition once.
 func (c *PackCache) conditionalOf(ctx context.Context) ([]Role, error) {
 	if c.conditionalRead {
@@ -482,30 +480,43 @@ func (c *PackCache) conditionalOf(ctx context.Context) ([]Role, error) {
 
 // rolesOf returns the roles of an account, assigned and conditional.
 func (c *PackCache) rolesOf(ctx context.Context, u *sqlc.User) ([]Role, error) {
-	assigned, err := c.assignedOf(ctx, u.ID)
-	if err != nil {
-		return nil, err
+	if roles, ok := c.resolvedRoles[u.ID]; ok {
+		return roles, nil
 	}
 
-	conditional, err := c.conditionalOf(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(conditional) == 0 {
-		return assigned, nil
-	}
-
-	out := append([]Role(nil), assigned...)
-	for _, role := range conditional {
-		formula, err := sqlc.JSONObject(role.CondFormula)
+	var roles []Role
+	if c.assignedRead {
+		assigned := c.assigned[u.ID]
+		conditional, err := c.conditionalOf(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("user: read the condition of the role: %w", err)
+			return nil, err
 		}
-		if evalCond(u, assigned, formula) {
-			out = append(out, role)
+		roles = assigned
+		if len(conditional) > 0 {
+			roles = append([]Role(nil), assigned...)
+			for _, role := range conditional {
+				formula, err := sqlc.JSONObject(role.CondFormula)
+				if err != nil {
+					return nil, fmt.Errorf("user: read the condition of the role: %w", err)
+				}
+				if evalCond(u, assigned, formula) {
+					roles = append(roles, role)
+				}
+			}
+		}
+	} else {
+		var err error
+		roles, err = c.service.Roles(ctx, u.ID)
+		if err != nil {
+			return nil, err
 		}
 	}
-	return out, nil
+
+	if c.resolvedRoles == nil {
+		c.resolvedRoles = map[string][]Role{}
+	}
+	c.resolvedRoles[u.ID] = roles
+	return roles, nil
 }
 
 // prefetchDecorations reads the decorations of the avatars of the batch.
