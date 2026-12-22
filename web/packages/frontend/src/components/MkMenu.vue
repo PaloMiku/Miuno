@@ -695,7 +695,8 @@ function guardMouseMove(ev: MouseEvent) {
 
 			&::before {
 				background-color: var(--menuActiveBg, var(--MI-softAccentBg));
-				box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 30%, transparent);
+				// Safari 16.4–16.5 can crash when color-mix resolves currentColor.
+				box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--menuActiveFg, var(--MI-softAccentText)) 30%, transparent);
 			}
 		}
 	}

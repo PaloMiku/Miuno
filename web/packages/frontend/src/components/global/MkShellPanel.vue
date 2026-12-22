@@ -297,9 +297,10 @@ onBeforeUnmount(() => {
 	background-color: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
 
 	.tabs {
+		--shell-tab-fg: var(--MI_THEME-navFg);
 		background: transparent;
 		box-shadow: none;
-		color: var(--MI_THEME-navFg);
+		color: var(--shell-tab-fg);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
 	}
@@ -356,6 +357,7 @@ onBeforeUnmount(() => {
 }
 
 .tabs {
+	--shell-tab-fg: var(--MI_THEME-pageHeaderFg);
 	border-radius: inherit;
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
@@ -381,7 +383,8 @@ onBeforeUnmount(() => {
 	align-items: center;
 	height: var(--height);
 	padding: 0 var(--tab-padding);
-	color: color-mix(in srgb, currentColor 70%, transparent);
+	// Safari 16.4–16.5 can crash when color mixes currentColor.
+	color: color-mix(in srgb, var(--shell-tab-fg) 70%, transparent);
 
 	&:hover, &.tabWrapActive {
 		color: inherit;

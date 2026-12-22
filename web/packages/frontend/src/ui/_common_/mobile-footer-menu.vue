@@ -129,12 +129,14 @@ watch(rootEl, () => {
 
 .itemInner {
 	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	padding: 0;
 	aspect-ratio: 1;
 	width: 100%;
 	max-width: 42px;
 	margin: auto;
-	align-content: center;
 	border-radius: 100%;
 
 	&:hover {

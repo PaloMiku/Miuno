@@ -274,7 +274,7 @@ function menuEdit() {
 
 	&.on {
 		color: var(--MI_THEME-accent);
-		background: color-mix(in srgb, currentColor 9%, transparent);
+		background: color-mix(in srgb, var(--MI_THEME-accent) 9%, transparent);
 	}
 }
 
@@ -517,7 +517,9 @@ function menuEdit() {
 		flex-shrink: 0;
 		width: 16px;
 		font-size: 16px;
-		color: color-mix(in srgb, currentColor 75%, transparent);
+		// Safari 16.4–16.5 can crash when color mixes currentColor.
+		color: inherit;
+		opacity: 0.75;
 	}
 
 	.itemIndicator {

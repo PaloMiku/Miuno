@@ -104,6 +104,7 @@ function toggle(o: MkRadiosOption): void {
 
 .body {
 	display: inline-flex;
+	flex-wrap: wrap;
 	gap: 2px;
 	max-width: 100%;
 	box-sizing: border-box;
@@ -125,13 +126,14 @@ function toggle(o: MkRadiosOption): void {
 
 .vertical > .body {
 	flex-direction: column;
+	flex-wrap: nowrap;
 	border-radius: var(--MI-radius);
 }
 
 .optionRoot {
 	position: relative;
 	display: inline-flex;
-	flex: 1 1 auto;
+	flex: 1 0 auto;
 	align-items: center;
 	justify-content: center;
 	text-align: left;
@@ -139,9 +141,11 @@ function toggle(o: MkRadiosOption): void {
 	box-sizing: border-box;
 	padding: 6px 12px;
 	min-width: 48px;
+	max-width: 100%;
 	border-radius: var(--MI-radiusControl);
 	font-size: 90%;
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	transition: background-color 0.2s, color 0.2s;
 	user-select: none;
 
@@ -190,7 +194,12 @@ function toggle(o: MkRadiosOption): void {
 .optionContent {
 	display: flex;
 	align-items: center;
+	min-width: 0;
 	gap: 6px;
+
+	> div {
+		min-width: 0;
+	}
 }
 
 .optionCaption {
