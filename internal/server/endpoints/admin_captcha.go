@@ -60,8 +60,18 @@ func adminCaptchaCurrent(ctx context.Context, req *api.Request) (any, error) {
 	captchaSettings := captcha.SettingsOfAdmin(settings)
 	provider := captchaSettings.Provider()
 
+	difficulty := captcha.DefaultChallengeDifficulty
+	if req.Deps != nil && req.Deps.Config != nil && req.Deps.Config.Captcha.ChallengeDifficulty > 0 {
+		difficulty = req.Deps.Config.Captcha.ChallengeDifficulty
+	}
+	if value, ok := settings["capDifficulty"].(float64); ok &&
+		value >= captcha.MinChallengeDifficulty && value <= captcha.MaxChallengeDifficulty {
+		difficulty = int(value)
+	}
+
 	return map[string]any{
 		"provider": provider,
+		"gate":     settings["enableCaptchaGate"],
 		"hcaptcha": map[string]any{
 			"siteKey":   settings["hcaptchaSiteKey"],
 			"secretKey": settings["hcaptchaSecretKey"],
@@ -83,6 +93,7 @@ func adminCaptchaCurrent(ctx context.Context, req *api.Request) (any, error) {
 			"siteKey":     settings["capSitekey"],
 			"secretKey":   settings["capSecretKey"],
 			"instanceUrl": settings["capInstanceUrl"],
+			"difficulty":  difficulty,
 		},
 	}, nil
 }
@@ -127,6 +138,20 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	gate, err := optionalFlagParam(req.Params, "gate")
+	if err != nil {
+		return nil, err
+	}
+	difficulty, err := optionalNumberParam(req.Params, "difficulty")
+	if err != nil {
+		return nil, err
+	}
+	if difficulty.Set && !difficulty.Null {
+		value, ok := difficulty.Value.(int)
+		if !ok || value < captcha.MinChallengeDifficulty || value > captcha.MaxChallengeDifficulty {
+			return nil, apierr.NewInvalidParam()
+		}
+	}
 
 	// The upstream backend asks the provider of the captcha whether the answer
 	// of the client is a good one, and it writes the settings only when it is.
@@ -145,6 +170,11 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 		"enableRecaptcha": provider == "recaptcha",
 		"enableTurnstile": provider == "turnstile",
 		"enableCap":       provider == "cap",
+	}
+	if gate.Set && !gate.Null {
+		if value, ok := gate.Value.(bool); ok {
+			sets["enableCaptchaGate"] = value
+		}
 	}
 
 	switch provider {
@@ -165,6 +195,13 @@ func adminCaptchaSave(ctx context.Context, req *api.Request) (any, error) {
 		putCaptchaKey(sets, "capSitekey", sitekey)
 		putCaptchaKey(sets, "capSecretKey", secret)
 		putCaptchaKey(sets, "capInstanceUrl", instanceURL)
+		if difficulty.Set {
+			if difficulty.Null {
+				sets["capDifficulty"] = nil
+			} else {
+				sets["capDifficulty"] = int32(difficulty.Value.(int))
+			}
+		}
 	}
 
 	if err := meta.UpdateAdmin(ctx, req.Deps.Queries, sets); err != nil {

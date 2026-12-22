@@ -3382,7 +3382,9 @@ CREATE TABLE public.meta (
     "mailgunRegion" character varying(32) DEFAULT 'us'::character varying NOT NULL,
     "sesAccessKeyId" character varying(1024),
     "sesSecretAccessKey" character varying(1024),
-    "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL
+    "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL,
+    "enableCaptchaGate" boolean DEFAULT true NOT NULL,
+    "capDifficulty" integer
 );
 
 

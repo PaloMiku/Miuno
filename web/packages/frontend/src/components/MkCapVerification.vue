@@ -89,7 +89,7 @@ defineExpose({ reset });
 	align-items: center;
 	column-gap: 12px;
 	box-sizing: border-box;
-	width: min(260px, 100%);
+	width: min(var(--captcha-width, 260px), 100%);
 	min-height: 58px;
 	padding: 9px 10px 9px 14px;
 	border: 1px solid var(--MI_THEME-divider);

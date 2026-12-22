@@ -43,6 +43,7 @@ frontend:
 #   challengeTtlSeconds: 600
 #   tokenTtlSeconds: 1200
 #   maxPending: 10000
+#   gateTtlSeconds: 86400
 
 # External sign in providers. github and google keep their built-in endpoint
 # templates; credentials left out fall back to the admin panel meta settings.

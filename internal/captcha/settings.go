@@ -34,6 +34,7 @@ func SettingsOf(instance *meta.Meta) Settings {
 		CapSiteKey:          deref(instance.CapSiteKey),
 		CapSecretKey:        deref(instance.CapSecretKey),
 		CapInstanceURL:      deref(instance.CapInstanceURL),
+		EnableGate:          instance.EnableCaptchaGate,
 	}
 }
 
@@ -71,6 +72,7 @@ func SettingsOfAdmin(settings meta.AdminSettings) Settings {
 		CapSiteKey:          text("capSitekey"),
 		CapSecretKey:        text("capSecretKey"),
 		CapInstanceURL:      text("capInstanceUrl"),
+		EnableGate:          enabled("enableCaptchaGate"),
 	}
 }
 

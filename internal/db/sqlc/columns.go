@@ -574,6 +574,11 @@ It is nil for an announcement of the instance.`,
 		Column: "cacheRemoteSensitiveFiles",
 		Doc:    `CacheRemoteSensitiveFiles is a setting of the instance.`,
 	},
+	"meta.capDifficulty": {
+		Table:  "meta",
+		Column: "capDifficulty",
+		Doc:    `CapDifficulty is the difficulty of the built-in Cap proof of work; null uses the configured default.`,
+	},
 	"meta.capInstanceUrl": {
 		Table:  "meta",
 		Column: "capInstanceUrl",
@@ -703,6 +708,11 @@ It is nil for an announcement of the instance.`,
 		Table:  "meta",
 		Column: "enableCap",
 		Doc:    `EnableCap is a setting of the instance.`,
+	},
+	"meta.enableCaptchaGate": {
+		Table:  "meta",
+		Column: "enableCaptchaGate",
+		Doc:    `EnableCaptchaGate asks a browser that has not opened the instance for a long time to pass the captcha before the client boots.`,
 	},
 	"meta.enableChartsForFederatedInstances": {
 		Table:  "meta",

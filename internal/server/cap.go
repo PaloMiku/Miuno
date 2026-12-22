@@ -38,28 +38,34 @@ func (s *Server) allowCapRequest(r *http.Request, action string) bool {
 	return s.endpointLimiter.Limit(actor+":cap-"+action, time.Minute, capRequestsPerMinute)
 }
 
-// capSiteKeyAllowed reports whether the site key of the route is the one the
-// instance configured. An instance that names no site key accepts any key.
-func (s *Server) capSiteKeyAllowed(r *http.Request) bool {
+// capRouteSettings reads the settings of the built-in Cap routes and reports
+// whether the site key of the route is the one the instance configured. An
+// instance that names no site key accepts any key.
+func (s *Server) capRouteSettings(r *http.Request) (difficulty int, allowed bool) {
 	pool := s.pool()
 	if pool == nil {
-		return true
+		return 0, true
 	}
 	instance, err := meta.Load(r.Context(), pool)
 	if err != nil {
 		s.logger.Warn("read the captcha settings", "error", err)
-		return false
+		return 0, false
 	}
-	if instance.CapSiteKey == nil || *instance.CapSiteKey == "" {
-		return true
+	if instance.CapSiteKey != nil && *instance.CapSiteKey != "" &&
+		*instance.CapSiteKey != r.PathValue("sitekey") {
+		return 0, false
 	}
-	return *instance.CapSiteKey == r.PathValue("sitekey")
+	if instance.CapDifficulty != nil {
+		difficulty = *instance.CapDifficulty
+	}
+	return difficulty, true
 }
 
 // serveCapChallenge answers the challenge endpoint of the built-in Cap
 // compatible challenge service.
 func (s *Server) serveCapChallenge(w http.ResponseWriter, r *http.Request) {
-	if !s.capSiteKeyAllowed(r) {
+	difficulty, allowed := s.capRouteSettings(r)
+	if !allowed {
 		http.NotFound(w, r)
 		return
 	}
@@ -74,7 +80,7 @@ func (s *Server) serveCapChallenge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	challenge, err := builtin.CreateChallenge()
+	challenge, err := builtin.CreateChallenge(difficulty)
 	if err != nil {
 		if errors.Is(err, captcha.ErrTooManyChallenges) {
 			http.Error(w, "challenge service is busy", http.StatusServiceUnavailable)
@@ -90,7 +96,7 @@ func (s *Server) serveCapChallenge(w http.ResponseWriter, r *http.Request) {
 // serveCapRedeem answers the redeem endpoint of the built-in Cap compatible
 // challenge service.
 func (s *Server) serveCapRedeem(w http.ResponseWriter, r *http.Request) {
-	if !s.capSiteKeyAllowed(r) {
+	if _, allowed := s.capRouteSettings(r); !allowed {
 		http.NotFound(w, r)
 		return
 	}

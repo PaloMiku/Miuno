@@ -27,6 +27,7 @@ import { getAccountFromId } from '@/utility/get-account-from-id.js';
 import { deckStore } from '@/ui/deck/deck-store.js';
 import { analytics, initAnalytics } from '@/analytics.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { runCaptchaGate } from '@/utility/captcha-gate.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
@@ -252,6 +253,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	});
 
 	reportSplashProgress(68, 'interface');
+
+	await runCaptchaGate();
 
 	const app = await createVue();
 	reportSplashProgress(85, 'mount');

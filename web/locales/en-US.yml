@@ -432,6 +432,10 @@ capSecretKey: "Secret key"
 capInstanceUrl: "Cap server URL"
 capUseBuiltin: "Use built-in Cap"
 capUseBuiltinDescription: "Use the Cap-compatible challenge service built into Miuno. No external Cap server is required."
+enableCaptchaGate: "Verify before opening"
+enableCaptchaGateDescription: "Ask visitors who have not opened this site for a long time to pass the human verification before the app loads."
+capDifficulty: "Cap difficulty"
+capDifficultyDescription: "Difficulty of the built-in Cap challenge, from 1 to 16 (default 4). Higher values take longer to solve."
 _capVerification:
   idle: "Verify you’re human"
   checking: "Miu is checking…"
@@ -3593,6 +3597,11 @@ _remoteLookupErrors:
   _noSuchObject:
     title: "Not found"
     description: "The requested resource was not found, please recheck the URI."
+_captchaGate:
+  title: "Checking if you are human"
+  description: "Please complete the verification to open this site."
+  verifying: "Verifying..."
+  failed: "Verification failed. Please try again."
 _captcha:
   verify: "Please verify the CAPTCHA"
   testSiteKeyMessage: "You can check the preview by entering the test values for the site and secret keys.\nPlease see the following page for details."

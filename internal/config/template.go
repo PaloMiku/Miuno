@@ -167,6 +167,7 @@ redis:
 #   challengeTtlSeconds: 600
 #   tokenTtlSeconds: 1200
 #   maxPending: 10000
+#   gateTtlSeconds: 86400
 
 # The external services an account may sign in with or bind itself to.
 #
@@ -565,6 +566,9 @@ func captchaSettings(captcha CaptchaConfig) map[string]any {
 	}
 	if captcha.MaxPending != 0 {
 		settings["maxPending"] = captcha.MaxPending
+	}
+	if captcha.GateTTLSeconds != nil {
+		settings["gateTtlSeconds"] = *captcha.GateTTLSeconds
 	}
 	return settings
 }

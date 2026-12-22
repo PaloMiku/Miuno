@@ -161,6 +161,9 @@ type Settings struct {
 	CapSecretKey string
 	// CapInstanceURL is the address of the server of the Cap.
 	CapInstanceURL string
+	// EnableGate asks a browser to pass the captcha before the client boots
+	// when it has not opened the instance for a long time.
+	EnableGate bool
 }
 
 // Provider returns the provider of the captcha of the instance.

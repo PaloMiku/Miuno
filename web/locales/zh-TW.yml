@@ -432,6 +432,10 @@ capSecretKey: "私密金鑰"
 capInstanceUrl: "Cap 的實例網址"
 capUseBuiltin: "使用內建 Cap"
 capUseBuiltinDescription: "使用 Miuno 內建的 Cap 相容挑戰服務，無需外部 Cap 伺服器。"
+enableCaptchaGate: "開啟站點前進行人機驗證"
+enableCaptchaGateDescription: "對長時間未開啟本站的訪客，在載入應用程式前要求先通過人機驗證。"
+capDifficulty: "Cap 強度"
+capDifficultyDescription: "內建 Cap 人機驗證的挑戰難度，範圍 1–16，預設 4；數值越大計算越耗時。"
 _capVerification:
   idle: "點擊驗證"
   checking: "Miu 正在驗證…"
@@ -3593,6 +3597,11 @@ _remoteLookupErrors:
   _noSuchObject:
     title: "查無項目"
     description: "無法找到所要求的資源，請再次檢查 URI。"
+_captchaGate:
+  title: "正在確認您是人類"
+  description: "請完成人機驗證以繼續開啟本站。"
+  verifying: "正在驗證…"
+  failed: "驗證失敗，請重試。"
 _captcha:
   verify: "請通過 CAPTCHA 驗證"
   testSiteKeyMessage: "可以輸入網站金鑰和秘密金鑰的測試值來檢查預覽。\n詳細資訊請參閱以下頁面。"

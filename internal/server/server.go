@@ -141,6 +141,9 @@ type Server struct {
 	// what the rate limit of the instance and the history of the addresses
 	// of an account are counted by.
 	proxies proxyaddr.Trust
+	// captchaGateFallback signs the open-screen captcha gate when the active
+	// provider keeps no secret of its own (the built-in Cap service).
+	captchaGateFallback []byte
 	// runtimeProbe holds the state of the run of the instance that the
 	// readiness of it reads: the mode it runs in, and the background
 	// components that are not well. The start up of the instance hands it
@@ -205,6 +208,7 @@ func New(cfg *config.Config) *Server {
 			AllowedPrivateNetworks: cfg.AllowedPrivateNetworks,
 			MaxFileSize:            cfg.MaxFileSize,
 		}),
+		captchaGateFallback: captchaGateFallbackKey(),
 	}
 	s.pages = web.New(web.Options{
 		Pool:   s.pool,
@@ -574,6 +578,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /cap/{sitekey}/challenge", s.serveCapChallenge)
 	s.mux.HandleFunc("POST /cap/{sitekey}/challenge", s.serveCapChallenge)
 	s.mux.HandleFunc("POST /cap/{sitekey}/redeem", s.serveCapRedeem)
+
+	// The open-screen captcha gate asks a browser that has not opened the
+	// instance for a long time to pass the captcha before the client boots.
+	s.mux.HandleFunc("GET /captcha-gate/status", s.serveCaptchaGateStatus)
+	s.mux.HandleFunc("POST /captcha-gate/verify", s.serveCaptchaGateVerify)
 
 	// The description of the API and the page that reads it are served beside
 	// the endpoints, the way the upstream backend serves them. They answer

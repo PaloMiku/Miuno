@@ -1740,6 +1740,22 @@ export interface Locale extends ILocale {
      * Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。
      */
     "capUseBuiltinDescription": string;
+    /**
+     * 起動前に認証する
+     */
+    "enableCaptchaGate": string;
+    /**
+     * しばらくこのサイトを開いていない訪問者に、アプリを読み込む前に人機認証を求めます。
+     */
+    "enableCaptchaGateDescription": string;
+    /**
+     * Capの難易度
+     */
+    "capDifficulty": string;
+    /**
+     * 組み込みCapチャレンジの難易度（1〜16、既定は4）。値が大きいほど計算に時間がかかります。
+     */
+    "capDifficultyDescription": string;
     "_capVerification": {
         /**
          * クリックして認証
@@ -13871,6 +13887,24 @@ export interface Locale extends ILocale {
              */
             "description": string;
         };
+    };
+    "_captchaGate": {
+        /**
+         * 人間であることを確認しています
+         */
+        "title": string;
+        /**
+         * サイトを開くために認証を完了してください。
+         */
+        "description": string;
+        /**
+         * 確認中...
+         */
+        "verifying": string;
+        /**
+         * 認証に失敗しました。もう一度お試しください。
+         */
+        "failed": string;
     };
     "_captcha": {
         /**

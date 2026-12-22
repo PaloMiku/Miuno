@@ -432,6 +432,10 @@ capSecretKey: "シークレットキー"
 capInstanceUrl: "CapのインスタンスのURL"
 capUseBuiltin: "Cap組み込みを使用"
 capUseBuiltinDescription: "Miunoに組み込まれたCap互換のチャレンジサービスを使用します。外部のCapサーバーは不要です。"
+enableCaptchaGate: "起動前に認証する"
+enableCaptchaGateDescription: "しばらくこのサイトを開いていない訪問者に、アプリを読み込む前に人機認証を求めます。"
+capDifficulty: "Capの難易度"
+capDifficultyDescription: "組み込みCapチャレンジの難易度（1〜16、既定は4）。値が大きいほど計算に時間がかかります。"
 _capVerification:
   idle: "クリックして認証"
   checking: "Miu が確認中…"
@@ -3694,6 +3698,11 @@ _remoteLookupErrors:
     title: "見つかりません"
     description: "要求されたリソースは見つかりませんでした。URIをもう一度お確かめください。"
 
+_captchaGate:
+  title: "人間であることを確認しています"
+  description: "サイトを開くために認証を完了してください。"
+  verifying: "確認中..."
+  failed: "認証に失敗しました。もう一度お試しください。"
 _captcha:
   verify: "CAPTCHAを通過してください"
   testSiteKeyMessage: "サイトキーとシークレットキーにテスト用の値を入力することでプレビューを確認できます。\n詳細は下記ページをご確認ください。"

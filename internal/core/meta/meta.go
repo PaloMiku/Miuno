@@ -145,6 +145,12 @@ type Meta struct {
 	CapSecretKey *string `db:"capSecretKey"`
 	// CapInstanceURL is the address of the server of the cap.
 	CapInstanceURL *string `db:"capInstanceUrl"`
+	// CapDifficulty is the difficulty of the proof of work of the built-in
+	// Cap challenge service. A nil value keeps the configured default.
+	CapDifficulty *int `db:"capDifficulty"`
+	// EnableCaptchaGate asks a browser that has not opened the instance for a
+	// long time to pass the captcha before the client boots.
+	EnableCaptchaGate bool `db:"enableCaptchaGate"`
 	// GoogleAnalyticsMeasurementID is the key of the analytics.
 	GoogleAnalyticsMeasurementID *string `db:"googleAnalyticsMeasurementId"`
 	// MicrosoftClarityProjectID is the key of the analytics of Microsoft.
@@ -695,6 +701,8 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		CapSiteKey:                             row.CapSitekey,
 		CapSecretKey:                           row.CapSecretKey,
 		CapInstanceURL:                         row.CapInstanceURL,
+		CapDifficulty:                          intPtrOf(row.CapDifficulty),
+		EnableCaptchaGate:                      row.EnableCaptchaGate,
 		GoogleAnalyticsMeasurementID:           row.GoogleAnalyticsMeasurementID,
 		SwPublicKey:                            row.SwPublicKey,
 		SwPrivateKey:                           row.SwPrivateKey,

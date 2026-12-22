@@ -348,6 +348,10 @@ type CaptchaConfig struct {
 	// MaxPending bounds the number of pending challenges and tokens the
 	// service holds in memory.
 	MaxPending int `yaml:"maxPending"`
+	// GateTTLSeconds is how long a passed open-screen gate stays valid, in
+	// seconds. A nil value keeps the default of one day, and zero turns the
+	// gate off.
+	GateTTLSeconds *int `yaml:"gateTtlSeconds"`
 }
 
 // Config is the whole instance configuration.
@@ -648,7 +652,26 @@ func (c *Config) validateCaptcha() error {
 	if c.Captcha.MaxPending < 0 || c.Captcha.MaxPending > 1000000 {
 		return fmt.Errorf("config: captcha.maxPending %d is out of range", c.Captcha.MaxPending)
 	}
+	if c.Captcha.GateTTLSeconds != nil && *c.Captcha.GateTTLSeconds < 0 {
+		return fmt.Errorf("config: captcha.gateTtlSeconds %d must not be negative", *c.Captcha.GateTTLSeconds)
+	}
 	return nil
+}
+
+// CaptchaGateTTL is how long a browser that passed the open-screen human
+// verification may open the instance without asking again. Zero disables the
+// gate.
+func (c *Config) CaptchaGateTTL() time.Duration {
+	if c == nil {
+		return 0
+	}
+	if c.Captcha.GateTTLSeconds == nil {
+		return 24 * time.Hour
+	}
+	if *c.Captcha.GateTTLSeconds <= 0 {
+		return 0
+	}
+	return time.Duration(*c.Captcha.GateTTLSeconds) * time.Second
 }
 
 // validateOAuth reports whether the configuration of the external sign in

@@ -24,13 +24,19 @@ import (
 // thirty two bytes of salt per challenge, difficulty four, a challenge that
 // lives ten minutes, and a token that lives twenty minutes.
 const (
-	defaultChallengeCount      = 50
-	defaultChallengeSize       = 32
-	defaultChallengeDifficulty = 4
-	defaultChallengeTTL        = 10 * time.Minute
-	defaultTokenTTL            = 20 * time.Minute
-	cleanupInterval            = 5 * time.Minute
-	defaultMaxPending          = 10000
+	defaultChallengeCount = 50
+	defaultChallengeSize  = 32
+	// DefaultChallengeDifficulty is the default difficulty of the built-in Cap
+	// proof of work when neither the instance nor the configuration names one.
+	DefaultChallengeDifficulty = 4
+	// MinChallengeDifficulty and MaxChallengeDifficulty bound the difficulty of
+	// the built-in Cap proof of work.
+	MinChallengeDifficulty = 1
+	MaxChallengeDifficulty = 16
+	defaultChallengeTTL    = 10 * time.Minute
+	defaultTokenTTL        = 20 * time.Minute
+	cleanupInterval        = 5 * time.Minute
+	defaultMaxPending      = 10000
 )
 
 // Errors returned for invalid settings of the built-in challenge service.
@@ -127,7 +133,7 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 		options.ChallengeSize = defaultChallengeSize
 	}
 	if options.ChallengeDifficulty == 0 {
-		options.ChallengeDifficulty = defaultChallengeDifficulty
+		options.ChallengeDifficulty = DefaultChallengeDifficulty
 	}
 	if options.ChallengeTTL == 0 {
 		options.ChallengeTTL = defaultChallengeTTL
@@ -144,7 +150,7 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 	if options.ChallengeSize < 1 || options.ChallengeSize > 256 {
 		return nil, errInvalidChallengeSize
 	}
-	if options.ChallengeDifficulty < 1 || options.ChallengeDifficulty > 16 {
+	if options.ChallengeDifficulty < MinChallengeDifficulty || options.ChallengeDifficulty > MaxChallengeDifficulty {
 		return nil, errInvalidChallengeDifficulty
 	}
 	if options.ChallengeTTL <= 0 {
@@ -173,7 +179,16 @@ func NewBuiltin(options BuiltinOptions) (*Builtin, error) {
 
 // CreateChallenge returns a new proof-of-work challenge and the token that
 // names it.
-func (b *Builtin) CreateChallenge() (BuiltinChallengeResponse, error) {
+//
+// A zero difficulty uses the configured default of the service.
+func (b *Builtin) CreateChallenge(difficulty int) (BuiltinChallengeResponse, error) {
+	if difficulty == 0 {
+		difficulty = b.options.ChallengeDifficulty
+	}
+	if difficulty < MinChallengeDifficulty || difficulty > MaxChallengeDifficulty {
+		return BuiltinChallengeResponse{}, errInvalidChallengeDifficulty
+	}
+
 	now := b.now()
 	b.cleanup(now, false)
 
@@ -203,7 +218,7 @@ func (b *Builtin) CreateChallenge() (BuiltinChallengeResponse, error) {
 			challenge: BuiltinChallenge{
 				C: b.options.ChallengeCount,
 				S: b.options.ChallengeSize,
-				D: b.options.ChallengeDifficulty,
+				D: difficulty,
 			},
 			expires: now.Add(b.options.ChallengeTTL),
 		}
@@ -215,7 +230,7 @@ func (b *Builtin) CreateChallenge() (BuiltinChallengeResponse, error) {
 		Challenge: BuiltinChallenge{
 			C: b.options.ChallengeCount,
 			S: b.options.ChallengeSize,
-			D: b.options.ChallengeDifficulty,
+			D: difficulty,
 		},
 		Token:   token,
 		Expires: now.Add(b.options.ChallengeTTL).UnixMilli(),

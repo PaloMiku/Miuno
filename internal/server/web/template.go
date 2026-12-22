@@ -77,6 +77,13 @@ var templates = template.Must(template.New("web").Parse(`
 	background-color: var(--MI_THEME-accent);
 	transition: width 0.35s ease;
 }
+#splash.captcha #splashIcon {
+	transform: translateY(-110px);
+}
+#splash.captcha #splashBar {
+	opacity: 0;
+	visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
 	#splashBarInner { transition: none; }
 }

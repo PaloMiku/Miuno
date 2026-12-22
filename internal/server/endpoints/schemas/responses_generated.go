@@ -95,10 +95,12 @@ var responses = map[string]*api.Response{
 	"admin/avatar-decorations/update": api.NoBody(),
 	"admin/captcha/current": api.JSON(api.Object(map[string]api.Schema{
 		"cap": api.Object(map[string]api.Schema{
+			"difficulty":  api.Number(),
 			"instanceUrl": api.String().WithNullable(),
 			"secretKey":   api.String().WithNullable(),
 			"siteKey":     api.String().WithNullable(),
-		}, "siteKey", "secretKey", "instanceUrl"),
+		}, "siteKey", "secretKey", "instanceUrl", "difficulty"),
+		"gate": api.Boolean(),
 		"hcaptcha": api.Object(map[string]api.Schema{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
@@ -117,7 +119,7 @@ var responses = map[string]*api.Response{
 			"secretKey": api.String().WithNullable(),
 			"siteKey":   api.String().WithNullable(),
 		}, "siteKey", "secretKey"),
-	}, "provider", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
+	}, "provider", "gate", "cap", "hcaptcha", "mcaptcha", "recaptcha", "turnstile")),
 	"admin/captcha/save":               api.NoBody(),
 	"admin/delete-account":             api.NoBody(),
 	"admin/delete-all-files-of-a-user": api.NoBody(),
