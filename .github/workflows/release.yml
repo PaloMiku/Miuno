@@ -197,7 +197,7 @@ jobs:
 
   oci:
     name: build OCI linux/${{ matrix.arch }}
-    needs: [draft, assets]
+    needs: [draft]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -388,20 +388,25 @@ jobs:
           MIUNO_TAG: ${{ github.ref_name }}
         run: gh release upload "$MIUNO_TAG" .local/miuno-release-dist/* --clobber
 
-      - name: Download and verify every remote Release asset
+      - name: Verify uploaded Release assets
         env:
           GH_TOKEN: ${{ github.token }}
           MIUNO_TAG: ${{ github.ref_name }}
         shell: bash
         run: |
-          state=$(gh release view "$MIUNO_TAG" --json isDraft)
+          state=$(gh release view "$MIUNO_TAG" --json isDraft,assets)
           test "$(jq -r .isDraft <<<"$state")" = true
-          verify_dir=$(mktemp -d "$RUNNER_TEMP/miuno-release-verify.XXXXXXXX")
-          gh release download "$MIUNO_TAG" --dir "$verify_dir"
-          (cd "$verify_dir" && sha256sum -c SHA256SUMS)
           diff -u \
-            <(find .local/miuno-release-dist -maxdepth 1 -type f -printf '%f\n' | sort) \
-            <(find "$verify_dir" -maxdepth 1 -type f -printf '%f\n' | sort)
+            <(
+              cd .local/miuno-release-dist
+              {
+                while read -r hash name; do
+                  printf '%s\t%s\tsha256:%s\n' "$name" "$(wc -c < "$name" | tr -d ' ')" "$hash"
+                done < SHA256SUMS
+                printf '%s\t%s\tsha256:%s\n' SHA256SUMS "$(wc -c < SHA256SUMS | tr -d ' ')" "$(sha256sum SHA256SUMS | cut -d' ' -f1)"
+              } | LC_ALL=C sort
+            ) \
+            <(jq -r '.assets[] | "\(.name)\t\(.size)\t\(.digest)"' <<<"$state" | LC_ALL=C sort)
 
   publish:
     name: publish verified Draft Release

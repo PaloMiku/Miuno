@@ -56,7 +56,7 @@ The workflow does not publish images or create Releases. PR jobs receive read-on
 
 ## Releases and OCI images
 
-Pushing a version tag starts `.github/workflows/release.yml`. Supported tags are `vX.Y.Z`, `vX.Y.Z-beta.N`, and `vX.Y.Z-rc.N`. The workflow first creates a Draft Release, then builds and checks both native Linux targets, builds the SBOM, uploads the Release files, downloads them again, and verifies their checksums. Only after those checks does it publish the multi-architecture OCI manifest and publish the Release.
+Pushing a version tag starts `.github/workflows/release.yml`. Supported tags are `vX.Y.Z`, `vX.Y.Z-beta.N`, and `vX.Y.Z-rc.N`. The workflow first creates a Draft Release, then builds and checks both native Linux targets, builds the SBOM, and uploads the Release files; the multi-architecture OCI images are built in parallel. After upload, the workflow verifies the remote asset names, sizes and digests against the local `SHA256SUMS`, without downloading the files again. Only after those checks does it publish the OCI manifest and publish the Release.
 
 The image name is `ghcr.io/palomiku/miuno`. The two native jobs push source-commit architecture images; the manifest job verifies the embedded source and version labels before creating `vX.Y.Z`. Stable releases also update `latest`. Beta and RC releases do not update `latest`.
 
