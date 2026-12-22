@@ -13173,6 +13173,40 @@ export interface Locale extends ILocale {
              */
             "mimeType": string;
         };
+        "_database": {
+            /**
+             * テーブル
+             */
+            "tables": string;
+            /**
+             * 総レコード数
+             */
+            "totalRecords": string;
+            /**
+             * 総容量
+             */
+            "totalSize": string;
+            /**
+             * レコード数
+             */
+            "records": string;
+            /**
+             * 割合
+             */
+            "share": string;
+            /**
+             * テーブル名で絞り込み
+             */
+            "searchPlaceholder": string;
+            /**
+             * 一致するテーブルはありません
+             */
+            "noMatch": string;
+            /**
+             * テーブル統計の取得に失敗しました
+             */
+            "loadFailed": string;
+        };
         "_user": {
             /**
              * サイレンス

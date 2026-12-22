@@ -3406,6 +3406,15 @@ _adminPanel:
   _files:
     userId: "使用者 ID"
     mimeType: "MIME 類型"
+  _database:
+    tables: "資料表數量"
+    totalRecords: "總記錄數"
+    totalSize: "總佔用"
+    records: "記錄數"
+    share: "佔比"
+    searchPlaceholder: "依資料表名稱篩選"
+    noMatch: "沒有符合的資料表"
+    loadFailed: "載入資料表統計失敗"
   _user:
     silenced: "已靜音"
     ipRecent: "IP（最近）"

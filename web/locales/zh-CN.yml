@@ -3406,6 +3406,15 @@ _adminPanel:
   _files:
     userId: "用户 ID"
     mimeType: "MIME 类型"
+  _database:
+    tables: "表数量"
+    totalRecords: "总记录数"
+    totalSize: "总占用"
+    records: "记录数"
+    share: "占比"
+    searchPlaceholder: "按表名筛选"
+    noMatch: "没有匹配的表"
+    loadFailed: "加载表统计失败"
   _user:
     silenced: "已静音"
     ipRecent: "IP（最近）"

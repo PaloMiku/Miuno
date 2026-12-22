@@ -3502,6 +3502,15 @@ _adminPanel:
   _files:
     userId: "ユーザーID"
     mimeType: "MIMEタイプ"
+  _database:
+    tables: "テーブル"
+    totalRecords: "総レコード数"
+    totalSize: "総容量"
+    records: "レコード数"
+    share: "割合"
+    searchPlaceholder: "テーブル名で絞り込み"
+    noMatch: "一致するテーブルはありません"
+    loadFailed: "テーブル統計の取得に失敗しました"
   _user:
     silenced: "サイレンス"
     ipRecent: "IP（最近）"

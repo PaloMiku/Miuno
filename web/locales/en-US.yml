@@ -3406,6 +3406,15 @@ _adminPanel:
   _files:
     userId: "User ID"
     mimeType: "MIME type"
+  _database:
+    tables: "Tables"
+    totalRecords: "Total records"
+    totalSize: "Total size"
+    records: "Records"
+    share: "Share"
+    searchPlaceholder: "Filter table names"
+    noMatch: "No matching tables"
+    loadFailed: "Failed to load table statistics"
   _user:
     silenced: "Silenced"
     ipRecent: "IP (recent)"
