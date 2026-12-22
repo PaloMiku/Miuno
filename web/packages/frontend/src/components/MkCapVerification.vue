@@ -103,7 +103,7 @@ defineExpose({ reset });
 	}
 
 	&[data-state="idle"] .mark {
-		border: 2px solid color-mix(in srgb, currentColor 48%, transparent);
+		border: 2px solid color-mix(in srgb, var(--MI_THEME-accent) 48%, transparent);
 		border-radius: 6px;
 	}
 

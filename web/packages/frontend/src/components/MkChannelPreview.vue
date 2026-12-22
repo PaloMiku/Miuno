@@ -91,14 +91,15 @@ const updateLastReadedAt = () => {
 }
 
 .cover {
+	--channel-cover-fg: color-mix(in srgb, var(--channel-color, var(--MI_THEME-accent)) 65%, var(--MI_THEME-fg));
 	position: relative;
 	display: grid;
 	place-items: center;
 	height: clamp(100px, 38cqi, 180px);
-	color: color-mix(in srgb, var(--channel-color, var(--MI_THEME-accent)) 65%, var(--MI_THEME-fg));
+	color: var(--channel-cover-fg);
 	background:
-		radial-gradient(circle at 50% 50%, color-mix(in srgb, currentColor 15%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px,
-		linear-gradient(120deg, var(--MI-softAccentBg), color-mix(in srgb, currentColor 18%, var(--MI_THEME-panel)));
+		radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--channel-cover-fg) 15%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px,
+		linear-gradient(120deg, var(--MI-softAccentBg), color-mix(in srgb, var(--channel-cover-fg) 18%, var(--MI_THEME-panel)));
 
 	> i {
 		font-size: 36px;

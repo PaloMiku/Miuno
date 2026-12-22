@@ -556,7 +556,7 @@
 				#miErrorReload { margin: 22px 0 28px; }
 				details {
 					width: 100%;
-					border-top: 1px solid var(--MI_THEME-divider, color-mix(in srgb, currentColor 14%, transparent));
+					border-top: 1px solid var(--MI_THEME-divider, color-mix(in srgb, var(--MI_THEME-fg, var(--fg)) 14%, transparent));
 					font-size: 0.94em;
 				}
 				summary {

@@ -102,6 +102,7 @@ function getKey(value: OptionValue): PropertyKey {
 
 .body {
 	display: inline-flex;
+	flex-wrap: wrap;
 	gap: 2px;
 	max-width: 100%;
 	box-sizing: border-box;
@@ -123,17 +124,19 @@ function getKey(value: OptionValue): PropertyKey {
 
 .vertical > .body {
 	flex-direction: column;
+	flex-wrap: nowrap;
 	align-items: stretch;
 }
 
 .optionRoot {
 	position: relative;
 	display: inline-flex;
-	flex: 1 1 auto;
+	flex: 1 0 auto;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
 	min-width: 44px;
+	max-width: 100%;
 	min-height: 30px;
 	padding: 4px 11px;
 	border-radius: 7px;
@@ -142,7 +145,8 @@ function getKey(value: OptionValue): PropertyKey {
 	line-height: 1.3;
 	text-align: left;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	cursor: pointer;
 	transition: background-color 0.15s ease, color 0.15s ease;
 	user-select: none;
@@ -198,7 +202,12 @@ function getKey(value: OptionValue): PropertyKey {
 .optionContent {
 	display: flex;
 	align-items: center;
+	min-width: 0;
 	gap: 6px;
+
+	> div {
+		min-width: 0;
+	}
 }
 
 .optionCaption {
