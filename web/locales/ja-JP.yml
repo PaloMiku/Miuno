@@ -3530,6 +3530,8 @@ _adminPanel:
     bannedEmailDomains: "禁止メールドメイン"
     bannedEmailDomainsList: "禁止メールドメインリスト"
     logIpAddress: "IPアドレスを記録"
+    ipLoggingHeader: "リクエストヘッダー"
+    ipLoggingHeaderDescription: "クライアントのIPアドレスを取得するリクエストヘッダー。空欄の場合は X-Forwarded-For を使用します。信頼できるプロキシの設定が必要です。"
   _settings:
     serviceWorker: "ServiceWorker"
     publicKey: "公開鍵"

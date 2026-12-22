@@ -754,6 +754,11 @@ It is nil for an announcement of the instance.`,
 		Column: "enableIpLogging",
 		Doc:    `EnableIpLogging is a setting of the instance.`,
 	},
+	"meta.ipLoggingHeader": {
+		Table:  "meta",
+		Column: "ipLoggingHeader",
+		Doc:    `IPLoggingHeader is the request header that carries the address of the caller behind a reverse proxy.`,
+	},
 	"meta.enableMcaptcha": {
 		Table:  "meta",
 		Column: "enableMcaptcha",

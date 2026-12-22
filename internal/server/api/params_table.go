@@ -664,6 +664,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "driveStorageBackend", Type: "String"},
 		{Name: "driveStorageConfig", Type: "Object"},
 		{Name: "enableIpLogging", Type: "Boolean"},
+		{Name: "ipLoggingHeader", Type: "String", Nullable: true},
 		{Name: "enableActiveEmailValidation", Type: "Boolean"},
 		{Name: "enableVerifymailApi", Type: "Boolean"},
 		{Name: "verifymailAuthKey", Type: "String", Nullable: true},

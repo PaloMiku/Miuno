@@ -3434,6 +3434,8 @@ _adminPanel:
     bannedEmailDomains: "禁止的邮箱域名"
     bannedEmailDomainsList: "禁止的邮箱域名列表"
     logIpAddress: "记录 IP 地址"
+    ipLoggingHeader: "请求头"
+    ipLoggingHeaderDescription: "用于读取客户端 IP 地址的请求头，留空时使用 X-Forwarded-For。需要配置可信代理。"
   _settings:
     serviceWorker: "ServiceWorker"
     publicKey: "公钥"

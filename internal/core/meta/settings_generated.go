@@ -583,6 +583,12 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Inquiryurl = &value
 		}
 	},
+	"ipLoggingHeader": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		p.GivenIploggingheader = true
+		if value, ok := v.(string); ok {
+			p.Iploggingheader = &value
+		}
+	},
 	"langs": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		if v == nil {
 			return

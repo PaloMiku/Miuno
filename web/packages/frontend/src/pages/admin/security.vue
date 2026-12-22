@@ -170,6 +170,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<SearchMarker v-slot="slotProps" :keywords="['log', 'ipAddress']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-map-pin"></i></SearchIcon></template>
 						<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.logIpAddress }}</SearchLabel></template>
 						<template v-if="ipLoggingForm.savedState.enableIpLogging" #suffix>{{ i18n.ts.enabled }}</template>
 						<template v-else #suffix>{{ i18n.ts.disabled }}</template>
@@ -183,9 +184,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.enable }}</SearchLabel></template>
 								</MkSwitch>
 							</SearchMarker>
+
+							<SearchMarker :keywords="['header', 'request', 'ip']">
+								<MkInput v-model="ipLoggingForm.state.ipLoggingHeader" debounce>
+									<template #label><SearchLabel>{{ i18n.ts._adminPanel._security.ipLoggingHeader }}</SearchLabel></template>
+									<template #caption><SearchText>{{ i18n.ts._adminPanel._security.ipLoggingHeaderDescription }}</SearchText></template>
+								</MkInput>
+							</SearchMarker>
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
 			</div>
 		</SearchMarker>
 	</div>
@@ -245,11 +254,15 @@ const sensitiveMediaDetectionForm = useForm({
 	fetchInstance(true);
 });
 
+const adminMeta = meta as typeof meta & { ipLoggingHeader?: string | null };
 const ipLoggingForm = useForm({
 	enableIpLogging: meta.enableIpLogging,
+	ipLoggingHeader: adminMeta.ipLoggingHeader ?? '',
 }, async (state) => {
+	const header = state.ipLoggingHeader.trim();
 	await os.apiWithDialog('admin/update-meta', {
 		enableIpLogging: state.enableIpLogging,
+		ipLoggingHeader: header === '' ? null : header,
 	});
 	fetchInstance(true);
 });

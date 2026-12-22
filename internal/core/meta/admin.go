@@ -164,6 +164,7 @@ var adminMetaFields = []adminMetaField{
 	{name: "deeplAuthKey", column: "deeplAuthKey"},
 	{name: "deeplIsPro", column: "deeplIsPro"},
 	{name: "enableIpLogging", column: "enableIpLogging"},
+	{name: "ipLoggingHeader", column: "ipLoggingHeader"},
 	{name: "enableActiveEmailValidation", column: "enableActiveEmailValidation"},
 	{name: "enableVerifymailApi", column: "enableVerifymailApi"},
 	{name: "verifymailAuthKey", column: "verifymailAuthKey"},

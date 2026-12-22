@@ -3434,6 +3434,8 @@ _adminPanel:
     bannedEmailDomains: "Banned Email Domains"
     bannedEmailDomainsList: "Banned Email Domains List"
     logIpAddress: "Log IP address"
+    ipLoggingHeader: "Request header"
+    ipLoggingHeaderDescription: "Request header used to read the client IP address. Uses X-Forwarded-For when empty. Trusted proxy settings are required."
   _settings:
     serviceWorker: "ServiceWorker"
     publicKey: "Public key"

@@ -3383,6 +3383,7 @@ CREATE TABLE public.meta (
     "sesAccessKeyId" character varying(1024),
     "sesSecretAccessKey" character varying(1024),
     "sesRegion" character varying(64) DEFAULT 'us-east-1'::character varying NOT NULL,
+    "ipLoggingHeader" text,
     "enableCaptchaGate" boolean DEFAULT true NOT NULL,
     "maxNoteTextLength" integer DEFAULT 3000 NOT NULL,
     "capDifficulty" integer

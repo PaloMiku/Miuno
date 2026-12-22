@@ -372,6 +372,9 @@ type Meta struct {
 	// EnableIPLogging tells the instance to remember the addresses of its
 	// accounts.
 	EnableIPLogging bool `db:"enableIpLogging"`
+	// IPLoggingHeader is the request header that carries the address of the
+	// caller behind a reverse proxy.
+	IPLoggingHeader *string `db:"ipLoggingHeader"`
 	// SensitiveMediaDetection tells which accounts the instance asks about when
 	// it looks for the sensitive pictures of the drive.
 	//
@@ -789,6 +792,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		TruemailInstance:                       row.TruemailInstance,
 		TruemailAuthKey:                        row.TruemailAuthKey,
 		EnableIPLogging:                        row.EnableIPLogging,
+		IPLoggingHeader:                        row.IPLoggingHeader,
 		SensitiveMediaDetection:                string(row.SensitiveMediaDetection),
 		SensitiveMediaDetectionSensitivity:     string(row.SensitiveMediaDetectionSensitivity),
 		SetSensitiveFlagAutomatically:          row.SetSensitiveFlagAutomatically,

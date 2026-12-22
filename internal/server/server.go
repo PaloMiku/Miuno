@@ -27,6 +27,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/auth"
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db"
@@ -951,7 +952,15 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 //
 // Source: packages/backend/src/server/ServerService.ts
 func (s *Server) clientAddress(r *http.Request) string {
-	return s.proxies.Client(r.RemoteAddr, r.Header.Get("X-Forwarded-For"))
+	header := "X-Forwarded-For"
+	if pool := s.pool(); pool != nil {
+		if instance, err := meta.Load(r.Context(), pool); err == nil && instance.IPLoggingHeader != nil {
+			if name := strings.TrimSpace(*instance.IPLoggingHeader); name != "" {
+				header = name
+			}
+		}
+	}
+	return s.proxies.Client(r.RemoteAddr, r.Header.Get(header))
 }
 
 // ClientAddress returns the address of the caller of a request, with the

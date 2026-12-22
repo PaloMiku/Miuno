@@ -13278,6 +13278,14 @@ export interface Locale extends ILocale {
              * IPアドレスを記録
              */
             "logIpAddress": string;
+            /**
+             * リクエストヘッダー
+             */
+            "ipLoggingHeader": string;
+            /**
+             * クライアントのIPアドレスを取得するリクエストヘッダー。空欄の場合は X-Forwarded-For を使用します。信頼できるプロキシの設定が必要です。
+             */
+            "ipLoggingHeaderDescription": string;
         };
         "_settings": {
             /**
