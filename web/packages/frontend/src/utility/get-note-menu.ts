@@ -31,9 +31,9 @@ import { getStorageName } from '@/ai-chat/services/storage.js';
 
 function isNoteAssistantEnabled(): boolean {
 	try {
-		return localStorage.getItem(`${getStorageName()}:note-assistant-enabled`) !== 'false';
+		return localStorage.getItem(`${getStorageName()}:note-assistant-enabled`) === 'true';
 	} catch {
-		return true;
+		return false;
 	}
 }
 

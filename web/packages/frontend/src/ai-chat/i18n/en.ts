@@ -191,6 +191,8 @@ export const en = {
 	settingsEditorAi: 'Editor AI',
 	settingsEditorAiDescription: 'Show an assistant menu in the note editor footer when enabled.',
 	settingsEditorAiModel: 'Model',
+	modelSelectPlaceholder: 'Select a model',
+	assistantNoModel: 'Select a model in assistant settings first',
 	settingsNoteAssistant: 'Note list assistant',
 	settingsNoteAssistantDescription: 'Show assistant actions in the note menu when enabled.',
 	settingsNoteAssistantModel: 'Model',

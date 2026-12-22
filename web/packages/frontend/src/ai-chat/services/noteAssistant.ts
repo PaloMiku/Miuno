@@ -12,7 +12,7 @@ import { setStorageUserId } from './storage.js';
 import type { CreateMessageRequest } from './providers/types.js';
 import { $i } from '@/i.js';
 
-export type NoteAssistantErrorKind = 'noKey' | 'refused' | 'empty';
+export type NoteAssistantErrorKind = 'noKey' | 'noModel' | 'refused' | 'empty';
 
 export class NoteAssistantError extends Error {
 	constructor(readonly kind: NoteAssistantErrorKind, message?: string) {
@@ -30,8 +30,9 @@ const LANGUAGE_NAMES = {
 
 const explainPrompt = () => `你是 Miu，Miuno 内置的 AI 助手。请阅读用户给出的帖文，并用${LANGUAGE_NAMES[getLocale()]}写一段简短、通俗易懂的总结，帮助读者快速理解帖文内容。
 要求：
-- 只输出一段总结，控制在 1 到 3 句话，直接给出重点
-- 不要添加标题、列表、Markdown、表情或前后缀
+- 先用 1 到 3 句话概括帖文重点，直接给出核心信息，不要添加标题、Markdown、表情或前后缀
+- 如果帖文里有比较专业或生僻的术语，在概括之后另起一行，用“术语：大白话解释”的形式逐条补充说明；只解释真正影响理解的专业名词，最多 5 个
+- 术语解释要用日常口语，避免再引入新的专业词，每条控制在 30 字以内
 - 保留核心信息和语气，不要编造原文没有的内容
 - 如果内容无法概括，简短说明原因`;
 
@@ -47,8 +48,12 @@ const completeNote = async (system: string, text: string, signal?: AbortSignal):
 		throw new NoteAssistantError('noKey');
 	}
 	const settings = useSettings.getState();
+	const model = getActiveNoteAssistantModel(settings);
+	if (!model) {
+		throw new NoteAssistantError('noModel');
+	}
 	const body: CreateMessageRequest = {
-		model: getActiveNoteAssistantModel(settings),
+		model,
 		system,
 		messages: [{ role: 'user', content: text }],
 		thinking: { type: 'disabled' },
@@ -97,6 +102,7 @@ export const translateNote = (text: string, signal?: AbortSignal): Promise<strin
 export const describeNoteAssistantError = (error: unknown): string => {
 	if (error instanceof NoteAssistantError) {
 		if (error.kind === 'noKey') return translate('editorAiNoApiKey');
+		if (error.kind === 'noModel') return translate('assistantNoModel');
 		if (error.kind === 'refused') return translate('editorAiRefused');
 		return translate('editorAiFailed');
 	}

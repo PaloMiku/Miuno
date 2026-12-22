@@ -189,6 +189,8 @@ export const ja = {
 	settingsEditorAi: 'エディター AI',
 	settingsEditorAiDescription: 'オンにすると、ノート編集の下部にアシスタントメニューを表示します。',
 	settingsEditorAiModel: 'モデル',
+	modelSelectPlaceholder: 'モデルを選択',
+	assistantNoModel: '先にアシスタント設定でモデルを選択してください',
 	settingsNoteAssistant: 'ノートリストアシスタント',
 	settingsNoteAssistantDescription: 'オンにすると、ノートメニューにアシスタント機能を表示します。',
 	settingsNoteAssistantModel: 'モデル',

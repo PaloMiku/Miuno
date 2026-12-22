@@ -184,6 +184,8 @@ export const zh = {
 	settingsEditorAi: '编辑器 AI',
 	settingsEditorAiDescription: '开启后在帖文编辑器底栏显示助手菜单。',
 	settingsEditorAiModel: '模型',
+	modelSelectPlaceholder: '选择模型',
+	assistantNoModel: '请先在助手设置中选择模型',
 	settingsNoteAssistant: '帖文列表助手',
 	settingsNoteAssistantDescription: '开启后在帖文菜单中显示助手功能。',
 	settingsNoteAssistantModel: '模型',

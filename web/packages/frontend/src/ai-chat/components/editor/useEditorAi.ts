@@ -27,6 +27,7 @@ const notify = (message: TranslationMessage | string) => {
 const describeError = (error: unknown): string => {
 	if (error instanceof EditorAiError) {
 		if (error.kind === 'noKey') return translate('editorAiNoApiKey');
+		if (error.kind === 'noModel') return translate('assistantNoModel');
 		if (error.kind === 'refused') return translate('editorAiRefused');
 		return translate('editorAiFailed');
 	}

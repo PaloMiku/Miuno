@@ -187,6 +187,8 @@ export const zhTW = {
 	settingsEditorAi: '編輯器 AI',
 	settingsEditorAiDescription: '開啟後在貼文編輯器底欄顯示助手選單。',
 	settingsEditorAiModel: '模型',
+	modelSelectPlaceholder: '選擇模型',
+	assistantNoModel: '請先在助手設定中選擇模型',
 	settingsNoteAssistant: '貼文列表助手',
 	settingsNoteAssistantDescription: '開啟後在貼文選單中顯示助手功能。',
 	settingsNoteAssistantModel: '模型',

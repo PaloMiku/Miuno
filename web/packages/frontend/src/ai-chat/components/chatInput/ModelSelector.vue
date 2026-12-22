@@ -13,10 +13,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:aria-label="label"
 		@click="toggle"
 	>
-		<span :class="styles.chipIcon" aria-hidden="true">
+		<span v-if="model" :class="styles.chipIcon" aria-hidden="true">
 			<ModelLogo :provider="provider" :modelId="model" hideFallback/>
 		</span>
-		<span :class="variant === 'field' ? styles.fieldLabel : styles.label">{{ variant === 'field' ? currentLabel : current.short }}</span>
+		<span :class="variant === 'field' ? styles.fieldLabel : styles.label">{{ displayLabel }}</span>
 		<template v-if="target === 'chat'">
 			<span :class="styles.effortValue">{{ t(EFFORT_LABELS[effort]) }}</span>
 		</template>
@@ -69,9 +69,16 @@ const model = useSettings((state) => {
 	return state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
 });
 const effort = useSettings((state) => state.effort);
-const current = computed(() => getProviderModel(provider.value, model.value));
+const current = computed(() =>
+	model.value ? getProviderModel(provider.value, model.value) : null,
+);
 const currentLabel = computed(() =>
-	[current.value.name, current.value.version].filter(Boolean).join(' '),
+	current.value
+		? [current.value.name, current.value.version].filter(Boolean).join(' ')
+		: t('modelSelectPlaceholder'),
+);
+const displayLabel = computed(() =>
+	props.variant === 'field' ? currentLabel.value : current.value?.short ?? currentLabel.value,
 );
 
 const label = computed(() => {
@@ -82,11 +89,18 @@ const label = computed(() => {
 	return [modelLabel, t('effortTitle') + ' ' + t(EFFORT_LABELS[effort.value])].join(', ');
 });
 
+const emit = defineEmits<{ close: [] }>();
 const open = ref(false);
 const close = () => {
 	open.value = false;
+	emit('close');
 };
 const toggle = () => {
 	open.value = !open.value;
 };
+const openPicker = () => {
+	open.value = true;
+};
+
+defineExpose({ open: openPicker });
 </script>

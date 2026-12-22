@@ -158,8 +158,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:key="item.value"
 						type="button"
 						role="option"
-						:aria-selected="item.value === current.value"
-						:class="[styles.modelRow, item.value === current.value && styles.modelRowActive, index === activeIndex && styles.modelRowKeyboard]"
+						:aria-selected="item.value === current?.value"
+						:class="[styles.modelRow, item.value === current?.value && styles.modelRowActive, index === activeIndex && styles.modelRowKeyboard]"
 						@mouseenter="activeIndex = index"
 						@click="selectModel(item.value)"
 					>
@@ -175,7 +175,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									{{ t('modelDeprecated') }}
 								</span>
 								<IconCheckOutline16
-									v-if="item.value === current.value"
+									v-if="item.value === current?.value"
 									:class="styles.check"
 									aria-hidden="true"
 								/>
@@ -200,7 +200,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-else :class="styles.empty">{{ t('modelSearchEmpty') }}</div>
 
 				<div v-if="provider === 'deepseek'" :class="styles.billingSection">
-					<BillingInfo :model="current.value" :period="period"/>
+					<BillingInfo :model="current?.value ?? ''" :period="period"/>
 				</div>
 			</div>
 		</section>
@@ -271,7 +271,7 @@ const PROVIDER_LABEL_KEYS: Record<ProviderId, TranslationKey> = {
 
 const props = withDefaults(
 	defineProps<{
-		current: ProviderModel
+		current: ProviderModel | null
 		effort: ThinkingEffort
 		target?: 'chat' | 'editor' | 'note'
 	}>(),
@@ -346,6 +346,7 @@ const loadEndpoints = async (model: string) => {
 };
 
 const retryEndpoints = () => {
+	if (!props.current) return;
 	void loadEndpoints(props.current.value);
 };
 
@@ -481,7 +482,7 @@ const onSearchKeydown = (event: KeyboardEvent) => {
 watch(
 	filteredModels,
 	(items) => {
-		const selectedIndex = items.findIndex((item) => item.value === props.current.value);
+		const selectedIndex = items.findIndex((item) => item.value === props.current?.value);
 		activeIndex.value = selectedIndex >= 0 ? selectedIndex : items.length ? 0 : -1;
 	},
 	{ immediate: true },
@@ -500,7 +501,7 @@ const selectUpstreamProvider = (tag: string | null) => {
 };
 
 const selectModel = (value: string) => {
-	if (value === props.current.value) {
+	if (value === props.current?.value) {
 		return;
 	}
 	if (props.target === 'editor') {
@@ -574,9 +575,9 @@ const showMissingSelected = computed(() => {
 });
 
 watch(
-	() => [provider.value, props.current.value] as const,
+	() => [provider.value, props.current?.value] as const,
 	([providerId, model]) => {
-		if (providerId === 'openrouter') {
+		if (providerId === 'openrouter' && model) {
 			void loadEndpoints(model);
 			return;
 		}

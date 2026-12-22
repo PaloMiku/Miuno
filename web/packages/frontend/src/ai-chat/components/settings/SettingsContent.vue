@@ -92,17 +92,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label>{{ t('settingsEditorAi') }}</template>
 					<template #caption>{{ t('settingsEditorAiDescription') }}</template>
 				</MkSwitch>
-				<div v-if="editorAiEnabled" class="_gaps_s">
+				<div v-if="editorAiEnabled || pendingEditorAiEnable" class="_gaps_s">
 					<div>{{ t('settingsEditorAiModel') }}</div>
-					<ModelSelector target="editor" variant="field"/>
+					<ModelSelector
+						ref="editorAiSelector"
+						target="editor"
+						variant="field"
+						@close="pendingEditorAiEnable = false"
+					/>
 				</div>
 				<MkSwitch v-model="noteAssistantEnabledModel">
 					<template #label>{{ t('settingsNoteAssistant') }}</template>
 					<template #caption>{{ t('settingsNoteAssistantDescription') }}</template>
 				</MkSwitch>
-				<div v-if="noteAssistantEnabled" class="_gaps_s">
+				<div v-if="noteAssistantEnabled || pendingNoteAssistantEnable" class="_gaps_s">
 					<div>{{ t('settingsNoteAssistantModel') }}</div>
-					<ModelSelector target="note" variant="field"/>
+					<ModelSelector
+						ref="noteAssistantSelector"
+						target="note"
+						variant="field"
+						@close="pendingNoteAssistantEnable = false"
+					/>
 				</div>
 			</div>
 		</MkFolder>
@@ -186,7 +196,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import * as os from '@/os.js';
 import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
@@ -277,14 +287,60 @@ const webSearchApiKeyModel = computed({
 	set: (value: string) => setWebSearchApiKey(value === '' ? null : value),
 });
 const editorAiEnabled = useSettings((state) => state.editorAiEnabled);
+const activeEditorAiModel = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel,
+);
+const editorAiSelector = useTemplateRef<InstanceType<typeof ModelSelector>>('editorAiSelector');
+const pendingEditorAiEnable = ref(false);
 const editorAiEnabledModel = computed({
 	get: () => editorAiEnabled.value,
-	set: (value: boolean) => setEditorAiEnabled(value),
+	set: (value: boolean) => {
+		if (!value) {
+			pendingEditorAiEnable.value = false;
+			setEditorAiEnabled(false);
+			return;
+		}
+		if (activeEditorAiModel.value != null) {
+			setEditorAiEnabled(true);
+			return;
+		}
+		pendingEditorAiEnable.value = true;
+		void nextTick(() => editorAiSelector.value?.open());
+	},
+});
+watch(activeEditorAiModel, (model) => {
+	if (model != null && pendingEditorAiEnable.value) {
+		pendingEditorAiEnable.value = false;
+		setEditorAiEnabled(true);
+	}
 });
 const noteAssistantEnabled = useSettings((state) => state.noteAssistantEnabled);
+const activeNoteAssistantModel = useSettings((state) =>
+	state.aiProvider === 'openrouter' ? state.openrouterNoteAssistantModel : state.noteAssistantModel,
+);
+const noteAssistantSelector = useTemplateRef<InstanceType<typeof ModelSelector>>('noteAssistantSelector');
+const pendingNoteAssistantEnable = ref(false);
 const noteAssistantEnabledModel = computed({
 	get: () => noteAssistantEnabled.value,
-	set: (value: boolean) => setNoteAssistantEnabled(value),
+	set: (value: boolean) => {
+		if (!value) {
+			pendingNoteAssistantEnable.value = false;
+			setNoteAssistantEnabled(false);
+			return;
+		}
+		if (activeNoteAssistantModel.value != null) {
+			setNoteAssistantEnabled(true);
+			return;
+		}
+		pendingNoteAssistantEnable.value = true;
+		void nextTick(() => noteAssistantSelector.value?.open());
+	},
+});
+watch(activeNoteAssistantModel, (model) => {
+	if (model != null && pendingNoteAssistantEnable.value) {
+		pendingNoteAssistantEnable.value = false;
+		setNoteAssistantEnabled(true);
+	}
 });
 const safetyCheck = useSettings((state) => state.safetyCheck);
 const safetyCheckModel = computed({

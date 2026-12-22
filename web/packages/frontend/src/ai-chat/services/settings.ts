@@ -46,11 +46,11 @@ type Settings = {
 	webSearchEndpoint: string
 	webSearchApiKey: string | null
 	editorAiEnabled: boolean
-	editorAiModel: ChatModel
-	openrouterEditorAiModel: ChatModel
+	editorAiModel: ChatModel | null
+	openrouterEditorAiModel: ChatModel | null
 	noteAssistantEnabled: boolean
-	noteAssistantModel: ChatModel
-	openrouterNoteAssistantModel: ChatModel
+	noteAssistantModel: ChatModel | null
+	openrouterNoteAssistantModel: ChatModel | null
 	safetyCheck: boolean
 	siderCollapsed: boolean
 };
@@ -165,11 +165,12 @@ const initialThinkingDisplay = (): ThinkingDisplay =>
 export const useSettings = createLazyStore<Settings>(() => {
 	const position = Number(read(KEYS.miuPosition) ?? NaN);
 	const webSearchProvider = initialWebSearchProvider();
+	const savedDeepseekEditorAiModel = read(KEYS.editorAiModel)?.trim() || '';
 	const savedOpenrouterEditor =
-		read(KEYS.openrouterEditorAiModel)?.trim() || getDefaultModel('openrouter');
+		read(KEYS.openrouterEditorAiModel)?.trim() || null;
+	const savedDeepseekNoteAssistantModel = read(KEYS.noteAssistantModel)?.trim() || '';
 	const savedOpenrouterNoteAssistant =
-		read(KEYS.openrouterNoteAssistantModel)?.trim() || getDefaultModel('openrouter');
-	const savedNoteAssistantModel = read(KEYS.noteAssistantModel) ?? '';
+		read(KEYS.openrouterNoteAssistantModel)?.trim() || null;
 	return {
 		aiProvider: initialProvider(),
 		apiKey: read(KEYS.apiKey),
@@ -190,12 +191,14 @@ export const useSettings = createLazyStore<Settings>(() => {
 		webSearchEndpoint: read(KEYS.webSearchEndpoint) ?? '',
 		webSearchApiKey: readWebSearchApiKey(webSearchProvider),
 		editorAiEnabled: read(KEYS.editorAiEnabled) === 'true',
-		editorAiModel: read(KEYS.editorAiModel) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash',
+		editorAiModel: isModelForProvider('deepseek', savedDeepseekEditorAiModel)
+			? savedDeepseekEditorAiModel
+			: null,
 		openrouterEditorAiModel: savedOpenrouterEditor,
-		noteAssistantEnabled: read(KEYS.noteAssistantEnabled) !== 'false',
-		noteAssistantModel: isModelForProvider('deepseek', savedNoteAssistantModel)
-			? savedNoteAssistantModel
-			: getDefaultModel('deepseek'),
+		noteAssistantEnabled: read(KEYS.noteAssistantEnabled) === 'true',
+		noteAssistantModel: isModelForProvider('deepseek', savedDeepseekNoteAssistantModel)
+			? savedDeepseekNoteAssistantModel
+			: null,
 		openrouterNoteAssistantModel: savedOpenrouterNoteAssistant,
 		safetyCheck: read(KEYS.safetyCheck) === 'true',
 		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
@@ -208,10 +211,10 @@ export const getActiveApiKey = (state: Settings = useSettings.getState()): strin
 export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel =>
 	state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
 
-export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel =>
+export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel | null =>
 	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel;
 
-export const getActiveNoteAssistantModel = (state: Settings = useSettings.getState()): ChatModel =>
+export const getActiveNoteAssistantModel = (state: Settings = useSettings.getState()): ChatModel | null =>
 	state.aiProvider === 'openrouter' ? state.openrouterNoteAssistantModel : state.noteAssistantModel;
 
 export const setAIProvider = (aiProvider: ProviderId) => {

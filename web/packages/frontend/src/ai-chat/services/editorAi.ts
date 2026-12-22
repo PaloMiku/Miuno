@@ -10,7 +10,7 @@ import type { CreateMessageRequest } from './providers/types.js';
 
 export type EditorAiAction = 'mfm' | 'shorten' | 'expand';
 
-export type EditorAiErrorKind = 'noKey' | 'refused' | 'empty';
+export type EditorAiErrorKind = 'noKey' | 'noModel' | 'refused' | 'empty';
 
 export class EditorAiError extends Error {
 	constructor(readonly kind: EditorAiErrorKind, message?: string) {
@@ -42,8 +42,12 @@ export const runEditorAi = async (
 		throw new EditorAiError('noKey');
 	}
 	const settings = useSettings.getState();
+	const model = getActiveEditorAiModel(settings);
+	if (!model) {
+		throw new EditorAiError('noModel');
+	}
 	const body: CreateMessageRequest = {
-		model: getActiveEditorAiModel(settings),
+		model,
 		system: SYSTEM_PROMPTS[action],
 		messages: [{ role: 'user', content: text }],
 		thinking: { type: 'disabled' },
