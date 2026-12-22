@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getProvider } from '../../services/providers/index.js';
 import { startRecording } from '../../services/speech/recorder.js';
+import { useSettings } from '../../services/settings.js';
 import { getCredential } from '../../services/credential.js';
 import { showToast } from '../base/toastState.js';
 import type { Recording } from '../../services/speech/recorder.js';
@@ -42,6 +43,10 @@ export type VoiceInputOptions = {
  */
 export const useVoiceInput = (onText: (text: string) => void, options: VoiceInputOptions = {}) => {
 	const notify = options.notify ?? showToast;
+	const supported = useSettings((state) =>
+		state.voiceInputEnabled && getProvider(state.aiProvider).speech !== undefined,
+	);
+	const available = computed(() => AVAILABLE && supported.value);
 	const status = ref<VoiceInputStatus>('idle');
 	/** 本次录音已录秒数，只在录音中递增 */
 	const seconds = ref(0);
@@ -114,7 +119,7 @@ export const useVoiceInput = (onText: (text: string) => void, options: VoiceInpu
 	};
 
 	const toggle = async () => {
-		if (!AVAILABLE) {
+		if (!available.value) {
 			return;
 		}
 		if (status.value === 'recording') {
@@ -147,6 +152,12 @@ export const useVoiceInput = (onText: (text: string) => void, options: VoiceInpu
 		}
 	};
 
+	watch(supported, (value) => {
+		if (!value) {
+			cancel();
+		}
+	});
+
 	watch(
 		status,
 		(current, _previous, onCleanup) => {
@@ -175,7 +186,8 @@ export const useVoiceInput = (onText: (text: string) => void, options: VoiceInpu
 		getAnalyser,
 		toggle,
 		cancel,
-		available: AVAILABLE,
+		available,
+		supported,
 		setOnText: (handler: (text: string) => void) => (onTextHandler = handler),
 	};
 };

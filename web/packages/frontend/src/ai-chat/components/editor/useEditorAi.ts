@@ -12,6 +12,7 @@ import { EditorAiError, runEditorAi } from '../../services/editorAi.js';
 import { useVoiceInput } from '../chatInput/useVoiceInput.js';
 import type { TranslationMessage } from '../../i18n/index.js';
 import type { EditorAiAction } from '../../services/editorAi.js';
+import type { MenuItem } from '@/types/menu.js';
 
 export type EditorTarget = {
 	getText: () => string
@@ -115,20 +116,25 @@ export const useEditorAi = (getEditor: () => EditorTarget | null) => {
 			return;
 		}
 		const anchor = (ev.currentTarget ?? ev.target) as HTMLElement | null;
-		void os.popupMenu([
-			{
-				type: 'button',
-				text: translate('voiceInput'),
-				icon: 'ti ti-activity',
-				action: () => {
-					if (!voice.available) {
-						os.toast(translate('voiceInputRequiresHttps'));
-						return;
-					}
-					void voice.toggle();
+		const menu: MenuItem[] = [];
+		if (voice.supported.value) {
+			menu.push(
+				{
+					type: 'button',
+					text: translate('voiceInput'),
+					icon: 'ti ti-activity',
+					action: () => {
+						if (!voice.available.value) {
+							os.toast(translate('voiceInputRequiresHttps'));
+							return;
+						}
+						void voice.toggle();
+					},
 				},
-			},
-			{ type: 'divider' },
+				{ type: 'divider' },
+			);
+		}
+		menu.push(
 			{
 				type: 'button',
 				text: translate('editorAiMfm'),
@@ -153,7 +159,8 @@ export const useEditorAi = (getEditor: () => EditorTarget | null) => {
 					void applyAction('expand');
 				},
 			},
-		], anchor);
+		);
+		void os.popupMenu(menu, anchor);
 	};
 
 	const hint = computed(() => {

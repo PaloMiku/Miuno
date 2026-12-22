@@ -40,6 +40,7 @@ type Settings = {
 	contextWindow: number
 	thinkingDisplay: ThinkingDisplay
 	ttsVoice: TtsVoice
+	voiceInputEnabled: boolean
 	effort: ThinkingEffort
 	webSearchEnabled: boolean
 	webSearchProvider: WebSearchProvider
@@ -69,6 +70,7 @@ const KEYS = {
 	contextWindow: 'context-window',
 	thinkingDisplay: 'thinking-display',
 	ttsVoice: 'tts-voice',
+	voiceInputEnabled: 'voice-input-enabled',
 	effort: 'effort',
 	webSearchEnabled: 'web-search-enabled',
 	webSearchProvider: 'web-search-provider',
@@ -185,6 +187,7 @@ export const useSettings = createLazyStore<Settings>(() => {
 		contextWindow: initialContextWindow(),
 		thinkingDisplay: initialThinkingDisplay(),
 		ttsVoice: initialTtsVoice(),
+		voiceInputEnabled: read(KEYS.voiceInputEnabled) !== 'false',
 		effort: initialEffort(),
 		webSearchEnabled: read(KEYS.webSearchEnabled) !== 'false',
 		webSearchProvider: webSearchProvider,
@@ -243,6 +246,11 @@ export const setContextWindow = (contextWindow: number) => {
 export const setTtsVoice = (ttsVoice: TtsVoice) => {
 	write(KEYS.ttsVoice, ttsVoice);
 	useSettings.setState({ ttsVoice });
+};
+
+export const setVoiceInputEnabled = (voiceInputEnabled: boolean) => {
+	write(KEYS.voiceInputEnabled, String(voiceInputEnabled));
+	useSettings.setState({ voiceInputEnabled });
 };
 
 export const setThinkingDisplay = (thinkingDisplay: ThinkingDisplay) => {

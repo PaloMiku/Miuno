@@ -82,6 +82,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>
 					<template #label>{{ t('settingsTtsVoice') }}</template>
 				</MkRadios>
+				<MkSwitch v-model="voiceInputEnabledModel" :disabled="provider !== 'deepseek'">
+					<template #label>{{ t('settingsVoiceInput') }}</template>
+					<template #caption>
+						{{ provider === 'deepseek'
+							? t('settingsVoiceInputDescription')
+							: t('settingsVoiceInputDeepSeekOnly') }}
+					</template>
+				</MkSwitch>
 				<MkSwitch v-model="safetyCheckModel">
 					<template #label>{{ t('settingsSafetyCheck') }}</template>
 					<template #caption>{{ t('settingsSafetyCheckDescription') }}</template>
@@ -223,6 +231,7 @@ import {
 	setShowMiu,
 	setThinkingDisplay,
 	setTtsVoice,
+	setVoiceInputEnabled,
 	setWebSearchApiKey,
 	setWebSearchEnabled,
 	setWebSearchEndpoint,
@@ -383,6 +392,11 @@ const ttsVoiceOptions = computed(() => [
 	{ value: 'stella', label: t('settingsTtsVoiceStella') },
 	{ value: 'tide', label: t('settingsTtsVoiceTide') },
 ]);
+const voiceInputEnabled = useSettings((state) => state.voiceInputEnabled);
+const voiceInputEnabledModel = computed({
+	get: () => voiceInputEnabled.value,
+	set: (value: boolean) => setVoiceInputEnabled(value),
+});
 
 const replacingHistory = useChatStore((state) => state.importingHistory);
 const exportBusy = ref(false);
