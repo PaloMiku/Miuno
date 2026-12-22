@@ -10,10 +10,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/auth"
-	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
@@ -65,16 +63,6 @@ func (s *Server) AuthenticateMiddleware(authenticator Authenticator) Middleware 
 				return
 			}
 
-			if s.cfg != nil && s.cfg.IPRateLimitEnabled() {
-				actor := ratelimit.ActorKey(s.clientAddress(r))
-				decision := s.checkRateLimit("auth:"+actor, time.Minute, authAttemptLimitMax)
-				if !decision.Allowed {
-					setRetryAfter(w, decision.Reset)
-					writeError(w, NewRateLimitExceeded())
-					return
-				}
-			}
-
 			user, accessToken, err := authenticator.Authenticate(r.Context(), token)
 			if err != nil {
 				if errors.Is(err, auth.ErrAccountSuspended) {
@@ -83,6 +71,12 @@ func (s *Server) AuthenticateMiddleware(authenticator Authenticator) Middleware 
 				}
 				if !errors.Is(err, auth.ErrAuthenticationFailed) {
 					writeError(w, NewInternalError())
+					return
+				}
+
+				if decision := s.checkFailedAuth(r, "auth"); !decision.Allowed {
+					setRetryAfter(w, decision.Reset)
+					writeError(w, NewRateLimitExceeded())
 					return
 				}
 

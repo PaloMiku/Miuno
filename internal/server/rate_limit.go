@@ -66,6 +66,20 @@ func (s *Server) checkRateLimit(key string, window time.Duration, max int) ratel
 	return shared
 }
 
+// checkFailedAuth records a failed authentication attempt from the address
+// of the request under the given scope and reports whether it is allowed.
+//
+// Only failed attempts are counted: a valid token is limited per user by the
+// endpoint limits, and sharing an address behind a proxy must not cap every
+// signed in caller of that address.
+func (s *Server) checkFailedAuth(r *http.Request, scope string) ratelimit.Decision {
+	if s.cfg == nil || !s.cfg.IPRateLimitEnabled() {
+		return ratelimit.Decision{Allowed: true}
+	}
+	actor := ratelimit.ActorKey(s.clientAddress(r))
+	return s.checkRateLimit(scope+":"+actor, time.Minute, authAttemptLimitMax)
+}
+
 // allowRouteRequest applies an address based limit to a route that is not an
 // endpoint of the registry.
 func (s *Server) allowRouteRequest(w http.ResponseWriter, r *http.Request, name string, max int, window time.Duration) bool {
@@ -94,15 +108,4 @@ func writeMCPRateLimit(w http.ResponseWriter, reset time.Time) {
 			"message": "Too many requests. Try again later.",
 		},
 	})
-}
-
-// bodyCarriesToken reports whether decoded parameters name a credential in
-// the body of the request.
-func bodyCarriesToken(params map[string]any) bool {
-	raw, ok := params["i"]
-	if !ok || raw == nil {
-		return false
-	}
-	token, ok := raw.(string)
-	return !ok || token != ""
 }

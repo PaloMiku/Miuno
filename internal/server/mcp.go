@@ -24,7 +24,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/PaloMiku/miuno/internal/core/auth"
-	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
@@ -984,14 +983,6 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized: send an Authorization: Bearer token", http.StatusUnauthorized)
 		return
 	}
-	if h.server.cfg != nil && h.server.cfg.IPRateLimitEnabled() {
-		actor := ratelimit.ActorKey(h.server.clientAddress(r))
-		decision := h.server.checkRateLimit("mcp-auth:"+actor, time.Minute, authAttemptLimitMax)
-		if !decision.Allowed {
-			writeMCPRateLimit(w, decision.Reset)
-			return
-		}
-	}
 	user, accessToken, err := h.server.authenticator.AuthenticateMCP(r.Context(), token)
 	if err != nil {
 		if errors.Is(err, auth.ErrAccountSuspended) {
@@ -1000,6 +991,10 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, auth.ErrAuthenticationFailed) {
+			if decision := h.server.checkFailedAuth(r, "mcp-auth"); !decision.Allowed {
+				writeMCPRateLimit(w, decision.Reset)
+				return
+			}
 			w.Header().Set("WWW-Authenticate", h.wwwAuthenticate(r, `error="invalid_token"`))
 			http.Error(w, "Unauthorized: invalid token", http.StatusUnauthorized)
 			return

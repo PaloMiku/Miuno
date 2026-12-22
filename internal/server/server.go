@@ -784,14 +784,16 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		//
 		// Source: packages/backend/src/server/api/ApiCallService.ts
 		if native == nil && req.User == nil {
-			if bodyCarriesToken(params) {
-				if !s.allowRouteRequest(w, r, "auth-body", authAttemptLimitMax, time.Minute) {
-					writeError(w, NewRateLimitExceeded())
-					return
-				}
-			}
 			caller, err := s.callerOfBody(r.Context(), params)
 			if err != nil {
+				var apiErr *APIError
+				if errors.As(err, &apiErr) && apiErr.ID == apierr.ErrIDAuthentication {
+					if decision := s.checkFailedAuth(r, "auth"); !decision.Allowed {
+						setRetryAfter(w, decision.Reset)
+						writeError(w, NewRateLimitExceeded())
+						return
+					}
+				}
 				writeError(w, err)
 				return
 			}
