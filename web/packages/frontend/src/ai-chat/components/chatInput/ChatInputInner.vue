@@ -214,7 +214,11 @@ onBeforeUnmount(unsubscribeImport);
 onMounted(() => {
 	// 移动端不自动聚焦，避免一打开就弹出键盘
 	if (!isMobile.value) {
-		textareaRef.value?.focus();
+		const textarea = textareaRef.value;
+		textarea?.focus();
+		if (textarea && text.value !== '') {
+			textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+		}
 	}
 });
 

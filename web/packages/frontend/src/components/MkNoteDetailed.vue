@@ -110,6 +110,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<Mfm :text="translation.text" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
 						</div>
 					</div>
+					<div v-if="explaining || explanation" :class="$style.translation">
+						<MkLoading v-if="explaining" mini/>
+						<div v-else-if="explanation" class="_selectable" style="white-space: pre-wrap;">
+							<b>{{ translate('noteExplanation') }}: </b>{{ explanation }}
+						</div>
+					</div>
+					<div v-if="assistantTranslating || assistantTranslation" :class="$style.translation">
+						<MkLoading v-if="assistantTranslating" mini/>
+						<div v-else-if="assistantTranslation">
+							<b>{{ translate('noteAssistantTranslation') }}: </b>
+							<Mfm :text="assistantTranslation" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
+						</div>
+					</div>
 					<div v-if="appearNote.files && appearNote.files.length > 0">
 						<MkMediaList ref="galleryEl" :mediaList="appearNote.files" :user="appearNote.user"/>
 					</div>
@@ -252,6 +265,7 @@ import * as Misskey from 'misskey-js';
 import { useNote } from '@/composables/use-note.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
+import { translate } from '@/ai-chat/i18n/index.js';
 import { userPage } from '@@/js/user.js';
 import { notePage } from '@@/js/note.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
@@ -305,6 +319,10 @@ const {
 	isDeleted,
 	translating,
 	translation,
+	explaining,
+	explanation,
+	assistantTranslating,
+	assistantTranslation,
 	muted,
 	canRenote,
 	isMyRenote,

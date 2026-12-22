@@ -150,6 +150,10 @@ export function useNote(
 	const isDeleted = ref(false);
 	const translating = ref(false);
 	const translation = ref<TranslationResult | null>(null);
+	const explaining = ref(false);
+	const explanation = ref<string | null>(null);
+	const assistantTranslating = ref(false);
+	const assistantTranslation = ref<string | null>(null);
 
 	// ミュート判定
 	// mutedはミュート解除の操作で書き換わるのでrefだが、hardMutedは解除できないのでリアクティブにしない
@@ -364,6 +368,10 @@ export function useNote(
 				note: rawNote,
 				translating,
 				translation,
+				explaining,
+				explanation,
+				assistantTranslation,
+				assistantTranslating,
 				currentClip: currentClip?.value,
 				currentAntenna: currentAntenna?.value ?? undefined,
 			});
@@ -377,6 +385,10 @@ export function useNote(
 			note: rawNote,
 			translating,
 			translation,
+			explaining,
+			explanation,
+			assistantTranslation,
+			assistantTranslating,
 			currentClip: currentClip?.value,
 			currentAntenna: currentAntenna?.value ?? undefined,
 		});
@@ -488,6 +500,10 @@ export function useNote(
 		isDeleted,
 		translating,
 		translation,
+		explaining,
+		explanation,
+		assistantTranslation,
+		assistantTranslating,
 		muted,
 		hardMuted,
 		collapsed,

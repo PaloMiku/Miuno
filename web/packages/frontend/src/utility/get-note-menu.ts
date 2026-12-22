@@ -26,6 +26,7 @@ import { getPluginHandlers } from '@/plugin.js';
 import { globalEvents } from '@/events.js';
 import { translateText } from '@/utility/translate.js';
 import type { TranslationResult } from '@/utility/translate.js';
+import { translate as aiTranslate } from '@/ai-chat/i18n/index.js';
 
 export async function setNoteFavorite(noteId: string, add: boolean) {
 	await misskeyApi(add ? 'notes/favorites/create' : 'notes/favorites/delete', { noteId });
@@ -88,6 +89,10 @@ export function getNoteMenu(props: {
 	note: Misskey.entities.Note;
 	translation: Ref<TranslationResult | null>;
 	translating: Ref<boolean>;
+	explanation: Ref<string | null>;
+	explaining: Ref<boolean>;
+	assistantTranslation: Ref<string | null>;
+	assistantTranslating: Ref<boolean>;
 	currentClip?: Misskey.entities.Clip | null;
 	currentAntenna?: Misskey.entities.Antenna | null;
 }) {
@@ -257,9 +262,76 @@ export function getNoteMenu(props: {
 		}
 	}
 
+	function getAssistantNoteText(): string {
+		let text = appearNote.text ?? '';
+		if (appearNote.cw != null) {
+			text = `${appearNote.cw}\n-----\n${text}`;
+		}
+		return text.trim();
+	}
+
+	async function askAssistant(): Promise<void> {
+		const text = getAssistantNoteText();
+		if (text === '') return;
+		const { openAssistantWithNote } = await import('@/ai-chat/services/noteAssistant.js');
+		await openAssistantWithNote(text);
+	}
+
+	async function explainWithAssistant(): Promise<void> {
+		if (props.explaining.value || props.explanation.value != null) return;
+		const text = getAssistantNoteText();
+		if (text === '') return;
+		const { explainNote, describeNoteAssistantError } = await import('@/ai-chat/services/noteAssistant.js');
+		props.explaining.value = true;
+		try {
+			props.explanation.value = await explainNote(text);
+		} catch (error) {
+			os.toast(describeNoteAssistantError(error));
+		} finally {
+			props.explaining.value = false;
+		}
+	}
+
+	async function translateWithAssistant(): Promise<void> {
+		if (props.assistantTranslating.value || props.assistantTranslation.value != null) return;
+		const text = getAssistantNoteText();
+		if (text === '') return;
+		const { translateNote, describeNoteAssistantError } = await import('@/ai-chat/services/noteAssistant.js');
+		props.assistantTranslating.value = true;
+		try {
+			props.assistantTranslation.value = await translateNote(text);
+		} catch (error) {
+			os.toast(describeNoteAssistantError(error));
+		} finally {
+			props.assistantTranslating.value = false;
+		}
+	}
+
+	async function speakNote(): Promise<void> {
+		const text = getAssistantNoteText();
+		if (text === '') return;
+		const [
+			{ toggleReadAloud, describeReadAloudError },
+			{ hasCredential },
+		] = await Promise.all([
+			import('@/ai-chat/services/speech/readAloud.js'),
+			import('@/ai-chat/services/credential.js'),
+		]);
+		if (!hasCredential()) {
+			os.toast(aiTranslate('editorAiNoApiKey'));
+			return;
+		}
+		toggleReadAloud(`note:${appearNote.id}`, text, (error) => {
+			const message = describeReadAloudError(error);
+			os.toast(typeof message === 'string' ? message : aiTranslate(message.key, message.params));
+		});
+	}
+
 	const menuItems: MenuItem[] = [];
 
 	if ($i) {
+		void import('@/ai-chat/services/speech/readAloud.js');
+		void import('@/ai-chat/services/credential.js');
 		const statePromise = misskeyApi('notes/state', {
 			noteId: appearNote.id,
 		});
@@ -319,6 +391,34 @@ export function getNoteMenu(props: {
 				action: translate,
 			});
 		}
+
+		menuItems.push({
+			type: 'parent',
+			icon: 'ti ti-sparkles',
+			text: aiTranslate('noteAssistant'),
+			children: [
+				{
+					icon: 'ti ti-message-circle',
+					text: aiTranslate('noteAskAssistant'),
+					action: askAssistant,
+				},
+				{
+					icon: 'ti ti-bulb',
+					text: aiTranslate('noteExplain'),
+					action: explainWithAssistant,
+				},
+				{
+					icon: 'ti ti-language-hiragana',
+					text: aiTranslate('noteAssistantTranslate'),
+					action: translateWithAssistant,
+				},
+				{
+					icon: 'ti ti-volume',
+					text: aiTranslate('noteAssistantTts'),
+					action: speakNote,
+				},
+			],
+		});
 
 		menuItems.push({ type: 'divider' });
 
