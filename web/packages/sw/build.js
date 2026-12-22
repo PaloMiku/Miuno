@@ -7,7 +7,7 @@
 
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import locales from 'i18n';
+import { locales } from 'i18n';
 import { version } from '../../scripts/version.mjs';
 
 const watch = process.argv[2]?.includes('watch');

@@ -25,14 +25,15 @@ async function main() {
 	// 2. tabler-icons.min.cssから、class名とUnicodeのマッピングを抽出
 	const css = await fsp.readFile('node_modules/@tabler/icons-webfont/dist/tabler-icons.min.css', 'utf-8');
 	const cssRegex = /\.(ti-[a-z0-9-]+)::?before\s*{\n?\s*content:\s*["']\\([a-fA-F0-9]+)["'];?\n?\s*}/g;
-	const rgMap = new Map<string, string>();
+	const rgMap = new Map<string, number>();
 	let matches: RegExpExecArray | null;
 	while ((matches = cssRegex.exec(css)) !== null) {
-		rgMap.set(matches[1], matches[2]);
+		rgMap.set(matches[1], parseInt(matches[2], 16));
 	}
 
 	// 3. tabler-icons-classes.cssから、.tiのルールを抽出
-	const classTiBaseRule = css.match(/\.ti\s*{[^}]*}/)![0];
+	const classTiBaseRule = css.match(/\.ti\s*{[^}]*}/)?.[0];
+	if (!classTiBaseRule) throw new Error('Missing .ti rule in Tabler CSS');
 
 	// 4. フォールバック用のtabler-icons.woff2をコピー
 	const fontPath = 'node_modules/@tabler/icons-webfont/dist/fonts/';
@@ -43,7 +44,7 @@ async function main() {
 	for (const [key, dir] of Object.entries(filesToScan)) {
 		console.log(`Scanning ${key}...`);
 
-		const iconsToPack = new Set<string>();
+		const iconsToPack = new Map<string, number>();
 
 		const cwd = path.resolve(process.cwd(), '../../');
 		const files = fsp.glob(dir, { cwd });
@@ -54,14 +55,15 @@ async function main() {
 			let matches: RegExpExecArray | null;
 			while ((matches = classRegex.exec(content)) !== null) {
 				const icon = matches[0];
-				if (rgMap.has(icon)) {
-					iconsToPack.add(icon);
+				const code = rgMap.get(icon);
+				if (code != null) {
+					iconsToPack.set(icon, code);
 				}
 			}
 		}
 
 		// 6. チャンク内で使用されているアイコンのUnicodeの配列を生成
-		const unicodeValues = Array.from(iconsToPack).map((icon) => parseInt(rgMap.get(icon)!, 16));
+		const unicodeValues = Array.from(iconsToPack.values());
 		unicodeRangeValues.set(key, unicodeValues);
 	}
 
@@ -79,11 +81,12 @@ async function main() {
 }`];
 
 		// サブセット化したフォントの中身がある（＝unicodeRangeValuesの配列が空ではない）場合のみ、サブセットしたものに関する情報を追記
-		if (unicodeRangeValues.get(key)!.length > 0) {
+		const values = unicodeRangeValues.get(key);
+		if (values && values.length > 0) {
 			await fsp.writeFile(`./built/tabler-icons-${key}.woff2`, buffer);
 
 			const unicodeRangeString = (() => {
-				const values = unicodeRangeValues.get(key)!.sort((a, b) => a - b);
+				values.sort((a, b) => a - b);
 				const ranges = [];
 
 				for (let i = 0; i < values.length; i++) {
@@ -117,8 +120,8 @@ async function main() {
 			cssRules.push(classTiBaseRule);
 
 			// 使用されているアイコンのclassとの対応を追記
-			for (const icon of unicodeRangeValues.get(key)!) {
-				const iconClasses = Array.from(rgMap.entries()).filter(([_, unicode]) => parseInt(unicode, 16) === icon);
+			for (const icon of values) {
+				const iconClasses = Array.from(rgMap.entries()).filter(([_, unicode]) => unicode === icon);
 				if (iconClasses.length > 1) {
 					console.warn(`[WARN] Multiple classes for the same unicode: ${iconClasses.map(([cls]) => cls).join(', ')}. Maybe it's deprecated?`);
 				}

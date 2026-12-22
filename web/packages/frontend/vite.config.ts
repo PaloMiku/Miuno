@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 import { load as loadYaml } from 'js-yaml';
 import { promises as fsp } from 'fs';
 
-import locales from 'i18n';
+import { locales } from 'i18n';
 import { version } from '../../scripts/version.mjs';
 import packageInfo from './package.json' with { type: 'json' };
 import pluginUnwindCssModuleClassName from './lib/rollup-plugin-unwind-css-module-class-name.js';

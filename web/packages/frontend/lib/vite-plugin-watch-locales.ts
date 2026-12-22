@@ -4,7 +4,7 @@
  */
 
 import path from 'node:path';
-import locales, { writeFrontendLocalesJson } from 'i18n';
+import { locales, writeFrontendLocalesJson } from 'i18n';
 import type { Plugin } from 'vite';
 import { version } from '../../../scripts/version.mjs';
 

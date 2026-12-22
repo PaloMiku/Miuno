@@ -166,6 +166,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				case 'fn': {
 					// TODO: CSSを文字列で組み立てていくと token.props.args.~~~ 経由でCSSインジェクションできるのでよしなにやる
 					let style: string | undefined;
+					let childScale = scale;
 					switch (token.props.name) {
 						case 'tada': {
 							const speed = validTime(token.props.args.speed) ?? '1s';
@@ -308,7 +309,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 							const x = Math.min(safeParseFloat(token.props.args.x) ?? 1, 5);
 							const y = Math.min(safeParseFloat(token.props.args.y) ?? 1, 5);
 							style = `transform: scale(${x}, ${y});`;
-							scale = scale * Math.max(x, y);
+							childScale = scale * Math.max(x, y);
 							break;
 						}
 						case 'fg': {
@@ -346,8 +347,8 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 								}
 								return h('ruby', {}, [text.split(' ')[0], h('rt', text.split(' ')[1])]);
 							} else {
-								const rt = token.children.at(-1)!;
-								let text = rt.type === 'text' ? rt.props.text : '';
+								const rt = token.children.at(-1);
+								let text = rt?.type === 'text' ? rt.props.text : '';
 								if (!disableNyaize && shouldNyaize) {
 									text = Misskey.nyaize(text);
 								}
@@ -388,7 +389,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 					} else {
 						return h('span', {
 							style: 'display: inline-block; ' + style,
-						}, genEl(token.children, scale));
+						}, genEl(token.children, childScale));
 					}
 				}
 

@@ -180,16 +180,22 @@ func (s *Server) serveCaptchaGateVerify(w http.ResponseWriter, r *http.Request) 
 	value := strconv.FormatInt(expires.Unix(), 10)
 	mac := hmac.New(sha256.New, s.captchaGateKey(settings))
 	mac.Write([]byte(value))
-	http.SetCookie(w, &http.Cookie{
+	cookie := &http.Cookie{
 		Name:     captchaGateCookie,
 		Value:    value + "." + hex.EncodeToString(mac.Sum(nil)),
 		Path:     "/",
 		MaxAge:   int(ttl.Seconds()),
 		Expires:  expires,
 		HttpOnly: true,
-		Secure:   s.cfg != nil && strings.HasPrefix(strings.ToLower(s.cfg.URL), "https://"),
+		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
-	})
+	}
+	// HTTPS instances may terminate TLS at a proxy. Only an explicitly
+	// HTTP instance can issue the gate cookie over a plain connection.
+	if strings.HasPrefix(strings.ToLower(s.cfg.URL), "http://") {
+		cookie.Secure = r.TLS != nil
+	}
+	http.SetCookie(w, cookie)
 	writeGateJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

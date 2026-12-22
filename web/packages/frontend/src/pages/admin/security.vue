@@ -280,10 +280,9 @@ const sensitiveMediaDetectionForm = useForm({
 	fetchInstance(true);
 });
 
-const adminMeta = meta as typeof meta & { ipLoggingHeader?: string | null };
 const ipLoggingForm = useForm({
 	enableIpLogging: meta.enableIpLogging,
-	ipLoggingHeader: adminMeta.ipLoggingHeader ?? '',
+	ipLoggingHeader: meta.ipLoggingHeader ?? '',
 }, async (state) => {
 	const header = state.ipLoggingHeader.trim();
 	await os.apiWithDialog('admin/update-meta', {
