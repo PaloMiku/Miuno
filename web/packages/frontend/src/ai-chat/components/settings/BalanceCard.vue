@@ -35,7 +35,7 @@ import { computed, ref } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatMoney, refreshBalance, useBalance } from '../../services/balance.js';
-import { topUpUrl, usageUrl } from '../../services/deepseekUrls.js';
+import { topUpUrl, usageUrl } from '../../services/providers/deepseek/urls.js';
 import { useSettings } from '../../services/settings.js';
 import styles from './BalanceCard.module.css';
 

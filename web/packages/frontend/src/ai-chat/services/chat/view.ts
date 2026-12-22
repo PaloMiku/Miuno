@@ -13,7 +13,7 @@ import type {
 	WebFetchToolResultBlock,
 	WebSearchResult,
 	WebSearchToolResultBlock,
-} from '../api/types.js';
+} from '../providers/types.js';
 import type { AssistantMessage, ThinkingPart } from './types.js';
 
 /**

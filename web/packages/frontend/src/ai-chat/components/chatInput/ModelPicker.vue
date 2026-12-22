@@ -41,9 +41,9 @@ import { setEffort, setModel } from '../../services/settings.js';
 import { IconCheckOutline16 } from '../base/icons.js';
 import DeepSeekIcon from '../base/icons/DeepSeekIcon.vue';
 import { EFFORT_LABELS, EFFORTS } from './effort.js';
-import { MODELS } from './models.js';
+import { MODELS } from '../../services/providers/deepseek/models.js';
 import styles from './ModelSelector.module.css';
-import type { ThinkingEffort } from '../../services/api/types.js';
+import type { ThinkingEffort } from '../../services/providers/types.js';
 
 defineProps<{ current: typeof MODELS[number]; effort: ThinkingEffort }>();
 defineEmits<{ select: [] }>();

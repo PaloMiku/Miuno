@@ -113,7 +113,7 @@ import { computed, ref, toRef } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconRefreshOutline16, IconShareOutline16, IconWarningOutline16 } from '../base/icons.js';
 import { describeReply } from '../../services/chat/describe.js';
-import { topUpUrl } from '../../services/deepseekUrls.js';
+import { topUpUrl } from '../../services/providers/deepseek/urls.js';
 import { useSettings } from '../../services/settings.js';
 import { canContinueReply } from '../../services/chat/reply.js';
 import { continueReply, regenerateReply, sendFollowUp } from '../../services/chat/store.js';

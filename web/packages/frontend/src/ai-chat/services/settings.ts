@@ -5,9 +5,9 @@
 
 import { getStorageName } from './storage.js';
 import { createStore } from './store.js';
-import type { ChatModel, ThinkingEffort } from './api/types.js';
-import type { AISource } from './aiSource.js';
-import type { TtsVoice } from './api/speech.js';
+import type { ChatModel, ThinkingEffort } from './providers/types.js';
+import type { AISource } from './providers/deepseek/source.js';
+import type { TtsVoice } from './providers/types.js';
 
 /** 上下文窗口默认 400K，可在通用设置中自定义 */
 export const DEFAULT_CONTEXT_WINDOW = 400_000;

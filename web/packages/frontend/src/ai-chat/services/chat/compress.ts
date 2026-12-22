@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { streamMessage } from '../api/client.js';
-import type { CreateMessageRequest } from '../api/types.js';
+import { getProvider } from '../providers/index.js';
+import type { CreateMessageRequest } from '../providers/types.js';
 import type { Credential } from '../credential.js';
 
 const BASE_SYSTEM_PROMPT = `你负责压缩对话上下文。把用户提供的较早对话整理成一份紧凑、准确的摘要，供后续对话继续使用。
@@ -25,7 +25,7 @@ export const summarizeConversation = async (
 	signal: AbortSignal,
 ): Promise<string> => {
 	let text = '';
-	for await (const event of streamMessage(credential, body, signal)) {
+	for await (const event of getProvider().streamMessage(credential, body, signal)) {
 		if (event.type === 'content_block_start') {
 			if (event.content_block.type === 'text') {
 				text += event.content_block.text;

@@ -84,7 +84,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { Balance } from '@/ai-chat/services/balance.js';
+import type { Balance } from '@/ai-chat/services/providers/types.js';
 import type { SessionSummary } from '@/ai-chat/services/chat/types.js';
 import { useTranslate } from '@/ai-chat/i18n/index.js';
 import { setStorageUserId } from '@/ai-chat/services/storage.js';

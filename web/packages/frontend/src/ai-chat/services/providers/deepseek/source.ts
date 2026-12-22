@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { ChatModel } from './api/types.js';
+import type { ChatModel } from '../types.js';
 
 /** DeepSeek 服务地区：国内版按人民币计价，国际版按美元计价 */
 export type AISource = 'cn' | 'intl';

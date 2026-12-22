@@ -4,10 +4,10 @@
  */
 
 import { onScopeDispose, ref } from 'vue';
-import { getSourceConfig } from './aiSource.js';
+import { getSourceConfig } from './source.js';
 import type { Ref } from 'vue';
-import type { AISource } from './aiSource.js';
-import type { ChatModel } from './api/types.js';
+import type { AISource } from './source.js';
+import type { ChatModel } from '../types.js';
 
 /** 计费时段：峰时全价，谷时五折 */
 export type BillingPeriod = 'peak' | 'offpeak';

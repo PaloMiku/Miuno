@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { ClientToolDefinition } from '../api/types.js';
+import type { ClientToolDefinition } from '../providers/types.js';
 import { useSettings } from '../settings.js';
 import type { ClientToolContext, ClientToolResult } from './registry.js';
 import type { WebSearchProvider } from '../settings.js';

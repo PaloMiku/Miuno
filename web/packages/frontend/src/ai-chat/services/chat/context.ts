@@ -8,10 +8,11 @@ import { intelligentUiPrompt } from '../intelligent-ui/prompt.js';
 import { useSettings } from '../settings.js';
 import { getStorageName } from '../storage.js';
 import type { WebSearchProvider } from '../settings.js';
+import { getProvider } from '../providers/index.js';
 import { createClientToolGroups, selectClientTools } from '../tools/registry.js';
 import { getVisibleMessages } from './branches.js';
 import { getContextRounds } from './reply.js';
-import type { CreateMessageRequest } from '../api/types.js';
+import type { CreateMessageRequest } from '../providers/types.js';
 import type {
 	AssistantMessage,
 	ContextSummary,
@@ -39,15 +40,8 @@ export type WebSearchSettings = {
  * 阅读链接始终开启；网页搜索开启且选择 DeepSeek 时声明内置搜索工具（含边想边搜），
  * 第三方搜索服务在客户端工具列表中提供 web_search 工具。
  */
-export const serverTools = (settings: WebSearchSettings): CreateMessageRequest['tools'] => {
-	const tools: CreateMessageRequest['tools'] = [
-		{ type: 'deepseek_read_url', name: 'deepseek_read_url' },
-	];
-	if (settings.webSearchEnabled && settings.webSearchProvider === 'deepseek') {
-		tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' });
-	}
-	return tools;
-};
+export const serverTools = (settings: WebSearchSettings): CreateMessageRequest['tools'] =>
+	getProvider().buildServerTools(settings);
 
 /** 服务端工具始终可用，客户端工具只附带本次请求命中的分组，避免干扰联网搜索等普通对话。 */
 export const requestTools = (

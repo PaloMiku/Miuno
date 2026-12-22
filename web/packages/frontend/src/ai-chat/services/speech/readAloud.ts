@@ -4,9 +4,8 @@
  */
 
 import { createStore } from '../store.js';
-import { ApiError } from '../api/client.js';
-import { classifyApiError } from '../api/errors.js';
-import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js';
+import { ApiError, classifyApiError } from '../providers/errors.js';
+import { getProvider } from '../providers/index.js';
 import { getCredential } from '../credential.js';
 import { useSettings } from '../settings.js';
 import type { TranslationMessage } from '../../i18n/index.js';
@@ -94,7 +93,12 @@ export const toggleReadAloud = (
 		return;
 	}
 	const controller = new AbortController();
-	const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE });
+	const speech = getProvider().speech;
+	if (!speech) {
+		onError(new Error('speech synthesis unavailable'));
+		return;
+	}
+	const context = new AudioContext({ sampleRate: speech.sampleRate });
 	current = { controller, context };
 	useReadAloud.setState({ messageId, status: 'loading' });
 	// 音色在开始朗读时读取，设置中切换后下一次朗读生效
@@ -112,7 +116,7 @@ export const toggleReadAloud = (
 		let lastSource: AudioBufferSourceNode | null = null;
 		let rest = new Uint8Array(0);
 		try {
-			const stream = await synthesize(credential, text, ttsVoice, controller.signal);
+			const stream = await speech.synthesize(credential, text, ttsVoice, controller.signal);
 			const reader = stream.getReader();
 			controller.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}));
 			for (;;) {
@@ -128,7 +132,7 @@ export const toggleReadAloud = (
 				if (samples.length === 0) {
 					continue;
 				}
-				const buffer = context.createBuffer(1, samples.length, TTS_SAMPLE_RATE);
+				const buffer = context.createBuffer(1, samples.length, speech.sampleRate);
 				buffer.copyToChannel(samples, 0);
 				const source = context.createBufferSource();
 				source.buffer = buffer;

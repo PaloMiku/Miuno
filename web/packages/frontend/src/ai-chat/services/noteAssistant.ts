@@ -4,12 +4,12 @@
  */
 
 import { getLocale, translate } from '../i18n/index.js';
-import { streamMessage } from './api/client.js';
-import { classifyApiError } from './api/errors.js';
+import { getProvider } from './providers/index.js';
+import { classifyApiError } from './providers/errors.js';
 import { getCredential } from './credential.js';
 import { useSettings } from './settings.js';
 import { setStorageUserId } from './storage.js';
-import type { CreateMessageRequest } from './api/types.js';
+import type { CreateMessageRequest } from './providers/types.js';
 import { $i } from '@/i.js';
 
 export type NoteAssistantErrorKind = 'noKey' | 'refused' | 'empty';
@@ -58,7 +58,7 @@ const completeNote = async (system: string, text: string, signal?: AbortSignal):
 	};
 	let output = '';
 	const requestSignal = signal ?? new AbortController().signal;
-	for await (const event of streamMessage(credential, body, requestSignal)) {
+	for await (const event of getProvider().streamMessage(credential, body, requestSignal)) {
 		if (event.type === 'content_block_start') {
 			if (event.content_block.type === 'text') {
 				output += event.content_block.text;

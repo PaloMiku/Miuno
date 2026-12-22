@@ -4,7 +4,7 @@
  */
 
 import type { TranslationKey } from '../../i18n/index.js';
-import type { ThinkingEffort } from '../../services/api/types.js';
+import type { ThinkingEffort } from '../../services/providers/types.js';
 
 export const EFFORTS: ThinkingEffort[] = ['none', 'low', 'high', 'max'];
 

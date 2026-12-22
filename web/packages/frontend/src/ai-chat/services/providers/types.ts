@@ -280,3 +280,39 @@ export type ApiErrorBody = {
 		code?: string | null
 	}
 };
+
+// ---------- 助手领域类型 ----------
+
+/** 助手账户余额（不同提供商用自己的接口换算为同一结构） */
+export type Balance = {
+	currency: 'CNY' | 'USD'
+	/** 总余额 = 充值余额 + 赠金 */
+	total: number
+	/** 充值余额 */
+	toppedUp: number
+	/** 未过期赠金 */
+	granted: number
+	/** 服务端是否允许继续调用（余额不足时为 false） */
+	available: boolean
+};
+
+/** 朗读音色；当前由 DeepSeek 语音合成提供 */
+export type TtsVoice = 'stella' | 'tide';
+
+export type OcrPurpose = 'text_recognition' | 'rich_layout_recognition';
+
+export type OcrPage = {
+	/** 页码，从 0 开始 */
+	index: number
+	text: string
+	/** false 表示该页输出达到上限，文本不完整 */
+	complete: boolean
+};
+
+export type OcrDocument = {
+	id: string
+	pages: OcrPage[]
+	pageCount: number
+	/** 有任意一页没有完整识别 */
+	truncated: boolean
+};

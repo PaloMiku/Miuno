@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { getSourceConfig } from './aiSource.js';
-import { useSettings } from './settings.js';
-import type { AISource } from './aiSource.js';
+import { getSourceConfig } from './source.js';
+import { useSettings } from '../../settings.js';
+import type { AISource } from './source.js';
 
 const platformOrigin = (source: AISource) =>
 	getSourceConfig(source).platformOrigin;

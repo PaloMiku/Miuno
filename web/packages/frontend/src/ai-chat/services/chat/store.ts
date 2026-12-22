@@ -8,7 +8,8 @@ import { mainRouter } from '@/router.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
-import { ApiError, streamMessage } from '../api/client.js';
+import { ApiError } from '../providers/errors.js';
+import { getProvider } from '../providers/index.js';
 import { useSettings } from '../settings.js';
 import { getCredential } from '../credential.js';
 import { refreshBalance } from '../balance.js';
@@ -54,7 +55,7 @@ import type {
 	ChatModel,
 	CreateMessageRequest,
 	MessageParam,
-} from '../api/types.js';
+} from '../providers/types.js';
 import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
 /** 未记录请求配置的旧回复按默认模型处理；新回复使用设置里选中的模型 */
@@ -937,7 +938,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			// 新请求可能在首个事件前断流，不能沿用上一轮的结束原因。
 			reply = { ...reply, stopReason: undefined, stopDetails: undefined };
 			const roundStart = reply.blocks.length;
-			const events = streamMessage(
+			const events = getProvider().streamMessage(
 				getCredential() ?? { token: '' },
 				{
 					model: initial.model ?? DEFAULT_MODEL,

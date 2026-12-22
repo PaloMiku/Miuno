@@ -4,7 +4,7 @@
  */
 
 import type { TranslationMessage } from '../../i18n/index.js';
-import type { ApiErrorKind } from '../api/client.js';
+import type { ApiErrorKind } from '../providers/errors.js';
 import type {
 	ChatModel,
 	MessageUsage,
@@ -14,7 +14,7 @@ import type {
 	TextCitation,
 	ThinkingEffort,
 	ToolResultContentParam,
-} from '../api/types.js';
+} from '../providers/types.js';
 
 /**
  * 消息附件。id 是本地标识（IndexedDB files 表的主键，原件按它存储，所有引用同一 id 的消息共用一份），

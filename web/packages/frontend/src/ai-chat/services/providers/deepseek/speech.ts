@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { ApiError, apiOrigin, request } from './client.js';
-import type { Credential } from '../credential.js';
+import { ApiError } from '../errors.js';
+import { request } from '../http.js';
+import { apiOrigin } from './client.js';
+import type { Credential } from '../../credential.js';
+import type { TtsVoice } from '../types.js';
 
 /**
  * 语音接口：
@@ -16,8 +19,6 @@ const toolsBaseUrl = () => `${apiOrigin()}/v1/tools`;
 
 const voiceHeaders = (credential: Credential): Record<string, string> =>
 	({ Authorization: `Bearer ${credential.token}` });
-
-export type TtsVoice = 'stella' | 'tide';
 
 /** TTS 输出的裸 PCM 参数：24kHz、单声道、16-bit 小端 */
 export const TTS_SAMPLE_RATE = 24000;

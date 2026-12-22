@@ -37,12 +37,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
-import { formatPrice, priceFor } from '../../services/pricing.js';
+import { formatPrice, priceFor } from '../../services/providers/deepseek/pricing.js';
 import { useSettings } from '../../services/settings.js';
-import { MODELS } from './models.js';
+import { MODELS } from '../../services/providers/deepseek/models.js';
 import styles from './ModelSelector.module.css';
-import type { BillingPeriod } from '../../services/pricing.js';
-import type { ChatModel } from '../../services/api/types.js';
+import type { BillingPeriod } from '../../services/providers/deepseek/pricing.js';
+import type { ChatModel } from '../../services/providers/types.js';
 
 const props = defineProps<{ model: ChatModel; period: BillingPeriod }>();
 const t = useTranslate();

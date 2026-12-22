@@ -4,7 +4,7 @@
  */
 
 import { onBeforeUnmount, ref, watch } from 'vue';
-import { transcribe } from '../../services/api/speech.js';
+import { getProvider } from '../../services/providers/index.js';
 import { startRecording } from '../../services/speech/recorder.js';
 import { getCredential } from '../../services/credential.js';
 import { showToast } from '../base/toastState.js';
@@ -87,11 +87,12 @@ export const useVoiceInput = (onText: (text: string) => void, options: VoiceInpu
 			controller = localController;
 			status.value = 'transcribing';
 			const credential = getCredential();
-			if (!credential) {
+			const speech = getProvider().speech;
+			if (!credential || !speech) {
 				notify({ key: 'voiceInputFailed' });
 				return;
 			}
-			const text = await transcribe(credential, audio, localController.signal);
+			const text = await speech.transcribe(credential, audio, localController.signal);
 			if (localController.signal.aborted || operation !== op) {
 				return;
 			}

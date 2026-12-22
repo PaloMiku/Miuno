@@ -5,7 +5,7 @@
 
 import { z } from 'zod/v4';
 import { createStore } from '../store.js';
-import type { ClientToolDefinition } from '../api/types.js';
+import type { ClientToolDefinition } from '../providers/types.js';
 import type { ClientToolContext, ClientToolResult } from './registry.js';
 
 const optionSchema = z

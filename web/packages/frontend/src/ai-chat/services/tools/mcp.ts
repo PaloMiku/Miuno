@@ -5,7 +5,7 @@
 
 import { $i } from '@/i.js';
 import { url } from '@@/js/config.js';
-import type { ClientToolDefinition } from '../api/types.js';
+import type { ClientToolDefinition } from '../providers/types.js';
 
 /**
  * 内置 MCP 网关工具：只向模型声明发现、描述和调用三个元工具，

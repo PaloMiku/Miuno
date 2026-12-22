@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { ClientToolDefinition } from '../api/types.js';
+import type { ClientToolDefinition } from '../providers/types.js';
 import { getLocale } from '../../i18n/index.js';
 
 const TOOL_NAME = 'get_current_datetime';

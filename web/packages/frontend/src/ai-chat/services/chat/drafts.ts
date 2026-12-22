@@ -10,9 +10,9 @@ import {
 	describeOcrError,
 	isRetryableOcrError,
 	pagesToText,
-	recognizeDocument,
 	validateOcrFiles,
 } from '../ocr.js';
+import { getProvider } from '../providers/index.js';
 import type { TranslationMessage } from '../../i18n/index.js';
 import type { Credential } from '../credential.js';
 import type { FileAttachment } from './types.js';
@@ -87,7 +87,17 @@ const runOcr = (sessionId: string | null, attachment: DraftAttachment, credentia
 	cancelOcr(attachment.id);
 	const controller = new AbortController();
 	ocrControllers.set(attachment.id, controller);
-	void recognizeDocument(credential, attachment.file, controller.signal)
+	const ocr = getProvider().ocr;
+	const recognize = ocr?.recognizeDocument;
+	if (!recognize) {
+		ocrControllers.delete(attachment.id);
+		updateAttachment(sessionId, attachment.id, (item) => ({
+			...item,
+			ocr: { status: 'error', error: { key: 'ocrFailed' }, retryable: false },
+		}));
+		return;
+	}
+	void recognize(credential, attachment.file, controller.signal)
 		.then((document) => {
 			if (controller.signal.aborted) {
 				return;

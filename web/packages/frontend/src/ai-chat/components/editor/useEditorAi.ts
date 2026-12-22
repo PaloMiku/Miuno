@@ -6,7 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import * as os from '@/os.js';
 import { translate } from '../../i18n/index.js';
-import { classifyApiError } from '../../services/api/errors.js';
+import { classifyApiError } from '../../services/providers/errors.js';
 import { hasCredential } from '../../services/credential.js';
 import { EditorAiError, runEditorAi } from '../../services/editorAi.js';
 import { useVoiceInput } from '../chatInput/useVoiceInput.js';

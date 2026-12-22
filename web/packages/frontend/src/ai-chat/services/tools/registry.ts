@@ -8,7 +8,7 @@ import { DATETIME_TOOLS, executeDatetimeTool } from './datetime.js';
 import { executeMcpTool, MIUNO_MCP_TOOLS } from './mcp.js';
 import { executeMiunoTool, MIUNO_SETTING_TOOLS } from './miuno.js';
 import { executeWebSearchTool, WEB_SEARCH_TOOLS } from './webSearch.js';
-import type { ClientToolDefinition } from '../api/types.js';
+import type { ClientToolDefinition } from '../providers/types.js';
 import type { WebSearchProvider } from '../settings.js';
 import { translate } from '../../i18n/index.js';
 

@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { streamMessage } from './api/client.js';
+import { getProvider } from './providers/index.js';
 import { getCredential } from './credential.js';
 import { useSettings } from './settings.js';
-import type { CreateMessageRequest } from './api/types.js';
+import type { CreateMessageRequest } from './providers/types.js';
 
 export type EditorAiAction = 'mfm' | 'shorten' | 'expand';
 
@@ -52,7 +52,7 @@ export const runEditorAi = async (
 		safety_check: { level: settings.safetyCheck ? 'high' : 'low' },
 	};
 	let output = '';
-	for await (const event of streamMessage(credential, body, signal)) {
+	for await (const event of getProvider().streamMessage(credential, body, signal)) {
 		if (event.type === 'content_block_start') {
 			if (event.content_block.type === 'text') {
 				output += event.content_block.text;

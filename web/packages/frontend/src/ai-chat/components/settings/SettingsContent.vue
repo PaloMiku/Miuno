@@ -208,7 +208,7 @@ import {
 	useSettings,
 } from '../../services/settings.js';
 import { useTranslate } from '../../i18n/index.js';
-import { MODELS } from '../chatInput/models.js';
+import { MODELS } from '../../services/providers/deepseek/models.js';
 import AccountPanel from './AccountPanel.vue';
 import BalanceCard from './BalanceCard.vue';
 import SessionStoragePanel from './SessionStoragePanel.vue';
@@ -216,7 +216,7 @@ import { useHistoryImport } from './useHistoryImport.js';
 import styles from './Settings.module.css';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { Status } from './useHistoryImport.js';
-import type { TtsVoice } from '../../services/api/speech.js';
+import type { TtsVoice } from '../../services/providers/types.js';
 
 const t = useTranslate();
 const historyImport = useHistoryImport();
