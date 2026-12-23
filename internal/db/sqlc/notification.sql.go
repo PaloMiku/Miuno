@@ -133,7 +133,7 @@ WITH inserted AS (
     FROM notification_timeline t
     WHERE t."userId" = $2::text
     ORDER BY t."id" DESC
-    OFFSET $4::integer - 1
+    OFFSET $4::integer
     LIMIT 1
   ),
   trimmed AS (
@@ -165,7 +165,7 @@ type NotificationTimelineAppendTrimParams struct {
 //	    FROM notification_timeline t
 //	    WHERE t."userId" = $2::text
 //	    ORDER BY t."id" DESC
-//	    OFFSET $4::integer - 1
+//	    OFFSET $4::integer
 //	    LIMIT 1
 //	  ),
 //	  trimmed AS (

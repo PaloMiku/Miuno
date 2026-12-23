@@ -37,7 +37,7 @@ WITH inserted AS (
     FROM notification_timeline t
     WHERE t."userId" = sqlc.arg('user_id')::text
     ORDER BY t."id" DESC
-    OFFSET sqlc.arg('limit')::integer - 1
+    OFFSET sqlc.arg('limit')::integer
     LIMIT 1
   ),
   trimmed AS (
