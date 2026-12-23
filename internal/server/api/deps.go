@@ -43,6 +43,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/muting"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notification"
+	"github.com/PaloMiku/miuno/internal/core/novel"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
 	"github.com/PaloMiku/miuno/internal/core/perfcache"
@@ -203,6 +204,8 @@ type Deps struct {
 	// Following is the service of the following package, built once by the
 	// composition root.
 	Following *following.Service
+	Novels    *novel.Service
+
 	// Galleries is the service of the gallery package, built once by the
 	// composition root.
 	Galleries *gallery.Service

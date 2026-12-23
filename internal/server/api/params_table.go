@@ -1494,6 +1494,33 @@ var EndpointParams = map[string][]Param{
 		{Name: "untilId", Type: "String"},
 	},
 	"gallery/popular": {},
+	"miuno/novels/list": {
+		{Name: "untilId", Type: "String", MaxLength: 32},
+		{Name: "authorId", Type: "String", MaxLength: 32},
+		{Name: "series", Type: "String", MaxLength: 100},
+	},
+	"miuno/novels/mine": {
+		{Name: "untilId", Type: "String", MaxLength: 32},
+	},
+	"miuno/novels/show": {
+		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/novels/create": {
+		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
+		{Name: "series", Type: "String", Required: true, MaxLength: 100},
+		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "draft", Type: "Boolean", Required: true},
+	},
+	"miuno/novels/update": {
+		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
+		{Name: "series", Type: "String", Required: true, MaxLength: 100},
+		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "draft", Type: "Boolean", Required: true},
+	},
+	"miuno/novels/delete": {
+		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
 	"gallery/posts": {
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},
 		{Name: "sinceId", Type: "String"},

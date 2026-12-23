@@ -87,6 +87,11 @@ export const navbarItemDef = reactive<Record<string, NavbarItemDef>>({
 		icon: 'ti ti-player-play',
 		to: '/play',
 	},
+	novels: {
+		title: i18n.ts._novels.name,
+		icon: 'ti ti-book',
+		to: '/novels',
+	},
 	gallery: {
 		title: i18n.ts.gallery,
 		icon: 'ti ti-icons',
