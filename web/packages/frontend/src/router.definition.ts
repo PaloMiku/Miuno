@@ -348,6 +348,20 @@ export const ROUTE_DEF = [{
 	path: '/play',
 	component: page(() => import('@/pages/flash/flash-index.vue')),
 }, {
+	path: '/novels/new',
+	component: page(() => import('@/pages/novels/edit.vue')),
+	loginRequired: true,
+}, {
+	path: '/novels/:novelId/edit',
+	component: page(() => import('@/pages/novels/edit.vue')),
+	loginRequired: true,
+}, {
+	path: '/novels/:novelId',
+	component: page(() => import('@/pages/novels/read.vue')),
+}, {
+	path: '/novels',
+	component: page(() => import('@/pages/novels/index.vue')),
+}, {
 	path: '/gallery/:postId/edit',
 	component: page(() => import('@/pages/gallery/edit.vue')),
 	loginRequired: true,

@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 495 operations, 80 components.
+// 501 operations, 80 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -395,6 +395,12 @@ export type OperationName =
   | "miuno/market/moderate"
   | "miuno/market/publish"
   | "miuno/market/remove"
+  | "miuno/novels/create"
+  | "miuno/novels/delete"
+  | "miuno/novels/list"
+  | "miuno/novels/mine"
+  | "miuno/novels/show"
+  | "miuno/novels/update"
   | "miuno/oauth/bindings"
   | "miuno/oauth/providers"
   | "miuno/oauth/unbind"
@@ -892,6 +898,12 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miuno/market/moderate": { method: "PATCH", path: "/admin/market/items/{itemId}/state", pathParams: ["itemId"], queryParams: [], bodyParams: ["state"], multipart: false },
   "miuno/market/publish": { method: "POST", path: "/market/items", pathParams: [], queryParams: [], bodyParams: ["body", "coverUrl", "css", "description", "images", "kind", "name", "preview", "slug", "sourceUrl"], multipart: false },
   "miuno/market/remove": { method: "DELETE", path: "/market/items/{itemId}", pathParams: ["itemId"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/novels/create": { method: "POST", path: "/novels", pathParams: [], queryParams: [], bodyParams: ["body", "draft", "series", "title"], multipart: false },
+  "miuno/novels/delete": { method: "DELETE", path: "/novels/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/novels/list": { method: "GET", path: "/novels", pathParams: [], queryParams: ["untilId", "authorId", "series"], bodyParams: [], multipart: false },
+  "miuno/novels/mine": { method: "GET", path: "/me/novels", pathParams: [], queryParams: ["untilId"], bodyParams: [], multipart: false },
+  "miuno/novels/show": { method: "GET", path: "/novels/{id}", pathParams: ["id"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/novels/update": { method: "PUT", path: "/novels/{id}", pathParams: ["id"], queryParams: [], bodyParams: ["body", "draft", "series", "title"], multipart: false },
   "miuno/oauth/bindings": { method: "GET", path: "/me/oauth/bindings", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/providers": { method: "GET", path: "/oauth/providers", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/oauth/unbind": { method: "DELETE", path: "/me/oauth/bindings/{provider}", pathParams: ["provider"], queryParams: [], bodyParams: [], multipart: false },
@@ -1390,6 +1402,12 @@ export interface OperationInputs {
   "miuno/market/moderate": { "itemId": string; "state"?: string; };
   "miuno/market/publish": { "body"?: string; "coverUrl"?: string; "css"?: string; "description"?: string; "images"?: Array<unknown>; "kind"?: string; "name"?: string; "preview"?: Record<string, unknown>; "slug"?: string; "sourceUrl"?: string; };
   "miuno/market/remove": { "itemId": string; };
+  "miuno/novels/create": { "body": string; "draft": boolean; "series": string; "title": string; };
+  "miuno/novels/delete": { "id": string; };
+  "miuno/novels/list": { "untilId"?: string; "authorId"?: string; "series"?: string; };
+  "miuno/novels/mine": { "untilId"?: string; };
+  "miuno/novels/show": { "id": string; };
+  "miuno/novels/update": { "id": string; "body": string; "draft": boolean; "series": string; "title": string; };
   "miuno/oauth/bindings": Record<string, never>;
   "miuno/oauth/providers": Record<string, never>;
   "miuno/oauth/unbind": { "provider": string; };
@@ -1888,6 +1906,12 @@ export interface OperationOutputs {
   "miuno/market/moderate": void;
   "miuno/market/publish": MarketItem;
   "miuno/market/remove": void;
+  "miuno/novels/create": { "id": string; };
+  "miuno/novels/delete": void;
+  "miuno/novels/list": Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>;
+  "miuno/novels/mine": Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>;
+  "miuno/novels/show": { "authorId": string; "body": string; "draft": boolean; "id": string; "series": string; "title": string; "username": string; };
+  "miuno/novels/update": { "id": string; };
   "miuno/oauth/bindings": Array<{ "createdAt": string; "id": string; "provider": string; "username": string; }>;
   "miuno/oauth/providers": Array<{ "id": string; "name": string; "type": string; }>;
   "miuno/oauth/unbind": Record<string, unknown>;
@@ -3014,6 +3038,18 @@ export interface MiunoOperations {
   marketPublish(input?: OperationInputs["miuno/market/publish"]): Promise<MarketItem>;
   /** Remove a resource of the caller from the market. */
   marketRemove(input: OperationInputs["miuno/market/remove"]): Promise<void>;
+  /** Create a novel. */
+  novelsCreate(input: OperationInputs["miuno/novels/create"]): Promise<{ "id": string; }>;
+  /** Delete my novel. */
+  novelsDelete(input: OperationInputs["miuno/novels/delete"]): Promise<void>;
+  /** List published novels. */
+  novelsList(input?: OperationInputs["miuno/novels/list"]): Promise<Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>>;
+  /** List my novels including drafts. */
+  novelsMine(input?: OperationInputs["miuno/novels/mine"]): Promise<Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>>;
+  /** Read a novel. */
+  novelsShow(input: OperationInputs["miuno/novels/show"]): Promise<{ "authorId": string; "body": string; "draft": boolean; "id": string; "series": string; "title": string; "username": string; }>;
+  /** Replace my novel. */
+  novelsUpdate(input: OperationInputs["miuno/novels/update"]): Promise<{ "id": string; }>;
   /** Show the marks of the services the caller holds. */
   oauthBindings(): Promise<Array<{ "createdAt": string; "id": string; "provider": string; "username": string; }>>;
   /** Show the external services an account may sign in with. */
@@ -3871,6 +3907,12 @@ export class MiunoClient {
     marketModerate: (input) => this.request("miuno/market/moderate", input),
     marketPublish: (input) => this.request("miuno/market/publish", input),
     marketRemove: (input) => this.request("miuno/market/remove", input),
+    novelsCreate: (input) => this.request("miuno/novels/create", input),
+    novelsDelete: (input) => this.request("miuno/novels/delete", input),
+    novelsList: (input) => this.request("miuno/novels/list", input),
+    novelsMine: (input) => this.request("miuno/novels/mine", input),
+    novelsShow: (input) => this.request("miuno/novels/show", input),
+    novelsUpdate: (input) => this.request("miuno/novels/update", input),
     oauthBindings: () => this.request("miuno/oauth/bindings"),
     oauthProviders: () => this.request("miuno/oauth/providers"),
     oauthUnbind: (input) => this.request("miuno/oauth/unbind", input),

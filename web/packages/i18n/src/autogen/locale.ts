@@ -3850,6 +3850,52 @@ export interface Locale extends ILocale {
      * このハッシュタグで投稿
      */
     "postToHashtag": string;
+    "_novels": {
+        /**
+         * 小説
+         */
+        "name": string;
+        /**
+         * 小説を書く
+         */
+        "write": string;
+        /**
+         * 自分の作品
+         */
+        "mine": string;
+        /**
+         * シリーズ名（任意）
+         */
+        "series": string;
+        /**
+         * 本文
+         */
+        "body": string;
+        /**
+         * 下書き保存
+         */
+        "saveDraft": string;
+        /**
+         * 非公開の下書きに戻す
+         */
+        "unpublish": string;
+        /**
+         * 作品はまだありません
+         */
+        "empty": string;
+        /**
+         * 作品を読み込めませんでした
+         */
+        "loadError": string;
+        /**
+         * 保存できませんでした。もう一度お試しください。
+         */
+        "saveError": string;
+        /**
+         * 文字
+         */
+        "characters": string;
+    };
     /**
      * ギャラリー
      */

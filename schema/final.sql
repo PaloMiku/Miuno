@@ -3768,6 +3768,20 @@ COMMENT ON TABLE public.notification_timeline IS 'The notifications of the accou
 
 
 --
+-- Name: novel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL,
+    series character varying(100) DEFAULT ''::character varying NOT NULL,
+    body text NOT NULL,
+    draft boolean NOT NULL
+);
+
+
+--
 -- Name: oauth_state; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6547,6 +6561,14 @@ ALTER TABLE ONLY public.note_federation_event
 
 
 --
+-- Name: novel novel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: oauth_state oauth_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8724,6 +8746,20 @@ CREATE INDEX note_local_timeline_idx ON public.note USING btree (id DESC) WHERE 
 
 
 --
+-- Name: novel_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_author_idx ON public.novel USING btree (author_id, id);
+
+
+--
+-- Name: novel_public_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_public_idx ON public.novel USING btree (id) WHERE (NOT draft);
+
+
+--
 -- Name: reaction_outbox_applied_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9935,6 +9971,14 @@ ALTER TABLE ONLY public.mcp_oauth_token
 
 ALTER TABLE ONLY public.note_edit
     ADD CONSTRAINT note_edit_note_fkey FOREIGN KEY ("noteId") REFERENCES public.note(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel novel_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --

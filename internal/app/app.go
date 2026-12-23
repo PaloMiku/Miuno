@@ -59,6 +59,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/muting"
 	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/notification"
+	"github.com/PaloMiku/miuno/internal/core/novel"
 	"github.com/PaloMiku/miuno/internal/core/oauth"
 	"github.com/PaloMiku/miuno/internal/core/page"
 	"github.com/PaloMiku/miuno/internal/core/perfcache"
@@ -315,6 +316,7 @@ func Build(
 		Featured:           featuredService,
 		FederatedInstances: federatedinstance.NewService(pool, queries).WithMetadata(cfg),
 		Following:          followingService,
+		Novels:             novel.NewService(queries),
 		Galleries:          gallery.NewService(pool, queries, featuredService),
 		Hashtags:           hashtag.NewService(pool, queries, cfg),
 		Instances:          instance.NewService(pool, queries, cfg),
