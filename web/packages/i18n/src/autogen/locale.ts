@@ -3880,6 +3880,26 @@ export interface Locale extends ILocale {
          */
         "unpublish": string;
         /**
+         * 公開を取り下げて非公開の下書きに戻しますか？
+         */
+        "unpublishConfirm": string;
+        /**
+         * ローカル下書きを復元
+         */
+        "restoreDraft": string;
+        /**
+         * サーバーの最新版を使用
+         */
+        "useServer": string;
+        /**
+         * サーバー上の作品が更新されています。使用する版を選択してください。
+         */
+        "draftConflict": string;
+        /**
+         * ローカル下書きを保存できません。変更を失わないよう手動で保存してください。
+         */
+        "localDraftUnavailable": string;
+        /**
          * 作品はまだありません
          */
         "empty": string;
@@ -3895,6 +3915,158 @@ export interface Locale extends ILocale {
          * 文字
          */
         "characters": string;
+        /**
+         * 前の作品
+         */
+        "previous": string;
+        /**
+         * 次の作品
+         */
+        "next": string;
+        /**
+         * 現在の作品
+         */
+        "current": string;
+        /**
+         * 目次
+         */
+        "catalog": string;
+        /**
+         * 章を追加
+         */
+        "addChapter": string;
+        /**
+         * 続きを読む
+         */
+        "continueReading": string;
+        /**
+         * 前回の続き
+         */
+        "lastRead": string;
+        /**
+         * 最新話
+         */
+        "latestChapter": string;
+        /**
+         * 最新話から表示
+         */
+        "newestFirst": string;
+        /**
+         * 最初の話から表示
+         */
+        "oldestFirst": string;
+        /**
+         * 最初から読む
+         */
+        "readFromStart": string;
+        /**
+         * 隣接する章をさらに検索
+         */
+        "continueSearching": string;
+        /**
+         * 隣接する章を読み込めませんでした。もう一度お試しください。
+         */
+        "neighborSearchError": string;
+        /**
+         * 前回読んだ章は利用できなくなりました。目次から選び直してください。
+         */
+        "progressInvalid": string;
+        /**
+         * 別の新作のローカル下書きは個別に保持され、上書きされていません。
+         */
+        "otherDraftPreserved": string;
+        /**
+         * {n} 話を読み込み済み
+         */
+        "loadedChapters": ParameterizedString<"n">;
+        /**
+         * 全 {n} 話
+         */
+        "totalChapters": ParameterizedString<"n">;
+        /**
+         * 本棚
+         */
+        "shelf": string;
+        /**
+         * 本を作成
+         */
+        "createBook": string;
+        /**
+         * 本を編集
+         */
+        "editBook": string;
+        /**
+         * 本のタイトル
+         */
+        "bookTitle": string;
+        /**
+         * あらすじ
+         */
+        "description": string;
+        /**
+         * あらすじはまだありません
+         */
+        "noDescription": string;
+        /**
+         * 本棚に追加
+         */
+        "addToShelf": string;
+        /**
+         * 本棚から削除
+         */
+        "removeFromShelf": string;
+        /**
+         * 本棚を更新できませんでした。もう一度お試しください。
+         */
+        "shelfError": string;
+        /**
+         * 本棚はまだ空です
+         */
+        "emptyShelf": string;
+        /**
+         * 章はまだありません
+         */
+        "catalogEmpty": string;
+        /**
+         * 新しい章
+         */
+        "newChapter": string;
+        /**
+         * 章を編集
+         */
+        "editChapter": string;
+        /**
+         * 章タイトル
+         */
+        "chapterTitle": string;
+        /**
+         * 章を公開
+         */
+        "publishChapter": string;
+        /**
+         * ローカルの未保存下書きを復元しました。
+         */
+        "localDraftRestored": string;
+        /**
+         * 読書設定
+         */
+        "readerSettings": string;
+        /**
+         * 文字サイズ
+         */
+        "fontSize": string;
+        /**
+         * 行間
+         */
+        "lineHeight": string;
+        /**
+         * 本文の幅
+         */
+        "readingWidth": string;
+        /**
+         * 自分の作品だけ編集できます。
+         */
+        "ownerOnly": string;
     };
     /**
      * ギャラリー

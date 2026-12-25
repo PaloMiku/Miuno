@@ -45,6 +45,7 @@ func Register(r *api.Registry) {
 	registerAntennas(r)
 	registerFlash(r)
 	registerNovels(r)
+	registerBooks(r)
 	registerGallery(r)
 	registerPages(r)
 	registerArcade(r)

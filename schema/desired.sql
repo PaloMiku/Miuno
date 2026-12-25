@@ -4528,9 +4528,18 @@ ALTER TABLE ONLY public.updater_task_audit
 ALTER TABLE ONLY public.updater_task_audit ALTER COLUMN id SET DEFAULT nextval('public.updater_task_audit_id_seq'::regclass);
 
 
+CREATE TABLE public.novel_book (
+    id character varying(32) PRIMARY KEY,
+    author_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
+    title character varying(150) NOT NULL,
+    description character varying(2000) DEFAULT '' NOT NULL
+);
+CREATE INDEX novel_book_author_idx ON public.novel_book (author_id, id);
+
 CREATE TABLE public.novel (
     id character varying(32) PRIMARY KEY,
     author_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
+    book_id character varying(32) NOT NULL REFERENCES public.novel_book(id) ON DELETE CASCADE,
     title character varying(150) NOT NULL,
     series character varying(100) DEFAULT '' NOT NULL,
     body text NOT NULL,
@@ -4538,3 +4547,24 @@ CREATE TABLE public.novel (
 );
 CREATE INDEX novel_author_idx ON public.novel (author_id, id);
 CREATE INDEX novel_public_idx ON public.novel (id) WHERE NOT draft;
+CREATE INDEX novel_book_chapter_idx ON public.novel (book_id, id);
+
+CREATE TABLE public.novel_bookshelf (
+    id character varying(32) PRIMARY KEY,
+    user_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
+    book_id character varying(32) NOT NULL REFERENCES public.novel_book(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX novel_bookshelf_user_book_idx ON public.novel_bookshelf (user_id, book_id);
+CREATE INDEX novel_bookshelf_user_idx ON public.novel_bookshelf (user_id, id DESC);
+
+CREATE TABLE public.novel_reading_progress (
+    user_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
+    chapter_id character varying(32) NOT NULL REFERENCES public.novel(id) ON DELETE CASCADE,
+    book_id character varying(32) NOT NULL REFERENCES public.novel_book(id) ON DELETE CASCADE,
+    position integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, chapter_id),
+    CONSTRAINT novel_reading_progress_position_check CHECK (position >= 0 AND position <= 10000)
+);
+CREATE INDEX novel_reading_progress_book_idx
+    ON public.novel_reading_progress (user_id, book_id, updated_at DESC);

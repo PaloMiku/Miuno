@@ -3777,7 +3777,45 @@ CREATE TABLE public.novel (
     title character varying(150) NOT NULL,
     series character varying(100) DEFAULT ''::character varying NOT NULL,
     body text NOT NULL,
-    draft boolean NOT NULL
+    draft boolean NOT NULL,
+    book_id character varying(32) CONSTRAINT novel_book_id_not_null1 NOT NULL
+);
+
+
+--
+-- Name: novel_book; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_book (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL,
+    description character varying(2000) DEFAULT ''::character varying NOT NULL
+);
+
+
+--
+-- Name: novel_bookshelf; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_bookshelf (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL
+);
+
+
+--
+-- Name: novel_reading_progress; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_reading_progress (
+    user_id character varying(32) NOT NULL,
+    chapter_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT novel_reading_progress_position_check CHECK ((("position" >= 0) AND ("position" <= 10000)))
 );
 
 
@@ -6561,11 +6599,35 @@ ALTER TABLE ONLY public.note_federation_event
 
 
 --
+-- Name: novel_book novel_book_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: novel novel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.novel
     ADD CONSTRAINT novel_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_pkey PRIMARY KEY (user_id, chapter_id);
 
 
 --
@@ -8753,10 +8815,45 @@ CREATE INDEX novel_author_idx ON public.novel USING btree (author_id, id);
 
 
 --
+-- Name: novel_book_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_author_idx ON public.novel_book USING btree (author_id, id);
+
+
+--
+-- Name: novel_book_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
+
+
+--
+-- Name: novel_bookshelf_user_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX novel_bookshelf_user_book_idx ON public.novel_bookshelf USING btree (user_id, book_id);
+
+
+--
+-- Name: novel_bookshelf_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_bookshelf_user_idx ON public.novel_bookshelf USING btree (user_id, id DESC);
+
+
+--
 -- Name: novel_public_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX novel_public_idx ON public.novel USING btree (id) WHERE (NOT draft);
+
+
+--
+-- Name: novel_reading_progress_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_reading_progress_book_idx ON public.novel_reading_progress USING btree (user_id, book_id, updated_at DESC);
 
 
 --
@@ -9986,6 +10083,62 @@ ALTER TABLE ONLY public.note_edit
 
 ALTER TABLE ONLY public.novel
     ADD CONSTRAINT novel_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book novel_book_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel novel_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_chapter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_chapter_id_fkey FOREIGN KEY (chapter_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --

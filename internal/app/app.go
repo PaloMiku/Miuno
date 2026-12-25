@@ -316,7 +316,7 @@ func Build(
 		Featured:           featuredService,
 		FederatedInstances: federatedinstance.NewService(pool, queries).WithMetadata(cfg),
 		Following:          followingService,
-		Novels:             novel.NewService(queries),
+		Novels:             novel.NewService(pool, queries),
 		Galleries:          gallery.NewService(pool, queries, featuredService),
 		Hashtags:           hashtag.NewService(pool, queries, cfg),
 		Instances:          instance.NewService(pool, queries, cfg),

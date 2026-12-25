@@ -522,6 +522,14 @@
    "note": "pgx for types and errors only (ErrNoRows, Tx, pgtype)"
   },
   {
+   "file": "internal/core/novel/novel.go",
+   "key": "774981e35f5d6c62",
+   "line": 5,
+   "count": 1,
+   "disposition": "pgx-api",
+   "note": "pgx for transaction callbacks; queries stay in sqlc"
+  },
+  {
    "file": "internal/core/oauth/oauth.go",
    "key": "774981e35f5d6c62",
    "line": 13,

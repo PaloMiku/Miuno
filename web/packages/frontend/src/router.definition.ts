@@ -351,6 +351,26 @@ export const ROUTE_DEF = [{
 	path: '/novels/new',
 	component: page(() => import('@/pages/novels/edit.vue')),
 	loginRequired: true,
+	hash: 'initialSeries',
+}, {
+	path: '/novels/series/:authorId',
+	component: page(() => import('@/pages/novels/NovelSeries.vue')),
+	hash: 'series',
+}, {
+	path: '/novels/books/new',
+	component: page(() => import('@/pages/novels/BookEdit.vue')),
+	loginRequired: true,
+}, {
+	path: '/novels/books/:bookId/edit',
+	component: page(() => import('@/pages/novels/BookEdit.vue')),
+	loginRequired: true,
+}, {
+	path: '/novels/books/:bookId/chapters/new',
+	component: page(() => import('@/pages/novels/ChapterEdit.vue')),
+	loginRequired: true,
+}, {
+	path: '/novels/books/:bookId',
+	component: page(() => import('@/pages/novels/BookDetail.vue')),
 }, {
 	path: '/novels/:novelId/edit',
 	component: page(() => import('@/pages/novels/edit.vue')),

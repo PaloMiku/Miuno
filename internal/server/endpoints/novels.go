@@ -136,6 +136,9 @@ func novelError(err error) error {
 	if errors.Is(err, novel.ErrInvalid) {
 		return apierr.NewInvalidParam()
 	}
+	if errors.Is(err, novel.ErrBookMissing) {
+		return &apierr.APIError{Message: "No such book.", Code: "NO_SUCH_BOOK", ID: "45f0e8d1-6b8f-4f7e-9d3a-8a4f1e3b2c90", Kind: apierr.KindClient, HTTPStatusCode: http.StatusNotFound}
+	}
 	if errors.Is(err, novel.ErrMissing) {
 		return &apierr.APIError{Message: "No such novel.", Code: "NO_SUCH_NOVEL", ID: "64d75a5a-ae7d-46d9-85e2-f48f44ef3f37", Kind: apierr.KindClient, HTTPStatusCode: http.StatusNotFound}
 	}

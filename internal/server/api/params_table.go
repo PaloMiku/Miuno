@@ -1521,6 +1521,51 @@ var EndpointParams = map[string][]Param{
 	"miuno/novels/delete": {
 		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 	},
+	"miuno/books/list": {
+		{Name: "untilId", Type: "String", MaxLength: 32},
+		{Name: "authorId", Type: "String", MaxLength: 32},
+	},
+	"miuno/books/mine": {
+		{Name: "untilId", Type: "String", MaxLength: 32},
+	},
+	"miuno/books/show": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/create": {
+		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
+		{Name: "description", Type: "String", Required: true, MaxLength: 2000},
+	},
+	"miuno/books/update": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
+		{Name: "description", Type: "String", Required: true, MaxLength: 2000},
+	},
+	"miuno/books/chapters": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "untilId", Type: "String", MaxLength: 32},
+	},
+	"miuno/books/chapters/create": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
+		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "draft", Type: "Boolean", Required: true},
+	},
+	"miuno/books/chapter": {
+		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/shelf": {
+		{Name: "untilId", Type: "String", MaxLength: 32},
+	},
+	"miuno/books/shelf/add": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/shelf/remove": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/progress/save": {
+		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "position", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 10000, HasMaximum: true},
+	},
 	"gallery/posts": {
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},
 		{Name: "sinceId", Type: "String"},

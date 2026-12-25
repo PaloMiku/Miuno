@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 501 operations, 80 components.
+// 513 operations, 80 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -385,6 +385,18 @@ export type OperationName =
   | "miuno/arcade/ranking"
   | "miuno/avatar-decoration/export"
   | "miuno/avatar-decoration/import-zip"
+  | "miuno/books/chapter"
+  | "miuno/books/chapters"
+  | "miuno/books/chapters/create"
+  | "miuno/books/create"
+  | "miuno/books/list"
+  | "miuno/books/mine"
+  | "miuno/books/progress/save"
+  | "miuno/books/shelf"
+  | "miuno/books/shelf/add"
+  | "miuno/books/shelf/remove"
+  | "miuno/books/show"
+  | "miuno/books/update"
   | "miuno/emoji/export"
   | "miuno/emoji/import-zip"
   | "miuno/i/update-status"
@@ -888,6 +900,18 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miuno/arcade/ranking": { method: "GET", path: "/arcade/ranking", pathParams: [], queryParams: ["game"], bodyParams: [], multipart: false },
   "miuno/avatar-decoration/export": { method: "POST", path: "/me/exports/avatar-decorations/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/avatar-decoration/import-zip": { method: "POST", path: "/admin/avatar-decorations/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
+  "miuno/books/chapter": { method: "GET", path: "/chapters/{chapterId}", pathParams: ["chapterId"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/books/chapters": { method: "GET", path: "/books/{bookId}/chapters", pathParams: ["bookId"], queryParams: ["untilId"], bodyParams: [], multipart: false },
+  "miuno/books/chapters/create": { method: "POST", path: "/books/{bookId}/chapters", pathParams: ["bookId"], queryParams: [], bodyParams: ["body", "draft", "title"], multipart: false },
+  "miuno/books/create": { method: "POST", path: "/books", pathParams: [], queryParams: [], bodyParams: ["description", "title"], multipart: false },
+  "miuno/books/list": { method: "GET", path: "/books", pathParams: [], queryParams: ["untilId", "authorId"], bodyParams: [], multipart: false },
+  "miuno/books/mine": { method: "GET", path: "/me/books", pathParams: [], queryParams: ["untilId"], bodyParams: [], multipart: false },
+  "miuno/books/progress/save": { method: "PUT", path: "/me/reading/{chapterId}", pathParams: ["chapterId"], queryParams: [], bodyParams: ["position"], multipart: false },
+  "miuno/books/shelf": { method: "GET", path: "/me/bookshelf", pathParams: [], queryParams: ["untilId"], bodyParams: [], multipart: false },
+  "miuno/books/shelf/add": { method: "PUT", path: "/me/bookshelf/{bookId}", pathParams: ["bookId"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/books/shelf/remove": { method: "DELETE", path: "/me/bookshelf/{bookId}", pathParams: ["bookId"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/books/show": { method: "GET", path: "/books/{bookId}", pathParams: ["bookId"], queryParams: [], bodyParams: [], multipart: false },
+  "miuno/books/update": { method: "PATCH", path: "/books/{bookId}", pathParams: ["bookId"], queryParams: [], bodyParams: ["description", "title"], multipart: false },
   "miuno/emoji/export": { method: "POST", path: "/me/exports/emojis/zip", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/emoji/import-zip": { method: "POST", path: "/admin/emojis/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
   "miuno/i/update-status": { method: "PATCH", path: "/me/status", pathParams: [], queryParams: [], bodyParams: ["emoji", "expiresAt", "presence", "text"], multipart: false },
@@ -1392,6 +1416,18 @@ export interface OperationInputs {
   "miuno/arcade/ranking": { "game": "2048" | "memory" | "mines"; };
   "miuno/avatar-decoration/export": Record<string, never>;
   "miuno/avatar-decoration/import-zip": { "fileId": string; };
+  "miuno/books/chapter": { "chapterId": string; };
+  "miuno/books/chapters": { "bookId": string; "untilId"?: string; };
+  "miuno/books/chapters/create": { "bookId": string; "body": string; "draft": boolean; "title": string; };
+  "miuno/books/create": { "description": string; "title": string; };
+  "miuno/books/list": { "untilId"?: string; "authorId"?: string; };
+  "miuno/books/mine": { "untilId"?: string; };
+  "miuno/books/progress/save": { "chapterId": string; "position": number; };
+  "miuno/books/shelf": { "untilId"?: string; };
+  "miuno/books/shelf/add": { "bookId": string; };
+  "miuno/books/shelf/remove": { "bookId": string; };
+  "miuno/books/show": { "bookId": string; };
+  "miuno/books/update": { "bookId": string; "description": string; "title": string; };
   "miuno/emoji/export": Record<string, never>;
   "miuno/emoji/import-zip": { "fileId": string; };
   "miuno/i/update-status": { "emoji"?: string; "expiresAt"?: string; "presence"?: string; "text"?: string; };
@@ -1896,6 +1932,18 @@ export interface OperationOutputs {
   "miuno/arcade/ranking": Array<{ "best": number; "username": string; }>;
   "miuno/avatar-decoration/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/avatar-decoration/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
+  "miuno/books/chapter": { "book": { "authorId": string; "description": string; "id": string; "title": string; "username": string; }; "chapter": { "authorId": string; "body": string; "draft": boolean; "id": string; "series": string; "title": string; "username": string; }; "next": { "draft": boolean; "id": string; "title": string; } | null; "previous": { "draft": boolean; "id": string; "title": string; } | null; "progress": { "position": number; } | null; };
+  "miuno/books/chapters": Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>;
+  "miuno/books/chapters/create": { "id": string; };
+  "miuno/books/create": { "id": string; };
+  "miuno/books/list": Array<{ "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }>;
+  "miuno/books/mine": Array<{ "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }>;
+  "miuno/books/progress/save": void;
+  "miuno/books/shelf": Array<{ "book": { "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }; "id": string; "progress": { "chapterId": string; "chapterTitle": string; "position": number; } | null; }>;
+  "miuno/books/shelf/add": void;
+  "miuno/books/shelf/remove": void;
+  "miuno/books/show": { "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "inBookshelf": boolean; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; };
+  "miuno/books/update": { "id": string; };
   "miuno/emoji/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/i/update-status": { "cleared"?: boolean; "status"?: UserStatus; };
@@ -3018,6 +3066,30 @@ export interface MiunoOperations {
   avatarDecorationExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import avatar decorations from a zip archive and report what the import did. */
   avatarDecorationImportZip(input: OperationInputs["miuno/avatar-decoration/import-zip"]): Promise<{ "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; }>;
+  /** Read a chapter with its book and neighbors. */
+  booksChapter(input: OperationInputs["miuno/books/chapter"]): Promise<{ "book": { "authorId": string; "description": string; "id": string; "title": string; "username": string; }; "chapter": { "authorId": string; "body": string; "draft": boolean; "id": string; "series": string; "title": string; "username": string; }; "next": { "draft": boolean; "id": string; "title": string; } | null; "previous": { "draft": boolean; "id": string; "title": string; } | null; "progress": { "position": number; } | null; }>;
+  /** List the chapters of a book. */
+  booksChapters(input: OperationInputs["miuno/books/chapters"]): Promise<Array<{ "authorId": string; "draft": boolean; "excerpt": string; "id": string; "length": number; "series": string; "title": string; "username": string; }>>;
+  /** Add a chapter to my book. */
+  booksChaptersCreate(input: OperationInputs["miuno/books/chapters/create"]): Promise<{ "id": string; }>;
+  /** Create a book. */
+  booksCreate(input: OperationInputs["miuno/books/create"]): Promise<{ "id": string; }>;
+  /** List published books. */
+  booksList(input?: OperationInputs["miuno/books/list"]): Promise<Array<{ "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }>>;
+  /** List my books including drafts. */
+  booksMine(input?: OperationInputs["miuno/books/mine"]): Promise<Array<{ "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }>>;
+  /** Save my reading position in a chapter. */
+  booksProgressSave(input: OperationInputs["miuno/books/progress/save"]): Promise<void>;
+  /** List my bookshelf. */
+  booksShelf(input?: OperationInputs["miuno/books/shelf"]): Promise<Array<{ "book": { "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }; "id": string; "progress": { "chapterId": string; "chapterTitle": string; "position": number; } | null; }>>;
+  /** Add a book to my bookshelf. */
+  booksShelfAdd(input: OperationInputs["miuno/books/shelf/add"]): Promise<void>;
+  /** Remove a book from my bookshelf. */
+  booksShelfRemove(input: OperationInputs["miuno/books/shelf/remove"]): Promise<void>;
+  /** Read a book. */
+  booksShow(input: OperationInputs["miuno/books/show"]): Promise<{ "authorId": string; "chapterCount": number; "description": string; "hasDrafts": boolean; "id": string; "inBookshelf": boolean; "latestChapterExcerpt": string; "latestChapterId": string; "latestChapterTitle": string; "title": string; "username": string; }>;
+  /** Edit a book. */
+  booksUpdate(input: OperationInputs["miuno/books/update"]): Promise<{ "id": string; }>;
   /** Export the custom emojis into the drive of the caller and name the archive. */
   emojiExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import custom emojis from a zip archive and report what the import did. */
@@ -3897,6 +3969,18 @@ export class MiunoClient {
     arcadeRanking: (input) => this.request("miuno/arcade/ranking", input),
     avatarDecorationExport: () => this.request("miuno/avatar-decoration/export"),
     avatarDecorationImportZip: (input) => this.request("miuno/avatar-decoration/import-zip", input),
+    booksChapter: (input) => this.request("miuno/books/chapter", input),
+    booksChapters: (input) => this.request("miuno/books/chapters", input),
+    booksChaptersCreate: (input) => this.request("miuno/books/chapters/create", input),
+    booksCreate: (input) => this.request("miuno/books/create", input),
+    booksList: (input) => this.request("miuno/books/list", input),
+    booksMine: (input) => this.request("miuno/books/mine", input),
+    booksProgressSave: (input) => this.request("miuno/books/progress/save", input),
+    booksShelf: (input) => this.request("miuno/books/shelf", input),
+    booksShelfAdd: (input) => this.request("miuno/books/shelf/add", input),
+    booksShelfRemove: (input) => this.request("miuno/books/shelf/remove", input),
+    booksShow: (input) => this.request("miuno/books/show", input),
+    booksUpdate: (input) => this.request("miuno/books/update", input),
     emojiExport: () => this.request("miuno/emoji/export"),
     emojiImportZip: (input) => this.request("miuno/emoji/import-zip", input),
     iUpdateStatus: (input) => this.request("miuno/i/update-status", input),
