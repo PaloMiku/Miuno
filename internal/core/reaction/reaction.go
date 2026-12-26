@@ -50,6 +50,10 @@ const Fallback = "❤"
 // The value is the one of the upstream const.ts.
 const PairCacheMax = 16
 
+// afterWriteTimeout bounds the best-effort steps that follow a written
+// reaction.
+const afterWriteTimeout = 30 * time.Second
+
 // The reasons a reaction cannot be given or taken back.
 //
 // The names are the codes the upstream backend answers with.
@@ -261,20 +265,34 @@ func (s *Service) Create(ctx context.Context, me *sqlc.User, n *sqlc.Note, react
 		reactionbuffering.Notify()
 	}
 
+	// Everything after the transaction is derived from the committed
+	// reaction, and none of it may fail the call. It runs after the answer
+	// so that a slow chart, notification or delivery does not hold the
+	// caller.
+	go s.afterCreate(ctx, existing, n, me, resolved, custom, id)
+
+	return nil
+}
+
+// afterCreate runs the best-effort steps that follow a committed reaction.
+func (s *Service) afterCreate(ctx context.Context, existing *sqlc.NoteReaction, n *sqlc.Note, me *sqlc.User, resolved string, custom *emoji.Emoji, id string) {
+	background, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterWriteTimeout)
+	defer cancel()
+
 	// The watchers of the note hear of the reaction it had no more, the
 	// way the taking back of a reaction tells them.
 	if existing != nil {
-		s.announceRemoval(ctx, existing, n)
+		s.announceRemoval(background, existing, n)
 	}
 
 	// The charts of the instance count the reaction. The reaction is there
 	// whatever happens here, so a failure of the chart is a notice in the log
 	// rather than an answer to the caller, which would react a second time.
-	if err := chart.ReactionAdded(ctx, s.pool, me, n); err != nil {
+	if err := chart.ReactionAdded(background, s.pool, me, n); err != nil {
 		slog.Default().Warn("a step after the reaction failed", "step", "count the reaction in the charts", "error", err)
 	}
 
-	s.publish(ctx, n, "reacted", map[string]any{
+	s.publish(background, n, "reacted", map[string]any{
 		"reaction": Decode(resolved),
 		"emoji":    emojiOf(custom),
 		"userId":   me.ID,
@@ -291,7 +309,7 @@ func (s *Service) Create(ctx context.Context, me *sqlc.User, n *sqlc.Note, react
 	// there whatever the telling makes of itself, so a failure of the
 	// telling is a notice in the log rather than an answer to the caller,
 	// which would react a second time.
-	if err := notification.NewService(s.pool, s.queries, s.cfg).Create(ctx, n.UserID, sqlc.Notification{
+	if err := notification.NewService(s.pool, s.queries, s.cfg).Create(background, n.UserID, sqlc.Notification{
 		Type:       "reaction",
 		NotifierID: me.ID,
 		NoteID:     n.ID,
@@ -304,11 +322,9 @@ func (s *Service) Create(ctx context.Context, me *sqlc.User, n *sqlc.Note, react
 	// account of the instance.
 	//
 	// Source: packages/backend/src/core/ReactionService.ts:267
-	s.deliver(ctx, func(d Deliverer) error {
-		return d.DeliverLike(ctx, &sqlc.NoteReaction{ID: id, UserID: me.ID, NoteID: n.ID, Reaction: resolved}, n, me)
+	s.deliver(background, func(d Deliverer) error {
+		return d.DeliverLike(background, &sqlc.NoteReaction{ID: id, UserID: me.ID, NoteID: n.ID, Reaction: resolved}, n, me)
 	}, n, me)
-
-	return nil
 }
 
 // publish announces a change of a note.
@@ -369,7 +385,11 @@ func (s *Service) remove(ctx context.Context, existing *sqlc.NoteReaction, n *sq
 		reactionbuffering.Notify()
 	}
 
-	s.announceRemoval(ctx, existing, n)
+	background, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterWriteTimeout)
+	go func() {
+		defer cancel()
+		s.announceRemoval(background, existing, n)
+	}()
 	return nil
 }
 
