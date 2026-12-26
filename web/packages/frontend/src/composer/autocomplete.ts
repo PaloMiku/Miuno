@@ -37,6 +37,9 @@ export type CompleteInfo = {
 	},
 };
 
+/** 末尾が `$[タグ名.引数` の形になっているかを判定する。1: タグ名, 2: 引数部分 */
+export const MFM_PARAM_QUERY_REGEX = /\$\[([a-zA-Z0-9]+)\.([^\s\]]*)$/;
+
 export type SuggestionType = 'user' | 'hashtag' | 'emoji' | 'mfmTag' | 'mfmParam';
 
 export type AutocompleteTrigger =
@@ -50,14 +53,14 @@ export function getAutocompleteTrigger(text: string, onlyType: readonly Suggesti
 	const hashtagIndex = text.lastIndexOf('#');
 	const emojiIndex = text.lastIndexOf(':');
 	const mfmTagIndex = text.lastIndexOf('$');
-	const mfmParamIndex = text.lastIndexOf('.');
 	const max = Math.max(mentionIndex, hashtagIndex, emojiIndex, mfmTagIndex);
 	if (max === -1) return null;
 
-	const afterLastMfmParam = text.split(/\$\[[a-zA-Z]+/).pop();
+	// キャレットが `$[タグ名.引数` の引数部分にある場合のみ引数補完の対象とする
+	const mfmParamMatch = MFM_PARAM_QUERY_REGEX.exec(text);
 	const maybeMention = mentionIndex !== -1;
 	const isHashtag = hashtagIndex !== -1;
-	const isMfmParam = mfmParamIndex !== -1 && afterLastMfmParam?.includes('.') && !afterLastMfmParam.includes(' ');
+	const isMfmParam = mfmParamMatch != null;
 	const isMfmTag = mfmTagIndex !== -1 && !isMfmParam;
 	const isEmoji = emojiIndex !== -1 && text.split(/:[a-z0-9_+\-]+:/).pop()!.includes(':');
 	const isEmojiCompleteToUnicode = !isEmoji && emojiIndex === text.length - 1;
@@ -94,17 +97,14 @@ export function getAutocompleteTrigger(text: string, onlyType: readonly Suggesti
 		if (!mfmTag.includes(' ')) return { type: 'mfmTag', query: mfmTag.startsWith('[') ? mfmTag.slice(1) : mfmTag };
 	}
 
-	if (isMfmParam && onlyType.includes('mfmParam')) {
-		const mfmParam = text.substring(mfmParamIndex + 1);
-		if (!mfmParam.includes(' ')) {
-			return {
-				type: 'mfmParam',
-				query: {
-					tag: text.substring(mfmTagIndex + 2, mfmParamIndex),
-					params: mfmParam.split(','),
-				},
-			};
-		}
+	if (mfmParamMatch != null && onlyType.includes('mfmParam')) {
+		return {
+			type: 'mfmParam',
+			query: {
+				tag: mfmParamMatch[1],
+				params: mfmParamMatch[2].split(','),
+			},
+		};
 	}
 
 	return null;

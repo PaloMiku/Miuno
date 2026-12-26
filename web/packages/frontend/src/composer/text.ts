@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { MFM_PARAM_QUERY_REGEX } from '@/composer/autocomplete.js';
+
 export type AutocompleteCompletionType = 'user' | 'hashtag' | 'emoji' | 'emojiComplete' | 'mfmTag' | 'mfmParam';
 
 export type TextEdit = {
@@ -60,11 +62,17 @@ export function applyAutocompleteCompletion(
 			replacement = `$[${value} ]`;
 			caretOffset = value.length + 3;
 			break;
-		case 'mfmParam':
-			replacementStart = before.lastIndexOf('.');
-			replacement = `.${value}`;
-			caretOffset = replacement.length;
+		case 'mfmParam': {
+			const mfmParamMatch = MFM_PARAM_QUERY_REGEX.exec(before);
+			// 引数部分 (`$[タグ名.` より後ろ) を置き換える
+			const trimmedBefore = mfmParamMatch != null
+				? before.substring(0, before.length - mfmParamMatch[2].length)
+				: before;
+			replacementStart = trimmedBefore.length;
+			replacement = value;
+			caretOffset = value.length;
 			break;
+		}
 	}
 
 	const edit = replaceTextRange(text, { start: replacementStart, end: caret }, replacement);
