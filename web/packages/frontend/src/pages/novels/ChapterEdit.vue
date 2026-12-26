@@ -22,6 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<ManuscriptEditor
+				:key="editorKey"
 				v-model:title="title"
 				v-model:body="body"
 				:titleLabel="t.chapterTitle"
@@ -116,6 +117,7 @@ let lastObservedContent = '';
 const titleLength = computed(() => Array.from(title.value).length);
 const bodyLength = computed(() => Array.from(body.value).length);
 const invalid = computed(() => !title.value.trim() || titleLength.value > 150 || bodyLength.value > 50000);
+const editorKey = computed(() => `${$i?.id ?? ''}:${props.bookId}`);
 
 function contentSignature(): string {
 	return JSON.stringify([title.value, body.value]);

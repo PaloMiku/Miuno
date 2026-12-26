@@ -4,17 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="root" :class="$style.editor">
+<div ref="root" :class="[$style.editor, { [$style.longform]: longform }]">
 	<div :class="[$style.bar, $style.tools, expanded && $style.expanded]">
 		<button v-for="(icon, key) in tools" :key="key" type="button" class="_button" :disabled="locked" :title="t[key]" :aria-label="t[key]" :aria-pressed="isActive(key)" @mousedown.prevent @click="command(key)"><i :class="icon"></i></button>
-		<button type="button" class="_button" :class="$style.more" :aria-expanded="expanded" :aria-label="t.more" @mousedown.prevent @click="expanded = !expanded"><i class="ti ti-dots"></i></button>
+		<button type="button" class="_button" :class="$style.more" :disabled="locked" :aria-expanded="expanded" :aria-label="t.more" @mousedown.prevent @click="expanded = !expanded"><i class="ti ti-dots"></i></button>
 	</div>
 	<div v-if="layers.length" :class="[$style.bar, $style.layers]">
-		<button v-for="part in layers" :key="part.start" type="button" class="_button" @mousedown.prevent @click="panel = { kind: 'effects', part }"><i class="ti ti-chevron-right"></i>{{ part.tag }}</button>
-		<button type="button" class="_button" @mousedown.prevent @click="panel = { kind: 'effects', wrap: layers[0] }"><i class="ti ti-plus"></i>{{ t.outer }}</button>
+		<button v-for="part in layers" :key="part.start" type="button" class="_button" :disabled="locked" @mousedown.prevent @click="panel = { kind: 'effects', part }"><i class="ti ti-chevron-right"></i>{{ part.tag }}</button>
+		<button type="button" class="_button" :disabled="locked" @mousedown.prevent @click="panel = { kind: 'effects', wrap: layers[0] }"><i class="ti ti-plus"></i>{{ t.outer }}</button>
 	</div>
 	<div @keydown="!visual && keydown($event)" @keyup="emit('keyup', $event)" @paste.capture="paste" @compositionstart="startComposition" @compositionupdate="emit('compositionupdate', $event)" @compositionend="finishComposition">
-		<textarea v-if="!visual" ref="source" :class="$style.input" :value="text" :placeholder="placeholder" :readonly="locked" data-testid="post-form-text" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
+		<textarea v-if="!visual" ref="source" :class="$style.input" :value="text" :placeholder="placeholder" :readonly="locked" :aria-invalid="invalid || undefined" data-testid="post-form-text" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
 		<div v-else ref="host" :class="[$style.input, !text && $style.empty]" :data-placeholder="placeholder" @beforeinput.capture="beforeInput"></div>
 	</div>
 	<MkComposerPanel v-if="panel" :kind="panel.kind" :part="panel.part" :content="selected(panel.part ?? panel.wrap)" @cancel="dismiss" @apply="applyPanel"/>
@@ -33,7 +33,7 @@ import { i18n } from '@/i18n.js';
 
 const MkComposerPanel = defineAsyncComponent(() => import('./MkComposerPanel.vue'));
 type Mode = 'visual' | 'source';
-const props = defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean }>();
+const props = withDefaults(defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean; longform?: boolean; invalid?: boolean }>(), { longform: false, invalid: false });
 const emit = defineEmits<{
 	'update:modelValue': [value: string];
 	'update:preview': [value: boolean];
@@ -301,6 +301,7 @@ function dismiss() {
 }
 
 function applyPanel(open: string, close: string, content: string) {
+	if (props.locked) return;
 	const r = panel.value?.part ?? panel.value?.wrap ?? range.value;
 	const block = open.startsWith('```');
 	wrap(block && r.start && text.value[r.start - 1] !== '\n' ? '\n' + open : open,
@@ -336,6 +337,7 @@ async function connect() {
 		});
 		const { view } = editor;
 		view.dom.setAttribute('aria-label', props.placeholder);
+		if (props.invalid) view.dom.setAttribute('aria-invalid', 'true');
 		autocomplete = new Autocomplete({
 			el: view.dom, coords: () => view.coordsAtPos(view.state.selection.head),
 			adapter,
@@ -352,7 +354,7 @@ async function applyMode(next: Mode) {
 	lastTyped = 0;
 	const scrollTop = (source.value ?? host.value)?.scrollTop ?? 0;
 	disconnect();
-	miLocalStorage.setItem('composerMode', next);
+	if (!props.longform) miLocalStorage.setItem('composerMode', next);
 	await nextTick();
 	await connect();
 	focus();
@@ -370,6 +372,11 @@ watch(() => props.modelValue, value => {
 	sync();
 });
 watch(() => props.placeholder, value => editor?.view.dom.setAttribute('aria-label', value));
+watch(() => props.invalid, value => {
+	if (!editor) return;
+	if (value) editor.view.dom.setAttribute('aria-invalid', 'true');
+	else editor.view.dom.removeAttribute('aria-invalid');
+});
 watch(() => props.locked, () => editor?.view.updateState(editor.view.state));
 onMounted(connect);
 onBeforeUnmount(disconnect);
@@ -496,5 +503,46 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	content: attr(data-placeholder);
 	pointer-events: none;
 	opacity: .55;
+}
+
+.longform {
+	position: relative;
+
+	.bar,
+	.input {
+		--pad: 8px;
+	}
+
+	.tools {
+		position: sticky;
+		top: var(--MI-stickyTop, 0px);
+		z-index: 5;
+		background: var(--MI-paper), var(--MI_THEME-bg);
+		box-shadow: inset 0 -0.5px 0 var(--MI_THEME-divider);
+	}
+
+	.input {
+		field-sizing: content;
+		min-height: clamp(340px, calc(100dvh - 380px), 680px);
+		max-height: none;
+		padding: 16px var(--pad);
+		font-size: clamp(1.1rem, 2.8cqi, 1.3rem);
+		line-height: 1.9;
+		letter-spacing: 0.01em;
+
+		:global(.ProseMirror) {
+			min-height: clamp(308px, calc(100dvh - 412px), 648px);
+		}
+	}
+}
+
+@container (max-width: 560px) {
+	.longform .input {
+		min-height: max(280px, calc(100dvh - 330px));
+
+		:global(.ProseMirror) {
+			min-height: max(248px, calc(100dvh - 362px));
+		}
+	}
 }
 </style>

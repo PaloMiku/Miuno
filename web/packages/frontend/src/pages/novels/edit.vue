@@ -33,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<ManuscriptEditor
+				:key="editorKey"
 				v-model:title="title"
 				v-model:series="series"
 				v-model:body="body"
@@ -116,6 +117,7 @@ const conflict = ref<{ local: Pick<NovelDraftBase, 'title' | 'series' | 'body'>;
 const serverBase = ref<NovelDraftBase | null>(null);
 const formDisabled = computed(() => loading.value || failed.value || busy.value || conflict.value != null);
 const invalid = computed(() => formDisabled.value || !title.value.trim() || titleLength.value > 150 || seriesLength.value > 100 || length.value > 50000);
+const editorKey = computed(() => `${$i?.id ?? ''}:${props.novelId ?? ''}:${props.initialSeries ?? ''}`);
 
 let activeAccountId: string | null = null;
 let activeNovelId: string | null | undefined = undefined;

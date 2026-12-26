@@ -13,12 +13,13 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 12px;
 	min-width: 0;
 }
 
 .leading {
-	flex: 1;
+	flex: 1 1 160px;
 	min-width: 0;
 }
 
@@ -27,6 +28,7 @@
 	flex-shrink: 0;
 	align-items: center;
 	gap: 2px;
+	max-width: 100%;
 	padding: 2px;
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
@@ -45,6 +47,7 @@
 	font: inherit;
 	font-size: 0.82em;
 	cursor: pointer;
+	white-space: nowrap;
 	transition: color 0.12s ease-out, background 0.12s ease-out;
 
 	&:hover {
@@ -179,37 +182,9 @@
 	border: 0;
 }
 
-.bodyInput {
-	appearance: none;
-	display: block;
-	box-sizing: border-box;
-	width: 100%;
-	min-height: clamp(340px, calc(100dvh - 380px), 680px);
+.bodyComposer {
 	margin-top: 20px;
-	padding: 0;
-	border: 0;
-	border-radius: 0;
-	outline: none;
-	resize: none;
-	overflow-y: auto;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 94%, transparent);
-	background: transparent;
-	font: inherit;
-	font-family: var(--MI-font-family);
-	font-size: clamp(1.1rem, 2.8cqi, 1.3rem);
-	line-height: 1.9;
-	letter-spacing: 0.01em;
-	caret-color: var(--MI_THEME-accent);
-	field-sizing: content;
-
-	&::placeholder {
-		color: color-mix(in srgb, var(--MI_THEME-fg) 50%, transparent);
-	}
-
-	&:disabled {
-		opacity: 0.62;
-		cursor: not-allowed;
-	}
+	min-width: 0;
 }
 
 .previewPane {
@@ -218,6 +193,8 @@
 
 .previewDocument {
 	width: 100%;
+	max-width: 100%;
+	min-width: 0;
 	margin: 0 auto;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 92%, transparent);
 	font-family: var(--novel-reading-font);
@@ -253,9 +230,16 @@
 
 .previewBody {
 	margin-top: 1.75em;
+	max-width: 100%;
+	min-width: 0;
 	letter-spacing: 0.01em;
 	overflow-wrap: anywhere;
-	white-space: pre-wrap;
+
+	:global(pre),
+	:global(.mfm-math-block) {
+		max-width: 100%;
+		overflow-x: auto;
+	}
 }
 
 .placeholder {
@@ -287,13 +271,28 @@
 		font-size: clamp(1.65rem, 8.5cqi, 2.15rem);
 	}
 
-	.bodyInput {
-		min-height: max(280px, calc(100dvh - 330px));
+	.bodyComposer {
 		margin-top: 16px;
-		font-size: 1.1rem;
 	}
 
 	.previewPane {
 		min-height: max(280px, calc(100dvh - 330px));
+	}
+}
+
+@container (max-width: 480px) {
+	.leading {
+		flex-basis: 100%;
+	}
+
+	.modeSwitch {
+		width: 100%;
+	}
+
+	.modeButton {
+		flex: 1;
+		justify-content: center;
+		min-height: 34px;
+		padding: 0 8px;
 	}
 }

@@ -9,15 +9,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.leading">
 			<slot name="back"></slot>
 		</div>
-		<div :class="$style.modeSwitch" role="group" :aria-label="previewLabel">
+		<div :class="$style.modeSwitch" role="group" :aria-label="editLabel">
 			<button
 				type="button"
-				:class="[$style.modeButton, { [$style.modeActive]: mode === 'edit' }]"
-				:aria-pressed="mode === 'edit'"
-				@click="setMode('edit')"
+				:class="[$style.modeButton, { [$style.modeActive]: mode === 'visual' }]"
+				:aria-pressed="mode === 'visual'"
+				@click="setMode('visual')"
 			>
 				<i class="ti ti-pencil"></i>
-				{{ editLabel }}
+				{{ i18n.ts._composerEditor.visual }}
+			</button>
+			<button
+				type="button"
+				:class="[$style.modeButton, { [$style.modeActive]: mode === 'source' }]"
+				:aria-pressed="mode === 'source'"
+				@click="setMode('source')"
+			>
+				<i class="ti ti-code"></i>
+				{{ i18n.ts._composerEditor.source }}
 			</button>
 			<button
 				type="button"
@@ -32,10 +41,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</header>
 
 	<div :class="$style.editorBody">
-		<div v-show="mode === 'edit'" :class="$style.editPane">
+		<div v-show="mode !== 'preview'" :class="$style.editPane" @focusin="rememberFocus">
 			<label :for="titleId" :class="$style.srOnly">{{ titleLabel }}</label>
 			<input
 				:id="titleId"
+				ref="titleInput"
 				v-model="titleModel"
 				type="text"
 				:class="[$style.titleInput, { [$style.invalid]: titleOver }]"
@@ -44,7 +54,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:aria-invalid="titleOver"
 				:aria-describedby="titleOver ? titleFeedbackId : undefined"
 				autocomplete="off"
-				@focus="rememberField"
 			>
 			<div
 				v-if="titleOver"
@@ -61,6 +70,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>{{ seriesLabel }}</label>
 				<input
 					:id="seriesId"
+					ref="seriesInput"
 					v-model="seriesModel"
 					type="text"
 					:class="[$style.seriesInput, { [$style.invalid]: seriesOver }]"
@@ -69,7 +79,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:aria-invalid="seriesOver"
 					:aria-describedby="seriesOver ? seriesFeedbackId : undefined"
 					autocomplete="off"
-					@focus="rememberField"
 				>
 			</div>
 			<div
@@ -80,20 +89,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 				{{ seriesLength.toLocaleString() }} / {{ seriesLimit.toLocaleString() }} {{ charactersLabel }}
 			</div>
 
-			<label :for="bodyId" :class="$style.srOnly">{{ bodyLabel }}</label>
-			<textarea
-				:id="bodyId"
-				v-model="bodyModel"
-				rows="1"
-				:class="$style.bodyInput"
-				:disabled="disabled"
-				:placeholder="bodyLabel"
-				:aria-invalid="bodyInvalid"
-				@focus="rememberField"
-			></textarea>
+			<div ref="composerHost" :class="$style.bodyComposer">
+				<MkComposerEditor
+					ref="composer"
+					v-model="bodyModel"
+					:mode="composerMode"
+					:preview="false"
+					:placeholder="bodyLabel"
+					:locked="disabled"
+					:invalid="bodyInvalid"
+					longform
+				/>
+			</div>
 		</div>
 
-		<div v-show="mode === 'preview'" :class="$style.previewPane" role="region" :aria-label="previewLabel">
+		<div v-if="mode === 'preview'" :class="$style.previewPane" role="region" :aria-label="previewLabel">
 			<article
 				:class="$style.previewDocument"
 				:style="{
@@ -108,7 +118,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</h1>
 				<div v-if="author" :class="$style.previewByline">@{{ author }}</div>
 				<div :class="[$style.previewBody, { [$style.placeholder]: bodyEmpty }]">
-					{{ bodyEmpty ? bodyLabel : body }}
+					<MkMfm v-if="!bodyEmpty" :text="body"/>
+					<template v-else>{{ bodyLabel }}</template>
 				</div>
 			</article>
 		</div>
@@ -117,12 +128,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onActivated, reactive, ref } from 'vue';
+import { computed, nextTick, onActivated, reactive, ref, useTemplateRef } from 'vue';
+import type { TextRange } from '@/composer/text.js';
+import MkComposerEditor from '@/components/MkComposerEditor.vue';
+import MkMfm from '@/components/global/MkMfm.js';
 import { getScrollContainer } from '@@/js/scroll.js';
+import { i18n } from '@/i18n.js';
 import { genId } from '@/utility/id.js';
 import { readReaderPreferences } from './reader.js';
 
-type EditorMode = 'edit' | 'preview';
+type EditMode = 'visual' | 'source';
+type EditorMode = EditMode | 'preview';
+type FocusField = 'title' | 'series' | 'composer';
+type ComposerHandle = {
+	focus: () => void;
+	getSelection: () => TextRange;
+	setSelection: (range: TextRange) => void;
+};
 
 const props = withDefaults(defineProps<{
 	title: string;
@@ -153,18 +175,22 @@ const emit = defineEmits<{
 	(ev: 'update:series', value: string): void;
 }>();
 
-const mode = ref<EditorMode>('edit');
+const mode = ref<EditorMode>('visual');
+const composerMode = ref<EditMode>('visual');
 const reader = reactive(readReaderPreferences());
 const titleId = genId();
 const seriesId = genId();
-const bodyId = genId();
 const titleFeedbackId = genId();
 const seriesFeedbackId = genId();
 const rootEl = ref<HTMLElement | null>(null);
-let lastFocusedElement: HTMLInputElement | HTMLTextAreaElement | null = null;
+const titleInput = useTemplateRef<HTMLInputElement>('titleInput');
+const seriesInput = useTemplateRef<HTMLInputElement>('seriesInput');
+const composerHost = useTemplateRef<HTMLElement>('composerHost');
+const composer = useTemplateRef<ComposerHandle>('composer');
 let savedScrollTop = 0;
-let savedSelectionStart: number | null = null;
-let savedSelectionEnd: number | null = null;
+let savedField: FocusField | null = null;
+let savedComposerRange: TextRange | null = null;
+let savedInputSelection: { field: 'title' | 'series'; start: number; end: number } | null = null;
 
 const titleModel = computed({
 	get: () => props.title,
@@ -192,11 +218,12 @@ function refreshReaderPreferences(): void {
 	Object.assign(reader, readReaderPreferences());
 }
 
-function rememberField(event: FocusEvent): void {
+function rememberFocus(event: FocusEvent): void {
 	const target = event.target;
-	if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-		lastFocusedElement = target;
-	}
+	if (!(target instanceof HTMLElement)) return;
+	if (target === titleInput.value) savedField = 'title';
+	else if (target === seriesInput.value) savedField = 'series';
+	else if (composerHost.value?.contains(target)) savedField = 'composer';
 }
 
 function currentPageScrollTop(): number {
@@ -213,39 +240,67 @@ function restorePageScrollTop(top: number): void {
 	}
 }
 
+function captureEditState(): void {
+	savedScrollTop = currentPageScrollTop();
+	savedComposerRange = composer.value?.getSelection() ?? null;
+	savedInputSelection = null;
+
+	if (savedField === 'title' && titleInput.value != null) {
+		savedInputSelection = {
+			field: 'title',
+			start: titleInput.value.selectionStart ?? 0,
+			end: titleInput.value.selectionEnd ?? 0,
+		};
+	} else if (savedField === 'series' && seriesInput.value != null) {
+		savedInputSelection = {
+			field: 'series',
+			start: seriesInput.value.selectionStart ?? 0,
+			end: seriesInput.value.selectionEnd ?? 0,
+		};
+	}
+}
+
 function restoreEditState(): void {
-	const element = lastFocusedElement;
-	if (element != null && !element.disabled) {
-		element.focus({ preventScroll: true });
-		if (
-			savedSelectionStart != null
-			&& savedSelectionEnd != null
-			&& (element.selectionStart !== savedSelectionStart || element.selectionEnd !== savedSelectionEnd)
-		) {
-			element.setSelectionRange(
-				savedSelectionStart,
-				savedSelectionEnd,
-			);
+	if (!props.disabled) {
+		if (savedField === 'title' && titleInput.value != null) {
+			titleInput.value.focus({ preventScroll: true });
+			if (savedInputSelection?.field === 'title') {
+				titleInput.value.setSelectionRange(savedInputSelection.start, savedInputSelection.end);
+			}
+		} else if (savedField === 'series' && seriesInput.value != null) {
+			seriesInput.value.focus({ preventScroll: true });
+			if (savedInputSelection?.field === 'series') {
+				seriesInput.value.setSelectionRange(savedInputSelection.start, savedInputSelection.end);
+			}
+		} else {
+			composer.value?.focus();
+			if (savedComposerRange != null) composer.value?.setSelection(savedComposerRange);
 		}
 	}
 	restorePageScrollTop(savedScrollTop);
 	window.requestAnimationFrame(() => {
-		if (mode.value === 'edit') restorePageScrollTop(savedScrollTop);
+		if (mode.value !== 'preview') restorePageScrollTop(savedScrollTop);
 	});
 }
 
 function setMode(nextMode: EditorMode): void {
 	if (nextMode === mode.value) return;
 	if (nextMode === 'preview') {
-		savedScrollTop = currentPageScrollTop();
-		savedSelectionStart = lastFocusedElement?.selectionStart ?? null;
-		savedSelectionEnd = lastFocusedElement?.selectionEnd ?? null;
+		captureEditState();
 		refreshReaderPreferences();
 		mode.value = 'preview';
 		return;
 	}
-	mode.value = 'edit';
-	void nextTick(restoreEditState);
+	const leavingPreview = mode.value === 'preview';
+	mode.value = nextMode;
+	composerMode.value = nextMode;
+	if (!leavingPreview) return;
+	void nextTick(() => {
+		window.requestAnimationFrame(() => {
+			if (mode.value !== nextMode) return;
+			restoreEditState();
+		});
+	});
 }
 
 onActivated(() => {
