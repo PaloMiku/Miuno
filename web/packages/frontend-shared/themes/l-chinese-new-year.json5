@@ -1,0 +1,38 @@
+{
+	id: '06b8d10b-c6c3-44ff-9a25-39fa6637425a',
+	name: '中国新年 · 迎春',
+	author: 'Miuno',
+	base: 'light',
+
+	props: {
+		accent: '#b51e27',
+		bg: '#fff3df',
+		fg: '#512822',
+		fgOnAccent: '#fff9e9',
+		fgOnWhite: '@accent',
+		navBg: '#ffe5ca',
+		navActive: '#9e1721',
+		panel: '#fffdf6',
+		panelHighlight: '#ffefd4',
+		panelHeaderBg: '@panelHighlight',
+		popup: '@panel',
+		link: '#a12b16',
+		hashtag: '#895506',
+		love: '#bf204b',
+		renote: '#146c58',
+		buttonGradateB: '#b4400d',
+		badge: '@hashtag',
+		success: '@renote',
+		warn: '@hashtag',
+		error: '#bd1237',
+		mentionMe: '@hashtag',
+		divider: ':alpha<0.14<@hashtag',
+		shadow: 'rgba(110, 39, 14, 0.12)',
+		inputBorder: ':alpha<0.28<@fg',
+		inputBorderHover: '@accent',
+	},
+
+	codeHighlighter: {
+		base: 'catppuccin-latte',
+	},
+}
