@@ -231,12 +231,7 @@ func (b *Backend) Add(ctx context.Context, name string, jobName string, data any
 	}
 
 	jobID := opts.JobID
-	if jobID == "" {
-		jobID, err = b.nextID(ctx, name)
-		if err != nil {
-			return nil, err
-		}
-	} else {
+	if jobID != "" {
 		// The rules are the ones of the upstream BullMQ: a job of an
 		// identifier that the queue already holds is not put into it a second
 		// time, and the caller is answered with the job that is there.
@@ -265,33 +260,22 @@ func (b *Backend) Add(ctx context.Context, name string, jobName string, data any
 		jobOpts["delay"] = opts.Delay.Milliseconds()
 	}
 
-	fields := map[string]any{
-		fieldName:      jobName,
-		fieldData:      string(raw),
-		fieldOpts:      mustJSON(jobOpts),
-		fieldTimestamp: now,
-		fieldAttempts:  0,
-	}
-
-	if err := b.client.HSet(ctx, b.key(name, jobID), fields).Err(); err != nil {
-		return nil, fmt.Errorf("queue: write the job: %w", err)
-	}
-
+	var score int64
+	delayed := "0"
 	if opts.Delay > 0 {
 		// The rules are the ones of the upstream BullMQ: a job that is
 		// delayed waits in the set of the delayed jobs, and it comes out of
 		// it when its time has come.
-		score := time.Now().Add(opts.Delay).UnixMilli()
-		if err := b.client.ZAdd(ctx, b.key(name, "delayed"), redis.Z{Score: float64(score), Member: jobID}).Err(); err != nil {
-			return nil, fmt.Errorf("queue: write the delayed job: %w", err)
-		}
-	} else {
-		// The rules are the ones of the upstream BullMQ: the waiting list
-		// holds the newest job at its head, so that the job that waits the
-		// longest is taken out first.
-		if err := b.client.LPush(ctx, b.key(name, "wait"), jobID).Err(); err != nil {
-			return nil, fmt.Errorf("queue: write the waiting job: %w", err)
-		}
+		score = now + opts.Delay.Milliseconds()
+		delayed = "1"
+	}
+	// The write of the job hash and its place in the index is one command, so
+	// a crash or a lost connection cannot leave a job that no worker sees.
+	jobID, err = enqueueOne.Run(ctx, b.client, []string{
+		b.key(name, "wait"), b.key(name, "delayed"), b.key(name, "id"),
+	}, b.key(name, ""), jobID, jobName, string(raw), mustJSON(jobOpts), now, score, delayed).Text()
+	if err != nil {
+		return nil, fmt.Errorf("queue: write the job: %w", err)
 	}
 
 	return &queue.Job{
@@ -304,17 +288,26 @@ func (b *Backend) Add(ctx context.Context, name string, jobName string, data any
 	}, nil
 }
 
-// nextID returns the identifier of the job that comes after the last one.
-//
-// The rules are the ones of the upstream BullMQ, which counts the jobs of a
-// queue in the key `id` of the queue.
-func (b *Backend) nextID(ctx context.Context, name string) (string, error) {
-	id, err := b.client.Incr(ctx, b.key(name, "id")).Result()
-	if err != nil {
-		return "", fmt.Errorf("queue: count the jobs: %w", err)
-	}
-	return strconv.FormatInt(id, 10), nil
-}
+var enqueueOne = redis.NewScript(`
+local id = ARGV[2]
+if id == '' then
+	id = tostring(redis.call('INCR', KEYS[3]))
+end
+local delayed = ARGV[8] == '1'
+local target = delayed and KEYS[2] or KEYS[1]
+local targetType = redis.call('TYPE', target).ok
+if targetType ~= 'none' and targetType ~= (delayed and 'zset' or 'list') then
+	return redis.error_reply('WRONGTYPE invalid queue index')
+end
+local job = ARGV[1] .. id
+redis.call('HSET', job, 'name', ARGV[3], 'data', ARGV[4], 'opts', ARGV[5], 'timestamp', ARGV[6], 'ats', 0)
+if delayed then
+	redis.call('ZADD', KEYS[2], ARGV[7], id)
+else
+	redis.call('LPUSH', KEYS[1], id)
+end
+return id
+`)
 
 // AddMany reserves the job identifiers and enqueues bounded batches.
 // Each durable handoff receipt is stored together with its job.
