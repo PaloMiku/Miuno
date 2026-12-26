@@ -8,6 +8,7 @@ package endpoints
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/sw"
@@ -24,6 +25,9 @@ const (
 	// errIDSwNoSuchRegistration holds the identifier of the upstream backend,
 	// which begins with a space.
 	errIDSwNoSuchRegistration = " b09d8066-8064-5613-efb6-0e963b21d012"
+	// errIDSwReadNotificationsPermissionRequired is the identifier of the
+	// error for an access token that cannot read notifications.
+	errIDSwReadNotificationsPermissionRequired = "5ca35223-1863-4408-9cb0-40f79ab213c2"
 )
 
 // swRegister registers the account for the notifications of the browser.
@@ -33,6 +37,20 @@ func swRegister(ctx context.Context, req *api.Request) (any, error) {
 	me, err := requireUser(ctx, req)
 	if err != nil {
 		return nil, err
+	}
+
+	var tokenID string
+	if req.User != nil {
+		tokenID = req.User.AccessTokenID
+	}
+	if tokenID != "" && !slices.Contains(req.User.Permissions, "read:notifications") {
+		return nil, &apierr.APIError{
+			Message:        "The access token must also have the read:notifications permission to receive push notifications.",
+			Code:           "READ_NOTIFICATIONS_PERMISSION_REQUIRED",
+			ID:             errIDSwReadNotificationsPermissionRequired,
+			Kind:           apierr.KindPermission,
+			HTTPStatusCode: http.StatusForbidden,
+		}
 	}
 
 	endpoint, auth, publicKey, sendReadMessage, err := swRegistrationParams(req, true)
@@ -57,6 +75,13 @@ func swRegister(ctx context.Context, req *api.Request) (any, error) {
 	}
 
 	if exist != nil {
+		// A different access token that registers the same endpoint takes
+		// the subscription over. A native token keeps the existing link.
+		if tokenID != "" && (exist.AccessTokenID == nil || *exist.AccessTokenID != tokenID) {
+			if err := service.SetAccessToken(ctx, exist.ID, tokenID); err != nil {
+				return nil, err
+			}
+		}
 		return map[string]any{
 			"state":           "already-subscribed",
 			"key":             instance.SwPublicKey,
@@ -66,7 +91,7 @@ func swRegister(ctx context.Context, req *api.Request) (any, error) {
 		}, nil
 	}
 
-	created, err := service.Create(ctx, me.ID, endpoint, auth, publicKey, sendReadMessage)
+	created, err := service.Create(ctx, me.ID, endpoint, auth, publicKey, sendReadMessage, tokenID)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +122,7 @@ func swShowRegistration(ctx context.Context, req *api.Request) (any, error) {
 
 	service := req.Deps.ServiceWorkers
 
-	exist, err := service.FindByEndpoint(ctx, me.ID, endpoint)
+	exist, err := service.FindByEndpoint(ctx, me.ID, endpoint, req.User.AccessTokenID)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +202,7 @@ func swUpdateRegistration(ctx context.Context, req *api.Request) (any, error) {
 
 	service := req.Deps.ServiceWorkers
 
-	subscription, err := service.FindByEndpoint(ctx, me.ID, endpoint)
+	subscription, err := service.FindByEndpoint(ctx, me.ID, endpoint, req.User.AccessTokenID)
 	if err != nil {
 		return nil, err
 	}

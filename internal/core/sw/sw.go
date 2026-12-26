@@ -82,10 +82,15 @@ func (s *Service) Find(ctx context.Context, userID, endpoint, auth, publicKey st
 //
 // The rules are the ones of the upstream sw/show-registration and
 // sw/update-registration endpoints.
-func (s *Service) FindByEndpoint(ctx context.Context, userID, endpoint string) (*sqlc.SwSubscription, error) {
+func (s *Service) FindByEndpoint(ctx context.Context, userID, endpoint, accessTokenID string) (*sqlc.SwSubscription, error) {
+	var token *string
+	if accessTokenID != "" {
+		token = &accessTokenID
+	}
 	row, err := s.queries.SwSubscriptionOfEndpoint(ctx, sqlc.SwSubscriptionOfEndpointParams{
-		UserID:   userID,
-		Endpoint: endpoint,
+		UserID:        userID,
+		Endpoint:      endpoint,
+		AccessTokenID: token,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -121,7 +126,11 @@ func (s *Service) FindAll(ctx context.Context, userID, endpoint, auth, publicKey
 // Create adds a subscription.
 //
 // The rules are the ones of the upstream sw/register endpoint.
-func (s *Service) Create(ctx context.Context, userID, endpoint, auth, publicKey string, sendReadMessage bool) (*sqlc.SwSubscription, error) {
+func (s *Service) Create(ctx context.Context, userID, endpoint, auth, publicKey string, sendReadMessage bool, accessTokenID string) (*sqlc.SwSubscription, error) {
+	var token *string
+	if accessTokenID != "" {
+		token = &accessTokenID
+	}
 	subscription := &sqlc.SwSubscription{
 		ID:              mid.AID(time.Now()),
 		UserID:          userID,
@@ -129,6 +138,7 @@ func (s *Service) Create(ctx context.Context, userID, endpoint, auth, publicKey 
 		Auth:            auth,
 		PublicKey:       publicKey,
 		SendReadMessage: sendReadMessage,
+		AccessTokenID:   token,
 	}
 
 	err := s.queries.SwSubscriptionCreate(ctx, sqlc.SwSubscriptionCreateParams{
@@ -138,12 +148,27 @@ func (s *Service) Create(ctx context.Context, userID, endpoint, auth, publicKey 
 		Auth:            subscription.Auth,
 		PublicKey:       subscription.PublicKey,
 		SendReadMessage: subscription.SendReadMessage,
+		AccessTokenID:   token,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sw: write the subscription: %w", err)
 	}
 
 	return subscription, nil
+}
+
+// SetAccessToken records the access token that owns a subscription.
+//
+// The rules are the ones of the upstream sw/register endpoint, which moves
+// an existing registration to the token that registers it again.
+func (s *Service) SetAccessToken(ctx context.Context, id, accessTokenID string) error {
+	if err := s.queries.SwSubscriptionAccessTokenSet(ctx, sqlc.SwSubscriptionAccessTokenSetParams{
+		ID:            id,
+		AccessTokenID: &accessTokenID,
+	}); err != nil {
+		return fmt.Errorf("sw: write the access token of the subscription: %w", err)
+	}
+	return nil
 }
 
 // Update changes the setting of a subscription.

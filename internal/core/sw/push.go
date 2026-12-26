@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -135,6 +136,30 @@ func (s *Service) Push(ctx context.Context, userID, kind string, body any) error
 		return nil
 	}
 
+	// The permissions of the access tokens that own subscriptions decide
+	// which messages those subscriptions receive.
+	tokenIDs := make([]string, 0, len(subscriptions))
+	for _, subscription := range subscriptions {
+		if subscription.AccessTokenID != nil {
+			tokenIDs = append(tokenIDs, *subscription.AccessTokenID)
+		}
+	}
+	permissions := map[string][]string{}
+	if len(tokenIDs) > 0 {
+		rows, err := s.queries.AccessTokenPushPermissions(ctx, tokenIDs)
+		if err != nil {
+			return fmt.Errorf("sw: read the permissions of the access tokens: %w", err)
+		}
+		for _, row := range rows {
+			if row.AppID != nil {
+				permissions[row.ID] = row.AppPermission
+			} else {
+				permissions[row.ID] = row.Permission
+			}
+		}
+	}
+	required := requiredPushPermission(kind)
+
 	message := map[string]any{
 		"type":     kind,
 		"userId":   userID,
@@ -155,6 +180,10 @@ func (s *Service) Push(ctx context.Context, userID, kind string, body any) error
 	}
 
 	for _, subscription := range subscriptions {
+		if subscription.AccessTokenID != nil && required != "" &&
+			!slices.Contains(permissions[*subscription.AccessTokenID], required) {
+			continue
+		}
 		// The upstream backend sends the news that the account read all of
 		// its notifications only to the browsers that asked for it.
 		if kind == KindReadAllNotifications && !subscription.SendReadMessage {
@@ -181,6 +210,25 @@ func (s *Service) Push(ctx context.Context, userID, kind string, body any) error
 	}
 
 	return nil
+}
+
+// requiredPushPermission returns the permission a token needs to receive a
+// kind of push message.
+//
+// The rules are the ones of the upstream PushNotificationService: the
+// subscriptions of an access token receive only the messages that the token
+// is permitted to read.
+func requiredPushPermission(kind string) string {
+	switch kind {
+	case KindNotification, KindReadAllNotifications:
+		return "read:notifications"
+	case KindNewChatMessage:
+		return "read:chat"
+	case "unreadAntennaNote":
+		return "read:account"
+	default:
+		return ""
+	}
 }
 
 // truncate shortens the note of a notification for the browser.

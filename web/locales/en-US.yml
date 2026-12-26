@@ -2744,6 +2744,7 @@ _permissions:
   "write:report-abuse": "Report violation"
   "write:chat": "Compose or delete chat messages"
   "read:chat": "Browse Chat"
+  "write:push-subscriptions": "Manage push notification subscriptions"
 _auth:
   shareAccessTitle: "Granting application permissions"
   shareAccess: "Would you like to authorize \"{name}\" to access this account?"

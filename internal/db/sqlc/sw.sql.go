@@ -9,8 +9,78 @@ import (
 	"context"
 )
 
+const accessTokenPushPermissions = `-- name: AccessTokenPushPermissions :many
+SELECT t.id, t.permission,
+  a.id AS app_id, a.permission AS app_permission
+FROM access_token AS t
+LEFT JOIN app AS a ON a.id = t."appId"
+WHERE t.id = ANY($1::text[])
+`
+
+type AccessTokenPushPermissionsRow struct {
+	ID            string
+	Permission    []string
+	AppID         *string
+	AppPermission []string
+}
+
+// The permissions of the access tokens that own push subscriptions.
+//
+// The rules are the ones of the upstream PushNotificationService: a token of
+// an application carries the permissions of the application, and a native
+// token carries its own.
+//
+//	SELECT t.id, t.permission,
+//	  a.id AS app_id, a.permission AS app_permission
+//	FROM access_token AS t
+//	LEFT JOIN app AS a ON a.id = t."appId"
+//	WHERE t.id = ANY($1::text[])
+func (q *Queries) AccessTokenPushPermissions(ctx context.Context, ids []string) ([]AccessTokenPushPermissionsRow, error) {
+	rows, err := q.db.Query(ctx, accessTokenPushPermissions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AccessTokenPushPermissionsRow{}
+	for rows.Next() {
+		var i AccessTokenPushPermissionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Permission,
+			&i.AppID,
+			&i.AppPermission,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const swSubscriptionAccessTokenSet = `-- name: SwSubscriptionAccessTokenSet :exec
+UPDATE sw_subscription SET "accessTokenId" = $1::text
+WHERE id = $2
+`
+
+type SwSubscriptionAccessTokenSetParams struct {
+	AccessTokenID *string
+	ID            string
+}
+
+// SwSubscriptionAccessTokenSet
+//
+//	UPDATE sw_subscription SET "accessTokenId" = $1::text
+//	WHERE id = $2
+func (q *Queries) SwSubscriptionAccessTokenSet(ctx context.Context, arg SwSubscriptionAccessTokenSetParams) error {
+	_, err := q.db.Exec(ctx, swSubscriptionAccessTokenSet, arg.AccessTokenID, arg.ID)
+	return err
+}
+
 const swSubscriptionAll = `-- name: SwSubscriptionAll :many
-SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 WHERE endpoint = $1 AND auth = $2 AND publickey = $3
   AND ($4::text IS NULL OR "userId" = $4::text)
 `
@@ -24,7 +94,7 @@ type SwSubscriptionAllParams struct {
 
 // SwSubscriptionAll
 //
-//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 //	WHERE endpoint = $1 AND auth = $2 AND publickey = $3
 //	  AND ($4::text IS NULL OR "userId" = $4::text)
 func (q *Queries) SwSubscriptionAll(ctx context.Context, arg SwSubscriptionAllParams) ([]SwSubscription, error) {
@@ -48,6 +118,7 @@ func (q *Queries) SwSubscriptionAll(ctx context.Context, arg SwSubscriptionAllPa
 			&i.Auth,
 			&i.PublicKey,
 			&i.SendReadMessage,
+			&i.AccessTokenID,
 		); err != nil {
 			return nil, err
 		}
@@ -60,9 +131,10 @@ func (q *Queries) SwSubscriptionAll(ctx context.Context, arg SwSubscriptionAllPa
 }
 
 const swSubscriptionCreate = `-- name: SwSubscriptionCreate :exec
-INSERT INTO sw_subscription (id, "userId", endpoint, auth, publickey, "sendReadMessage")
+INSERT INTO sw_subscription (id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId")
 VALUES ($1, $2, $3,
-        $4, $5, $6)
+        $4, $5, $6,
+        $7::text)
 `
 
 type SwSubscriptionCreateParams struct {
@@ -72,13 +144,15 @@ type SwSubscriptionCreateParams struct {
 	Auth            string
 	PublicKey       string
 	SendReadMessage bool
+	AccessTokenID   *string
 }
 
 // SwSubscriptionCreate
 //
-//	INSERT INTO sw_subscription (id, "userId", endpoint, auth, publickey, "sendReadMessage")
+//	INSERT INTO sw_subscription (id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId")
 //	VALUES ($1, $2, $3,
-//	        $4, $5, $6)
+//	        $4, $5, $6,
+//	        $7::text)
 func (q *Queries) SwSubscriptionCreate(ctx context.Context, arg SwSubscriptionCreateParams) error {
 	_, err := q.db.Exec(ctx, swSubscriptionCreate,
 		arg.ID,
@@ -87,6 +161,7 @@ func (q *Queries) SwSubscriptionCreate(ctx context.Context, arg SwSubscriptionCr
 		arg.Auth,
 		arg.PublicKey,
 		arg.SendReadMessage,
+		arg.AccessTokenID,
 	)
 	return err
 }
@@ -105,7 +180,7 @@ func (q *Queries) SwSubscriptionDelete(ctx context.Context, ids []string) error 
 
 const swSubscriptionOf = `-- name: SwSubscriptionOf :one
 
-SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 WHERE "userId" = $1 AND endpoint = $2
   AND auth = $3 AND publickey = $4
 `
@@ -127,7 +202,7 @@ type SwSubscriptionOfParams struct {
 // used when it is not empty, so that a browser may take the subscriptions of
 // every account it holds away.
 //
-//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 //	WHERE "userId" = $1 AND endpoint = $2
 //	  AND auth = $3 AND publickey = $4
 func (q *Queries) SwSubscriptionOf(ctx context.Context, arg SwSubscriptionOfParams) (SwSubscription, error) {
@@ -145,26 +220,30 @@ func (q *Queries) SwSubscriptionOf(ctx context.Context, arg SwSubscriptionOfPara
 		&i.Auth,
 		&i.PublicKey,
 		&i.SendReadMessage,
+		&i.AccessTokenID,
 	)
 	return i, err
 }
 
 const swSubscriptionOfEndpoint = `-- name: SwSubscriptionOfEndpoint :one
-SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 WHERE "userId" = $1 AND endpoint = $2
+  AND ($3::text IS NULL OR "accessTokenId" = $3::text)
 `
 
 type SwSubscriptionOfEndpointParams struct {
-	UserID   string
-	Endpoint string
+	UserID        string
+	Endpoint      string
+	AccessTokenID *string
 }
 
 // SwSubscriptionOfEndpoint
 //
-//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription
+//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription
 //	WHERE "userId" = $1 AND endpoint = $2
+//	  AND ($3::text IS NULL OR "accessTokenId" = $3::text)
 func (q *Queries) SwSubscriptionOfEndpoint(ctx context.Context, arg SwSubscriptionOfEndpointParams) (SwSubscription, error) {
-	row := q.db.QueryRow(ctx, swSubscriptionOfEndpoint, arg.UserID, arg.Endpoint)
+	row := q.db.QueryRow(ctx, swSubscriptionOfEndpoint, arg.UserID, arg.Endpoint, arg.AccessTokenID)
 	var i SwSubscription
 	err := row.Scan(
 		&i.ID,
@@ -173,17 +252,18 @@ func (q *Queries) SwSubscriptionOfEndpoint(ctx context.Context, arg SwSubscripti
 		&i.Auth,
 		&i.PublicKey,
 		&i.SendReadMessage,
+		&i.AccessTokenID,
 	)
 	return i, err
 }
 
 const swSubscriptionOfUser = `-- name: SwSubscriptionOfUser :many
-SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription WHERE "userId" = $1
+SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription WHERE "userId" = $1
 `
 
 // SwSubscriptionOfUser
 //
-//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage" FROM sw_subscription WHERE "userId" = $1
+//	SELECT id, "userId", endpoint, auth, publickey, "sendReadMessage", "accessTokenId" FROM sw_subscription WHERE "userId" = $1
 func (q *Queries) SwSubscriptionOfUser(ctx context.Context, userID string) ([]SwSubscription, error) {
 	rows, err := q.db.Query(ctx, swSubscriptionOfUser, userID)
 	if err != nil {
@@ -200,6 +280,7 @@ func (q *Queries) SwSubscriptionOfUser(ctx context.Context, userID string) ([]Sw
 			&i.Auth,
 			&i.PublicKey,
 			&i.SendReadMessage,
+			&i.AccessTokenID,
 		); err != nil {
 			return nil, err
 		}

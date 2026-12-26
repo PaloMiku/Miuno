@@ -348,23 +348,33 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 // token of the application is drawn once, and it is reused for every later
 // authorization of the same user.
 func (s *Service) Accept(ctx context.Context, session *sqlc.AuthSession, userID string) error {
+	_, err := s.AcceptWithCreated(ctx, session, userID)
+	return err
+}
+
+// AcceptWithCreated accepts the session of an application and reports whether
+// it created the access token of the application.
+//
+// The account is told that a token was made for it when the call created one.
+func (s *Service) AcceptWithCreated(ctx context.Context, session *sqlc.AuthSession, userID string) (bool, error) {
 	existing, err := s.AccessTokenForApp(ctx, session.AppID, userID)
 	if err != nil {
-		return err
+		return false, err
 	}
 
+	created := false
 	if existing == nil {
 		application, err := s.FindByID(ctx, session.AppID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if application == nil {
-			return fmt.Errorf("app: the application %s is missing", session.AppID)
+			return false, fmt.Errorf("app: the application %s is missing", session.AppID)
 		}
 
 		token, err := secure.Upper(tokenLength)
 		if err != nil {
-			return fmt.Errorf("app: draw the token: %w", err)
+			return false, fmt.Errorf("app: draw the token: %w", err)
 		}
 
 		sum := sha256.Sum256([]byte(token + application.Secret))
@@ -378,11 +388,15 @@ func (s *Service) Accept(ctx context.Context, session *sqlc.AuthSession, userID 
 			UserID:     userID,
 			AppID:      &session.AppID,
 		}); err != nil {
-			return fmt.Errorf("app: write the access token: %w", err)
+			return false, fmt.Errorf("app: write the access token: %w", err)
 		}
+		created = true
 	}
 
-	return s.SetSessionUser(ctx, session.ID, userID)
+	if err := s.SetSessionUser(ctx, session.ID, userID); err != nil {
+		return false, err
+	}
+	return created, nil
 }
 
 // AccessTokenForApp returns the access token that the user holds for the

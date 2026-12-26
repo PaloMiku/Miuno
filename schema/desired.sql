@@ -2506,7 +2506,8 @@ CREATE TABLE public.sw_subscription (
     endpoint character varying(512) NOT NULL,
     auth character varying(256) NOT NULL,
     publickey character varying(128) NOT NULL,
-    "sendReadMessage" boolean DEFAULT false NOT NULL
+    "sendReadMessage" boolean DEFAULT false NOT NULL,
+    "accessTokenId" character varying(32)
 );
 
 CREATE TABLE public.system_account (
@@ -3710,6 +3711,8 @@ CREATE INDEX "IDX_9657d55550c3d37bfafaf7d4b0" ON public.promo_read USING btree (
 
 CREATE INDEX "IDX_97754ca6f2baff9b4abb7f853d" ON public.sw_subscription USING btree ("userId");
 
+CREATE INDEX "IDX_97efb48ec423a6c1ac4cd49f80" ON public.sw_subscription USING btree ("accessTokenId");
+
 CREATE INDEX "IDX_985b836dddd8615e432d7043dd" ON public.gallery_post USING btree ("userId");
 
 CREATE UNIQUE INDEX "IDX_98a1bc5cb30dfd159de056549f" ON public.blocking USING btree ("blockerId", "blockeeId");
@@ -4260,6 +4263,9 @@ ALTER TABLE ONLY public.promo_read
 
 ALTER TABLE ONLY public.sw_subscription
     ADD CONSTRAINT "FK_97754ca6f2baff9b4abb7f853dd" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.sw_subscription
+    ADD CONSTRAINT "FK_97efb48ec423a6c1ac4cd49f801" FOREIGN KEY ("accessTokenId") REFERENCES public.access_token(id) ON DELETE CASCADE ON UPDATE NO ACTION;
 
 ALTER TABLE ONLY public.gallery_post
     ADD CONSTRAINT "FK_985b836dddd8615e432d7043ddb" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;

@@ -23,8 +23,8 @@ func registerSw(r *api.Registry) {
 		Name:              "sw/register",
 		Tags:              []string{"account"},
 		RequireCredential: true,
-		Secure:            true,
-		Description:       "Register to receive push notifications.",
+		AppPermission:     "write:push-subscriptions",
+		Description:       "Register to receive push notifications. When called with an access token, the token must also have the `read:notifications` permission. Only the push messages that the token is permitted to read are delivered (e.g. chat messages require `read:chat`), and the registration is removed when the token is revoked.",
 		Handler:           swRegister,
 	})
 
@@ -32,7 +32,7 @@ func registerSw(r *api.Registry) {
 		Name:              "sw/show-registration",
 		Tags:              []string{"account"},
 		RequireCredential: true,
-		Secure:            true,
+		AppPermission:     "write:push-subscriptions",
 		Description:       "Check push notification registration exists.",
 		Handler:           swShowRegistration,
 	})
@@ -49,7 +49,7 @@ func registerSw(r *api.Registry) {
 		Name:              "sw/update-registration",
 		Tags:              []string{"account"},
 		RequireCredential: true,
-		Secure:            true,
+		AppPermission:     "write:push-subscriptions",
 		Description:       "Update push notification registration.",
 		Handler:           swUpdateRegistration,
 	})

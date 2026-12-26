@@ -1548,6 +1548,7 @@ type SwSubscription struct {
 	Auth            string
 	PublicKey       string
 	SendReadMessage bool
+	AccessTokenID   *string
 }
 
 type SystemWebhook struct {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/PaloMiku/miuno/internal/core/apps"
 	"github.com/PaloMiku/miuno/internal/core/user"
+	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 )
@@ -367,8 +368,16 @@ func authAccept(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newAppError("No such session.", "NO_SUCH_SESSION", errIDNoSuchSessionAccept)
 	}
 
-	if err := service.Accept(ctx, session, me.ID); err != nil {
+	created, err := service.AcceptWithCreated(ctx, session, me.ID)
+	if err != nil {
 		return nil, err
+	}
+	if created {
+		if err := req.Deps.Notifications.Create(ctx, me.ID, sqlc.Notification{
+			Type: "createToken",
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	return nil, nil

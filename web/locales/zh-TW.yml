@@ -2744,6 +2744,7 @@ _permissions:
   "write:report-abuse": "檢舉違規行為"
   "write:chat": "撰寫或刪除訊息"
   "read:chat": "查看聊天訊息"
+  "write:push-subscriptions": "管理推播通知訂閱"
 _auth:
   shareAccessTitle: "應用程式的存取權限"
   shareAccess: "要授權「“{name}”」存取您的帳戶嗎？"

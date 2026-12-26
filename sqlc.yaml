@@ -33,6 +33,7 @@ sql:
         query_parameter_limit: 1
         rename:
           "acceptedAnswerId": AcceptedAnswerID
+          "accessTokenId": AccessTokenID
           "actorUserId": ActorUserID
           "announcementId": AnnouncementID
           "app192IconUrl": App192IconURL

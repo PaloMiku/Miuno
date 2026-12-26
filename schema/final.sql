@@ -4286,7 +4286,8 @@ CREATE TABLE public.sw_subscription (
     endpoint character varying(512) NOT NULL,
     auth character varying(256) NOT NULL,
     publickey character varying(128) NOT NULL,
-    "sendReadMessage" boolean DEFAULT false NOT NULL
+    "sendReadMessage" boolean DEFAULT false NOT NULL,
+    "accessTokenId" character varying(32)
 );
 
 
@@ -7716,6 +7717,13 @@ CREATE INDEX "IDX_97754ca6f2baff9b4abb7f853d" ON public.sw_subscription USING bt
 
 
 --
+-- Name: IDX_97efb48ec423a6c1ac4cd49f80; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_97efb48ec423a6c1ac4cd49f80" ON public.sw_subscription USING btree ("accessTokenId");
+
+
+--
 -- Name: IDX_985b836dddd8615e432d7043dd; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9571,6 +9579,14 @@ ALTER TABLE ONLY public.promo_read
 
 ALTER TABLE ONLY public.sw_subscription
     ADD CONSTRAINT "FK_97754ca6f2baff9b4abb7f853dd" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: sw_subscription FK_97efb48ec423a6c1ac4cd49f801; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sw_subscription
+    ADD CONSTRAINT "FK_97efb48ec423a6c1ac4cd49f801" FOREIGN KEY ("accessTokenId") REFERENCES public.access_token(id) ON DELETE CASCADE;
 
 
 --

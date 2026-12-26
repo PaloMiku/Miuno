@@ -2744,6 +2744,7 @@ _permissions:
   "write:report-abuse": "举报用户"
   "write:chat": "撰写或删除消息"
   "read:chat": "查看私信"
+  "write:push-subscriptions": "管理推送通知订阅"
 _auth:
   shareAccessTitle: "应用程序授权许可"
   shareAccess: "您要授权允许 “{name}” 访问您的帐户吗？"
