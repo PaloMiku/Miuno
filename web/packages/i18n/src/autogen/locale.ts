@@ -10918,7 +10918,7 @@ export interface Locale extends ILocale {
          */
         "chat": string;
         /**
-         * DeepSeek 残高
+         * アシスタント残高
          */
         "deepseek": string;
     };
@@ -13437,7 +13437,7 @@ export interface Locale extends ILocale {
         };
         "_updater": {
             /**
-             * アップデーター
+             * システム更新
              */
             "title": string;
             /**
@@ -13513,11 +13513,11 @@ export interface Locale extends ILocale {
              */
             "hintIncompatible": string;
             /**
-             * 検証済みリリース
+             * 更新可能なバージョン
              */
             "releases": string;
             /**
-             * このチャンネルには検証済みリリースがありません。
+             * このチャンネルに直接更新できるバージョンはありません。
              */
             "noReleases": string;
             /**
@@ -13601,7 +13601,7 @@ export interface Locale extends ILocale {
              */
             "submitting": string;
             /**
-             * アップグレードタスクを作成しました。進捗はタスク履歴で確認できます。
+             * タスクを作成しました。進捗はタスク履歴で確認できます。
              */
             "taskSubmitted": string;
             /**
@@ -13609,7 +13609,7 @@ export interface Locale extends ILocale {
              */
             "submitFailed": string;
             /**
-             * このアップグレードタスクを作成しますか？実行中は手動でサービスを再起動しないでください。
+             * この操作を実行しますか？実行中は手動でサービスを再起動しないでください。
              */
             "confirmTask": string;
             /**
@@ -13693,7 +13693,7 @@ export interface Locale extends ILocale {
              */
             "onlineCheck": string;
             /**
-             * 設定されたチャンネルの最新の署名済みマニフェストのみを検証します。パッケージのダウンロードや自動アップグレードは行いません。
+             * 選択はこのブラウザに保存されます。チャンネルを切り替えると更新を確認します。自動インストールは行いません。
              */
             "checkNotice": string;
             /**
