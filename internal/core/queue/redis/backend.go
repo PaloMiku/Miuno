@@ -65,6 +65,12 @@ const (
 // waitTimeout limits the frequency of claims when a queue is empty or paused.
 const waitTimeout = time.Second
 
+// pruneInterval is the shortest time between two sweeps of the retained jobs
+// of one state of a queue. The retention is days or hundreds of jobs, so a
+// sweep at most once a minute keeps the same bound without adding a Redis
+// round trip to every completed job.
+const pruneInterval = time.Minute
+
 // Receipts cover retries of a recent durable handoff independently of job
 // retention. They expire even if the caller never acknowledges the handoff.
 const receiptTTL = time.Hour
@@ -115,6 +121,11 @@ type Backend struct {
 	client redis.UniversalClient
 
 	prefix string
+
+	// pruneMu guards pruned.
+	pruneMu sync.Mutex
+	// pruned holds the last sweep of each queue state.
+	pruned map[string]time.Time
 
 	// activeMu guards the counts of the jobs that became active.
 	activeMu sync.Mutex
@@ -877,7 +888,21 @@ return #jobs
 `)
 
 func (b *Backend) prune(ctx context.Context, name, part string, count int64) {
-	old := time.Now().Add(-keepAge).UnixMilli()
+	now := time.Now()
+	stateKey := name + ":" + part
+	b.pruneMu.Lock()
+	if b.pruned != nil {
+		if last, ok := b.pruned[stateKey]; ok && now.Sub(last) < pruneInterval {
+			b.pruneMu.Unlock()
+			return
+		}
+	} else {
+		b.pruned = map[string]time.Time{}
+	}
+	b.pruned[stateKey] = now
+	b.pruneMu.Unlock()
+
+	old := now.Add(-keepAge).UnixMilli()
 	for {
 		removed, err := pruneJobs.Run(ctx, b.client, []string{b.key(name, part)}, old, count, b.key(name, "")).Int()
 		if err != nil {
