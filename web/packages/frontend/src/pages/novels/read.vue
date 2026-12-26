@@ -122,7 +122,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div
 						:class="$style.body"
 						:style="{ fontSize: reader.fontSize + 'px', lineHeight: reader.lineHeight }"
-					>{{ context.chapter.body }}</div>
+					>
+						<MkMfm
+							v-if="context.chapter.body !== ''"
+							v-memo="[context.chapter.body, prefer.s.advancedMfm, prefer.s.animatedMfm]"
+							:text="context.chapter.body"
+						/>
+					</div>
 				</article>
 
 				<nav v-if="context.previous || context.next" :class="$style.navigation" :aria-label="t.catalog">
@@ -157,9 +163,11 @@ import { getScrollContainer } from '@@/js/scroll.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
+import MkMfm from '@/components/global/MkMfm.js';
 import MkRange from '@/components/MkRange.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import { bookPath, fetchChapter } from './books.js';
@@ -671,12 +679,19 @@ definePage(() => {
 
 .body {
 	margin-top: clamp(28px, 6cqi, 48px);
+	max-width: 100%;
+	min-width: 0;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 92%, transparent);
 	font-family: var(--novel-reading-font);
 	font-weight: 400;
 	letter-spacing: 0.01em;
 	overflow-wrap: anywhere;
-	white-space: pre-wrap;
+
+	:global(pre),
+	:global(.mfm-math-block) {
+		max-width: 100%;
+		overflow-x: auto;
+	}
 }
 
 .navigation {
