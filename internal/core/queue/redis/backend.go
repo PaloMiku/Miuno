@@ -1002,24 +1002,31 @@ func (b *Backend) ReclaimOrphans(ctx context.Context) (queue.Reclaim, error) {
 	return b.ReclaimStalled(ctx, queue.StalledQuiet)
 }
 
-var reclaimScript = redis.NewScript(redisNow + `
-local heartbeat = tonumber(redis.call('HGET', KEYS[3], 'hb'))
-	or tonumber(redis.call('HGET', KEYS[3], 'processedOn'))
-if heartbeat and heartbeat > now - tonumber(ARGV[4]) then
-	return 0
+var reclaimStalledScript = redis.NewScript(redisNow + `
+local active, wait, failed = KEYS[1], KEYS[2], KEYS[3]
+local quiet, maxStalled, failedReason = tonumber(ARGV[1]), tonumber(ARGV[2]), ARGV[3]
+local base = string.sub(active, 1, #active - 6)
+local requeued, abandoned = 0, 0
+for _, id in ipairs(redis.call('LRANGE', active, 0, -1)) do
+	local job = base .. id
+	local heartbeat = tonumber(redis.call('HGET', job, 'hb'))
+		or tonumber(redis.call('HGET', job, 'processedOn'))
+	if not heartbeat or heartbeat <= now - quiet then
+		if redis.call('LREM', active, 0, id) ~= 0 and redis.call('EXISTS', job) ~= 0 then
+			redis.call('HDEL', job, 'lease', 'hb')
+			local stalled = redis.call('HINCRBY', job, 'stc', 1)
+			if stalled > maxStalled then
+				redis.call('HSET', job, 'failedReason', failedReason, 'finishedOn', now)
+				redis.call('ZADD', failed, now, id)
+				abandoned = abandoned + 1
+			else
+				redis.call('RPUSH', wait, id)
+				requeued = requeued + 1
+			end
+		end
+	end
 end
-if redis.call('LREM', KEYS[1], 0, ARGV[1]) == 0 or redis.call('EXISTS', KEYS[3]) == 0 then
-	return 0
-end
-redis.call('HDEL', KEYS[3], 'lease', 'hb')
-local stalled = redis.call('HINCRBY', KEYS[3], 'stc', 1)
-if stalled > tonumber(ARGV[2]) then
-	redis.call('HSET', KEYS[3], 'failedReason', ARGV[3], 'finishedOn', now)
-	redis.call('ZADD', KEYS[4], now, ARGV[1])
-	return 2
-end
-redis.call('RPUSH', KEYS[2], ARGV[1])
-return 1
+return {requeued, abandoned}
 `)
 
 var renewLease = redis.NewScript(redisNow + `
@@ -1042,29 +1049,24 @@ func (b *Backend) KeepLease(ctx context.Context, name string, job *queue.Job) er
 	return nil
 }
 
-// ReclaimStalled checks the heartbeat and moves the job in a single command.
-// A legacy claim without a heartbeat uses its start time. A claim with neither
-// timestamp was left halfway through a legacy take.
+// ReclaimStalled checks the heartbeats and moves the stalled jobs of a queue
+// in a single command. A legacy claim without a heartbeat uses its start time.
+// A claim with neither timestamp was left halfway through a legacy take.
 func (b *Backend) ReclaimStalled(ctx context.Context, quietFor time.Duration) (queue.Reclaim, error) {
 	var result queue.Reclaim
 	for _, name := range queue.Types {
-		activeKey := b.key(name, "active")
-		ids, err := b.client.LRange(ctx, activeKey, 0, -1).Result()
+		counts, err := reclaimStalledScript.Run(ctx, b.client,
+			[]string{b.key(name, "active"), b.key(name, "wait"), b.key(name, "failed")},
+			quietFor.Milliseconds(), queue.MaxStalledCount, "job stalled more than allowable limit").Slice()
 		if err != nil {
-			return result, fmt.Errorf("queue: read the jobs of %s that the workers hold: %w", name, err)
+			return result, fmt.Errorf("queue: take back the jobs of %s whose workers stopped: %w", name, err)
 		}
-		for _, id := range ids {
-			moved, err := reclaimScript.Run(ctx, b.client,
-				[]string{activeKey, b.key(name, "wait"), b.key(name, id), b.key(name, "failed")},
-				id, queue.MaxStalledCount, "job stalled more than allowable limit", quietFor.Milliseconds()).Int()
-			if err != nil {
-				return result, fmt.Errorf("queue: take back the job %s of %s whose worker stopped: %w", id, name, err)
+		if len(counts) == 2 {
+			if requeued, ok := counts[0].(int64); ok {
+				result.Requeued += int(requeued)
 			}
-			switch moved {
-			case 1:
-				result.Requeued++
-			case 2:
-				result.Abandoned++
+			if abandoned, ok := counts[1].(int64); ok {
+				result.Abandoned += int(abandoned)
 			}
 		}
 	}
