@@ -5,42 +5,79 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 780px;">
-		<MkA class="_link" to="/novels">{{ t.name }}</MkA>
-		<MkLoading v-if="loading"/>
-		<div v-else-if="failed" class="_gaps_s">
-			<div>{{ t.loadError }}</div>
-			<MkButton @click="reload">{{ i18n.ts.retry }}</MkButton>
-		</div>
-		<template v-else>
-			<MkInfo v-if="conflict" warn>
-				<div class="_gaps_s">
-					<div>{{ t.draftConflict }}</div>
-					<div class="_buttons">
-						<MkButton small @click="restoreConflictingDraft">{{ t.restoreDraft }}</MkButton>
-						<MkButton small @click="useServerVersion">{{ t.useServer }}</MkButton>
-					</div>
-				</div>
-			</MkInfo>
-			<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
-			<MkInfo v-if="otherNewDraftPreserved">{{ t.otherDraftPreserved }}</MkInfo>
-			<MkInput v-model="title" :disabled="formDisabled" :max="150">
-				<template #label>{{ i18n.ts.title }}</template>
-			</MkInput>
-			<MkInput v-model="series" :disabled="formDisabled" :max="100">
-				<template #label>{{ t.series }}</template>
-			</MkInput>
-			<MkTextarea v-model="body" :disabled="formDisabled" tall>
-				<template #label>{{ t.body }}</template>
-				<template #caption>{{ length.toLocaleString() }} / 50,000 {{ t.characters }}</template>
-			</MkTextarea>
-			<div class="_buttons">
-				<MkButton primary :disabled="invalid || !body.trim()" @click="save(false)">{{ published ? i18n.ts.save : i18n.ts.publish }}</MkButton>
-				<MkButton :disabled="invalid" @click="save(true)">{{ published ? t.unpublish : t.saveDraft }}</MkButton>
-				<MkButton v-if="novelId" danger :disabled="busy || conflict != null" @click="remove">{{ i18n.ts.delete }}</MkButton>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px; --MI_SPACER-min: 12px; --MI_SPACER-max: 20px;">
+		<template v-if="loading || failed">
+			<MkA class="_link" :class="$style.back" to="/novels">
+				<i class="ti ti-chevron-left"></i>
+				<span>{{ t.name }}</span>
+			</MkA>
+			<MkLoading v-if="loading"/>
+			<div v-else class="_gaps_s">
+				<div>{{ t.loadError }}</div>
+				<MkButton @click="reload">{{ i18n.ts.retry }}</MkButton>
 			</div>
 		</template>
+		<template v-else>
+			<div v-if="conflict || localDraftUnavailable || otherNewDraftPreserved" class="_gaps_s">
+				<MkInfo v-if="conflict" warn>
+					<div class="_gaps_s">
+						<div>{{ t.draftConflict }}</div>
+						<div class="_buttons">
+							<MkButton small @click="restoreConflictingDraft">{{ t.restoreDraft }}</MkButton>
+							<MkButton small @click="useServerVersion">{{ t.useServer }}</MkButton>
+						</div>
+					</div>
+				</MkInfo>
+				<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
+				<MkInfo v-if="otherNewDraftPreserved">{{ t.otherDraftPreserved }}</MkInfo>
+			</div>
+
+			<ManuscriptEditor
+				v-model:title="title"
+				v-model:series="series"
+				v-model:body="body"
+				:titleLabel="t.bookTitle"
+				:seriesLabel="t.series"
+				:bodyLabel="t.body"
+				:editLabel="i18n.ts.edit"
+				:previewLabel="i18n.ts.preview"
+				:author="$i?.username"
+				:titleLimit="150"
+				:seriesLimit="100"
+				:charactersLabel="t.characters"
+				:disabled="formDisabled"
+				:bodyInvalid="length > 50000"
+			>
+				<template #back>
+					<MkA class="_link" :class="$style.back" to="/novels">
+						<i class="ti ti-chevron-left"></i>
+						<span>{{ t.name }}</span>
+					</MkA>
+				</template>
+			</ManuscriptEditor>
+		</template>
 	</div>
+	<template #footer>
+		<ManuscriptFooter
+			v-if="!loading && !failed"
+			:count="length"
+			:limit="50000"
+			:charactersLabel="t.characters"
+		>
+			<MkButton primary :disabled="invalid || !body.trim()" @click="save(false)">
+				<i class="ti ti-device-floppy"></i>
+				{{ published ? i18n.ts.save : i18n.ts.publish }}
+			</MkButton>
+			<MkButton :disabled="invalid" @click="save(true)">
+				<i class="ti ti-file"></i>
+				{{ published ? t.unpublish : t.saveDraft }}
+			</MkButton>
+			<MkButton v-if="novelId" danger :disabled="busy || conflict != null" @click="remove">
+				<i class="ti ti-trash"></i>
+				{{ i18n.ts.delete }}
+			</MkButton>
+		</ManuscriptFooter>
+	</template>
 </PageWithHeader>
 </template>
 
@@ -48,10 +85,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { readNovelLocalDraft, removeNovelLocalDraft, writeNovelLocalDraft } from './local-draft.js';
 import type { NovelDraftBase } from './local-draft.js';
+import ManuscriptFooter from './ManuscriptFooter.vue';
+import ManuscriptEditor from './ManuscriptEditor.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
-import MkInput from '@/components/MkInput.vue';
-import MkTextarea from '@/components/MkTextarea.vue';
 import { $i } from '@/i.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
@@ -65,6 +102,8 @@ const t = i18n.ts._novels;
 const title = ref('');
 const series = ref('');
 const body = ref('');
+const titleLength = computed(() => Array.from(title.value).length);
+const seriesLength = computed(() => Array.from(series.value).length);
 const length = computed(() => Array.from(body.value).length);
 const published = ref(false);
 const loading = ref(false);
@@ -76,7 +115,7 @@ const otherNewDraftPreserved = ref(false);
 const conflict = ref<{ local: Pick<NovelDraftBase, 'title' | 'series' | 'body'>; server: NovelDraftBase } | null>(null);
 const serverBase = ref<NovelDraftBase | null>(null);
 const formDisabled = computed(() => loading.value || failed.value || busy.value || conflict.value != null);
-const invalid = computed(() => formDisabled.value || !title.value.trim() || Array.from(title.value).length > 150 || Array.from(series.value).length > 100 || length.value > 50000);
+const invalid = computed(() => formDisabled.value || !title.value.trim() || titleLength.value > 150 || seriesLength.value > 100 || length.value > 50000);
 
 let activeAccountId: string | null = null;
 let activeNovelId: string | null | undefined = undefined;
@@ -418,3 +457,23 @@ onBeforeUnmount(() => {
 
 definePage(() => ({ title: props.novelId ? i18n.ts.edit : t.write, icon: 'ti ti-pencil' }));
 </script>
+
+<style lang="scss" module>
+.back {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 4px;
+	max-width: 100%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+
+	> i {
+		flex-shrink: 0;
+		margin-top: 0.2em;
+	}
+
+	> span {
+		min-width: 0;
+	}
+}
+</style>

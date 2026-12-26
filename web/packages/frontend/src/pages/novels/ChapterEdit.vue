@@ -5,49 +5,78 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 780px;">
-		<MkA class="_link" :to="bookPath(props.bookId)">
-			<i class="ti ti-chevron-left"></i> {{ t.catalog }}
-		</MkA>
-		<MkLoading v-if="loading"/>
-		<MkError v-else-if="failed" @retry="initialize"/>
-		<MkResult v-else-if="denied" type="error" :text="t.ownerOnly"/>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px; --MI_SPACER-min: 12px; --MI_SPACER-max: 20px;">
+		<template v-if="loading || failed || denied">
+			<MkA class="_link" :class="$style.back" :to="bookPath(props.bookId)">
+				<i class="ti ti-chevron-left"></i>
+				<span>{{ book?.title ?? t.catalog }}</span>
+			</MkA>
+			<MkLoading v-if="loading"/>
+			<MkError v-else-if="failed" @retry="initialize"/>
+			<MkResult v-else type="error" :text="t.ownerOnly"/>
+		</template>
 		<template v-else-if="ready">
-			<div v-if="book" :class="$style.heading">
-				<small>{{ t.newChapter }}</small>
-				<h1>{{ book.title }}</h1>
+			<div v-if="restoredLocalDraft || localDraftUnavailable" class="_gaps_s">
+				<MkInfo v-if="restoredLocalDraft">{{ t.localDraftRestored }}</MkInfo>
+				<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
 			</div>
-			<MkInfo v-if="restoredLocalDraft">{{ t.localDraftRestored }}</MkInfo>
-			<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
-			<MkInput v-model="title" :disabled="busy" :max="150">
-				<template #label>{{ t.chapterTitle }}</template>
-			</MkInput>
-			<MkTextarea v-model="body" :disabled="busy" tall>
-				<template #label>{{ t.body }}</template>
-				<template #caption>{{ bodyLength.toLocaleString() }} / 50,000 {{ t.characters }}</template>
-			</MkTextarea>
-			<div class="_buttons">
-				<MkButton primary :disabled="invalid || !body.trim() || busy" :wait="busy" @click="publish">
-					{{ t.publishChapter }}
-				</MkButton>
-				<MkButton :disabled="invalid || busy" :wait="busy" @click="saveDraft">
-					{{ t.saveDraft }}
-				</MkButton>
-			</div>
+
+			<ManuscriptEditor
+				v-model:title="title"
+				v-model:body="body"
+				:titleLabel="t.chapterTitle"
+				:bodyLabel="t.body"
+				:editLabel="i18n.ts.edit"
+				:previewLabel="i18n.ts.preview"
+				:author="book?.username"
+				:titleLimit="150"
+				:charactersLabel="t.characters"
+				:disabled="busy"
+				:bodyInvalid="bodyLength > 50000"
+			>
+				<template #back>
+					<MkA class="_link" :class="$style.back" :to="bookPath(props.bookId)">
+						<i class="ti ti-chevron-left"></i>
+						<span>{{ book?.title ?? t.catalog }}</span>
+					</MkA>
+				</template>
+			</ManuscriptEditor>
 		</template>
 	</div>
+	<template #footer>
+		<ManuscriptFooter
+			v-if="ready"
+			:count="bodyLength"
+			:limit="50000"
+			:charactersLabel="t.characters"
+		>
+			<MkButton
+				primary
+				:disabled="invalid || !body.trim() || busy"
+				:wait="busy"
+				@click="publish"
+			>
+				<i class="ti ti-device-floppy"></i>
+				{{ t.publishChapter }}
+			</MkButton>
+			<MkButton :disabled="invalid || busy" :wait="busy" @click="saveDraft">
+				<i class="ti ti-file"></i>
+				{{ t.saveDraft }}
+			</MkButton>
+		</ManuscriptFooter>
+	</template>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { miunoApi } from '@/utility/misskey-api.js';
+import ManuscriptFooter from './ManuscriptFooter.vue';
+import ManuscriptEditor from './ManuscriptEditor.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';
-import MkInput from '@/components/MkInput.vue';
 import MkResult from '@/components/global/MkResult.vue';
-import MkTextarea from '@/components/MkTextarea.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
@@ -265,18 +294,21 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
-.heading {
+.back {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 4px;
+	max-width: 100%;
+	min-width: 0;
 	overflow-wrap: anywhere;
 
-	small {
-		color: var(--MI_THEME-accent);
-		font-weight: bold;
+	> i {
+		flex-shrink: 0;
+		margin-top: 0.2em;
 	}
 
-	h1 {
-		margin: 4px 0 0;
-		font-size: 1.35em;
-		line-height: 1.4;
+	> span {
+		min-width: 0;
 	}
 }
 </style>

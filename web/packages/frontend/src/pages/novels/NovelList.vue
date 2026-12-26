@@ -14,31 +14,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkButton small @click="loadMore">{{ i18n.ts.retry }}</MkButton>
 			</div>
 		</MkInfo>
-		<div v-if="displayBooks.length" :class="$style.grid">
+		<div v-if="displayBooks.length" class="_gaps">
 			<article v-for="entry in displayBooks" :key="entry.key" class="_panel" :class="$style.card">
 				<MkA :to="bookPath(entry.book.id)" :class="$style.main">
-					<div :class="$style.heading">
-						<span :class="$style.icon"><i class="ti ti-book"></i></span>
-						<div :class="$style.titles">
-							<h2>{{ entry.book.title }}</h2>
-							<small>@{{ entry.book.username }}</small>
-						</div>
-					</div>
-					<p v-if="entry.book.description" :class="$style.description">{{ entry.book.description }}</p>
-					<div v-if="entry.book.latestChapterId" :class="$style.latest">
-						<small>{{ t.latestChapter }}</small>
-						<strong>{{ entry.book.latestChapterTitle }}</strong>
-						<span v-if="entry.book.latestChapterExcerpt">{{ entry.book.latestChapterExcerpt }}</span>
+					<h2 :title="entry.book.title">{{ entry.book.title }}</h2>
+					<p v-if="entry.book.description" :title="entry.book.description" :class="$style.description">{{ entry.book.description }}</p>
+					<p
+						v-else-if="entry.book.latestChapterExcerpt"
+						:title="entry.book.latestChapterExcerpt"
+						:class="$style.description"
+					>{{ entry.book.latestChapterExcerpt }}</p>
+					<div :class="$style.meta">
+						<span :class="$style.author">@{{ entry.book.username }}</span>
+						<span>{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</span>
+						<span v-if="mode === 'mine' && entry.book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
+						<span v-if="entry.book.latestChapterId">
+							{{ t.latestChapter }} · {{ entry.book.latestChapterTitle }}
+						</span>
+						<span v-if="entry.shelf?.progress" :class="$style.progress">
+							<i class="ti ti-history"></i>
+							{{ t.lastRead }} · {{ entry.shelf.progress.chapterTitle }} · {{ Math.round(entry.shelf.progress.position / 100) }}%
+						</span>
 					</div>
 				</MkA>
-				<div :class="$style.meta">
-					<span>{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</span>
-					<span v-if="mode === 'mine' && entry.book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
-					<span v-if="entry.shelf?.progress" :class="$style.progress">
-						<i class="ti ti-history"></i>
-						{{ t.lastRead }} · {{ entry.shelf.progress.chapterTitle }} · {{ Math.round(entry.shelf.progress.position / 100) }}%
-					</span>
-				</div>
 				<div v-if="mode !== 'explore'" :class="$style.actions">
 					<template v-if="mode === 'shelf' && entry.shelf">
 						<MkButton
@@ -57,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							type="routerLink"
 							:to="'/novels/' + entry.book.latestChapterId"
 						>
-							<i class="ti ti-player-play"></i> {{ t.readFromStart }}
+							<i class="ti ti-player-play"></i> {{ t.latestChapter }}
 						</MkButton>
 						<MkButton
 							small
@@ -226,26 +224,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" module>
-.grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-	gap: var(--MI-margin);
-}
-
 .card {
-	display: flex;
-	flex-direction: column;
 	min-width: 0;
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider);
 }
 
 .main {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
-	gap: 12px;
+	gap: 10px;
 	min-width: 0;
-	padding: 20px;
+	padding: 16px;
 	color: inherit;
 	overflow-wrap: anywhere;
 
@@ -253,38 +241,11 @@ onBeforeUnmount(() => {
 		text-decoration: none;
 		background: var(--MI_THEME-panelHighlight);
 	}
-}
-
-.heading {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	min-width: 0;
-}
-
-.icon {
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	width: 36px;
-	height: 36px;
-	border-radius: var(--MI-radius);
-	color: var(--MI_THEME-accent);
-	background: var(--MI_THEME-accentedBg);
-	font-size: 18px;
-}
-
-.titles {
-	min-width: 0;
 
 	h2 {
 		margin: 0;
-		font-size: 1.18em;
-		line-height: 1.4;
-	}
-
-	small {
-		color: color(from var(--MI_THEME-fg) srgb r g b / 0.65);
+		font-size: 1.05em;
+		line-height: 1.45;
 	}
 }
 
@@ -299,47 +260,22 @@ onBeforeUnmount(() => {
 	-webkit-line-clamp: 3;
 }
 
-.latest {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin-top: auto;
-	padding: 10px 12px;
-	border-left: 2px solid var(--MI_THEME-accent);
-	background: color(from var(--MI_THEME-panel) srgb r g b / 0.5);
-	line-height: 1.5;
-
-	small {
-		color: var(--MI_THEME-accent);
-		font-size: 0.78em;
-	}
-
-	strong {
-		font-size: 0.94em;
-	}
-
-	span {
-		display: -webkit-box;
-		overflow: hidden;
-		color: color(from var(--MI_THEME-fg) srgb r g b / 0.72);
-		font-size: 0.84em;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-	}
-}
-
 .meta {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px 12px;
-	padding: 0 20px 12px;
+	gap: 5px 10px;
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.62);
-	font-size: 0.78em;
+	font-size: 0.8em;
+	line-height: 1.55;
+}
+
+.author {
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.78);
 }
 
 .badge {
-	padding: 2px 7px;
+	padding: 1px 7px;
 	border-radius: 999px;
 	color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
@@ -358,7 +294,7 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	padding: 12px 20px 16px;
+	padding: 10px 16px 12px;
 	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
@@ -374,21 +310,13 @@ onBeforeUnmount(() => {
 	margin: 0 auto;
 }
 
-@container (max-width: 450px) {
-	.grid {
-		grid-template-columns: 1fr;
-	}
-
+@container (max-width: 480px) {
 	.main {
-		padding: 16px;
-	}
-
-	.meta {
-		padding: 0 16px 10px;
+		padding: 12px;
 	}
 
 	.actions {
-		padding: 10px 16px 14px;
+		padding: 8px 12px 10px;
 	}
 }
 </style>

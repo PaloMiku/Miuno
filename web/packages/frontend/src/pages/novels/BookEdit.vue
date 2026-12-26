@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 780px;">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 700px;">
 		<MkA class="_link" :to="props.bookId ? bookPath(props.bookId) : '/novels'">
 			<i class="ti ti-chevron-left"></i>
 			{{ props.bookId ? t.catalog : t.name }}
@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkTextarea>
 			<div class="_buttons">
 				<MkButton primary :disabled="invalid || busy" :wait="busy" @click="save">
-					{{ props.bookId ? i18n.ts.save : t.createBook }}
+					<i class="ti ti-device-floppy"></i> {{ props.bookId ? i18n.ts.save : t.createBook }}
 				</MkButton>
 			</div>
 		</template>

@@ -5,24 +5,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px;">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 700px;">
 		<MkLoading v-if="loading && items.length === 0"/>
 		<MkError v-else-if="failed && items.length === 0" @retry="reset"/>
 		<template v-else>
-			<section class="_panel" :class="$style.hero">
-				<div :class="$style.heroMain">
-					<span :class="$style.icon"><i class="ti ti-books"></i></span>
-					<div :class="$style.heroText">
-						<h1>{{ seriesName }}</h1>
-						<MkA v-if="username" class="_link" :to="'/@' + username">@{{ username }}</MkA>
-					</div>
-				</div>
+			<section class="_panel" :class="$style.overview">
 				<div :class="$style.meta">
+					<MkA v-if="username" class="_link" :to="'/@' + username">@{{ username }}</MkA>
 					<span v-if="complete">{{ i18n.tsx._novels.totalChapters({ n: items.length }) }}</span>
 					<span v-else>{{ i18n.tsx._novels.loadedChapters({ n: items.length }) }}</span>
 				</div>
 				<MkInfo v-if="progressInvalid" warn>{{ t.progressInvalid }}</MkInfo>
-				<div v-if="isOwner || progress || earliestPublished" class="_buttons">
+				<div v-if="isOwner || progress || earliestPublished" class="_buttons" :class="$style.actions">
 					<MkButton v-if="progress" primary :wait="continuing" @click="continueReading">
 						<i class="ti ti-player-play"></i> {{ t.continueReading }}
 					</MkButton>
@@ -50,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<small v-if="progress?.novelId === item.id" :class="$style.badge">{{ t.lastRead }}</small>
 								</span>
 								<small v-if="item.excerpt" :class="$style.excerpt">{{ item.excerpt }}</small>
-								<small :class="$style.chapterMeta">@{{ item.username }} · {{ item.length.toLocaleString() }} {{ t.characters }}</small>
+								<small :class="$style.chapterMeta">{{ item.length.toLocaleString() }} {{ t.characters }}</small>
 							</span>
 						</MkA>
 						<MkA v-if="isOwner" :to="'/novels/' + item.id + '/edit'" :class="$style.edit">
@@ -59,10 +53,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkA>
 					</div>
 				</div>
-				<div v-else-if="!loading" :class="$style.empty">
-					<MkResult v-if="complete" type="empty" :text="t.empty"/>
-					<div v-else>{{ i18n.tsx._novels.loadedChapters({ n: 0 }) }}</div>
-				</div>
+				<MkResult v-else-if="complete" type="empty" :text="t.empty"/>
+				<div v-else-if="!loading" :class="$style.empty">{{ i18n.tsx._novels.loadedChapters({ n: 0 }) }}</div>
 			</section>
 
 			<MkLoading v-if="loading && items.length"/>
@@ -283,195 +275,33 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
-.hero {
+@use './catalog';
+
+.overview {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: clamp(20px, 4cqi, 32px);
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider);
-}
-
-.heroMain {
-	display: flex;
-	align-items: flex-start;
-	gap: 14px;
-	min-width: 0;
-}
-
-.icon {
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	width: 44px;
-	height: 44px;
-	border-radius: var(--MI-radius);
-	color: var(--MI_THEME-accent);
-	background: var(--MI_THEME-accentedBg);
-	font-size: 22px;
-}
-
-.heroText {
-	min-width: 0;
-	overflow-wrap: anywhere;
-
-	h1 {
-		margin: 0 0 4px;
-		font-size: clamp(1.35em, 4cqi, 1.7em);
-		line-height: 1.35;
-	}
+	gap: 12px;
+	padding: 16px;
 }
 
 .meta {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px 16px;
+	align-items: center;
+	gap: 8px 12px;
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
-	font-size: 0.88em;
-
-	span {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-	}
-}
-
-.catalog {
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider);
-}
-
-.catalogHeader {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 12px;
-	padding: 16px 20px;
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
-
-	strong {
-		font-size: 1.05em;
-	}
-}
-
-.chapters {
-	display: flex;
-	flex-direction: column;
-}
-
-.chapter {
-	display: flex;
-	align-items: stretch;
-	min-width: 0;
-
-	& + & {
-		border-top: solid 0.5px var(--MI_THEME-divider);
-	}
-}
-
-.chapterMain {
-	display: flex;
-	flex: 1;
-	align-items: flex-start;
-	min-width: 0;
-	padding: 16px 20px;
-	color: inherit;
+	font-size: 0.86em;
 	overflow-wrap: anywhere;
-
-	&:hover {
-		text-decoration: none;
-		background: var(--MI_THEME-panelHighlight);
-	}
 }
 
-.chapterText {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 4px;
-	min-width: 0;
-}
-
-.chapterTitle {
-	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 6px;
-	font-weight: bold;
-	line-height: 1.5;
-}
-
-.badge {
-	padding: 1px 7px;
-	border-radius: 999px;
-	color: var(--MI_THEME-accent);
-	background: var(--MI_THEME-accentedBg);
-	font-size: 0.72em;
-	font-weight: normal;
-}
-
-.excerpt {
-	display: -webkit-box;
-	overflow: hidden;
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.72);
-	font-size: 0.86em;
-	line-height: 1.65;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-}
-
-.chapterMeta {
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.58);
-	font-size: 0.78em;
-}
-
-.edit {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: 4px;
-	padding: 16px;
-	color: var(--MI_THEME-accent);
-	font-size: 0.86em;
-
-	&:hover {
-		text-decoration: none;
-		background: var(--MI_THEME-panelHighlight);
-	}
+.actions {
+	padding-top: 12px;
+	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
 .empty {
 	padding: 24px 16px;
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
 	text-align: center;
-}
-
-.errorRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	flex-wrap: wrap;
-}
-
-.more {
-	margin: 0 auto;
-}
-
-@container (max-width: 520px) {
-	.catalogHeader {
-		padding: 14px 16px;
-	}
-
-	.chapterMain {
-		padding: 14px 16px;
-	}
-
-	.edit {
-		padding: 14px 12px;
-
-		span {
-			display: none;
-		}
-	}
 }
 </style>

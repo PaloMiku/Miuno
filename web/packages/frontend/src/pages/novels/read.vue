@@ -7,123 +7,145 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :actions="headerActions">
 	<div
 		ref="pageEl"
-		class="_spacer _gaps"
+		class="_spacer"
 		:style="{ '--MI_SPACER-w': reader.width + 'px' }"
 	>
 		<MkLoading v-if="loading"/>
 		<MkError v-else-if="failed" @retry="load"/>
 		<template v-else-if="context">
-			<div :class="$style.crumb">
-				<MkA class="_link" to="/novels"><i class="ti ti-chevron-left"></i> {{ t.name }}</MkA>
-				<i class="ti ti-chevron-right"></i>
-				<MkA class="_link" :to="bookPath(context.book.id)">{{ context.book.title }}</MkA>
+			<div :class="$style.progressRail" aria-hidden="true">
+				<span
+					:class="$style.progressTrack"
+				>
+					<span
+						:class="$style.progressBar"
+						:style="{ transform: `scaleX(${readingProgress})` }"
+					></span>
+				</span>
 			</div>
 
-			<section v-if="showSettings" class="_panel" :class="$style.settings">
-				<header :class="$style.settingsHeader">
-					<strong><i class="ti ti-adjustments"></i> {{ t.readerSettings }}</strong>
-				</header>
-				<div :class="$style.settingsGrid">
-					<MkRange
-						v-model="reader.fontSize"
-						:min="14"
-						:max="28"
-						:step="1"
-						:textConverter="(v) => `${Math.round(v)}px`"
-					>
-						<template #label>{{ t.fontSize }}</template>
-						<template #caption>{{ reader.fontSize }} px</template>
-					</MkRange>
-					<MkRange
-						v-model="reader.lineHeight"
-						:min="1.4"
-						:max="2.8"
-						:step="0.1"
-						:textConverter="(v) => v.toFixed(1)"
-					>
-						<template #label>{{ t.lineHeight }}</template>
-						<template #caption>{{ reader.lineHeight.toFixed(1) }}</template>
-					</MkRange>
-					<MkRange
-						v-model="reader.width"
-						:min="560"
-						:max="1100"
-						:step="20"
-						:textConverter="(v) => `${Math.round(v)}px`"
-					>
-						<template #label>{{ t.readingWidth }}</template>
-						<template #caption>{{ reader.width }} px</template>
-					</MkRange>
-				</div>
-			</section>
-
-			<article ref="contentEl" class="_panel _selectable" :class="$style.page">
-				<div :class="$style.bookBar">
-					<MkA :to="bookPath(context.book.id)" :class="$style.bookLink">
-						<i class="ti ti-book"></i>
-						<span>{{ context.book.title }}</span>
-					</MkA>
-					<div :class="$style.bookActions">
-						<MkButton small type="routerLink" :to="bookPath(context.book.id)">
-							<i class="ti ti-list"></i> {{ t.catalog }}
-						</MkButton>
+			<div class="_gaps">
+				<nav :class="$style.topNav" :aria-label="t.catalog">
+					<div :class="$style.topNavPrimary">
+						<MkA class="_link" :class="$style.backLink" to="/novels">
+							<i class="ti ti-chevron-left"></i>
+							<span>{{ t.name }}</span>
+						</MkA>
+						<span :class="$style.navDivider" aria-hidden="true"></span>
+						<MkA
+							class="_link"
+							:class="$style.catalogLink"
+							:to="bookPath(context.book.id)"
+							:title="t.catalog"
+						>
+							<i class="ti ti-list"></i>
+							<span>{{ t.catalog }}</span>
+						</MkA>
+					</div>
+					<div v-if="isOwner" :class="$style.ownerActions">
 						<MkButton
-							v-if="isOwner"
 							small
+							transparent
+							iconOnly
 							type="routerLink"
 							:to="'/novels/' + context.chapter.id + '/edit'"
+							:aria-label="t.editChapter"
+							:title="t.editChapter"
 						>
-							<i class="ti ti-pencil"></i> {{ t.editChapter }}
+							<i class="ti ti-pencil"></i>
 						</MkButton>
 						<MkButton
-							v-if="isOwner"
 							small
+							transparent
+							iconOnly
 							type="routerLink"
 							:to="bookPath(context.book.id) + '/chapters/new'"
+							:aria-label="t.addChapter"
+							:title="t.addChapter"
 						>
-							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
+							<i class="ti ti-pencil-plus"></i>
 						</MkButton>
 					</div>
-				</div>
-				<div v-if="context.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
-				<h1>{{ context.chapter.title }}</h1>
-				<div :class="$style.byline">
-					<MkA class="_link" :to="'/@' + context.chapter.username">@{{ context.chapter.username }}</MkA>
-				</div>
-				<p v-if="context.book.description" :class="$style.bookDescription">{{ context.book.description }}</p>
-				<div
-					:class="$style.body"
-					:style="{ fontSize: reader.fontSize + 'px', lineHeight: reader.lineHeight }"
-				>{{ context.chapter.body }}</div>
-			</article>
+				</nav>
 
-			<nav :class="$style.navigation" :aria-label="t.catalog">
-				<div v-if="context.previous || context.next" :class="$style.navGrid">
-					<MkA
-						v-if="context.previous"
-						:to="'/novels/' + context.previous.id"
-						class="_panel"
-						:class="$style.navCard"
-					>
-						<small><i class="ti ti-chevron-left"></i> {{ t.previous }}</small>
-						<strong>{{ context.previous.title }}</strong>
-					</MkA>
-					<span v-else></span>
-					<MkA
-						v-if="context.next"
-						:to="'/novels/' + context.next.id"
-						class="_panel"
-						:class="$style.navCard"
-					>
-						<small>{{ t.next }} <i class="ti ti-chevron-right"></i></small>
-						<strong>{{ context.next.title }}</strong>
-					</MkA>
-					<span v-else></span>
-				</div>
-				<MkButton type="routerLink" :class="$style.catalogButton" :to="bookPath(context.book.id)">
-					<i class="ti ti-list"></i> {{ t.catalog }}
-				</MkButton>
-			</nav>
+				<section v-if="showSettings" class="_panel" :class="$style.settings">
+					<header :class="$style.settingsHeader">
+						<strong><i class="ti ti-adjustments"></i> {{ t.readerSettings }}</strong>
+					</header>
+					<div :class="$style.settingsGrid">
+						<MkRange
+							v-model="reader.fontSize"
+							:min="14"
+							:max="28"
+							:step="1"
+							:textConverter="(v) => `${Math.round(v)}px`"
+						>
+							<template #label>{{ t.fontSize }}</template>
+							<template #caption>{{ reader.fontSize }} px</template>
+						</MkRange>
+						<MkRange
+							v-model="reader.lineHeight"
+							:min="1.4"
+							:max="2.8"
+							:step="0.1"
+							:textConverter="(v) => v.toFixed(1)"
+						>
+							<template #label>{{ t.lineHeight }}</template>
+							<template #caption>{{ reader.lineHeight.toFixed(1) }}</template>
+						</MkRange>
+						<MkRange
+							v-model="reader.width"
+							:min="560"
+							:max="1100"
+							:step="20"
+							:textConverter="(v) => `${Math.round(v)}px`"
+						>
+							<template #label>{{ t.readingWidth }}</template>
+							<template #caption>{{ reader.width }} px</template>
+						</MkRange>
+					</div>
+				</section>
+
+				<article ref="contentEl" class="_selectable" :class="$style.page">
+					<header :class="$style.chapterHeader">
+						<div v-if="context.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
+						<h1>{{ context.chapter.title }}</h1>
+						<div :class="$style.byline">
+							<MkA class="_link" :class="$style.author" :to="'/@' + context.chapter.username">
+								<i class="ti ti-user"></i>
+								<span>@{{ context.chapter.username }}</span>
+							</MkA>
+							<span :class="$style.metaDivider" aria-hidden="true">·</span>
+							<span :class="$style.wordCount">{{ chapterLength.toLocaleString() }} {{ t.characters }}</span>
+						</div>
+					</header>
+					<div
+						:class="$style.body"
+						:style="{ fontSize: reader.fontSize + 'px', lineHeight: reader.lineHeight }"
+					>{{ context.chapter.body }}</div>
+				</article>
+
+				<nav v-if="context.previous || context.next" :class="$style.navigation" :aria-label="t.catalog">
+					<div :class="$style.navGrid">
+						<MkA
+							v-if="context.previous"
+							:to="'/novels/' + context.previous.id"
+							:class="$style.navCard"
+						>
+							<span :class="$style.navDirection"><i class="ti ti-chevron-left"></i> {{ t.previous }}</span>
+							<strong>{{ context.previous.title }}</strong>
+						</MkA>
+						<MkA
+							v-if="context.next"
+							:to="'/novels/' + context.next.id"
+							:class="[$style.navCard, $style.navNext, { [$style.navNextSolo]: !context.previous }]"
+						>
+							<span :class="$style.navDirection">{{ t.next }} <i class="ti ti-chevron-right"></i></span>
+							<strong>{{ context.next.title }}</strong>
+						</MkA>
+					</div>
+				</nav>
+			</div>
 		</template>
 	</div>
 </PageWithHeader>
@@ -159,6 +181,7 @@ const context = ref<ChapterContext | null>(null);
 const loading = ref(false);
 const failed = ref(false);
 const showSettings = ref(false);
+const readingPosition = ref(0);
 const reader = reactive(readReaderPreferences());
 const pageEl = ref<HTMLElement | null>(null);
 const contentEl = ref<HTMLElement | null>(null);
@@ -179,6 +202,8 @@ let lastObservedChapterId = '';
 let lastObservedPosition = -1;
 
 const isOwner = computed(() => context.value != null && $i?.id === context.value.chapter.authorId);
+const chapterLength = computed(() => context.value == null ? 0 : Array.from(context.value.chapter.body).length);
+const readingProgress = computed(() => clampPosition(readingPosition.value) / MAX_POSITION);
 
 const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : [{
 	icon: 'ti ti-adjustments',
@@ -263,6 +288,7 @@ function handleScroll(): void {
 	if (!pageActive || restoring || context.value == null) return;
 	const chapterId = context.value.chapter.id;
 	const position = currentScrollPosition();
+	readingPosition.value = position;
 	if (chapterId === lastObservedChapterId && position === lastObservedPosition) return;
 	lastObservedChapterId = chapterId;
 	lastObservedPosition = position;
@@ -326,6 +352,7 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 	}
 	if (run !== generation || !pageActive) return null;
 	const actualPosition = currentScrollPosition();
+	readingPosition.value = actualPosition;
 	lastObservedChapterId = chapterId;
 	lastObservedPosition = actualPosition;
 	return actualPosition;
@@ -342,6 +369,7 @@ async function load(): Promise<void> {
 	context.value = null;
 	loading.value = true;
 	failed.value = false;
+	readingPosition.value = 0;
 
 	const accountId = $i?.id ?? null;
 	const current = new AbortController();
@@ -427,6 +455,7 @@ onActivated(() => {
 	} else if (context.value != null && lastObservedChapterId === context.value.chapter.id && lastObservedPosition >= 0) {
 		restoring = true;
 		setScrollPosition(lastObservedPosition);
+		readingPosition.value = lastObservedPosition;
 		restoring = false;
 	}
 });
@@ -453,115 +482,199 @@ definePage(() => {
 	if (current == null) return { title: t.name, icon: 'ti ti-book' };
 	return {
 		title: current.book.title,
-		subpageTitle: current.chapter.title,
 		icon: 'ti ti-book',
 	};
 });
 </script>
 
 <style lang="scss" module>
-.crumb {
+.progressRail {
+	position: sticky;
+	top: calc(var(--MI-stickyTop, 0px) + 4px);
+	z-index: 4;
+	height: 0;
+	pointer-events: none;
+}
+
+.progressTrack {
+	display: block;
+	height: 2px;
+	background: color-mix(in srgb, var(--MI_THEME-accent) 12%, transparent);
+	transform: translateY(-4px);
+}
+
+.progressBar {
+	display: block;
+	height: 100%;
+	background: var(--MI_THEME-accent);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
+	transform-origin: left center;
+	transition: transform 80ms linear;
+}
+
+.topNav {
 	display: flex;
 	align-items: center;
-	flex-wrap: wrap;
-	gap: 4px 8px;
-	font-size: 0.9em;
+	justify-content: space-between;
+	gap: 10px;
+	min-width: 0;
+	padding: 0 2px;
+}
 
-	> i {
-		color: color(from var(--MI_THEME-fg) srgb r g b / 0.4);
+.topNavPrimary {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.topNav .backLink,
+.topNav .catalogLink {
+	color: color-mix(in srgb, var(--MI_THEME-fg) 70%, transparent);
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
 	}
 }
 
-.settings {
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	padding: 16px 20px 20px;
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider);
+.backLink {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 2px;
+	font-size: 0.9em;
+	white-space: nowrap;
 }
 
-.settingsHeader strong {
+.navDivider {
+	flex-shrink: 0;
+	width: 1px;
+	height: 16px;
+	background: var(--MI_THEME-divider);
+}
+
+.catalogLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	font-size: 0.9em;
+	font-weight: 600;
+
+	> i {
+		flex-shrink: 0;
+	}
+
+	> span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+.ownerActions {
+	display: flex;
+	flex-shrink: 0;
+	gap: 2px;
+}
+
+.settings {
+	overflow: clip;
+}
+
+.settingsHeader {
+	padding: 12px 16px;
+	border-bottom: solid 0.5px var(--MI_THEME-divider);
 	font-size: 0.95em;
+
+	strong {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
 }
 
 .settingsGrid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 18px;
+	padding: 16px;
 }
 
 .page {
-	padding: clamp(22px, 5cqi, 52px);
-	overflow-wrap: anywhere;
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider);
-}
+	--novel-reading-font: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK KR", Georgia, serif;
 
-.bookBar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 10px 14px;
-	margin-bottom: 20px;
-	padding-bottom: 14px;
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
-}
-
-.bookLink {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
 	min-width: 0;
-	color: var(--MI_THEME-accent);
-	font-weight: bold;
+	padding: clamp(8px, 2.5cqi, 20px) 0 clamp(24px, 6cqi, 56px);
 	overflow-wrap: anywhere;
-
-	&:hover {
-		text-decoration: none;
-	}
 }
 
-.bookActions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
+.chapterHeader {
+	min-width: 0;
 }
 
 .draft {
-	display: inline-block;
-	margin-bottom: 8px;
+	display: inline-flex;
+	align-items: center;
+	margin-bottom: 12px;
 	padding: 2px 8px;
 	border-radius: 999px;
 	color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
 	font-size: 0.78em;
+	font-weight: 600;
 }
 
 .page h1 {
-	margin: 0 0 12px;
-	font-size: clamp(1.55em, 5cqi, 2.1em);
-	line-height: 1.4;
+	margin: 0;
+	color: var(--MI_THEME-fg);
+	font-family: var(--novel-reading-font);
+	font-size: clamp(1.65em, 5.8cqi, 2.45em);
+	font-weight: 700;
+	line-height: 1.32;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
 }
 
 .byline {
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
-	font-size: 0.9em;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 9px;
+	margin-top: 14px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 64%, transparent);
+	font-size: 0.86em;
 }
 
-.bookDescription {
-	margin: 16px 0 0;
-	padding: 10px 12px;
-	border-left: 2px solid var(--MI_THEME-divider);
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
-	font-size: 0.86em;
-	line-height: 1.7;
-	white-space: pre-wrap;
+.author {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
+	overflow-wrap: anywhere;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+	}
+}
+
+.metaDivider {
+	color: color-mix(in srgb, var(--MI_THEME-fg) 34%, transparent);
+}
+
+.wordCount {
+	font-variant-numeric: tabular-nums;
 }
 
 .body {
 	margin-top: clamp(28px, 6cqi, 48px);
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.92);
-	font-family: serif;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 92%, transparent);
+	font-family: var(--novel-reading-font);
+	font-weight: 400;
+	letter-spacing: 0.01em;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }
@@ -570,48 +683,85 @@ definePage(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+	padding-top: 4px;
+	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
 .navGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 10px;
+	gap: 16px;
 }
 
 .navCard {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
 	min-width: 0;
-	padding: 14px 16px;
+	min-height: 56px;
+	padding: 10px 0;
 	color: inherit;
 	overflow-wrap: anywhere;
 
 	&:hover {
 		text-decoration: none;
-		background: var(--MI_THEME-panelHighlight);
-	}
-
-	small {
-		color: color(from var(--MI_THEME-fg) srgb r g b / 0.62);
+		color: var(--MI_THEME-accent);
 	}
 
 	strong {
+		font-size: 0.94em;
+		font-weight: 600;
 		line-height: 1.45;
 	}
 }
 
-.catalogButton {
-	margin: 0 auto;
+.navDirection {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
+	font-size: 0.8em;
+}
+
+.navNext {
+	align-items: flex-end;
+	text-align: right;
+}
+
+.navNextSolo {
+	grid-column: 2;
 }
 
 @container (max-width: 560px) {
 	.settingsGrid {
 		grid-template-columns: 1fr;
+		gap: 14px;
+		padding: 14px 16px;
 	}
 
 	.navGrid {
 		grid-template-columns: 1fr;
+		gap: 0;
+	}
+
+	.navNextSolo {
+		grid-column: auto;
+	}
+
+	.navCard + .navCard {
+		margin-top: 4px;
+		padding-top: 16px;
+		border-top: solid 0.5px var(--MI_THEME-divider);
+	}
+
+	.page {
+		padding: 8px 0 28px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.progressBar {
+		transition: none;
 	}
 }
 </style>
