@@ -38,23 +38,28 @@ ORDER BY n.id ASC
 LIMIT 1;
 
 -- name: NovelBookCreate :exec
-INSERT INTO novel_book (id, author_id, title, description)
+INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
 VALUES (
     sqlc.arg(id)::varchar,
     sqlc.arg(author_id)::varchar,
     sqlc.arg(title)::varchar,
-    sqlc.arg(description)::varchar
+    sqlc.arg(description)::varchar,
+    sqlc.narg(cover_file_id)::varchar
 );
 
 -- name: NovelBookUpdate :execrows
 UPDATE novel_book
 SET title = sqlc.arg(title)::varchar,
-    description = sqlc.arg(description)::varchar
+    description = sqlc.arg(description)::varchar,
+    cover_file_id = CASE
+        WHEN sqlc.arg(cover_file_given)::boolean THEN sqlc.narg(cover_file_id)::varchar
+        ELSE cover_file_id
+    END
 WHERE id = sqlc.arg(id)::varchar
   AND author_id = sqlc.arg(author_id)::varchar;
 
 -- name: NovelBookListPublic :many
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
        COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -83,7 +88,7 @@ ORDER BY b.id DESC
 LIMIT 20;
 
 -- name: NovelBookListMine :many
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -111,7 +116,7 @@ ORDER BY b.id DESC
 LIMIT 20;
 
 -- name: NovelBookShow :one
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -229,6 +234,7 @@ SELECT s.id AS shelf_id,
        u.username,
        b.title,
        b.description,
+       b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,

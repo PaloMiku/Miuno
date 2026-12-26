@@ -1534,11 +1534,13 @@ var EndpointParams = map[string][]Param{
 	"miuno/books/create": {
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "description", Type: "String", Required: true, MaxLength: 2000},
+		{Name: "coverFileId", Type: "String", Nullable: true},
 	},
 	"miuno/books/update": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "description", Type: "String", Required: true, MaxLength: 2000},
+		{Name: "coverFileId", Type: "String", Nullable: true},
 	},
 	"miuno/books/chapters": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},

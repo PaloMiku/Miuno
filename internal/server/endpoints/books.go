@@ -90,6 +90,7 @@ func bookSummaryProperties() map[string]api.Schema {
 	return map[string]api.Schema{
 		"id": api.String(), "authorId": api.String(), "username": api.String(),
 		"title": api.String(), "description": api.String(), "chapterCount": api.Integer(),
+		"coverUrl":  api.String().WithNullable(),
 		"hasDrafts": api.Boolean(), "latestChapterId": api.String(),
 		"latestChapterTitle": api.String(), "latestChapterExcerpt": api.String(),
 	}
@@ -98,7 +99,7 @@ func bookSummaryProperties() map[string]api.Schema {
 func bookSummarySchema() api.Schema {
 	return api.Object(bookSummaryProperties(),
 		"id", "authorId", "username", "title", "description", "chapterCount",
-		"hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt")
+		"coverUrl", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt")
 }
 
 func bookDetailSchema() api.Schema {
@@ -106,7 +107,7 @@ func bookDetailSchema() api.Schema {
 	props["inBookshelf"] = api.Boolean()
 	return api.Object(props,
 		"id", "authorId", "username", "title", "description", "chapterCount",
-		"hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt",
+		"coverUrl", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt",
 		"inBookshelf")
 }
 
@@ -185,17 +186,28 @@ func saveBook(ctx context.Context, req *api.Request, bookID string) (any, error)
 	if !titleOK || !descriptionOK {
 		return nil, apierr.NewInvalidParam()
 	}
+	coverFileID, err := optionalIDParam(req.Params, "coverFileId")
+	if err != nil {
+		return nil, err
+	}
+	_, coverFileSet := req.Params["coverFileId"]
+	manuscript := novel.BookManuscript{
+		Title:        title,
+		Description:  description,
+		CoverFileID:  coverFileID,
+		CoverFileSet: coverFileSet,
+	}
 	var (
-		saved string
-		err   error
+		saved   string
+		saveErr error
 	)
 	if bookID == "" {
-		saved, err = req.Deps.Novels.CreateBook(ctx, req.User.ID, title, description)
+		saved, saveErr = req.Deps.Novels.CreateBook(ctx, req.User.ID, manuscript)
 	} else {
-		saved, err = req.Deps.Novels.UpdateBook(ctx, req.User.ID, bookID, title, description)
+		saved, saveErr = req.Deps.Novels.UpdateBook(ctx, req.User.ID, bookID, manuscript)
 	}
-	if err != nil {
-		return nil, novelError(err)
+	if saveErr != nil {
+		return nil, novelError(saveErr)
 	}
 	return map[string]string{"id": saved}, nil
 }
@@ -351,6 +363,7 @@ func bookSummaryMap(book novel.BookSummary) map[string]any {
 		"username":             book.Username,
 		"title":                book.Title,
 		"description":          book.Description,
+		"coverUrl":             book.CoverURL,
 		"chapterCount":         book.ChapterCount,
 		"hasDrafts":            book.HasDrafts,
 		"latestChapterId":      book.LatestChapterID,

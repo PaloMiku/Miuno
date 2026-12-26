@@ -4538,7 +4538,8 @@ CREATE TABLE public.novel_book (
     id character varying(32) PRIMARY KEY,
     author_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
     title character varying(150) NOT NULL,
-    description character varying(2000) DEFAULT '' NOT NULL
+    description character varying(2000) DEFAULT '' NOT NULL,
+    cover_file_id character varying(32) REFERENCES public.drive_file(id) ON DELETE SET NULL
 );
 CREATE INDEX novel_book_author_idx ON public.novel_book (author_id, id);
 

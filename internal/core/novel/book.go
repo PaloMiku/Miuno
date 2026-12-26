@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
 )
@@ -24,6 +25,7 @@ type BookSummary struct {
 	Username             string
 	Title                string
 	Description          string
+	CoverURL             *string
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -86,8 +88,10 @@ type ShelfItem struct {
 }
 
 type BookManuscript struct {
-	Title       string
-	Description string
+	Title        string
+	Description  string
+	CoverFileID  *string
+	CoverFileSet bool
 }
 
 func (s *Service) ListBooks(ctx context.Context, author, before string) ([]BookSummary, error) {
@@ -98,6 +102,14 @@ func (s *Service) ListBooks(ctx context.Context, author, before string) ([]BookS
 	if err != nil {
 		return nil, fmt.Errorf("novel: list books: %w", err)
 	}
+	coverIDs := make([]*string, 0, len(rows))
+	for _, row := range rows {
+		coverIDs = append(coverIDs, row.CoverFileID)
+	}
+	coverFiles, err := s.coverFiles(ctx, coverIDs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]BookSummary, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, BookSummary{
@@ -106,6 +118,7 @@ func (s *Service) ListBooks(ctx context.Context, author, before string) ([]BookS
 			Username:             row.Username,
 			Title:                row.Title,
 			Description:          row.Description,
+			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            false,
 			LatestChapterID:      row.LatestChapterID,
@@ -124,6 +137,14 @@ func (s *Service) ListMyBooks(ctx context.Context, owner, before string) ([]Book
 	if err != nil {
 		return nil, fmt.Errorf("novel: list my books: %w", err)
 	}
+	coverIDs := make([]*string, 0, len(rows))
+	for _, row := range rows {
+		coverIDs = append(coverIDs, row.CoverFileID)
+	}
+	coverFiles, err := s.coverFiles(ctx, coverIDs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]BookSummary, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, BookSummary{
@@ -132,6 +153,7 @@ func (s *Service) ListMyBooks(ctx context.Context, owner, before string) ([]Book
 			Username:             row.Username,
 			Title:                row.Title,
 			Description:          row.Description,
+			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            row.HasDrafts,
 			LatestChapterID:      row.LatestChapterID,
@@ -153,6 +175,10 @@ func (s *Service) ShowBook(ctx context.Context, bookID, viewer string) (BookDeta
 	if err != nil {
 		return BookDetail{}, fmt.Errorf("novel: show book: %w", err)
 	}
+	coverFiles, err := s.coverFiles(ctx, []*string{row.CoverFileID})
+	if err != nil {
+		return BookDetail{}, err
+	}
 	return BookDetail{
 		BookSummary: BookSummary{
 			ID:                   row.ID,
@@ -160,6 +186,7 @@ func (s *Service) ShowBook(ctx context.Context, bookID, viewer string) (BookDeta
 			Username:             row.Username,
 			Title:                row.Title,
 			Description:          row.Description,
+			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            row.HasDrafts,
 			LatestChapterID:      row.LatestChapterID,
@@ -170,10 +197,17 @@ func (s *Service) ShowBook(ctx context.Context, bookID, viewer string) (BookDeta
 	}, nil
 }
 
-func (s *Service) CreateBook(ctx context.Context, author, title, description string) (string, error) {
-	m, err := validateBookManuscript(BookManuscript{Title: title, Description: description})
+func (s *Service) CreateBook(ctx context.Context, author string, m BookManuscript) (string, error) {
+	m, err := validateBookManuscript(m)
 	if err != nil {
 		return "", err
+	}
+	var coverFileID *string
+	if m.CoverFileSet && m.CoverFileID != nil {
+		if err := s.validateBookCover(ctx, author, *m.CoverFileID); err != nil {
+			return "", err
+		}
+		coverFileID = m.CoverFileID
 	}
 	id := mid.AID(time.Now())
 	if err := s.queries.NovelBookCreate(ctx, sqlc.NovelBookCreateParams{
@@ -181,22 +215,32 @@ func (s *Service) CreateBook(ctx context.Context, author, title, description str
 		AuthorID:    author,
 		Title:       m.Title,
 		Description: m.Description,
+		CoverFileID: coverFileID,
 	}); err != nil {
 		return "", fmt.Errorf("novel: create book: %w", err)
 	}
 	return id, nil
 }
 
-func (s *Service) UpdateBook(ctx context.Context, author, bookID, title, description string) (string, error) {
-	m, err := validateBookManuscript(BookManuscript{Title: title, Description: description})
+func (s *Service) UpdateBook(ctx context.Context, author, bookID string, m BookManuscript) (string, error) {
+	m, err := validateBookManuscript(m)
 	if err != nil {
 		return "", err
 	}
+	var coverFileID *string
+	if m.CoverFileSet && m.CoverFileID != nil {
+		if err := s.validateBookCover(ctx, author, *m.CoverFileID); err != nil {
+			return "", err
+		}
+		coverFileID = m.CoverFileID
+	}
 	count, err := s.queries.NovelBookUpdate(ctx, sqlc.NovelBookUpdateParams{
-		ID:          bookID,
-		AuthorID:    author,
-		Title:       m.Title,
-		Description: m.Description,
+		ID:             bookID,
+		AuthorID:       author,
+		Title:          m.Title,
+		Description:    m.Description,
+		CoverFileGiven: m.CoverFileSet,
+		CoverFileID:    coverFileID,
 	})
 	if err != nil {
 		return "", fmt.Errorf("novel: update book: %w", err)
@@ -215,6 +259,76 @@ func validateBookManuscript(m BookManuscript) (BookManuscript, error) {
 		return m, ErrInvalid
 	}
 	return m, nil
+}
+
+func (s *Service) validateBookCover(ctx context.Context, author, fileID string) error {
+	if fileID == "" {
+		return ErrInvalid
+	}
+	file, err := s.queries.DriveFileOfID(ctx, fileID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInvalid
+	}
+	if err != nil {
+		return fmt.Errorf("novel: read book cover: %w", err)
+	}
+	if file.UserID == nil || *file.UserID != author ||
+		!strings.HasPrefix(file.Type, "image/") || file.IsSensitive {
+		return ErrInvalid
+	}
+	return nil
+}
+
+type coverFile struct {
+	url     string
+	ownerID *string
+}
+
+func (s *Service) coverFiles(ctx context.Context, ids []*string) (map[string]coverFile, error) {
+	uniqueIDs := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if id == nil || *id == "" {
+			continue
+		}
+		if _, exists := seen[*id]; exists {
+			continue
+		}
+		seen[*id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, *id)
+	}
+	filesByID := make(map[string]coverFile, len(uniqueIDs))
+	if len(uniqueIDs) == 0 {
+		return filesByID, nil
+	}
+	files, err := s.queries.DriveFilesOfIDs(ctx, uniqueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("novel: read book covers: %w", err)
+	}
+	for i := range files {
+		file := &files[i]
+		if file.IsSensitive || !strings.HasPrefix(file.Type, "image/") {
+			continue
+		}
+		url := drive.PublicURL(file)
+		if file.ThumbnailURL != nil && *file.ThumbnailURL != "" {
+			url = *file.ThumbnailURL
+		}
+		filesByID[file.ID] = coverFile{url: url, ownerID: file.UserID}
+	}
+	return filesByID, nil
+}
+
+func coverURL(files map[string]coverFile, fileID *string, authorID string) *string {
+	if fileID == nil {
+		return nil
+	}
+	file, ok := files[*fileID]
+	if !ok || file.ownerID == nil || *file.ownerID != authorID {
+		return nil
+	}
+	url := file.url
+	return &url
 }
 
 func (s *Service) ListBookChapters(ctx context.Context, bookID, viewer, before string) ([]ChapterSummary, error) {
@@ -345,6 +459,14 @@ func (s *Service) Shelf(ctx context.Context, owner, before string) ([]ShelfItem,
 	if err != nil {
 		return nil, fmt.Errorf("novel: list bookshelf: %w", err)
 	}
+	coverIDs := make([]*string, 0, len(rows))
+	for _, row := range rows {
+		coverIDs = append(coverIDs, row.CoverFileID)
+	}
+	coverFiles, err := s.coverFiles(ctx, coverIDs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ShelfItem, 0, len(rows))
 	for _, row := range rows {
 		item := ShelfItem{
@@ -355,6 +477,7 @@ func (s *Service) Shelf(ctx context.Context, owner, before string) ([]ShelfItem,
 				Username:             row.Username,
 				Title:                row.Title,
 				Description:          row.Description,
+				CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
 				ChapterCount:         row.ChapterCount,
 				HasDrafts:            row.HasDrafts,
 				LatestChapterID:      row.LatestChapterID,

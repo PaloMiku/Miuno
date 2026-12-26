@@ -148,12 +148,13 @@ func (q *Queries) NovelBookChapters(ctx context.Context, arg NovelBookChaptersPa
 }
 
 const novelBookCreate = `-- name: NovelBookCreate :exec
-INSERT INTO novel_book (id, author_id, title, description)
+INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
 VALUES (
     $1::varchar,
     $2::varchar,
     $3::varchar,
-    $4::varchar
+    $4::varchar,
+    $5::varchar
 )
 `
 
@@ -162,16 +163,18 @@ type NovelBookCreateParams struct {
 	AuthorID    string
 	Title       string
 	Description string
+	CoverFileID *string
 }
 
 // NovelBookCreate
 //
-//	INSERT INTO novel_book (id, author_id, title, description)
+//	INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
 //	VALUES (
 //	    $1::varchar,
 //	    $2::varchar,
 //	    $3::varchar,
-//	    $4::varchar
+//	    $4::varchar,
+//	    $5::varchar
 //	)
 func (q *Queries) NovelBookCreate(ctx context.Context, arg NovelBookCreateParams) error {
 	_, err := q.db.Exec(ctx, novelBookCreate,
@@ -179,6 +182,7 @@ func (q *Queries) NovelBookCreate(ctx context.Context, arg NovelBookCreateParams
 		arg.AuthorID,
 		arg.Title,
 		arg.Description,
+		arg.CoverFileID,
 	)
 	return err
 }
@@ -215,7 +219,7 @@ func (q *Queries) NovelBookIDForSeries(ctx context.Context, arg NovelBookIDForSe
 }
 
 const novelBookListMine = `-- name: NovelBookListMine :many
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -254,6 +258,7 @@ type NovelBookListMineRow struct {
 	Username             string
 	Title                string
 	Description          string
+	CoverFileID          *string
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -263,7 +268,7 @@ type NovelBookListMineRow struct {
 
 // NovelBookListMine
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -304,6 +309,7 @@ func (q *Queries) NovelBookListMine(ctx context.Context, arg NovelBookListMinePa
 			&i.Username,
 			&i.Title,
 			&i.Description,
+			&i.CoverFileID,
 			&i.ChapterCount,
 			&i.HasDrafts,
 			&i.LatestChapterID,
@@ -321,7 +327,7 @@ func (q *Queries) NovelBookListMine(ctx context.Context, arg NovelBookListMinePa
 }
 
 const novelBookListPublic = `-- name: NovelBookListPublic :many
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
        COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -361,6 +367,7 @@ type NovelBookListPublicRow struct {
 	Username             string
 	Title                string
 	Description          string
+	CoverFileID          *string
 	ChapterCount         int32
 	LatestChapterID      string
 	LatestChapterTitle   string
@@ -369,7 +376,7 @@ type NovelBookListPublicRow struct {
 
 // NovelBookListPublic
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
 //	       stat.chapter_count,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
 //	       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -411,6 +418,7 @@ func (q *Queries) NovelBookListPublic(ctx context.Context, arg NovelBookListPubl
 			&i.Username,
 			&i.Title,
 			&i.Description,
+			&i.CoverFileID,
 			&i.ChapterCount,
 			&i.LatestChapterID,
 			&i.LatestChapterTitle,
@@ -427,7 +435,7 @@ func (q *Queries) NovelBookListPublic(ctx context.Context, arg NovelBookListPubl
 }
 
 const novelBookShow = `-- name: NovelBookShow :one
-SELECT b.id, b.author_id, u.username, b.title, b.description,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -472,6 +480,7 @@ type NovelBookShowRow struct {
 	Username             string
 	Title                string
 	Description          string
+	CoverFileID          *string
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -482,7 +491,7 @@ type NovelBookShowRow struct {
 
 // NovelBookShow
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -523,6 +532,7 @@ func (q *Queries) NovelBookShow(ctx context.Context, arg NovelBookShowParams) (N
 		&i.Username,
 		&i.Title,
 		&i.Description,
+		&i.CoverFileID,
 		&i.ChapterCount,
 		&i.HasDrafts,
 		&i.LatestChapterID,
@@ -536,29 +546,41 @@ func (q *Queries) NovelBookShow(ctx context.Context, arg NovelBookShowParams) (N
 const novelBookUpdate = `-- name: NovelBookUpdate :execrows
 UPDATE novel_book
 SET title = $1::varchar,
-    description = $2::varchar
-WHERE id = $3::varchar
-  AND author_id = $4::varchar
+    description = $2::varchar,
+    cover_file_id = CASE
+        WHEN $3::boolean THEN $4::varchar
+        ELSE cover_file_id
+    END
+WHERE id = $5::varchar
+  AND author_id = $6::varchar
 `
 
 type NovelBookUpdateParams struct {
-	Title       string
-	Description string
-	ID          string
-	AuthorID    string
+	Title          string
+	Description    string
+	CoverFileGiven bool
+	CoverFileID    *string
+	ID             string
+	AuthorID       string
 }
 
 // NovelBookUpdate
 //
 //	UPDATE novel_book
 //	SET title = $1::varchar,
-//	    description = $2::varchar
-//	WHERE id = $3::varchar
-//	  AND author_id = $4::varchar
+//	    description = $2::varchar,
+//	    cover_file_id = CASE
+//	        WHEN $3::boolean THEN $4::varchar
+//	        ELSE cover_file_id
+//	    END
+//	WHERE id = $5::varchar
+//	  AND author_id = $6::varchar
 func (q *Queries) NovelBookUpdate(ctx context.Context, arg NovelBookUpdateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, novelBookUpdate,
 		arg.Title,
 		arg.Description,
+		arg.CoverFileGiven,
+		arg.CoverFileID,
 		arg.ID,
 		arg.AuthorID,
 	)
@@ -650,6 +672,7 @@ SELECT s.id AS shelf_id,
        u.username,
        b.title,
        b.description,
+       b.cover_file_id,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -706,6 +729,7 @@ type NovelBookshelfListRow struct {
 	Username             string
 	Title                string
 	Description          string
+	CoverFileID          *string
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -724,6 +748,7 @@ type NovelBookshelfListRow struct {
 //	       u.username,
 //	       b.title,
 //	       b.description,
+//	       b.cover_file_id,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -782,6 +807,7 @@ func (q *Queries) NovelBookshelfList(ctx context.Context, arg NovelBookshelfList
 			&i.Username,
 			&i.Title,
 			&i.Description,
+			&i.CoverFileID,
 			&i.ChapterCount,
 			&i.HasDrafts,
 			&i.LatestChapterID,

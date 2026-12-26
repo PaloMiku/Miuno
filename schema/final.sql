@@ -3790,7 +3790,8 @@ CREATE TABLE public.novel_book (
     id character varying(32) NOT NULL,
     author_id character varying(32) NOT NULL,
     title character varying(150) NOT NULL,
-    description character varying(2000) DEFAULT ''::character varying NOT NULL
+    description character varying(2000) DEFAULT ''::character varying NOT NULL,
+    cover_file_id character varying(32)
 );
 
 
@@ -10107,6 +10108,14 @@ ALTER TABLE ONLY public.novel
 
 ALTER TABLE ONLY public.novel_book
     ADD CONSTRAINT novel_book_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book novel_book_cover_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_cover_file_id_fkey FOREIGN KEY (cover_file_id) REFERENCES public.drive_file(id) ON DELETE SET NULL;
 
 
 --
