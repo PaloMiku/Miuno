@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
-	<div v-if="tab === 'explore'" key="explore" class="_spacer" style="--MI_SPACER-w: 700px;">
+	<div v-if="tab === 'explore'" key="explore" class="_spacer" style="--MI_SPACER-w: 880px;">
 		<NovelList mode="explore"/>
 	</div>
 	<div v-else-if="tab === 'shelf'" :key="'shelf:' + ($i?.id ?? 'guest')" class="_spacer" style="--MI_SPACER-w: 700px;">

@@ -10,35 +10,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkLoading v-if="loading && book == null"/>
 		<MkError v-else-if="failed && book == null" @retry="reset"/>
 		<template v-else-if="book">
-			<section :class="$style.overview">
-				<h1>{{ book.title }}</h1>
-				<div :class="$style.meta">
-					<MkA class="_link" :to="'/@' + book.username">@{{ book.username }}</MkA>
-					<span v-if="book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
-				</div>
-				<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
-				<p v-else :class="$style.noDescription">{{ t.noDescription }}</p>
-				<div v-if="book.latestChapterId || isOwner || $i" class="_buttons" :class="$style.actions">
-					<MkButton v-if="earliestPublished" primary type="routerLink" :to="'/novels/' + earliestPublished.id">
-						<i class="ti ti-player-play"></i> {{ t.readFromStart }}
-					</MkButton>
-					<MkButton v-if="isOwner" :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
-						<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
-					</MkButton>
-					<MkButton v-if="isOwner" type="routerLink" :to="bookPath(book.id) + '/edit'">
-						<i class="ti ti-pencil"></i> {{ t.editBook }}
-					</MkButton>
-					<MkButton v-if="$i" :wait="shelfBusy" @click="toggleShelf">
-						<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
-						{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
-					</MkButton>
-					<MkButton
-						v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
-						type="routerLink"
-						:to="'/novels/' + book.latestChapterId"
-					>
-						<i class="ti ti-player-play"></i> {{ t.latestChapter }}
-					</MkButton>
+			<section :class="[$style.overview, showCover && $style.withCover]">
+				<img
+					v-if="showCover"
+					:src="book.coverUrl ?? undefined"
+					:class="$style.cover"
+					alt=""
+					loading="lazy"
+					decoding="async"
+					@error="coverFailed = true"
+				/>
+				<div :class="$style.details">
+					<h1>{{ book.title }}</h1>
+					<div :class="$style.meta">
+						<MkA class="_link" :to="'/@' + book.username">@{{ book.username }}</MkA>
+						<span v-if="book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
+					</div>
+					<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
+					<p v-else :class="$style.noDescription">{{ t.noDescription }}</p>
+					<div v-if="book.latestChapterId || isOwner || $i" class="_buttons" :class="$style.actions">
+						<MkButton v-if="earliestPublished" primary type="routerLink" :to="'/novels/' + earliestPublished.id">
+							<i class="ti ti-player-play"></i> {{ t.readFromStart }}
+						</MkButton>
+						<MkButton v-if="isOwner" :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
+							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
+						</MkButton>
+						<MkButton v-if="isOwner" type="routerLink" :to="bookPath(book.id) + '/edit'">
+							<i class="ti ti-pencil"></i> {{ t.editBook }}
+						</MkButton>
+						<MkButton v-if="$i" :wait="shelfBusy" @click="toggleShelf">
+							<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
+							{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
+						</MkButton>
+						<MkButton
+							v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
+							type="routerLink"
+							:to="'/novels/' + book.latestChapterId"
+						>
+							<i class="ti ti-player-play"></i> {{ t.latestChapter }}
+						</MkButton>
+					</div>
 				</div>
 			</section>
 
@@ -125,6 +136,7 @@ const loadingChapters = ref(false);
 const failedChapters = ref(false);
 const moreChapters = ref(false);
 const shelfBusy = ref(false);
+const coverFailed = ref(false);
 const order = ref<'newest' | 'oldest'>('newest');
 
 let bookController: AbortController | null = null;
@@ -135,6 +147,7 @@ let chapterCursor: string | undefined;
 let initialActivation = true;
 
 const isOwner = computed(() => book.value != null && $i?.id === book.value.authorId);
+const showCover = computed(() => !coverFailed.value && Boolean(book.value?.coverUrl));
 const orderOptions = computed<MkRadiosOption[]>(() => [
 	{ value: 'newest', label: t.newestFirst },
 	{ value: 'oldest', label: t.oldestFirst },
@@ -156,6 +169,7 @@ async function loadBook(): Promise<void> {
 	bookController = current;
 	loading.value = true;
 	failed.value = false;
+	coverFailed.value = false;
 
 	try {
 		const loaded = await fetchBook(props.bookId, current.signal);
@@ -267,12 +281,38 @@ definePage(() => ({
 	gap: 12px;
 	min-width: 0;
 
+	&.withCover {
+		display: grid;
+		grid-template-columns: 112px minmax(0, 1fr);
+		gap: 18px;
+		align-items: start;
+	}
+
 	h1 {
 		margin: 0;
 		font-size: clamp(1.35em, 4cqi, 1.8em);
 		line-height: 1.35;
 		overflow-wrap: anywhere;
 	}
+}
+
+.cover {
+	display: block;
+	width: 100%;
+	aspect-ratio: 2 / 3;
+	object-fit: cover;
+	border-radius: 6px;
+	background: var(--MI_THEME-panel);
+	box-shadow:
+		0 0 0 1px var(--MI_THEME-divider),
+		0 10px 18px -12px rgb(0 0 0 / 0.44);
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
 }
 
 .description,
@@ -304,5 +344,12 @@ definePage(() => ({
 .actions {
 	padding-top: 12px;
 	border-top: solid 0.5px var(--MI_THEME-divider);
+}
+
+@media (max-width: 520px) {
+	.overview.withCover {
+		grid-template-columns: 84px minmax(0, 1fr);
+		gap: 12px;
+	}
 }
 </style>
