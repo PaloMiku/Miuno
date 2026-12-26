@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -610,6 +611,10 @@ var (
 	// metaCacheManager is the shared cache of the process, when the
 	// composition root assembled one.
 	metaCacheManager atomic.Pointer[perfcache.Manager]
+
+	// metaGeneration moves up when the settings are forgotten, so that the
+	// packed settings of the services in the process are built again.
+	metaGeneration atomic.Uint64
 )
 
 // Forget takes the settings of the instance out of the memory of the
@@ -620,6 +625,7 @@ var (
 // and ask for the settings again, where the settings the process held would
 // answer for the row that is gone.
 func Forget() {
+	metaGeneration.Add(1)
 	metaCache.Store(nil)
 	if manager := metaCacheManager.Load(); manager != nil {
 		manager.DropNamespace("meta")
@@ -903,7 +909,23 @@ type Service struct {
 	queries *sqlc.Queries
 	pool    *db.Pool
 	cfg     *config.Config
+
+	packCache atomic.Pointer[packedCacheEntry]
+	packMu    sync.Mutex
 }
+
+// packedCacheEntry holds the packed settings of the instance for a moment.
+type packedCacheEntry struct {
+	pack       map[string]any
+	detailed   map[string]any
+	generation uint64
+	expires    time.Time
+}
+
+// packedCacheTTL is the time the packed settings live in the memory of the
+// process. It matches the cache of the settings themselves, so that a change
+// of the settings reaches the pages with the same delay as the settings.
+const packedCacheTTL = metaCacheTTL
 
 // NewService returns a Service that reads from the given pool and queries.
 func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config) *Service {
@@ -922,11 +944,54 @@ func (s *Service) Instance(ctx context.Context) (*Meta, error) {
 //
 // The rules are the ones of the upstream MetaEntityService.
 func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
+	entry, err := s.packed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return maps.Clone(entry.pack), nil
+}
+
+// packed returns the packed settings of the instance, building them when the
+// process has none or when the moment of the cache has passed.
+func (s *Service) packed(ctx context.Context) (*packedCacheEntry, error) {
+	generation := metaGeneration.Load()
+	if entry := s.packCache.Load(); entry != nil && entry.generation == generation && metaCacheNow().Before(entry.expires) {
+		return entry, nil
+	}
+
+	s.packMu.Lock()
+	defer s.packMu.Unlock()
+
+	generation = metaGeneration.Load()
+	if entry := s.packCache.Load(); entry != nil && entry.generation == generation && metaCacheNow().Before(entry.expires) {
+		return entry, nil
+	}
+
 	m, err := Load(ctx, s.pool)
 	if err != nil {
 		return nil, err
 	}
+	pack, err := s.buildPack(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	detailed, err := s.buildDetailed(ctx, pack, m)
+	if err != nil {
+		return nil, err
+	}
 
+	entry := &packedCacheEntry{
+		pack:       pack,
+		detailed:   detailed,
+		generation: generation,
+		expires:    metaCacheNow().Add(packedCacheTTL),
+	}
+	s.packCache.Store(entry)
+	return entry, nil
+}
+
+// buildPack builds the packed settings from the settings that were read.
+func (s *Service) buildPack(ctx context.Context, m *Meta) (map[string]any, error) {
 	policies, err := policy.Merge(m.Policies)
 	if err != nil {
 		return nil, err
@@ -1022,15 +1087,16 @@ func (s *Service) Pack(ctx context.Context) (map[string]any, error) {
 //
 // The rules are the ones of the upstream MetaEntityService.
 func (s *Service) PackDetailed(ctx context.Context) (map[string]any, error) {
-	packed, err := s.Pack(ctx)
+	entry, err := s.packed(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return maps.Clone(entry.detailed), nil
+}
 
-	m, err := Load(ctx, s.pool)
-	if err != nil {
-		return nil, err
-	}
+// buildDetailed adds the detailed fields to the packed settings.
+func (s *Service) buildDetailed(ctx context.Context, pack map[string]any, m *Meta) (map[string]any, error) {
+	packed := maps.Clone(pack)
 
 	policies, _ := packed["policies"].(map[string]any)
 
