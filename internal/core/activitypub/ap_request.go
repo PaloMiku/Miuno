@@ -164,24 +164,42 @@ func (s *RequestService) SignedPostWithDigest(ctx context.Context, userID string
 	headers.Set("Digest", digest)
 	headers.Set("User-Agent", appinfo.UserAgent(s.InstanceURL))
 
-	signed, err := httpsig.Sign(http.MethodPost, target, headers, key, keyID, httpsig.SignedHeadersPost)
-	if err != nil {
-		return err
-	}
+	var sendErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		h := headers.Clone()
+		var signed *httpsig.SignedRequest
+		if attempt == 0 {
+			signed, err = httpsig.Sign(http.MethodPost, target, h, key, keyID, httpsig.SignedHeadersPost)
+		} else {
+			h.Del("Digest")
+			h.Set("Date", s.now().UTC().Format(http.TimeFormat))
+			h.Set(httpsig.HeaderContentDigest, httpsig.ContentDigest(body))
+			signed, err = httpsig.SignRFC9421(http.MethodPost, target, h, key, keyID, []string{"@method", "@target-uri", "content-digest"})
+		}
+		if err != nil {
+			return err
+		}
 
-	// The upstream backend deletes the header of the host out of the request
-	// before it sends it, because the client of the HTTP of it writes the
-	// header of the host again, and it must not change with the redirects.
-	//
-	// The port deletes it as well, because the agent of the HTTP client of Go
-	// writes it again too.
-	signed.Headers.Del("Host")
+		// The upstream backend deletes the header of the host out of the request
+		// before it sends it, because the client of the HTTP of it writes the
+		// header of the host again, and it must not change with the redirects.
+		//
+		// The port deletes it as well, because the agent of the HTTP client of Go
+		// writes it again too.
+		signed.Headers.Del("Host")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(string(body)))
-	if err != nil {
-		return err
+		req, requestErr := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(string(body)))
+		if requestErr != nil {
+			return requestErr
+		}
+		req.Header = signed.Headers
+
+		sendErr = s.send(ctx, req)
+		if attempt == 0 && isDoubleKnockRefusal(sendErr) {
+			continue
+		}
+		break
 	}
-	req.Header = signed.Headers
 
 	// The upstream backend commits the counter of the delivery at the moment
 	// of the request itself, and the port commits it here, so that the chart
@@ -189,9 +207,8 @@ func (s *RequestService) SignedPostWithDigest(ctx context.Context, userID string
 	// the worker of the delivery made of the answer of it.
 	//
 	// Source: packages/backend/src/queue/processors/DeliverProcessorService.ts
-	err = s.send(ctx, req)
-	commitApRequestDelivered(ctx, err == nil)
-	return err
+	commitApRequestDelivered(ctx, sendErr == nil)
+	return sendErr
 }
 
 // SignedGet reads a document of the federation out of another instance.
@@ -216,21 +233,37 @@ func (s *RequestService) SignedGet(ctx context.Context, userID string, target st
 	headers.Set("Host", hostOfTarget(target))
 	headers.Set("User-Agent", appinfo.UserAgent(s.InstanceURL))
 
-	signed, err := httpsig.Sign(http.MethodGet, target, headers, key, keyID, httpsig.SignedHeadersGet)
-	if err != nil {
-		return nil, err
-	}
-	signed.Headers.Del("Host")
+	var res *http.Response
+	for attempt := 0; attempt < 2; attempt++ {
+		h := headers.Clone()
+		h.Set("Date", s.now().UTC().Format(http.TimeFormat))
+		var signed *httpsig.SignedRequest
+		if attempt == 0 {
+			signed, err = httpsig.Sign(http.MethodGet, target, h, key, keyID, httpsig.SignedHeadersGet)
+		} else {
+			signed, err = httpsig.SignRFC9421(http.MethodGet, target, h, key, keyID, []string{"@method", "@target-uri"})
+		}
+		if err != nil {
+			return nil, err
+		}
+		signed.Headers.Del("Host")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header = signed.Headers
+		req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+		if requestErr != nil {
+			return nil, requestErr
+		}
+		req.Header = signed.Headers
 
-	res, err := s.client().Do(ctx, req)
-	if err != nil {
-		return nil, err
+		res, err = s.client().Do(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if attempt == 0 && (res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusUnauthorized) {
+			_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, federationBodyLimit))
+			res.Body.Close()
+			continue
+		}
+		break
 	}
 	defer res.Body.Close()
 
@@ -260,6 +293,14 @@ func (s *RequestService) SignedGet(ctx context.Context, userID string, target st
 	}
 
 	return object, nil
+}
+
+// isDoubleKnockRefusal reports whether the other instance refused the
+// signature of the draft format and may accept a signature of RFC 9421.
+func isDoubleKnockRefusal(err error) bool {
+	var status *StatusError
+	return errors.As(err, &status) &&
+		(status.StatusCode == http.StatusBadRequest || status.StatusCode == http.StatusUnauthorized)
 }
 
 // Get reads a document of the federation out of another instance, without a

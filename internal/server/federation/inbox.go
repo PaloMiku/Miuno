@@ -439,6 +439,10 @@ func (s *Service) verifySignature(r *http.Request, body []byte) error {
 		return err
 	}
 
+	if signature.Format == httpsig.FormatRFC9421 {
+		return s.verifyRFC9421InboxSignature(r, body, signature)
+	}
+
 	// The upstream backend reads the signature with the headers
 	// `(request-target)`, `host` and `date` as the headers that it must
 	// cover, and the library of the upstream backend refuses a signature that
@@ -471,6 +475,64 @@ func (s *Service) verifySignature(r *http.Request, body []byte) error {
 		return errDigestNotSigned
 	}
 
+	if err := verifyDigestHeader(r, body); err != nil {
+		return err
+	}
+
+	// The signature covers the day of the request, and the upstream backend
+	// reads it with the window of the library and leaves the window unchecked
+	// at the route. A route that accepts a post of any day answers the post
+	// with the status of a request that was accepted, and the activity is
+	// carried out later by the queue of the inbox, which keeps the job: the
+	// window has to close before the post is queued.
+	if err := httpsig.CheckSkew(r, httpsig.DefaultClockSkew); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// verifyRFC9421InboxSignature checks an RFC 9421 signature of a post to the
+// inbox of the instance.
+//
+// The signature must cover a digest of the body and the signature parameters
+// name the time the signature was made; the format of the request was checked
+// when the request was parsed.
+func (s *Service) verifyRFC9421InboxSignature(r *http.Request, body []byte, signature *httpsig.Signature) error {
+	host := r.Host
+	if host == "" {
+		host = r.Header.Get("Host")
+	}
+	if !strings.EqualFold(host, hostOf(s.cfg)) {
+		return errHostMismatch
+	}
+
+	if namesHeader(signature.Headers, httpsig.HeaderContentDigest) {
+		value := r.Header.Get(httpsig.HeaderContentDigest)
+		if value == "" {
+			return errDigestMissing
+		}
+		err := httpsig.VerifyContentDigest(value, body)
+		switch {
+		case err == nil:
+			return nil
+		case errors.Is(err, httpsig.ErrContentDigestUnsupported):
+			return errDigestUnsupported
+		case errors.Is(err, httpsig.ErrContentDigestMismatch):
+			return errDigestMismatch
+		default:
+			return errDigestMalformed
+		}
+	}
+
+	if namesHeader(signature.Headers, "digest") {
+		return verifyDigestHeader(r, body)
+	}
+	return errDigestNotSigned
+}
+
+// verifyDigestHeader checks the digest of the body of the draft format.
+func verifyDigestHeader(r *http.Request, body []byte) error {
 	digest := r.Header.Get("Digest")
 	if digest == "" {
 		return errDigestMissing
@@ -489,17 +551,6 @@ func (s *Service) verifySignature(r *http.Request, body []byte) error {
 	if !strings.EqualFold(value, base64.StdEncoding.EncodeToString(sum[:])) {
 		return errDigestMismatch
 	}
-
-	// The signature covers the day of the request, and the upstream backend
-	// reads it with the window of the library and leaves the window unchecked
-	// at the route. A route that accepts a post of any day answers the post
-	// with the status of a request that was accepted, and the activity is
-	// carried out later by the queue of the inbox, which keeps the job: the
-	// window has to close before the post is queued.
-	if err := httpsig.CheckSkew(r, httpsig.DefaultClockSkew); err != nil {
-		return err
-	}
-
 	return nil
 }
 

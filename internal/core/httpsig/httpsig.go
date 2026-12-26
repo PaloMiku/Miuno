@@ -131,8 +131,22 @@ var ErrExpired = errors.New("httpsig: the request is out of the allowed time")
 // the request.
 var ErrMissingHeader = errors.New("httpsig: a header of the signature is missing")
 
+// Format is the format of a signature of a request.
+type Format string
+
+const (
+	// FormatCavage is the format of draft-cavage-http-signatures.
+	FormatCavage Format = "cavage"
+
+	// FormatRFC9421 is the format of RFC 9421.
+	FormatRFC9421 Format = "rfc9421"
+)
+
 // Signature is a parsed signature of a request.
 type Signature struct {
+	// Format is the format the signature was written in.
+	Format Format
+
 	// KeyID is the identifier of the key that signed the request.
 	//
 	// The upstream backend names the key of an account with the address of
@@ -291,6 +305,10 @@ func ParseWithOptions(r *http.Request, opts Options) (*Signature, error) {
 		return nil, ErrNoSignature
 	}
 
+	if len(headerValuesCI(r.Header, HeaderSignatureInput)) > 0 {
+		return parseRFC9421(r, opts)
+	}
+
 	raw := r.Header.Get(HeaderSignature)
 	if raw == "" {
 		raw = r.Header.Get(HeaderAuthorization)
@@ -360,6 +378,7 @@ func ParseWithOptions(r *http.Request, opts Options) (*Signature, error) {
 	}
 
 	return &Signature{
+		Format:        FormatCavage,
 		KeyID:         keyID,
 		Algorithm:     algorithm,
 		Headers:       signedHeaders,
@@ -379,8 +398,10 @@ func VerifyWithOptions(r *http.Request, publicKeyPEM string, opts Options) (*Sig
 		return nil, err
 	}
 
-	if err := CheckSkew(r, opts.ClockSkew); err != nil {
-		return nil, err
+	if sig.Format != FormatRFC9421 {
+		if err := CheckSkew(r, opts.ClockSkew); err != nil {
+			return nil, err
+		}
 	}
 
 	key, err := publicKeyOfPEM(publicKeyPEM)
@@ -509,6 +530,13 @@ func verifyWithKey(algorithm string, signature string, signingString string, key
 // key: the keys of Ed25519 answer over the hash of SHA-512, and the keys of
 // the other families answer over the hash of SHA-256.
 func resolveAlgorithm(algorithm string, keyType string) (string, error) {
+	if algorithm == AlgorithmRSAV15SHA256 {
+		if keyType != "rsa" {
+			return "", fmt.Errorf("httpsig: the algorithm %q does not match the key of %s", algorithm, keyType)
+		}
+		return "sha256", nil
+	}
+
 	if algorithm == AlgorithmHS2019 {
 		if keyType == "ed25519" {
 			return "sha512", nil
