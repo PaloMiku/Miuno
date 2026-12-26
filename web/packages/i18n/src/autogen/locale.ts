@@ -1357,9 +1357,21 @@ export interface Locale extends ILocale {
      */
     "syncDeviceDarkMode": string;
     /**
-     * サイドバーの紙の質感
+     * サイト全体の紙の質感
      */
     "usePaperTexture": string;
+    /**
+     * きめ細かな紙
+     */
+    "paperTextureFine": string;
+    /**
+     * 簀の目紙
+     */
+    "paperTextureLaid": string;
+    /**
+     * 麻布目の紙
+     */
+    "paperTextureLinen": string;
     /**
      * 「{x}」がオンになっています。同期をオフにして手動でモードを切り替えますか？
      */

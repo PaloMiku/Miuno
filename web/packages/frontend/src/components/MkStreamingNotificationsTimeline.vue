@@ -225,7 +225,7 @@ defineExpose({
 
 .notifications {
 	container-type: inline-size;
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 }
 
 .item {

@@ -7,6 +7,7 @@
  */
 
 :root {
+	--MI-paper: none;
 	--MI-radius: 16px;
 	--MI-radiusControl: 12px;
 	--MI-radiusOverlay: 20px;
@@ -80,6 +81,40 @@ html[data-color-scheme=dark] {
 	}
 }
 
+html[data-theme-art=miuno] {
+	--MI-pageCorner: url('./ui/_common_/miuno-stars.svg') right bottom / min(26%, 240px) auto no-repeat;
+}
+
+html[data-theme-art=miku] {
+	--MI-pageCorner: url('./ui/_common_/miku-wave.svg') right bottom / min(32%, 300px) auto no-repeat;
+}
+
+html[data-theme-art=new-year] {
+	--MI-pageCorner: url('./ui/_common_/new-year-plum.svg') right bottom / min(28%, 280px) auto no-repeat;
+	--MI-newYearLanterns: url('./ui/_common_/new-year-lanterns.svg') center / contain no-repeat;
+}
+
+// Keep the grain behind content. The additional fibres follow the theme's ink colour.
+html[data-paper] {
+	--MI-grain: url('./ui/_common_/paper.png') 0 0 / 144px 144px;
+	--MI-paper: var(--MI-grain);
+	--MI-fibre: color-mix(in srgb, var(--MI_THEME-fg) 3%, transparent);
+
+	&[data-paper=laid] {
+		--MI-paper:
+			var(--MI-grain),
+			repeating-linear-gradient(0deg, var(--MI-fibre) 0 1px, transparent 1px 5px),
+			repeating-linear-gradient(90deg, var(--MI-fibre) 0 1px, transparent 1px 48px);
+	}
+
+	&[data-paper=linen] {
+		--MI-paper:
+			var(--MI-grain),
+			repeating-linear-gradient(90deg, var(--MI-fibre), transparent 2px, var(--MI-fibre) 4px),
+			repeating-linear-gradient(0deg, transparent, var(--MI-fibre) 1px, transparent 3px);
+	}
+}
+
 html {
 	overflow: auto;
 	overflow-wrap: break-word;
@@ -95,7 +130,7 @@ html {
 	-webkit-text-size-adjust: 100%;
 	touch-action: manipulation;
 	scroll-behavior: smooth;
-	background-color: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	color: var(--MI_THEME-fg);
 	accent-color: var(--MI_THEME-accent);
 
@@ -283,7 +318,7 @@ rt {
 	main thread scrolling になってしまい、パフォーマンスが(多分)落ちる。
 	backgroundが透明だと裏側を描画しないといけなくなるとかそういう理由かもしれない
 	*/
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI-pageCorner, none), var(--MI_THEME-bg);
 }
 
 ._pageScrollableReversed {
@@ -425,7 +460,7 @@ rt {
 }
 
 ._panel {
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 	border-radius: var(--MI-radius);
 	overflow: clip;
 }

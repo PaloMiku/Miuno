@@ -65,7 +65,7 @@ definePage(() => ({
 
 <style lang="scss" module>
 .tl {
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	border-radius: var(--MI-radius);
 	overflow: clip;
 }

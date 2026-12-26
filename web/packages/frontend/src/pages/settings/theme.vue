@@ -50,9 +50,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div class="paper">
 				<SearchMarker :keywords="['paper', 'texture']">
-					<MkSwitch v-model="usePaperTexture">
+					<MkRadios
+						v-model="paperTexture"
+						:options="[
+							{ value: 'off', label: i18n.ts.off },
+							{ value: 'fine', label: i18n.ts.paperTextureFine },
+							{ value: 'laid', label: i18n.ts.paperTextureLaid },
+							{ value: 'linen', label: i18n.ts.paperTextureLinen },
+						]"
+					>
 						<template #label><SearchLabel>{{ i18n.ts.usePaperTexture }}</SearchLabel></template>
-					</MkSwitch>
+					</MkRadios>
 				</SearchMarker>
 			</div>
 		</div>
@@ -300,7 +308,13 @@ const lightThemeId = computed({
 	},
 });
 
-const usePaperTexture = prefer.model('usePaperTexture');
+const paperTexture = computed({
+	get: () => prefer.r.usePaperTexture.value ? prefer.r.paperTextureStyle.value : 'off' as const,
+	set(style) {
+		if (style !== 'off') prefer.commit('paperTextureStyle', style);
+		prefer.commit('usePaperTexture', style !== 'off');
+	},
+});
 const syncDeviceDarkMode = prefer.model('syncDeviceDarkMode');
 const themesCount = installedThemes.value.length;
 

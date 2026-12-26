@@ -398,10 +398,10 @@ function onDrop(ev: DragEvent) {
 	}
 
 	&.paged {
-		background: var(--MI_THEME-bg) !important;
+		background: var(--MI-paper), var(--MI_THEME-bg) !important;
 
 		> .body {
-			background: var(--MI_THEME-bg) !important;
+			background: var(--MI-paper), var(--MI_THEME-bg) !important;
 			scrollbar-color: var(--MI_THEME-scrollbarHandle) transparent;
 		}
 	}
@@ -475,7 +475,7 @@ function onDrop(ev: DragEvent) {
 	overscroll-behavior-y: contain;
 	box-sizing: border-box;
 	container-type: size;
-	background-color: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	scrollbar-color: var(--MI_THEME-scrollbarHandle) var(--MI_THEME-panel);
 }
 </style>

@@ -207,6 +207,6 @@ definePage(() => ({
 
 .note {
 	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 }
 </style>

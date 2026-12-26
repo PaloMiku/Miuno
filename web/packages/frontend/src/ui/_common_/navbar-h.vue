@@ -120,7 +120,7 @@ onMounted(() => {
 	contain: strict;
 
 	&:not(.acrylic) {
-		background: var(--MI_THEME-navBg);
+		background: var(--MI-paper), var(--MI_THEME-navBg);
 		color: var(--MI_THEME-navFg);
 	}
 }
@@ -221,7 +221,7 @@ onMounted(() => {
 	right: 0;
 	z-index: 1;
 	contain: content;
-	background: var(--MI_THEME-navBg);
+	background: var(--MI-paper), var(--MI_THEME-navBg);
 }
 .search {
 	width: 180px;

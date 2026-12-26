@@ -5,6 +5,12 @@
 
 import { ref, nextTick } from 'vue';
 import { EventEmitter } from 'eventemitter3';
+import miunoLight from '@@/themes/l-miuno.json5';
+import miunoDark from '@@/themes/d-miuno.json5';
+import mikuLight from '@@/themes/l-miku.json5';
+import mikuDark from '@@/themes/d-miku.json5';
+import newYearLight from '@@/themes/l-chinese-new-year.json5';
+import newYearDark from '@@/themes/d-chinese-new-year.json5';
 import { applyThemeVariables, compile, getBuiltinThemes, parseThemeCode } from '@@/js/theme.js';
 import type { Theme, CompiledTheme } from '@@/js/theme.js';
 import { deepClone } from '@/utility/clone.js';
@@ -14,6 +20,15 @@ import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { syncSwTheme } from '@/utility/initialize-sw.js';
+
+export const illustratedThemes = [
+	{ theme: miunoLight, art: 'miuno' },
+	{ theme: miunoDark, art: 'miuno' },
+	{ theme: mikuLight, art: 'miku' },
+	{ theme: mikuDark, art: 'miku' },
+	{ theme: newYearLight, art: 'new-year' },
+	{ theme: newYearDark, art: 'new-year' },
+];
 
 type ThemeManagerEvents = {
 	'themeChanging': () => void;
@@ -90,7 +105,14 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 		if (!this.currentTheme || !this.currentCompiledTheme) return;
 
 		const scheme = applyThemeVariables(this.currentTheme, this.currentCompiledTheme);
-		window.document.documentElement.style.setProperty('color-scheme', scheme);
+		const root = window.document.documentElement;
+		root.style.setProperty('color-scheme', scheme);
+		const art = illustratedThemes.find(({ theme }) => theme.id === this.currentThemeId)?.art;
+		if (art) {
+			root.dataset.themeArt = art;
+		} else {
+			delete root.dataset.themeArt;
+		}
 
 		this.emit('themeChanging');
 	}

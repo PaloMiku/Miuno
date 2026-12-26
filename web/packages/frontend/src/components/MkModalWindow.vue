@@ -142,14 +142,14 @@ defineExpose({
 .body {
 	flex: 1;
 	overflow: auto;
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	container-type: size;
 }
 
 .footer {
 	padding: 12px 16px;
 	overflow: auto;
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	border-top: 1px solid var(--MI_THEME-divider);
 }
 </style>

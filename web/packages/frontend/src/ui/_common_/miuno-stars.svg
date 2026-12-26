@@ -1,0 +1,17 @@
+<!-- SPDX-FileCopyrightText: Miuno
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 132">
+	<defs>
+		<path id="spark" d="M0-13Q1-1 10 0Q1 1 0 13Q-1 1-10 0Q-1-1 0-13"/>
+	</defs>
+	<g opacity=".34">
+		<path d="M9 123Q161 108 223 8M72 132Q166 116 240 38" fill="none" stroke="#bd9be9" stroke-dasharray="2 6" stroke-linecap="round"/>
+		<use href="#spark" fill="#b694f1" transform="translate(112 98)"/>
+		<use href="#spark" fill="#f896be" transform="translate(192 46) scale(1.35)"/>
+		<use href="#spark" fill="#76cecc" transform="translate(180 93) scale(.63)"/>
+		<use href="#spark" fill="#f997c6" transform="translate(51 108) scale(.52)"/>
+		<circle cx="152" cy="64" r="3" fill="#89d9cc"/>
+		<circle cx="214" cy="83" r="4" fill="#b798f3"/>
+		<circle cx="133" cy="113" r="2.5" fill="#ffaec9"/>
+	</g>
+</svg>

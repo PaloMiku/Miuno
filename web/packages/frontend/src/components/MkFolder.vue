@@ -321,12 +321,12 @@ watch(opened, (isOpened) => {
 }
 
 .body {
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 	border-radius: 0 0 6px 6px;
 	container-type: inline-size;
 
 	&.bgSame {
-		background: var(--MI_THEME-bg);
+		background: var(--MI-paper), var(--MI_THEME-bg);
 
 		.inBodyHeader {
 			background: color(from var(--MI_THEME-bg) srgb r g b / 0.75);

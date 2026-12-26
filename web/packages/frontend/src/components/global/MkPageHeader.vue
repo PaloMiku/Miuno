@@ -202,6 +202,16 @@ onUnmounted(() => {
 	}
 }
 
+@media (max-width: 1279px) {
+	:global(html[data-theme-art=new-year]) .titleContainer::after {
+		content: "";
+		width: 38px;
+		height: 22px;
+		margin-left: 6px;
+		background: var(--MI-newYearLanterns);
+	}
+}
+
 .titleContainer {
 	display: flex;
 	align-items: center;

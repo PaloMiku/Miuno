@@ -211,14 +211,14 @@ router.useListener('replace', ({ fullPath }) => {
 	position: relative;
 	width: 100%;
 	height: 100%;
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 }
 
 .tabMenu {
 	position: relative;
 	margin-left: auto;
 	padding: 0 4px;
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 }
 
 .tabMenuShape {
@@ -232,7 +232,7 @@ router.useListener('replace', ({ fullPath }) => {
 
 .tabBorder {
 	height: 6px;
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 }
 
 .tabMenuButton {

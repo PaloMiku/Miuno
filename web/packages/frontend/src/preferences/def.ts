@@ -241,6 +241,9 @@ export const PREF_DEF = definePreferences({
 	usePaperTexture: {
 		default: true,
 	},
+	paperTextureStyle: {
+		default: 'fine' as 'fine' | 'laid' | 'linen',
+	},
 	useBlurEffectForModal: {
 		default: true,
 	},

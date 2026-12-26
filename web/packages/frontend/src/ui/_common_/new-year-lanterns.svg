@@ -1,0 +1,25 @@
+<!-- SPDX-FileCopyrightText: Miuno
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 54">
+	<defs>
+		<radialGradient id="silk" cy="38%" r="65%">
+			<stop stop-color="#ff7541"/>
+			<stop offset=".65" stop-color="#e32923"/>
+			<stop offset="1" stop-color="#a30c28"/>
+		</radialGradient>
+		<g id="lantern">
+			<path stroke="#b87524" stroke-width="2" d="M0-30V17"/>
+			<path fill="#ed4721" d="M-2 16h4l2 12h-8z"/>
+			<ellipse rx="18" ry="13" fill="url(#silk)"/>
+			<g stroke="#ffcd66" fill="none">
+				<ellipse rx="11" ry="13"/>
+				<ellipse rx="4" ry="13"/>
+			</g>
+			<path stroke="#f9b941" stroke-width="4" stroke-linecap="round" d="M-7-13H7M-7 13H7"/>
+			<circle cy="18" r="2.5" fill="#ffd677"/>
+		</g>
+	</defs>
+	<use href="#lantern" transform="translate(32 22) scale(1.1)"/>
+	<use href="#lantern" transform="translate(71 28) scale(.76)"/>
+	<path fill="#e99c28" d="M8 26q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6M88 6q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8"/>
+</svg>

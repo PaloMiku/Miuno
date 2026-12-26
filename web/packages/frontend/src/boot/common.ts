@@ -14,12 +14,13 @@ import type { App } from 'vue';
 import widgets from '@/widgets/index.js';
 import directives from '@/directives/index.js';
 import components from '@/components/index.js';
-import { themeManager } from '@/theme.js';
+import { illustratedThemes, themeManager } from '@/theme.js';
 import { isDeviceDarkmode } from '@/utility/is-device-darkmode.js';
 import { i18n } from '@/i18n.js';
 import { refreshCurrentAccount, login } from '@/accounts.js';
 import { store } from '@/store.js';
 import { fetchInstance, instance } from '@/instance.js';
+import { deepEqual } from '@/utility/deep-equal.js';
 import { updateDeviceKind } from '@/utility/device-kind.js';
 import { reloadChannel } from '@/utility/unison-reload.js';
 import { getUrlWithoutLoginId } from '@/utility/login-id.js';
@@ -168,12 +169,15 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		// Theme preferences store full snapshots, including retired themes and old names.
 		if (prefer.s.lightTheme?.id === 'c3f1a2b4-7d5e-4f6a-9b8c-1d2e3f4a5b6c') prefer.commit('lightTheme', null);
 		if (prefer.s.darkTheme?.id === 'd4e2b3c5-8e6f-4a7b-8c9d-2e3f4a5b6c7d') prefer.commit('darkTheme', null);
-		if (prefer.s.lightTheme?.id === defaultLightTheme.id && prefer.s.lightTheme.name !== defaultLightTheme.name) prefer.commit('lightTheme', defaultLightTheme);
-		if (prefer.s.darkTheme?.id === defaultDarkTheme.id && prefer.s.darkTheme.name !== defaultDarkTheme.name) prefer.commit('darkTheme', defaultDarkTheme);
-
 		// TODO: instance.defaultLightTheme/instance.defaultDarkThemeが不正な形式だった場合のケア
 		if (prefer.s.lightTheme == null && instance.defaultLightTheme != null) prefer.commit('lightTheme', JSON.parse(instance.defaultLightTheme));
 		if (prefer.s.darkTheme == null && instance.defaultDarkTheme != null) prefer.commit('darkTheme', JSON.parse(instance.defaultDarkTheme));
+
+		for (const key of ['lightTheme', 'darkTheme'] as const) {
+			const saved = prefer.s[key];
+			const current = illustratedThemes.find(({ theme }) => theme.id === saved?.id)?.theme;
+			if (current && !deepEqual(saved, current)) prefer.commit(key, current);
+		}
 	}
 
 	// Resolve the active palette only after device mode and instance defaults are ready.
@@ -186,6 +190,15 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	watch(prefer.r.overridedDeviceKind, (kind) => {
 		updateDeviceKind(kind);
+	}, { immediate: true });
+
+	watch([prefer.r.usePaperTexture, prefer.r.paperTextureStyle], ([enabled, style]) => {
+		const root = window.document.documentElement;
+		if (enabled) {
+			root.dataset.paper = style;
+		} else {
+			delete root.dataset.paper;
+		}
 	}, { immediate: true });
 
 	watch(prefer.r.useBlurEffectForModal, v => {

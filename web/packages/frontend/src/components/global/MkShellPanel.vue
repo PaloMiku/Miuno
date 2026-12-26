@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@cancel="onNativeCancel"
 			@click="onDrawerClick"
 		>
-			<div :class="[$style.surface, prefer.r.usePaperTexture.value ? $style.paper : null]" :style="docked ? undefined : panelStyle">
+			<div :class="$style.surface" :style="docked ? undefined : panelStyle">
 			<MkTopBar :class="$style.tabs">
 				<div :class="$style.tabScroll" role="tablist">
 					<div
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
 	height: 100%;
 	min-height: 0;
 	overflow: clip;
-	background-color: var(--MI_THEME-navBg);
+	background: var(--MI-paper), var(--MI_THEME-navBg);
 	color: var(--MI_THEME-fg);
 	outline: none;
 }
@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
 	overflow: visible;
 
 	> .surface {
-		background-color: var(--MI-shellSidebarBg, var(--MI_THEME-navBg));
+		background: var(--MI-shellSidebarBg, var(--MI-paper), var(--MI_THEME-navBg));
 	}
 
 	.tabs {
@@ -549,11 +549,6 @@ onBeforeUnmount(() => {
 		background: var(--MI_THEME-panelHighlight);
 		color: var(--MI_THEME-fg);
 	}
-}
-
-.paper {
-	background-image: url('../../ui/_common_/paper.png');
-	background-size: 144px 144px;
 }
 
 .body {

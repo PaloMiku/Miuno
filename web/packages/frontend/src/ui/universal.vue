@@ -337,7 +337,7 @@ function onContextmenu(ev: PointerEvent) {
 	contain: strict;
 	display: flex;
 	flex-direction: column;
-	background: var(--MI_THEME-navBg);
+	background: var(--MI-paper), var(--MI_THEME-navBg);
 }
 
 .nonTitlebarArea {
@@ -356,7 +356,7 @@ function onContextmenu(ev: PointerEvent) {
 .desktop {
 	--MI-shellSidebarBg: transparent;
 
-	background: var(--MI-shellBackdrop);
+	background: var(--MI-paper), var(--MI-shellBackdrop);
 
 	.nonTitlebarArea {
 		padding: var(--MI-shellGap) var(--MI-shellGap) var(--MI-shellGap) 0;
@@ -375,7 +375,7 @@ function onContextmenu(ev: PointerEvent) {
 	flex: 1;
 	min-height: 0;
 	min-width: 0;
-	background: var(--MI_THEME-bg);
+	background: var(--MI-paper), var(--MI_THEME-bg);
 	overflow: clip;
 }
 

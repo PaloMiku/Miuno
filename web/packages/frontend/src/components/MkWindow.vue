@@ -617,7 +617,7 @@ defineExpose({
 .content {
 	flex: 1;
 	overflow: auto;
-	background: var(--MI_THEME-panel);
+	background: var(--MI-paper), var(--MI_THEME-panel);
 	container-type: size;
 }
 

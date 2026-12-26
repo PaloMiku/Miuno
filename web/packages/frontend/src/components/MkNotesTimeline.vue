@@ -77,7 +77,7 @@ defineExpose({
 	container-type: inline-size;
 
 	&.noGap {
-		background: var(--MI_THEME-panel);
+		background: var(--MI-paper), var(--MI_THEME-panel);
 
 		.note {
 			border-bottom: solid 0.5px var(--MI_THEME-divider);
@@ -92,10 +92,10 @@ defineExpose({
 	}
 
 	&:not(.noGap) {
-		background: var(--MI_THEME-bg);
+		background: var(--MI-paper), var(--MI_THEME-bg);
 
 		.note {
-			background: var(--MI_THEME-panel);
+			background: var(--MI-paper), var(--MI_THEME-panel);
 			border-radius: var(--MI-radius);
 		}
 	}

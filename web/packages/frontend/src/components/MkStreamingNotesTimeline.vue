@@ -469,7 +469,7 @@ defineExpose({
 .note:not(:empty) {
 	border: 1px solid var(--MI-shellLine);
 	border-radius: var(--MI-radius);
-	background: linear-gradient(125deg, color-mix(in srgb, var(--MI_THEME-accent) 5%, transparent), transparent 55%), var(--MI_THEME-panel);
+	background: var(--MI-paper), linear-gradient(125deg, color-mix(in srgb, var(--MI_THEME-accent) 5%, transparent), transparent 55%), var(--MI_THEME-panel);
 }
 
 .notes > :not(:first-child, :empty),

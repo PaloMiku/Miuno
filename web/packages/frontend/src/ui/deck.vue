@@ -272,7 +272,7 @@ window.document.documentElement.style.scrollBehavior = 'auto';
 	height: 100dvh;
 	box-sizing: border-box;
 	flex: 1;
-	background: var(--MI_THEME-navBg);
+	background: var(--MI-paper), var(--MI_THEME-navBg);
 }
 
 .nonTitlebarArea {
@@ -288,7 +288,7 @@ window.document.documentElement.style.scrollBehavior = 'auto';
 	flex-direction: column;
 
 	&:not(.withWallpaper) {
-		background: var(--MI_THEME-deckBg);
+		background: var(--MI-paper), var(--MI-pageCorner, none), var(--MI_THEME-deckBg);
 	}
 
 	&.withSidebarAndTitlebar {
