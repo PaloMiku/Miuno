@@ -3,6 +3,7 @@
 	name: 'Miuno Dark',
 	author: 'Miuno',
 	base: 'dark',
+	splash: 'stars',
 
 	props: {
 		accent: '#c8adff',

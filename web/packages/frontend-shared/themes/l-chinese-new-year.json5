@@ -3,6 +3,7 @@
 	name: '中国新年 · 迎春',
 	author: 'Miuno',
 	base: 'light',
+	splash: 'new-year',
 
 	props: {
 		accent: '#b51e27',

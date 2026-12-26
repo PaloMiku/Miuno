@@ -26,6 +26,7 @@ export type Keys = (
 	'bootloaderLocales' |
 	'theme' |
 	'themeId' |
+	'themeSplash' |
 	'customCss' |
 	'chatMessageDrafts' |
 	'scratchpad' |

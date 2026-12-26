@@ -3,6 +3,7 @@
 	name: 'Hatsune Miku Light',
 	author: 'Miuno',
 	base: 'light',
+	splash: 'wave',
 
 	props: {
 		accent: '#096e70',

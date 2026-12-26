@@ -82,15 +82,15 @@ html[data-color-scheme=dark] {
 }
 
 html[data-theme-art=miuno] {
-	--MI-pageCorner: url('./ui/_common_/miuno-stars.svg') right bottom / min(26%, 240px) auto no-repeat;
+	--MI-pageCorner: url('/loader/miuno-stars.svg') right bottom / min(26%, 240px) auto no-repeat;
 }
 
 html[data-theme-art=miku] {
-	--MI-pageCorner: url('./ui/_common_/miku-wave.svg') right bottom / min(32%, 300px) auto no-repeat;
+	--MI-pageCorner: url('/loader/miku-wave.svg') right bottom / min(32%, 300px) auto no-repeat;
 }
 
 html[data-theme-art=new-year] {
-	--MI-pageCorner: url('./ui/_common_/new-year-plum.svg') right bottom / min(28%, 280px) auto no-repeat;
+	--MI-pageCorner: url('/loader/new-year-plum.svg') right bottom / min(28%, 280px) auto no-repeat;
 	--MI-newYearLanterns: url('./ui/_common_/new-year-lanterns.svg') center / contain no-repeat;
 }
 

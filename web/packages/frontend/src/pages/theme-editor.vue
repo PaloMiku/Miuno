@@ -45,6 +45,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<MkFolder :defaultOpen="true">
+				<template #label>{{ i18n.ts.themeSplash }}</template>
+				<div class="_gaps">
+					<MkRadios
+						:modelValue="theme.splash ?? 'plain'"
+						:options="[
+							{ value: 'plain', label: i18n.ts.themeSplashPlain },
+							{ value: 'stars', label: i18n.ts.themeSplashStars },
+							{ value: 'wave', label: i18n.ts.themeSplashWave },
+							{ value: 'new-year', label: i18n.ts.themeSplashNewYear },
+						]"
+						@update:modelValue="theme.splash = $event"
+					/>
+					<div class="_splashPreview" :data-splash="theme.splash ?? 'plain'" aria-hidden="true">
+						<img :src="instance.iconUrl || '/static-assets/favicon.png'" alt=""/>
+						<div class="_splashPreviewBar"></div>
+					</div>
+				</div>
+			</MkFolder>
+
 			<MkFolder :defaultOpen="false">
 				<template #icon><i class="ti ti-code"></i></template>
 				<template #label>{{ i18n.ts.editCode }}</template>
@@ -79,8 +99,11 @@ import JSON5 from 'json5';
 import lightTheme from '@@/themes/_light.json5';
 import darkTheme from '@@/themes/_dark.json5';
 import { host } from '@@/js/config.js';
+import { parseThemeCode } from '@@/js/theme.js';
 import type { Theme } from '@@/js/theme.js';
 import { genId } from '@/utility/id.js';
+import { instance } from '@/instance.js';
+import MkRadios from '@/components/MkRadios.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
@@ -179,7 +202,7 @@ function applyThemeCode() {
 	let parsed;
 
 	try {
-		parsed = JSON5.parse(themeCode.value);
+		parsed = parseThemeCode(themeCode.value);
 	} catch (err) {
 		os.alert({
 			type: 'error',

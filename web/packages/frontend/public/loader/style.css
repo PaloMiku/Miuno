@@ -35,44 +35,71 @@ html {
 	pointer-events: none;
 }
 
-#splashSpinner {
+/* The loader runs before Vue. Keep the editor sample and boot screen on the same presets. */
+._splashPreview {
+	position: relative;
+	height: 240px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: var(--MI-radius);
+	background-color: var(--MI_THEME-bg);
+}
+
+._splashPreview > img,
+._splashPreviewBar {
 	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: 0;
+	inset: 0;
 	margin: auto;
-	display: inline-block;
-	width: 28px;
-	height: 28px;
-	transform: translateY(70px);
-	color: var(--MI_THEME-accent);
 }
 
-#splashSpinner > .spinner {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 28px;
-	height: 28px;
-	fill-rule: evenodd;
-	clip-rule: evenodd;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	stroke-miterlimit: 1.5;
-}
-#splashSpinner > .spinner.bg {
-	opacity: 0.275;
-}
-#splashSpinner > .spinner.fg {
-	animation: splashSpinner 0.5s linear infinite;
+._splashPreview > img {
+	width: 48px;
+	height: 48px;
+	border-radius: 8px;
 }
 
-@keyframes splashSpinner {
-	0% {
-		transform: rotate(0deg);
-	}
-	100% {
-		transform: rotate(360deg);
-	}
+._splashPreviewBar {
+	width: 120px;
+	height: 3px;
+	transform: translateY(53px);
+	border-radius: 999px;
+	background-color: color-mix(in srgb, var(--MI_THEME-accent) 16%, transparent);
+}
+
+._splashPreviewBar::before {
+	content: "";
+	display: block;
+	width: 65%;
+	height: 100%;
+	border-radius: inherit;
+	background-color: var(--MI_THEME-accent);
+}
+
+html[data-splash="new-year"] #splash,
+._splashPreview[data-splash="new-year"] {
+	--splash-corner: url('/vite/loader/new-year-plum.svg');
+	--splash-size: min(28%, 280px);
+}
+
+html[data-splash="stars"] #splash,
+._splashPreview[data-splash="stars"] {
+	--splash-corner: url('/vite/loader/miuno-stars.svg');
+	--splash-size: min(26%, 240px);
+}
+
+html[data-splash="wave"] #splash,
+._splashPreview[data-splash="wave"] {
+	--splash-corner: url('/vite/loader/miku-wave.svg');
+	--splash-size: min(32%, 300px);
+}
+
+#splash:not(.captcha),
+._splashPreview {
+	background-image: var(--splash-corner, none);
+	background-size: var(--splash-size, auto) auto;
+	background-position: right bottom;
+	background-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#splash { transition: none; }
 }

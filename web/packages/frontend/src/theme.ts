@@ -5,6 +5,7 @@
 
 import { ref, nextTick } from 'vue';
 import { EventEmitter } from 'eventemitter3';
+import { isSafeMode } from '@@/js/config.js';
 import miunoLight from '@@/themes/l-miuno.json5';
 import miunoDark from '@@/themes/d-miuno.json5';
 import mikuLight from '@@/themes/l-miku.json5';
@@ -57,6 +58,9 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 		this.clearPreview();
 		miLocalStorage.setItem('theme', JSON.stringify(this.saved.compiled));
 		miLocalStorage.setItem('themeId', this.saved.theme.id);
+		const splash = this.saved.theme.splash ?? 'plain';
+		miLocalStorage.setItem('themeSplash', splash);
+		if (!isSafeMode) window.document.documentElement.dataset.splash = splash;
 		syncSwTheme(this.saved.compiled);
 	}
 
@@ -153,6 +157,7 @@ export async function installTheme(code: string): Promise<void> {
 export function clearAppliedThemeCache() {
 	miLocalStorage.removeItem('theme');
 	miLocalStorage.removeItem('themeId');
+	miLocalStorage.removeItem('themeSplash');
 }
 
 export function handleThemeInstallError(err: unknown) {

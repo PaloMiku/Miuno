@@ -9,11 +9,14 @@ import darkTheme from '@@/themes/_dark.json5';
 import lightTheme from '@@/themes/_light.json5';
 import type { BundledTheme } from 'shiki/themes';
 
+const splashStyles = ['plain', 'stars', 'wave', 'new-year'] as const;
+
 export type Theme = {
 	id: string;
 	name: string;
 	author: string;
 	desc?: string;
+	splash?: typeof splashStyles[number];
 	base?: 'dark' | 'light';
 	kind?: 'dark' | 'light'; // legacy
 	props: Record<string, string>;
@@ -160,6 +163,7 @@ export function validateTheme(theme: Record<string, any>): boolean {
 	if (theme.id == null || typeof theme.id !== 'string') return false;
 	if (theme.name == null || typeof theme.name !== 'string') return false;
 	if (theme.base == null || !['light', 'dark'].includes(theme.base)) return false;
+	if (theme.splash !== undefined && !splashStyles.includes(theme.splash)) return false;
 	if (theme.props == null || typeof theme.props !== 'object') return false;
 	return true;
 }

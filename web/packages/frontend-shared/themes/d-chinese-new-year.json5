@@ -3,6 +3,7 @@
 	name: '中国新年 · 守岁',
 	author: 'Miuno',
 	base: 'dark',
+	splash: 'new-year',
 
 	props: {
 		accent: '#ff8872',

@@ -211,6 +211,7 @@
 	if (!isSafeMode) {
 		const theme = safeParseJson(safeGet('theme'));
 		if (theme != null && typeof theme === 'object') {
+			document.documentElement.dataset.splash = safeGet('themeSplash') ?? 'plain';
 			for (const [k, v] of Object.entries(theme)) {
 				if (v == null) continue;
 				document.documentElement.style.setProperty(`--MI_THEME-${k}`, v.toString());

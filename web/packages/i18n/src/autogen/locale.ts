@@ -1357,6 +1357,26 @@ export interface Locale extends ILocale {
      */
     "syncDeviceDarkMode": string;
     /**
+     * 起動画面
+     */
+    "themeSplash": string;
+    /**
+     * シンプル
+     */
+    "themeSplashPlain": string;
+    /**
+     * 星の軌跡
+     */
+    "themeSplashStars": string;
+    /**
+     * 音の波
+     */
+    "themeSplashWave": string;
+    /**
+     * 春節
+     */
+    "themeSplashNewYear": string;
+    /**
      * サイト全体の紙の質感
      */
     "usePaperTexture": string;
