@@ -240,6 +240,9 @@ type chunk struct {
 
 	// entry tells whether the chunk starts the client of the frontend.
 	entry bool
+
+	// name holds the name that the build names the chunk with.
+	name string
 }
 
 // Manifest is the manifest of the build of the frontend.
@@ -313,6 +316,7 @@ func decodeManifest(reader io.Reader) (*Manifest, error) {
 			CSS     []string `json:"css"`
 			Imports []string `json:"imports"`
 			IsEntry bool     `json:"isEntry"`
+			Name    string   `json:"name"`
 		}
 		if err := decoder.Decode(&raw); err != nil {
 			return nil, err
@@ -324,6 +328,7 @@ func decodeManifest(reader io.Reader) (*Manifest, error) {
 			css:     raw.CSS,
 			imports: raw.Imports,
 			entry:   raw.IsEntry,
+			name:    raw.Name,
 		}
 	}
 
@@ -334,24 +339,25 @@ func decodeManifest(reader io.Reader) (*Manifest, error) {
 // starts.
 //
 // The rules are the ones of the HtmlTemplateService of the upstream backend:
-// the file that starts the client of the frontend is the file of the first
-// chunk of the manifest that is an entry of the build, the files of the style
-// are the files of the style of that chunk and of the chunks it imports, and
-// the files that the browser of the user loads before the client starts are
-// the files of the chunks that the entry imports directly.
+// the file that starts the client of the frontend is the file of the chunk
+// named entry that is an entry of the build, the files of the style are the
+// files of the style of that chunk and of the chunks it imports, and the
+// files that the browser of the user loads before the client starts are the
+// files of the chunks that the entry imports, except the translations.
 //
 // Source: packages/backend/src/server/web/HtmlTemplateService.ts
 func (m *Manifest) collect() (entry string, css []string, preloads []string) {
-	var entryChunk *chunk
+	var entryName string
+	var entryChunk chunk
 	for _, name := range m.order {
 		c := m.chunks[name]
-		if c.entry {
-			found := c
-			entryChunk = &found
+		if c.entry && c.name == "entry" {
+			entryName = name
+			entryChunk = c
 			break
 		}
 	}
-	if entryChunk == nil {
+	if entryName == "" {
 		return "", nil, nil
 	}
 
@@ -360,7 +366,6 @@ func (m *Manifest) collect() (entry string, css []string, preloads []string) {
 	// The order of the files of the style is the order in which they are
 	// found, and the upstream backend keeps them in a set that keeps that
 	// order.
-	seen := map[string]bool{}
 	styles := map[string]bool{}
 	styleOrder := []string{}
 
@@ -378,41 +383,38 @@ func (m *Manifest) collect() (entry string, css []string, preloads []string) {
 
 	// The chunks that the entry imports are loaded by the browser of the
 	// user before the client of the frontend starts, so their names are
-	// gathered here.
-	//
-	// The upstream backend collects them once, and it names the ones that the
-	// entry imports directly. The parameter says whether the walk is at the
-	// first level or below it, and the name of upstream is the opposite of
-	// it, so the name here is the one of upstream.
-	var walk func(names []string, recursive bool)
-	walk = func(names []string, recursive bool) {
+	// gathered here. The translations are left out, because the build embeds
+	// them into the entry after the manifest is written.
+	preloaded := map[string]bool{}
+	var walk func(names []string)
+	walk = func(names []string) {
 		for _, name := range names {
-			if seen[name] {
+			if name == entryName {
 				continue
 			}
-			seen[name] = true
 
 			imported, ok := m.chunks[name]
 			if !ok {
-				// The upstream backend stops the walk of the imports when a
-				// chunk of the manifest is not there, because the manifest
-				// names the chunks that the build has and a chunk that is
-				// not there is a chunk that the build lost.
-				return
+				continue
+			}
+
+			// Vite の manifest 生成後に LocaleInliner が翻訳を埋め込むため、辞書全体は先読みしない
+			if imported.name == "i18n" || preloaded[imported.file] {
+				continue
+			}
+			preloaded[imported.file] = true
+			if imported.file != "" {
+				preloads = append(preloads, imported.file)
 			}
 
 			for _, style := range imported.css {
 				addStyle(style)
 			}
 
-			if !recursive && imported.file != "" {
-				preloads = append(preloads, imported.file)
-			}
-
-			walk(imported.imports, true)
+			walk(imported.imports)
 		}
 	}
-	walk(entryChunk.imports, false)
+	walk(entryChunk.imports)
 
 	return entry, styleOrder, preloads
 }

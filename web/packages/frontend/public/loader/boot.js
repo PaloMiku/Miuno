@@ -157,8 +157,20 @@
 	//#endregion
 
 	//#region Script
+	const scriptUrl = file => `/vite/${file.replace(/^scripts\//, lang + '/')}`;
+
+	// 言語が確定次第、DOMContentLoaded を待つ間に起動に必要なモジュールを取得しておく
+	if (CLIENT_ENTRY) {
+		for (const file of [CLIENT_ENTRY, ...CLIENT_MODULE_PRELOADS]) {
+			const link = document.createElement('link');
+			link.rel = 'modulepreload';
+			link.href = scriptUrl(file);
+			document.head.appendChild(link);
+		}
+	}
+
 	const retryKey = 'miuno:appImportRetried';
-	const entry = CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts';
+	const entry = CLIENT_ENTRY ? scriptUrl(CLIENT_ENTRY) : '/vite/src/_boot_.ts';
 	async function importAppScript() {
 		try {
 			await import(entry);

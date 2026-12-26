@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"sort"
 )
 
 // ErrNotAnObject is returned when the manifest of the build of the frontend
@@ -39,6 +38,8 @@ type manifestEntry struct {
 type viteChunk struct {
 	// File is the name of the file of the chunk.
 	File string `json:"file"`
+	// Name is the name that the build names the entry point with.
+	Name string `json:"name"`
 	// CSS holds the names of the files of the style of the chunk.
 	CSS []string `json:"css"`
 	// Imports holds the names of the chunks that the chunk imports.
@@ -112,89 +113,63 @@ func readManifest(path string) ([]manifestEntry, error) {
 //
 // The rules are the ones of the upstream
 // HtmlTemplateService.collectViteAssetFiles: the entry point of the build is
-// the file that the document loads, the style sheets of it and of the chunks
-// that it loads are the style sheets of the document, and the chunks that it
-// loads directly are the ones that the document loads before the entry point.
+// the chunk named entry that is an entry point, the style sheets of it and of
+// the chunks that it loads are the style sheets of the document, and the
+// chunks that it loads are the ones that the document preloads before the
+// entry point, except the translations.
 //
 // Source: packages/backend/src/server/web/HtmlTemplateService.ts
 func collectViteAssetFiles(manifest []manifestEntry) (entry string, css []string, preloads []string) {
 	files := &ViteFiles{CSS: []string{}, ModulePreloads: []string{}}
 
-	// The upstream backend takes the first chunk of the manifest that is an
-	// entry point, and the order of the chunks of the manifest is the order
-	// that the build of the frontend wrote them in.
-	var entryChunk *viteChunk
-	for i := range manifest {
-		if manifest[i].Chunk.IsEntry {
-			chunk := manifest[i].Chunk
-			entryChunk = &chunk
-			break
+	chunks := map[string]viteChunk{}
+	var entryKey string
+	for _, item := range manifest {
+		chunks[item.Key] = item.Chunk
+		if entryKey == "" && item.Chunk.IsEntry && item.Chunk.Name == "entry" {
+			entryKey = item.Key
 		}
 	}
-	if entryChunk == nil {
+	if entryKey == "" {
 		return "", files.CSS, files.ModulePreloads
 	}
 
+	entryChunk := chunks[entryKey]
 	files.EntryJS = entryChunk.File
 
-	chunks := map[string]viteChunk{}
-	for _, item := range manifest {
-		chunks[item.Key] = item.Chunk
-	}
-
-	seen := map[string]bool{}
 	styles := map[string]bool{}
 	for _, file := range entryChunk.CSS {
 		styles[file] = true
 	}
+	preloaded := map[string]bool{}
 
-	var collect func(imports []string, recursive bool)
-	collect = func(imports []string, recursive bool) {
-		for _, id := range imports {
-			if seen[id] {
+	var collect func(chunk viteChunk)
+	collect = func(chunk viteChunk) {
+		for _, id := range chunk.Imports {
+			imported, ok := chunks[id]
+			if !ok || id == entryKey {
 				continue
 			}
-			seen[id] = true
-
-			imported, ok := chunks[id]
-			if !ok {
-				return
+			// Vite の manifest 生成後に LocaleInliner が翻訳を埋め込むため、辞書全体は先読みしない
+			if imported.Name == "i18n" || preloaded[imported.File] {
+				continue
 			}
-
+			preloaded[imported.File] = true
+			files.ModulePreloads = append(files.ModulePreloads, imported.File)
 			for _, file := range imported.CSS {
 				styles[file] = true
 			}
-
-			if len(imported.Imports) > 0 {
-				collect(imported.Imports, true)
-			}
-
-			if !recursive {
-				files.ModulePreloads = append(files.ModulePreloads, imported.File)
-			}
+			collect(imported)
 		}
 	}
-	collect(entryChunk.Imports, false)
+	collect(entryChunk)
 
 	// The order of the style sheets of the document matters, and the upstream
 	// backend adds the style sheets of the entry point first and the style
 	// sheets of the chunks that it loads after them.
-	files.CSS = append(files.CSS, orderCSS(chunks, *entryChunk, styles)...)
-
-	return files.EntryJS, files.CSS, files.ModulePreloads
-}
-
-// orderCSS sorts the style sheets of the document into the order that the
-// entry point of the build names them in.
-//
-// The upstream backend adds the style sheets of the entry point first and the
-// style sheets of the chunks that it loads after them, and the order of the
-// chunks is the order of the imports of the entry point.
-func orderCSS(chunks map[string]viteChunk, entry viteChunk, styles map[string]bool) []string {
 	ordered := make([]string, 0, len(styles))
 	seen := map[string]bool{}
-
-	var add = func(chunk viteChunk) {
+	addStyles := func(chunk viteChunk) {
 		for _, file := range chunk.CSS {
 			if styles[file] && !seen[file] {
 				seen[file] = true
@@ -202,44 +177,23 @@ func orderCSS(chunks map[string]viteChunk, entry viteChunk, styles map[string]bo
 			}
 		}
 	}
-
-	add(entry)
-
-	var walk func(imports []string)
-	walk = func(imports []string) {
-		for _, id := range imports {
+	addStyles(entryChunk)
+	walked := map[string]bool{}
+	var walk func(chunk viteChunk)
+	walk = func(chunk viteChunk) {
+		for _, id := range chunk.Imports {
 			imported, ok := chunks[id]
-			if !ok {
+			if !ok || id == entryKey || imported.Name == "i18n" || imported.File == "" || walked[imported.File] {
 				continue
 			}
-			add(imported)
-			walk(imported.Imports)
+			walked[imported.File] = true
+			addStyles(imported)
+			walk(imported)
 		}
 	}
-	walk(entry.Imports)
+	walk(entryChunk)
 
-	// The style sheets that no chunk names come last, so that no style
-	// sheet is lost.
-	for _, file := range sortedKeys(styles) {
-		if !seen[file] {
-			seen[file] = true
-			ordered = append(ordered, file)
-		}
-	}
+	files.CSS = ordered
 
-	return ordered
-}
-
-// sortedKeys returns the keys of the given set in a stable order.
-//
-// The manifest of the build of the frontend is read into a table, and the
-// order of the keys of a table of Go is not stable, so the keys are sorted to
-// keep the document of the instance the same from one page to the next.
-func sortedKeys(set map[string]bool) []string {
-	keys := make([]string, 0, len(set))
-	for key := range set {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
+	return files.EntryJS, files.CSS, files.ModulePreloads
 }

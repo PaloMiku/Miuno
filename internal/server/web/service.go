@@ -250,6 +250,10 @@ func (s *Service) page(ctx context.Context) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
+	clientPreloads, err := scriptValue(modulePreloadsOf(data.FrontendViteFiles))
+	if err != nil {
+		return Page{}, err
+	}
 	embedEntry, err := scriptValueOrNull(entryOf(data.FrontendEmbedViteFiles))
 	if err != nil {
 		return Page{}, err
@@ -260,13 +264,14 @@ func (s *Service) page(ctx context.Context) (Page, error) {
 	}
 
 	return Page{
-		ApplicationName: applicationName,
-		Comment:         template.HTML(comment),
-		Data:            data,
-		ClientEntry:     clientEntry,
-		EmbedEntry:      embedEntry,
-		Langs:           langsValue,
-		GeneratedAt:     data.Now.UnixMilli(),
+		ApplicationName:      applicationName,
+		Comment:              template.HTML(comment),
+		Data:                 data,
+		ClientEntry:          clientEntry,
+		ClientModulePreloads: clientPreloads,
+		EmbedEntry:           embedEntry,
+		Langs:                langsValue,
+		GeneratedAt:          data.Now.UnixMilli(),
 	}, nil
 }
 
@@ -280,6 +285,18 @@ func entryOf(files *ViteFiles) any {
 		return nil
 	}
 	return files.EntryJS
+}
+
+// modulePreloadsOf returns the files that the page preloads before the entry
+// point of the build of the frontend.
+//
+// The upstream backend writes an empty list when the build of the frontend is
+// not there.
+func modulePreloadsOf(files *ViteFiles) []string {
+	if files == nil || files.ModulePreloads == nil {
+		return []string{}
+	}
+	return files.ModulePreloads
 }
 
 // writeBaseHTML answers with a document that boots the client.

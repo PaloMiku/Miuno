@@ -169,6 +169,7 @@ var templates = template.Must(template.New("web").Parse(`
 <script>
 const VERSION = '{{.Data.Version}}';
 const CLIENT_ENTRY = {{.ClientEntry}};
+const CLIENT_MODULE_PRELOADS = {{.ClientModulePreloads}};
 const LANGS = {{.Langs}};
 </script>
 {{if .Data.MetaJSON}}<script type="application/json" id="misskey_meta" data-generated-at="{{.GeneratedAt}}">{{.Data.MetaJSON}}</script>
@@ -276,6 +277,9 @@ type Page struct {
 	EmbedCtxJSON template.JS
 	// ClientEntry names the entry point of the build of the frontend.
 	ClientEntry template.JS
+	// ClientModulePreloads names the files that the build of the frontend
+	// preloads before the entry point.
+	ClientModulePreloads template.JS
 	// EmbedEntry names the entry point of the build of the embedded
 	// frontend.
 	EmbedEntry template.JS
