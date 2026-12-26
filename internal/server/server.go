@@ -25,6 +25,8 @@ import (
 	"strings"
 	"time"
 
+	jsonenc "github.com/segmentio/encoding/json"
+
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/auth"
 	"github.com/PaloMiku/miuno/internal/core/meta"
@@ -963,7 +965,7 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(result); err != nil {
+		if err := jsonenc.NewEncoder(w).Encode(result); err != nil {
 			s.logger.Error("failed to encode response", "endpoint", spec.Name, "error", err)
 		}
 	}
