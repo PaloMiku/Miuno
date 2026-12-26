@@ -691,7 +691,11 @@ func (s *Service) Create(ctx context.Context, author *sqlc.User, opts CreateOpti
 		return nil, err
 	}
 
-	s.afterCreate(ctx, note, author, opts.Poll, mentioned, reply, renote)
+	// The derived steps run after the answer instead of holding the caller:
+	// the note is committed and every step below is best effort, so a slow
+	// chart, mention notification or stream publish must not delay the
+	// response that the client waits for.
+	go s.afterCreate(ctx, note, author, opts.Poll, mentioned, reply, renote)
 	return note, nil
 }
 
