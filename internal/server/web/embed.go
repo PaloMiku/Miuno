@@ -159,7 +159,7 @@ func (s *Service) renderEmbed(w http.ResponseWriter, r *http.Request, ctx *templ
 		return
 	}
 
-	s.writeHTML(w, body)
+	s.writeHTML(w, r, body)
 }
 
 // serveInfoCardPage answers with the card of the information of the instance.
@@ -209,7 +209,7 @@ func (s *Service) serveInfoCardPage(w http.ResponseWriter, r *http.Request) {
 	}
 	out.WriteString("</div></div></body></html>")
 
-	s.writeHTML(w, out.String())
+	s.writeHTML(w, r, out.String())
 }
 
 const toolPageHead = `<!DOCTYPE html><html lang="en"><head>` +
@@ -239,7 +239,7 @@ func (s *Service) serveBiosPage(w http.ResponseWriter, r *http.Request) {
 		<button id="ls">Edit local storage</button><div id="content"></div></main>` +
 		`<script src="/static-assets/misc/bios.js"></script></body></html>`
 
-	s.writeHTML(w, body)
+	s.writeHTML(w, r, body)
 }
 
 // serveCliPage answers with the simple client of the instance.
@@ -264,7 +264,7 @@ func (s *Service) serveCliPage(w http.ResponseWriter, r *http.Request) {
 		<div id="tl"></div></main>` +
 		`<script src="/static-assets/misc/cli.js"></script></body></html>`
 
-	s.writeHTML(w, body)
+	s.writeHTML(w, r, body)
 }
 
 // serveFlushPage answers with the page that clears the preferences and the
@@ -290,7 +290,7 @@ func (s *Service) serveFlushPage(w http.ResponseWriter, r *http.Request) {
 		<div id="msg" role="log"></div></main>` +
 		`<script src="/static-assets/misc/flush.js"></script></body></html>`
 
-	s.writeHTML(w, body)
+	s.writeHTML(w, r, body)
 }
 
 // originIsSecureAndLocal reports whether the given origin is the address of

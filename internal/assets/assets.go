@@ -23,7 +23,7 @@
 package assets
 
 import (
-	"compress/gzip"
+	"github.com/PaloMiku/miuno/internal/httpgzip"
 	"io"
 	"io/fs"
 	"net/http"
@@ -32,7 +32,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 )
 
 // The caches of the answers of the static files.
@@ -433,18 +432,10 @@ func serve(w http.ResponseWriter, r *http.Request, file fs.File, info fs.FileInf
 		w.Header().Add("Vary", "Accept-Encoding")
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 			r.Header.Get("Range") == "" &&
-			acceptsGzip(r.Header.Get("Accept-Encoding")) &&
-			info.Size() >= compressMinSize {
-			gw := &gzipResponseWriter{ResponseWriter: w}
-			if r.Method == http.MethodGet {
-				writer := gzipPool.Get().(*gzip.Writer)
-				writer.Reset(w)
-				gw.writer = writer
-				defer func() {
-					_ = writer.Close()
-					gzipPool.Put(writer)
-				}()
-			}
+			httpgzip.Accepts(r.Header.Get("Accept-Encoding")) &&
+			info.Size() >= httpgzip.MinSize {
+			gw := httpgzip.NewWriter(w, r.Method == http.MethodGet)
+			defer func() { _ = gw.Close() }()
 			http.ServeContent(gw, r, info.Name(), info.ModTime(), seeker)
 			return
 		}
@@ -452,9 +443,6 @@ func serve(w http.ResponseWriter, r *http.Request, file fs.File, info fs.FileInf
 
 	http.ServeContent(w, r, info.Name(), info.ModTime(), seeker)
 }
-
-// compressMinSize is the smallest file that is worth compressing.
-const compressMinSize = 1024
 
 // compressible reports whether the kind of the contents of a file is one that
 // gzip makes smaller.
@@ -464,54 +452,6 @@ func compressible(name string) bool {
 		return false
 	}
 	return textKind(kind) || kind == "image/svg+xml" || kind == "application/manifest+json"
-}
-
-// gzipPool holds the writers of the compressed static files.
-var gzipPool = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
-
-// gzipResponseWriter writes a compressed answer and drops the length of the
-// uncompressed file, which would no longer match the body.
-type gzipResponseWriter struct {
-	http.ResponseWriter
-	writer *gzip.Writer
-}
-
-func (w *gzipResponseWriter) WriteHeader(code int) {
-	// A not modified answer carries no body and must not carry a coding.
-	if code != http.StatusNotModified {
-		w.Header().Set("Content-Encoding", "gzip")
-		w.Header().Del("Content-Length")
-	}
-	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *gzipResponseWriter) Write(p []byte) (int, error) {
-	return w.writer.Write(p)
-}
-
-// acceptsGzip reports whether the client accepts a gzip answer.
-func acceptsGzip(header string) bool {
-	wildcard := false
-	for _, item := range strings.Split(header, ",") {
-		parts := strings.Split(item, ";")
-		coding := strings.ToLower(strings.TrimSpace(parts[0]))
-		q := 1.0
-		for _, param := range parts[1:] {
-			param = strings.TrimSpace(param)
-			if value, ok := strings.CutPrefix(param, "q="); ok {
-				if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil {
-					q = parsed
-				}
-			}
-		}
-		switch coding {
-		case "gzip":
-			return q > 0
-		case "*":
-			wildcard = q > 0
-		}
-	}
-	return wildcard
 }
 
 // etagOf returns the sign that names a file of a tree.

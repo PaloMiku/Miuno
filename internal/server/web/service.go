@@ -24,6 +24,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/config"
 	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/db"
+	"github.com/PaloMiku/miuno/internal/httpgzip"
 	"github.com/PaloMiku/miuno/internal/server/api"
 )
 
@@ -321,7 +322,7 @@ func (s *Service) writeBaseHTML(w http.ResponseWriter, r *http.Request, body str
 		return
 	}
 
-	s.writeHTML(w, body)
+	s.writeHTML(w, r, body)
 }
 
 // hasFrontendBuild reports whether the instance serves a build of the
@@ -371,8 +372,22 @@ func requestMatchesETag(r *http.Request, etag string) bool {
 // HTML.
 //
 // Source: packages/backend/src/server/web/HtmlTemplateService.ts
-func (s *Service) writeHTML(w http.ResponseWriter, body string) {
+func (s *Service) writeHTML(w http.ResponseWriter, r *http.Request, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Add("Vary", "Accept-Encoding")
+	if len(body) >= httpgzip.MinSize && httpgzip.Accepts(r.Header.Get("Accept-Encoding")) {
+		gw := httpgzip.NewWriter(w, r.Method != http.MethodHead)
+		gw.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			if _, err := gw.Write([]byte(body)); err != nil {
+				s.logger.Error("write the page of the instance", "error", err)
+			}
+		}
+		if err := gw.Close(); err != nil {
+			s.logger.Error("close the compressed page of the instance", "error", err)
+		}
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write([]byte(body)); err != nil {
 		s.logger.Error("write the page of the instance", "error", err)
