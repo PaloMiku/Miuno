@@ -145,17 +145,23 @@ type Backend struct {
 // queue.
 //
 // The first worker to find the queue empty becomes its leader and polls it
-// every waitTimeout. The other workers wait until a job is taken or the
-// leader stops, and then poll themselves. The queue is asked at the same
-// pace as before, while the storage sees one empty poll per process and
-// queue rather than one per worker.
+// every waitTimeout. The other workers wait until the leader hands the queue
+// over, then one of them polls it. A local write wakes the leader at once, and
+// a job that is taken wakes one waiter rather than every waiter, so an idle
+// queue keeps one poll per wait and a busy queue fills its workers without a
+// thundering herd.
 type idlePoller struct {
 	// leader is the token of the Take call that polls the queue, and nil when
 	// no worker of the process is polling it.
 	leader *int
-	// wake is closed when the leader is released, so that the waiting
-	// workers compete to poll the queue themselves.
-	wake chan struct{}
+	// leaderWake is closed to make a leader that waits for its poll interval
+	// poll at once, and it is nil while the leader is not waiting.
+	leaderWake chan struct{}
+	// pending says that a job arrived while the leader was not waiting, so
+	// its next poll skips the interval.
+	pending bool
+	// waiters are the calls that wait for the leader to hand the queue over.
+	waiters []chan struct{}
 }
 
 // New returns a backend that keeps the jobs of the queues in Redis.
@@ -278,6 +284,10 @@ func (b *Backend) Add(ctx context.Context, name string, jobName string, data any
 		return nil, fmt.Errorf("queue: write the job: %w", err)
 	}
 
+	if opts.Delay <= 0 {
+		b.pollNow(name)
+	}
+
 	return &queue.Job{
 		ID:          jobID,
 		Name:        jobName,
@@ -374,6 +384,9 @@ func (b *Backend) AddMany(ctx context.Context, name string, jobs []queue.Batch, 
 			return fmt.Errorf("queue: write the jobs: %w", err)
 		}
 	}
+	if opts.Delay <= 0 {
+		b.pollNow(name)
+	}
 	return nil
 }
 
@@ -453,33 +466,80 @@ func (b *Backend) Take(ctx context.Context, name string) (*queue.Job, error) {
 // other callers of the same queue in this process wait for the lead to be
 // released by a job that was taken or by a leader that stopped.
 func (b *Backend) waitIdle(ctx context.Context, name string, token *int) error {
-	for {
-		b.idleMu.Lock()
-		if b.idlePollers == nil {
-			b.idlePollers = map[string]*idlePoller{}
-		}
-		poller := b.idlePollers[name]
-		if poller == nil {
-			poller = &idlePoller{wake: make(chan struct{})}
-			b.idlePollers[name] = poller
-		}
-		if poller.leader == nil || poller.leader == token {
-			poller.leader = token
+	b.idleMu.Lock()
+	if b.idlePollers == nil {
+		b.idlePollers = map[string]*idlePoller{}
+	}
+	poller := b.idlePollers[name]
+	if poller == nil {
+		poller = &idlePoller{}
+		b.idlePollers[name] = poller
+	}
+	if poller.leader == nil || poller.leader == token {
+		poller.leader = token
+		if poller.pending {
+			poller.pending = false
 			b.idleMu.Unlock()
-			if err := waitForPoll(ctx, waitTimeout); err != nil {
-				b.releaseIdle(name, token)
-				return err
-			}
 			return nil
 		}
-		wake := poller.wake
+		wake := make(chan struct{})
+		poller.leaderWake = wake
 		b.idleMu.Unlock()
+
+		timer := time.NewTimer(waitTimeout)
+		defer timer.Stop()
 		select {
 		case <-ctx.Done():
+			b.releaseIdle(name, token)
 			return ctx.Err()
+		case <-timer.C:
 		case <-wake:
 		}
+
+		b.idleMu.Lock()
+		if poller.leaderWake == wake {
+			poller.leaderWake = nil
+		}
+		b.idleMu.Unlock()
+		return nil
 	}
+
+	wake := make(chan struct{})
+	poller.waiters = append(poller.waiters, wake)
+	b.idleMu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		b.idleMu.Lock()
+		removed := false
+		for i, waiter := range poller.waiters {
+			if waiter == wake {
+				poller.waiters = append(poller.waiters[:i], poller.waiters[i+1:]...)
+				removed = true
+				break
+			}
+		}
+		if !removed {
+			// The wake was handed to this call while its context ended, so
+			// pass it to the next waiter instead of losing it.
+			b.wakeWaiterLocked(poller)
+		}
+		b.idleMu.Unlock()
+		return ctx.Err()
+	case <-wake:
+		return nil
+	}
+}
+
+// wakeWaiterLocked wakes one waiting caller when one waits.
+func (b *Backend) wakeWaiterLocked(poller *idlePoller) {
+	if len(poller.waiters) == 0 {
+		return
+	}
+	last := len(poller.waiters) - 1
+	waiter := poller.waiters[last]
+	poller.waiters = poller.waiters[:last]
+	close(waiter)
 }
 
 // releaseIdle gives up the lead of the polling of a queue when the caller
@@ -492,22 +552,41 @@ func (b *Backend) releaseIdle(name string, token *int) {
 		return
 	}
 	poller.leader = nil
-	close(poller.wake)
-	poller.wake = make(chan struct{})
+	poller.leaderWake = nil
+	b.wakeWaiterLocked(poller)
 }
 
-// notifyIdle wakes the workers that wait for a job of a queue when a job was
-// taken out of it.
+// notifyIdle hands an idle queue over to one waiter after a job was taken out
+// of it.
 func (b *Backend) notifyIdle(name string) {
 	b.idleMu.Lock()
 	defer b.idleMu.Unlock()
 	poller := b.idlePollers[name]
-	if poller == nil || poller.leader == nil {
+	if poller == nil {
 		return
 	}
-	poller.leader = nil
-	close(poller.wake)
-	poller.wake = make(chan struct{})
+	if poller.leader != nil || len(poller.waiters) > 0 {
+		poller.leader = nil
+		poller.leaderWake = nil
+		b.wakeWaiterLocked(poller)
+	}
+}
+
+// pollNow makes a leader that waits for its poll interval ask the queue at
+// once after a local write made a job available.
+func (b *Backend) pollNow(name string) {
+	b.idleMu.Lock()
+	defer b.idleMu.Unlock()
+	poller := b.idlePollers[name]
+	if poller == nil {
+		return
+	}
+	if poller.leaderWake != nil {
+		close(poller.leaderWake)
+		poller.leaderWake = nil
+		return
+	}
+	poller.pending = true
 }
 
 // recordActive counts a job that became active.
@@ -639,23 +718,6 @@ func (b *Backend) stateOf(ctx context.Context, name, jobID string) (queue.State,
 	return "", nil
 }
 
-// waitForPoll waits for the given time, and it ends when the context is done.
-//
-// It is the wait of a poll of a queue that may hand no job out, so that a
-// queue that hands none is asked again at the pace of the wait rather than at
-// the pace of the loop of the caller.
-func waitForPoll(ctx context.Context, delay time.Duration) error {
-	timer := time.NewTimer(delay)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
 // Pause stops a queue from handing its jobs out.
 //
 // The rules are the ones of the upstream BullMQ: the mark of the pause lives
@@ -673,6 +735,7 @@ func (b *Backend) Resume(ctx context.Context, name string) error {
 	if err := b.client.Del(ctx, b.key(name, "paused")).Err(); err != nil {
 		return fmt.Errorf("queue: start the queue: %w", err)
 	}
+	b.pollNow(name)
 	return nil
 }
 
@@ -705,6 +768,7 @@ func (b *Backend) PromoteJobs(ctx context.Context, name string) error {
 			return fmt.Errorf("queue: promote the delayed jobs: %w", err)
 		}
 		if moved == 0 {
+			b.pollNow(name)
 			return nil
 		}
 	}
@@ -1179,6 +1243,7 @@ func (b *Backend) RetryJob(ctx context.Context, name, jobID string) error {
 	if moved == 0 {
 		return fmt.Errorf("%w: %s of %s", queue.ErrNotFound, jobID, name)
 	}
+	b.pollNow(name)
 
 	return nil
 }
