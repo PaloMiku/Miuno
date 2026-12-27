@@ -25,8 +25,30 @@ import (
 var (
 	packerMu             sync.RWMutex
 	notePacker           = map[*db.Pool]NotePacker{}
+	noteDraftPacker      = map[*db.Pool]NoteDraftPacker{}
 	chatInvitationPacker = map[*db.Pool]ChatInvitationPacker{}
 )
+
+// NoteDraftPacker packs the note draft a scheduled note notification points at.
+type NoteDraftPacker interface {
+	PackDraft(ctx context.Context, draftID string, me *sqlc.User) (map[string]any, error)
+}
+
+// SetNoteDraftPacker sets the packer of the note drafts.
+func SetNoteDraftPacker(pool *db.Pool, packer NoteDraftPacker) {
+	packerMu.Lock()
+	defer packerMu.Unlock()
+
+	noteDraftPacker[pool] = packer
+}
+
+// currentNoteDraftPacker returns the packer of the note drafts.
+func currentNoteDraftPacker(pool *db.Pool) NoteDraftPacker {
+	packerMu.RLock()
+	defer packerMu.RUnlock()
+
+	return noteDraftPacker[pool]
+}
 
 // ChatInvitationPacker packs the invitation a chat notification points at.
 //

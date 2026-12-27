@@ -76,6 +76,34 @@ func (q *Queries) DriveFileOfOwnerOrdered(ctx context.Context, arg DriveFileOfOw
 	return items, nil
 }
 
+const noteDraftClearSchedule = `-- name: NoteDraftClearSchedule :execrows
+UPDATE note_draft
+SET "isActuallyScheduled" = FALSE, "scheduledAt" = NULL
+WHERE id = $1
+  AND "isActuallyScheduled" = TRUE
+  AND "scheduledAt" = $2
+`
+
+type NoteDraftClearScheduleParams struct {
+	ID          string
+	ScheduledAt pgtype.Timestamptz
+}
+
+// NoteDraftClearSchedule
+//
+//	UPDATE note_draft
+//	SET "isActuallyScheduled" = FALSE, "scheduledAt" = NULL
+//	WHERE id = $1
+//	  AND "isActuallyScheduled" = TRUE
+//	  AND "scheduledAt" = $2
+func (q *Queries) NoteDraftClearSchedule(ctx context.Context, arg NoteDraftClearScheduleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, noteDraftClearSchedule, arg.ID, arg.ScheduledAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const noteDraftCount = `-- name: NoteDraftCount :one
 SELECT count(*) FROM note_draft WHERE "userId" = $1
 `

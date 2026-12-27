@@ -81,6 +81,13 @@ LIMIT sqlc.arg('limit');
 -- name: NoteDraftOfIDAny :one
 SELECT * FROM note_draft WHERE id = sqlc.arg('id');
 
+-- name: NoteDraftClearSchedule :execrows
+UPDATE note_draft
+SET "isActuallyScheduled" = FALSE, "scheduledAt" = NULL
+WHERE id = sqlc.arg('id')
+  AND "isActuallyScheduled" = TRUE
+  AND "scheduledAt" = sqlc.arg('scheduled_at');
+
 -- name: NoteDraftDueScheduled :many
 SELECT * FROM note_draft
 WHERE "isActuallyScheduled" = TRUE

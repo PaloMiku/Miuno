@@ -536,6 +536,21 @@ func (s *Service) packOne(ctx context.Context, n sqlc.Notification, me *sqlc.Use
 		out["note"] = packed
 	}
 
+	if n.Type == "scheduledNotePostFailed" {
+		packer := currentNoteDraftPacker(s.pool)
+		if packer == nil || n.NoteDraftID == "" {
+			return nil, nil
+		}
+		packed, err := packer.PackDraft(ctx, n.NoteDraftID, me)
+		if err != nil {
+			return nil, err
+		}
+		if packed == nil {
+			return nil, nil
+		}
+		out["noteDraft"] = packed
+	}
+
 	if n.Type == "chatRoomInvitationReceived" {
 		packer := currentChatInvitationPacker(s.pool)
 		if packer == nil || n.InvitationID == "" {

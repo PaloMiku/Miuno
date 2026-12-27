@@ -24,6 +24,7 @@ import (
 	"github.com/PaloMiku/miuno/internal/core/channel"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/note"
+	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/core/pagination"
 	"github.com/PaloMiku/miuno/internal/core/queue"
 	"github.com/PaloMiku/miuno/internal/core/schedulqueue"
@@ -142,12 +143,24 @@ type Service struct {
 	channels *channel.Service
 	drive    *drive.Service
 
+	// notifications writes the notifications of the drafts.
+	notifications *notification.Service
+
 	// queue holds the jobs of the scheduled notes.
 	queue queue.Backend
 }
 
 // ServiceOption configures a Service at construction.
 type ServiceOption func(*Service)
+
+// WithNotifications makes drafts notify through the given service.
+func WithNotifications(service *notification.Service) ServiceOption {
+	return func(s *Service) {
+		if service != nil {
+			s.notifications = service
+		}
+	}
+}
 
 // WithQueue makes the drafts put their jobs into the given queue.
 //
@@ -185,6 +198,9 @@ func NewService(pool *db.Pool, queries *sqlc.Queries, cfg *config.Config, notes 
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.notifications == nil {
+		s.notifications = notification.NewService(pool, queries, cfg)
 	}
 	return s
 }
@@ -742,6 +758,18 @@ func (s *Service) Validate(ctx context.Context, me *sqlc.User, opts Options) err
 	return nil
 }
 
+// PackDraft renders the draft with the given identifier.
+func (s *Service) PackDraft(ctx context.Context, draftID string, me *sqlc.User) (map[string]any, error) {
+	row, err := s.queries.NoteDraftOfIDAny(ctx, draftID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("draft: read the draft: %w", err)
+	}
+	return s.Pack(ctx, &row, me)
+}
+
 // Pack renders a draft in the packed form that the API returns.
 //
 // The rules are the ones of the upstream NoteDraftEntityService.pack.
@@ -1065,7 +1093,26 @@ func (s *Service) Publish(ctx context.Context, draftID string) error {
 	if err != nil {
 		return err
 	}
-	if author == nil {
+	if author == nil || author.IsDeleted {
+		return nil
+	}
+
+	if author.IsSuspended || author.MovedToURI != nil {
+		affected, err := s.queries.NoteDraftClearSchedule(ctx, sqlc.NoteDraftClearScheduleParams{
+			ID:          draft.ID,
+			ScheduledAt: draft.ScheduledAt,
+		})
+		if err != nil {
+			return fmt.Errorf("draft: clear the schedule of the failed draft: %w", err)
+		}
+		if affected > 0 {
+			if err := s.notifications.Create(ctx, draft.UserID, sqlc.Notification{
+				Type:        "scheduledNotePostFailed",
+				NoteDraftID: draft.ID,
+			}); err != nil {
+				return fmt.Errorf("draft: notify that the scheduled note failed: %w", err)
+			}
+		}
 		return nil
 	}
 

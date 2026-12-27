@@ -307,7 +307,7 @@ func Build(
 		Chat:               chatService,
 		Clips:              clip.NewService(pool, queries, cfg),
 		DeleteAccounts:     deleteaccount.NewService(pool, queries, cfg, driveRegistry),
-		Drafts:             draft.NewService(pool, queries, cfg, notes, draft.WithQueue(queueBackend), draft.WithStorageRegistry(driveRegistry)),
+		Drafts:             draft.NewService(pool, queries, cfg, notes, draft.WithQueue(queueBackend), draft.WithStorageRegistry(driveRegistry), draft.WithNotifications(notificationService)),
 		Drives:             driveService,
 		Emojis:             emojis,
 		Exports:            export.NewService(pool, queries, cfg, driveRegistry),
@@ -390,6 +390,9 @@ func (a *App) Deps(queue queue.Backend, limiter *ratelimit.Limiter) *api.Deps {
 func (a *App) Wire() {
 	// The notifications of the instance pack the notes they point at.
 	notification.SetNotePacker(a.Pool, a.Notes)
+
+	// The scheduled note failure notifications pack the drafts they point at.
+	notification.SetNoteDraftPacker(a.Pool, a.deps.Drafts)
 
 	// The accounts pack the notes they pin.
 	user.SetNotePacker(a.Pool, a.Notes)
