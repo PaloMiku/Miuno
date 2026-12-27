@@ -358,7 +358,7 @@ func driveFilesUpdate(ctx context.Context, req *api.Request) (any, error) {
 
 	if raw, present := req.Params["comment"]; present {
 		if value, ok := raw.(string); ok {
-			if len(value) > 512 {
+			if len(value) > 1500 {
 				return nil, apierr.NewInvalidParam()
 			}
 			opts.Comment = &value
@@ -1236,7 +1236,7 @@ func driveCommentParam(params api.Params) (*string, error) {
 	if !ok {
 		return nil, nil
 	}
-	if len(value) > 512 {
+	if len(value) > 1500 {
 		return nil, apierr.NewInvalidParam()
 	}
 	return &value, nil

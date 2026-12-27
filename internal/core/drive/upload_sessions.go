@@ -176,7 +176,7 @@ func uploadSessionStatus(session sqlc.DriveUploadSession, parts []sqlc.DriveUplo
 
 func (s *Service) StartUploadSession(ctx context.Context, opts StartUploadSessionOptions) (UploadSessionStatus, error) {
 	if opts.UserID == "" || opts.Size < 0 || opts.Size > math.MaxInt32 || uploadPartCount(opts.Size) == 0 ||
-		len(opts.Name) > 200 || len(opts.StoragePurpose) > 200 || (opts.Comment != nil && len(*opts.Comment) > 512) ||
+		len(opts.Name) > 200 || len(opts.StoragePurpose) > 200 || (opts.Comment != nil && len(*opts.Comment) > 1500) ||
 		(opts.SHA256 != "" && !validHexDigest(opts.SHA256, sha256.Size)) {
 		return UploadSessionStatus{}, ErrMaxFileSizeExceeded
 	}
