@@ -238,14 +238,23 @@ func (s *Service) Notes(ctx context.Context, r *sqlc.Role, me *sqlc.User, opts N
 
 // AddNote lets a note join the timelines of the roles of its author.
 //
-// The rules are the ones of the upstream RoleService.addNoteToRoleTimeline.
+// The rules are the ones of the upstream RoleService.addNoteToRoleTimeline:
+// only public notes join the timeline of a role, and only the roles that are
+// public and explorable hold a timeline of their own.
 func (s *Service) AddNote(ctx context.Context, n *sqlc.Note, author *sqlc.User) error {
+	if n.Visibility != "public" {
+		return nil
+	}
+
 	roles, err := s.users.Roles(ctx, author.ID)
 	if err != nil {
 		return err
 	}
 
 	for _, r := range roles {
+		if !r.IsPublic || !r.IsExplorable {
+			continue
+		}
 		s.timelines.Push(TimelineOf(r.ID), n.ID, fanout.RoleMaxlen)
 	}
 	return nil

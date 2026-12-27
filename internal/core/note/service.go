@@ -966,20 +966,29 @@ func (s *Service) Publish(ctx context.Context, n *sqlc.Note, author *sqlc.User, 
 		})
 	}
 
-	// The note joins the timeline of every role of its author.
-	roles, err := s.roles.RolesOf(ctx, author.ID)
-	if err != nil {
-		return err
-	}
-	for _, r := range roles {
-		stream.Default.Publish(stream.Event{
-			Type: "roleTimelineStream",
-			Body: stream.RoleTimelineStreamEvent{
-				RoleID: r.ID,
-				Type:   "note",
-				Body:   packed,
-			},
-		})
+	// A public note reaches the stream of the roles of its author that are
+	// public and explorable.
+	//
+	// The upstream RoleService.addNoteToRoleTimeline publishes this event
+	// under the same rules as the timeline of the role itself.
+	if n.Visibility == "public" {
+		roles, err := s.roles.RolesOf(ctx, author.ID)
+		if err != nil {
+			return err
+		}
+		for _, r := range roles {
+			if !r.IsPublic || !r.IsExplorable {
+				continue
+			}
+			stream.Default.Publish(stream.Event{
+				Type: "roleTimelineStream",
+				Body: stream.RoleTimelineStreamEvent{
+					RoleID: r.ID,
+					Type:   "note",
+					Body:   packed,
+				},
+			})
+		}
 	}
 
 	if err := s.webhooks.Notify(ctx, author.ID, "note", map[string]any{
