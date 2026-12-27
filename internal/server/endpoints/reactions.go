@@ -153,7 +153,7 @@ func notesReactions(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newReactionError("No such note.", "NO_SUCH_NOTE", errIDNoSuchNoteList, http.StatusBadRequest)
 	}
 
-	opts := reaction.ListOptions{Limit: 10}
+	opts := reaction.ListOptions{Me: me, Limit: 10}
 	if raw, present := req.Params["limit"]; present {
 		limit, ok := raw.(float64)
 		if !ok || limit < 1 || limit > 100 {

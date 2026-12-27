@@ -1911,6 +1911,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "followersVisibility", Type: "String", Enum: []string{"public", "followers", "private"}},
 		{Name: "mutedWords", Type: "Array"},
 		{Name: "hardMutedWords", Type: "Array"},
+		{Name: "hardMutedEmojis", Type: "Array"},
 		{Name: "mutedInstances", Type: "Array"},
 		{Name: "notificationRecieveConfig", Type: "Object"},
 		{Name: "emailNotificationTypes", Type: "Array"},

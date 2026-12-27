@@ -6261,6 +6261,14 @@ export interface Locale extends ILocale {
      */
     "emojiMute": string;
     /**
+     * 絵文字の完全ミュート
+     */
+    "hardEmojiMute": string;
+    /**
+     * 指定した絵文字を含むノートを非表示にし、その絵文字へのリアクションと通知を無効にします。絵文字ミュートとは異なり、絵文字は完全に表示されなくなります。
+     */
+    "hardEmojiMuteDescription": string;
+    /**
      * 絵文字ミュート解除
      */
     "emojiUnmute": string;

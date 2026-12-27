@@ -4158,6 +4158,7 @@ export type components = {
             unreadNotificationsCount: number;
             mutedWords: string[][];
             hardMutedWords: string[][];
+            hardMutedEmojis: string[];
             mutedInstances: string[];
             notificationRecieveConfig: {
                 note?: {
@@ -27951,6 +27952,7 @@ export interface operations {
                     pinnedPageId?: string | null;
                     mutedWords?: (string[] | string)[];
                     hardMutedWords?: (string[] | string)[];
+                    hardMutedEmojis?: string[];
                     mutedInstances?: string[];
                     notificationRecieveConfig?: {
                         note?: {

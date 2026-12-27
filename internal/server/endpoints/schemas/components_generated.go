@@ -385,6 +385,7 @@ func registerComponents(r *api.Registry) {
 		"followApprovalRemoteSeconds":     api.Number().WithNullable(),
 		"followedMessage":                 api.String().WithNullable(),
 		"hardMutedWords":                  api.ArrayOf(api.ArrayOf(api.String())),
+		"hardMutedEmojis":                 api.ArrayOf(api.String()),
 		"hasPendingReceivedFollowRequest": api.Boolean(),
 		"hasUnreadAnnouncement":           api.Boolean(),
 		"hasUnreadChannel":                api.Boolean(),
@@ -438,7 +439,7 @@ func registerComponents(r *api.Registry) {
 		"unreadAnnouncements":       api.ArrayOf(api.Ref("Announcement")),
 		"unreadNotificationsCount":  api.Number(),
 		"usePasswordLessLogin":      api.Boolean().WithDefault(false),
-	}, "avatarId", "bannerId", "followedMessage", "isModerator", "isAdmin", "injectFeaturedNote", "receiveAnnouncementEmail", "alwaysMarkNsfw", "autoSensitive", "carefulBot", "autoAcceptFollowed", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", "noCrawle", "preventAiLearning", "isExplorable", "isDeleted", "twoFactorBackupCodesStock", "hideOnlineStatus", "hasUnreadSpecifiedNotes", "hasUnreadMentions", "hasUnreadChatMessages", "hasUnreadAnnouncement", "unreadAnnouncements", "hasUnreadChannel", "hasUnreadNotification", "hasPendingReceivedFollowRequest", "unreadNotificationsCount", "mutedWords", "hardMutedWords", "mutedInstances", "notificationRecieveConfig", "emailNotificationTypes", "achievements", "loggedInDays", "policies", "twoFactorEnabled", "usePasswordLessLogin", "securityKeys"))
+	}, "avatarId", "bannerId", "followedMessage", "isModerator", "isAdmin", "injectFeaturedNote", "receiveAnnouncementEmail", "alwaysMarkNsfw", "autoSensitive", "carefulBot", "autoAcceptFollowed", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", "noCrawle", "preventAiLearning", "isExplorable", "isDeleted", "twoFactorBackupCodesStock", "hideOnlineStatus", "hasUnreadSpecifiedNotes", "hasUnreadMentions", "hasUnreadChatMessages", "hasUnreadAnnouncement", "unreadAnnouncements", "hasUnreadChannel", "hasUnreadNotification", "hasPendingReceivedFollowRequest", "unreadNotificationsCount", "mutedWords", "hardMutedWords", "hardMutedEmojis", "mutedInstances", "notificationRecieveConfig", "emailNotificationTypes", "achievements", "loggedInDays", "policies", "twoFactorEnabled", "usePasswordLessLogin", "securityKeys"))
 	r.RegisterComponent("MetaClientOptions", api.Object(map[string]api.Schema{
 		"entrancePageStyle":        api.String().WithEnum("classic", "simple"),
 		"showActivitiesForVisitor": api.Boolean(),

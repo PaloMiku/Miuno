@@ -493,6 +493,15 @@ func (s *Service) List(ctx context.Context, n *sqlc.Note, opts ListOptions) ([]*
 		limit = 10
 	}
 
+	muted := emoji.MuteSet{}
+	if opts.Me != nil {
+		var err error
+		muted, err = s.users.HardMutedEmojis(ctx, opts.Me.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	rows, err := s.queries.NoteReactionListOfNote(ctx, sqlc.NoteReactionListOfNoteParams{
 		NoteID:   n.ID,
 		Reaction: filter,
@@ -506,6 +515,9 @@ func (s *Service) List(ctx context.Context, n *sqlc.Note, opts ListOptions) ([]*
 
 	out := make([]*sqlc.NoteReaction, 0, len(rows))
 	for i := range rows {
+		if muted.Muted(rows[i].Reaction) {
+			continue
+		}
 		out = append(out, &rows[i])
 	}
 	return out, nil
@@ -528,6 +540,8 @@ func reactionFilterOf(typ string) string {
 
 // ListOptions describes a request for the reactions of a note.
 type ListOptions struct {
+	// Me is the caller, whose hard-muted emojis are left out.
+	Me *sqlc.User
 	// Limit is the number of the reactions the list holds.
 	Limit int
 	// Type keeps only the reactions of one kind.

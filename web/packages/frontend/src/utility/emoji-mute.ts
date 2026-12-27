@@ -5,6 +5,7 @@
 
 import { computed } from 'vue';
 import { normalizeCustomEmojiName } from '@@/js/emoji-name.js';
+import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 
 // custom絵文字の情報からキーを作成する
@@ -59,4 +60,22 @@ export function checkMuted(emoji: string) {
 		makeEmojiMuteKey({ name: extractCustomEmojiName(emoji), host: extractCustomEmojiHost(emoji) }) :
 		emoji;
 	return computed(() => prefer.r.mutingEmojis.value.includes(emojiMuteKey));
+}
+
+function canonicalEmojiKey(emoji: string): string {
+	if (!emoji.startsWith(':') || !emoji.endsWith(':')) return emoji.normalize('NFC');
+	const inner = emoji.slice(1, -1);
+	const at = inner.lastIndexOf('@');
+	const name = normalizeCustomEmojiName(at === -1 ? inner : inner.slice(0, at)).normalize('NFC');
+	const host = at === -1 ? '' : inner.slice(at + 1).toLowerCase();
+	return host === '' || host === '.' ? `:${name}:` : `:${name}@${host}:`;
+}
+
+export function isHardMutedEmoji(emoji: string): boolean {
+	const key = canonicalEmojiKey(emoji);
+	return ($i?.hardMutedEmojis ?? []).some((entry) => canonicalEmojiKey(entry) === key);
+}
+
+export function checkHardMuted(emoji: string) {
+	return computed(() => isHardMutedEmoji(emoji));
 }

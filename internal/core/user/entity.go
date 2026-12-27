@@ -429,6 +429,7 @@ func (s *Service) Pack(ctx context.Context, u *sqlc.User, opts PackOptions) (map
 		out["unreadNotificationsCount"] = unreadNotificationsCount
 		out["mutedWords"] = jsonValue(profile.MutedWords, []any{})
 		out["hardMutedWords"] = jsonValue(profile.HardMutedWords, []any{})
+		out["hardMutedEmojis"] = jsonValue(profile.HardMutedEmojis, []any{})
 		// The list of the muted instances is a federated concept.
 		out["mutedInstances"] = []any{}
 		notificationConfig, _ := jsonValue(profile.NotificationRecieveConfig, map[string]any{}).(map[string]any)

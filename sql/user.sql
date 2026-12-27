@@ -445,6 +445,7 @@ UPDATE user_profile SET
   "enableWordMute" = CASE WHEN sqlc.arg('enable_word_mute_given')::boolean THEN sqlc.arg('enable_word_mute')::boolean ELSE "enableWordMute" END,
   "mutedWords" = CASE WHEN sqlc.arg('muted_words_given')::boolean THEN sqlc.arg('muted_words')::jsonb ELSE "mutedWords" END,
   "hardMutedWords" = CASE WHEN sqlc.arg('hard_muted_words_given')::boolean THEN sqlc.arg('hard_muted_words')::jsonb ELSE "hardMutedWords" END,
+  "hardMutedEmojis" = CASE WHEN sqlc.arg('hard_muted_emojis_given')::boolean THEN sqlc.arg('hard_muted_emojis')::jsonb ELSE "hardMutedEmojis" END,
   "mutedInstances" = CASE WHEN sqlc.arg('muted_instances_given')::boolean THEN sqlc.arg('muted_instances')::jsonb ELSE "mutedInstances" END,
   "notificationRecieveConfig" = CASE WHEN sqlc.arg('notification_recieve_config_given')::boolean THEN sqlc.arg('notification_recieve_config')::jsonb ELSE "notificationRecieveConfig" END,
   "emailNotificationTypes" = CASE WHEN sqlc.arg('email_notification_types_given')::boolean THEN sqlc.arg('email_notification_types')::jsonb ELSE "emailNotificationTypes" END,

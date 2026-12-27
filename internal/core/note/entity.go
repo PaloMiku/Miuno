@@ -326,6 +326,44 @@ type packer struct {
 	// instance holds the settings of the instance, which the hiding of the
 	// note of a visitor reads.
 	instance *meta.Meta
+	// hardMuted holds the emojis of reactions the viewer hard-muted.
+	hardMuted emoji.MuteSet
+	// hardMutedRead tells whether the hard-muted emojis were read.
+	hardMutedRead bool
+}
+
+// hardMutedSet reads the emojis of reactions the viewer hard-muted once for
+// the packer.
+func (p *packer) hardMutedSet(ctx context.Context) (emoji.MuteSet, error) {
+	if p.hardMutedRead {
+		return p.hardMuted, nil
+	}
+	p.hardMutedRead = true
+	if p.me == nil {
+		p.hardMuted = emoji.MuteSet{}
+		return p.hardMuted, nil
+	}
+
+	set, err := p.service.users.HardMutedEmojis(ctx, p.me.ID)
+	if err != nil {
+		return nil, err
+	}
+	p.hardMuted = set
+	return set, nil
+}
+
+// filterHardMuted removes the reactions the viewer hard-muted.
+func filterHardMuted(reactions map[string]int, muted emoji.MuteSet) map[string]int {
+	if len(muted) == 0 {
+		return reactions
+	}
+	out := make(map[string]int, len(reactions))
+	for reaction, count := range reactions {
+		if !muted.Muted(reaction) {
+			out[reaction] = count
+		}
+	}
+	return out
 }
 
 // newPacker returns a packer for the viewer.
@@ -817,6 +855,11 @@ func (p *packer) pack(ctx context.Context, n *sqlc.Note, opts PackOptions) (map[
 		cachedPairs = n.ReactionAndUserPairCache
 	}
 	reactions = convertReactions(reactions)
+	muted, err := p.hardMutedSet(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reactions = filterHardMuted(reactions, muted)
 
 	reactionCount := 0
 	for _, count := range reactions {
@@ -1198,28 +1241,37 @@ func (p *packer) pollVotes(ctx context.Context, noteID string) ([]int, error) {
 
 // myReaction returns the reaction the viewer gave to a note.
 func (p *packer) myReaction(ctx context.Context, noteID string) (string, error) {
-	if reaction, ok := p.reactions[noteID]; ok {
-		return reaction, nil
+	reaction, ok := p.reactions[noteID]
+	if !ok {
+		if p.me == nil {
+			return "", nil
+		}
+		given, err := p.service.queries.NoteReactionOf(ctx, sqlc.NoteReactionOfParams{
+			NoteID: noteID,
+			UserID: p.me.ID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			p.reactions[noteID] = ""
+			return "", nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("note: read the reaction: %w", err)
+		}
+		reaction = convertLegacyReaction(given.Reaction)
+		p.reactions[noteID] = reaction
 	}
-	if p.me == nil {
+	if reaction == "" {
 		return "", nil
 	}
 
-	reaction, err := p.service.queries.NoteReactionOf(ctx, sqlc.NoteReactionOfParams{
-		NoteID: noteID,
-		UserID: p.me.ID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		p.reactions[noteID] = ""
-		return "", nil
-	}
+	muted, err := p.hardMutedSet(ctx)
 	if err != nil {
-		return "", fmt.Errorf("note: read the reaction: %w", err)
+		return "", err
 	}
-
-	given := convertLegacyReaction(reaction.Reaction)
-	p.reactions[noteID] = given
-	return given, nil
+	if muted.Muted(reaction) {
+		return "", nil
+	}
+	return reaction, nil
 }
 
 // instanceOf returns the settings of the instance.

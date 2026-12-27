@@ -4864,7 +4864,8 @@ CREATE TABLE public.user_profile (
     url character varying(512),
     "userHost" character varying(128),
     "mutedInstances" jsonb DEFAULT '[]'::jsonb NOT NULL,
-    "pinnedPageId" character varying(32)
+    "pinnedPageId" character varying(32),
+    "hardMutedEmojis" jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 

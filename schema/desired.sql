@@ -2764,6 +2764,7 @@ CREATE TABLE public.user_profile (
     "verifiedLinks" character varying[] DEFAULT '{}'::character varying[] NOT NULL,
     "notificationRecieveConfig" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "hardMutedWords" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "hardMutedEmojis" jsonb DEFAULT '[]'::jsonb NOT NULL,
     "followingVisibility" public.user_profile_followingvisibility_enum DEFAULT 'public'::public.user_profile_followingvisibility_enum NOT NULL,
     "followersVisibility" public.user_profile_followersvisibility_enum DEFAULT 'public'::public.user_profile_followersvisibility_enum NOT NULL,
     "followedMessage" character varying(256),

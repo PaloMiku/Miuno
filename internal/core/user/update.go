@@ -162,6 +162,9 @@ type UpdateOptions struct {
 	MutedWords Optional[[]MuteWord]
 	// HardMutedWords are the words the account never wants to see.
 	HardMutedWords Optional[[]MuteWord]
+	// HardMutedEmojis are the emojis of reactions the account never wants to
+	// receive.
+	HardMutedEmojis Optional[[]string]
 	// NotificationRecieveConfig tells which notifications the account wants.
 	NotificationRecieveConfig Optional[map[string]any]
 	// EmailNotificationTypes are the notifications the account wants by mail.
@@ -359,6 +362,17 @@ func (s *Service) Update(ctx context.Context, me *sqlc.User, opts UpdateOptions)
 		if err := setMuteWords(profileSets, "hardMutedWords", opts.HardMutedWords.Value); err != nil {
 			return nil, err
 		}
+	}
+	if opts.HardMutedEmojis.Set {
+		emojis := opts.HardMutedEmojis.Value
+		if emojis == nil {
+			emojis = []string{}
+		}
+		encoded, err := json.Marshal(emojis)
+		if err != nil {
+			return nil, fmt.Errorf("user: read the hard-muted emojis: %w", err)
+		}
+		profileSets["hardMutedEmojis"] = encoded
 	}
 
 	// The instances the account muted are held in the punycode, because the
@@ -1092,6 +1106,10 @@ func userProfileParamsOf(sets map[string]any, userID string) sqlc.UserProfileUpd
 	if value, ok := sets["hardMutedWords"].([]byte); ok {
 		params.HardMutedWordsGiven = true
 		params.HardMutedWords = value
+	}
+	if value, ok := sets["hardMutedEmojis"].([]byte); ok {
+		params.HardMutedEmojisGiven = true
+		params.HardMutedEmojis = value
 	}
 	if value, ok := sets["mutedInstances"].([]byte); ok {
 		params.MutedInstancesGiven = true

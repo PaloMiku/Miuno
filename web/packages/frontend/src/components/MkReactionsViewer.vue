@@ -41,6 +41,7 @@ import { prefer } from '@/preferences.js';
 import { findCustomEmoji } from '@/custom-emojis.js';
 import { DI } from '@/di.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
+import { isHardMutedEmoji } from '@/utility/emoji-mute.js';
 
 const props = withDefaults(defineProps<{
 	note?: Misskey.entities.Note;
@@ -59,12 +60,12 @@ const emit = defineEmits<{
 	(ev: 'mockUpdateMyReaction', emoji: string, delta: number): void;
 }>();
 
-const initialReactions = new Set(Object.keys(props.reactions));
+const initialReactions = new Set(Object.keys(props.reactions).filter((reaction) => !isHardMutedEmoji(reaction)));
 
 const _reactions = ref<[string, number][]>([]);
 const hasMoreReactions = ref(false);
 
-if (props.myReaction != null && !(props.myReaction in props.reactions)) {
+if (props.myReaction != null && !isHardMutedEmoji(props.myReaction) && !(props.myReaction in props.reactions)) {
 	_reactions.value.push([props.myReaction, props.reactions[props.myReaction]]);
 }
 
@@ -86,19 +87,20 @@ function canReact(reaction: string) {
 	return checkReactionPermissions($i, props.note, emoji);
 }
 
-watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) => {
+watch([() => props.reactions, () => props.maxNumber, () => $i?.hardMutedEmojis], ([newSource, maxNumber]) => {
 	let newReactions: [string, number][] = [];
-	hasMoreReactions.value = Object.keys(newSource).length > maxNumber;
+	const visibleSource = Object.fromEntries(Object.entries(newSource).filter(([reaction]) => !isHardMutedEmoji(reaction)));
+	hasMoreReactions.value = Object.keys(visibleSource).length > maxNumber;
 
 	for (let i = 0; i < _reactions.value.length; i++) {
 		const reaction = _reactions.value[i][0];
-		if (reaction in newSource && newSource[reaction] !== 0) {
+		if (!isHardMutedEmoji(reaction) && reaction in newSource && newSource[reaction] !== 0) {
 			_reactions.value[i][1] = newSource[reaction];
 			newReactions.push(_reactions.value[i]);
 		}
 	}
 
-	const sorted = Object.entries(newSource);
+	const sorted = Object.entries(visibleSource);
 	if (prefer.s.showAvailableReactionsFirstInNote) {
 		// ソートの比較関数内で評価すると同じ絵文字に対して何度も実行されるため、事前に1回だけ評価しておく
 		const canReactCache = new Map<string, boolean>();
@@ -123,8 +125,8 @@ watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) =
 
 	newReactions = newReactions.slice(0, props.maxNumber);
 
-	if (props.myReaction && !newReactions.some(([x]) => x === props.myReaction)) {
-		newReactions.push([props.myReaction, newSource[props.myReaction]]);
+	if (props.myReaction && !isHardMutedEmoji(props.myReaction) && !newReactions.some(([x]) => x === props.myReaction)) {
+		newReactions.push([props.myReaction, visibleSource[props.myReaction]]);
 	}
 
 	_reactions.value = newReactions;

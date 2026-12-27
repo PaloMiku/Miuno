@@ -4,6 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
+<template v-if="!shouldHide">
 <img
 	v-if="shouldMute"
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
@@ -35,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@click="onClick"
 />
 </template>
+</template>
 
 <script lang="ts" setup>
 import { computed, inject, ref, watch } from 'vue';
@@ -50,7 +52,7 @@ import MkCustomEmojiDetailedDialog from '@/components/MkCustomEmojiDetailedDialo
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
-import { makeEmojiMuteKey, mute as muteEmoji, unmute as unmuteEmoji, checkMuted as checkEmojiMuted } from '@/utility/emoji-mute';
+import { makeEmojiMuteKey, mute as muteEmoji, unmute as unmuteEmoji, checkMuted as checkEmojiMuted, checkHardMuted } from '@/utility/emoji-mute';
 import { addToEmojiPalette } from '@/utility/emoji-palette.js';
 
 const props = defineProps<{
@@ -72,7 +74,9 @@ const customEmojiName = computed(() => normalizeCustomEmojiName(props.name));
 const isLocal = computed(() => isLocalCustomEmojiName(customEmojiName.value, props.host));
 const emojiCodeToMute = makeEmojiMuteKey(props);
 const isMuted = checkEmojiMuted(emojiCodeToMute);
-const shouldMute = computed(() => !props.ignoreMuted && isMuted.value);
+const isHardMuted = checkHardMuted(emojiCodeToMute);
+const shouldMute = computed(() => !props.ignoreMuted && isMuted.value && !isHardMuted.value);
+const shouldHide = computed(() => !props.ignoreMuted && isHardMuted.value);
 
 const rawUrl = computed(() => {
 	if (props.url) {

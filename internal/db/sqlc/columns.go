@@ -4328,6 +4328,11 @@ the note was pinned.`,
 		Column: "hardMutedWords",
 		Doc:    `HardMutedWords are the words the account muted from its notifications.`,
 	},
+	"user_profile.hardMutedEmojis": {
+		Table:  "user_profile",
+		Column: "hardMutedEmojis",
+		Doc:    `HardMutedEmojis are the reaction emojis the account hides from its notes, reactions and notifications.`,
+	},
 	"user_profile.injectFeaturedNote": {
 		Table:  "user_profile",
 		Column: "injectFeaturedNote",

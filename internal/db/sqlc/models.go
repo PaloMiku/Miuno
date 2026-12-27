@@ -1755,8 +1755,9 @@ type UserProfile struct {
 	// [Denormalized]
 	UserHost *string
 	// List of instances muted by the user.
-	MutedInstances []byte
-	PinnedPageID   *string
+	MutedInstances  []byte
+	PinnedPageID    *string
+	HardMutedEmojis []byte
 }
 
 type UserPublickey struct {

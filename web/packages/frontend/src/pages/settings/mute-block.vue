@@ -62,6 +62,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</SearchMarker>
 
 			<SearchMarker
+				:label="i18n.ts.hardEmojiMute"
+				:keywords="['emoji', 'mute', 'hard', 'hide', 'notification']"
+			>
+				<MkFolder>
+					<template #icon><i class="ti ti-mood-off"></i></template>
+					<template #label>{{ i18n.ts.hardEmojiMute }}</template>
+
+					<div class="_gaps_m">
+						<MkInfo>{{ i18n.ts.hardEmojiMuteDescription }}</MkInfo>
+						<XHardEmojiMute/>
+					</div>
+				</MkFolder>
+			</SearchMarker>
+
+			<SearchMarker
 				:label="i18n.ts.instanceMute"
 				:keywords="['note', 'server', 'instance', 'host', 'federation', 'mute', 'hide']"
 			>
@@ -175,6 +190,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref, computed, watch, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import XEmojiMute from './mute-block.emoji-mute.vue';
+import XHardEmojiMute from './mute-block.hard-emoji-mute.vue';
 import XInstanceMute from './mute-block.instance-mute.vue';
 import XWordMute from './mute-block.word-mute.vue';
 import MkPagination from '@/components/MkPagination.vue';

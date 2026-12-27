@@ -1741,12 +1741,12 @@ func (q *Queries) UserPrivilegedIDs(ctx context.Context, state string) ([]string
 }
 
 const userProfileOfUser = `-- name: UserProfileOfUser :one
-SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId" FROM user_profile WHERE "userId" = $1
+SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId", "hardMutedEmojis" FROM user_profile WHERE "userId" = $1
 `
 
 // UserProfileOfUser
 //
-//	SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId" FROM user_profile WHERE "userId" = $1
+//	SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId", "hardMutedEmojis" FROM user_profile WHERE "userId" = $1
 func (q *Queries) UserProfileOfUser(ctx context.Context, userID string) (UserProfile, error) {
 	row := q.db.QueryRow(ctx, userProfileOfUser, userID)
 	var i UserProfile
@@ -1796,6 +1796,7 @@ func (q *Queries) UserProfileOfUser(ctx context.Context, userID string) (UserPro
 		&i.UserHost,
 		&i.MutedInstances,
 		&i.PinnedPageID,
+		&i.HardMutedEmojis,
 	)
 	return i, err
 }
@@ -1869,12 +1870,13 @@ UPDATE user_profile SET
   "enableWordMute" = CASE WHEN $39::boolean THEN $40::boolean ELSE "enableWordMute" END,
   "mutedWords" = CASE WHEN $41::boolean THEN $42::jsonb ELSE "mutedWords" END,
   "hardMutedWords" = CASE WHEN $43::boolean THEN $44::jsonb ELSE "hardMutedWords" END,
-  "mutedInstances" = CASE WHEN $45::boolean THEN $46::jsonb ELSE "mutedInstances" END,
-  "notificationRecieveConfig" = CASE WHEN $47::boolean THEN $48::jsonb ELSE "notificationRecieveConfig" END,
-  "emailNotificationTypes" = CASE WHEN $49::boolean THEN $50::jsonb ELSE "emailNotificationTypes" END,
-  fields = CASE WHEN $51::boolean THEN $52::jsonb ELSE fields END,
-  "verifiedLinks" = $53::varchar[]
-WHERE "userId" = $54
+  "hardMutedEmojis" = CASE WHEN $45::boolean THEN $46::jsonb ELSE "hardMutedEmojis" END,
+  "mutedInstances" = CASE WHEN $47::boolean THEN $48::jsonb ELSE "mutedInstances" END,
+  "notificationRecieveConfig" = CASE WHEN $49::boolean THEN $50::jsonb ELSE "notificationRecieveConfig" END,
+  "emailNotificationTypes" = CASE WHEN $51::boolean THEN $52::jsonb ELSE "emailNotificationTypes" END,
+  fields = CASE WHEN $53::boolean THEN $54::jsonb ELSE fields END,
+  "verifiedLinks" = $55::varchar[]
+WHERE "userId" = $56
 `
 
 type UserProfileUpdateParams struct {
@@ -1922,6 +1924,8 @@ type UserProfileUpdateParams struct {
 	MutedWords                     []byte
 	HardMutedWordsGiven            bool
 	HardMutedWords                 []byte
+	HardMutedEmojisGiven           bool
+	HardMutedEmojis                []byte
 	MutedInstancesGiven            bool
 	MutedInstances                 []byte
 	NotificationRecieveConfigGiven bool
@@ -1959,12 +1963,13 @@ type UserProfileUpdateParams struct {
 //	  "enableWordMute" = CASE WHEN $39::boolean THEN $40::boolean ELSE "enableWordMute" END,
 //	  "mutedWords" = CASE WHEN $41::boolean THEN $42::jsonb ELSE "mutedWords" END,
 //	  "hardMutedWords" = CASE WHEN $43::boolean THEN $44::jsonb ELSE "hardMutedWords" END,
-//	  "mutedInstances" = CASE WHEN $45::boolean THEN $46::jsonb ELSE "mutedInstances" END,
-//	  "notificationRecieveConfig" = CASE WHEN $47::boolean THEN $48::jsonb ELSE "notificationRecieveConfig" END,
-//	  "emailNotificationTypes" = CASE WHEN $49::boolean THEN $50::jsonb ELSE "emailNotificationTypes" END,
-//	  fields = CASE WHEN $51::boolean THEN $52::jsonb ELSE fields END,
-//	  "verifiedLinks" = $53::varchar[]
-//	WHERE "userId" = $54
+//	  "hardMutedEmojis" = CASE WHEN $45::boolean THEN $46::jsonb ELSE "hardMutedEmojis" END,
+//	  "mutedInstances" = CASE WHEN $47::boolean THEN $48::jsonb ELSE "mutedInstances" END,
+//	  "notificationRecieveConfig" = CASE WHEN $49::boolean THEN $50::jsonb ELSE "notificationRecieveConfig" END,
+//	  "emailNotificationTypes" = CASE WHEN $51::boolean THEN $52::jsonb ELSE "emailNotificationTypes" END,
+//	  fields = CASE WHEN $53::boolean THEN $54::jsonb ELSE fields END,
+//	  "verifiedLinks" = $55::varchar[]
+//	WHERE "userId" = $56
 func (q *Queries) UserProfileUpdate(ctx context.Context, arg UserProfileUpdateParams) error {
 	_, err := q.db.Exec(ctx, userProfileUpdate,
 		arg.DescriptionGiven,
@@ -2011,6 +2016,8 @@ func (q *Queries) UserProfileUpdate(ctx context.Context, arg UserProfileUpdatePa
 		arg.MutedWords,
 		arg.HardMutedWordsGiven,
 		arg.HardMutedWords,
+		arg.HardMutedEmojisGiven,
+		arg.HardMutedEmojis,
 		arg.MutedInstancesGiven,
 		arg.MutedInstances,
 		arg.NotificationRecieveConfigGiven,
@@ -2026,13 +2033,13 @@ func (q *Queries) UserProfileUpdate(ctx context.Context, arg UserProfileUpdatePa
 }
 
 const userProfilesOfIDs = `-- name: UserProfilesOfIDs :many
-SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId" FROM user_profile WHERE "userId" = ANY($1::text[])
+SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId", "hardMutedEmojis" FROM user_profile WHERE "userId" = ANY($1::text[])
 `
 
 // The profiles of a page of accounts, read in one query: the detailed form of
 // an account holds its profile, and a list of accounts read them one by one.
 //
-//	SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId" FROM user_profile WHERE "userId" = ANY($1::text[])
+//	SELECT "userId", location, birthday, description, fields, email, "emailVerifyCode", "emailVerified", "twoFactorTempSecret", "twoFactorSecret", "twoFactorEnabled", password, "clientData", "autoAcceptFollowed", "alwaysMarkNsfw", "carefulBot", "securityKeysAvailable", "usePasswordLessLogin", room, "injectFeaturedNote", "enableWordMute", "mutedWords", "noCrawle", "receiveAnnouncementEmail", "emailNotificationTypes", lang, "publicReactions", "autoSensitive", "moderationNote", achievements, "loggedInDates", "preventAiLearning", "twoFactorBackupSecret", "verifiedLinks", "notificationRecieveConfig", "hardMutedWords", "followingVisibility", "followersVisibility", "followedMessage", "followApprovalLocalSeconds", "followApprovalRemoteSeconds", url, "userHost", "mutedInstances", "pinnedPageId", "hardMutedEmojis" FROM user_profile WHERE "userId" = ANY($1::text[])
 func (q *Queries) UserProfilesOfIDs(ctx context.Context, ids []string) ([]UserProfile, error) {
 	rows, err := q.db.Query(ctx, userProfilesOfIDs, ids)
 	if err != nil {
@@ -2088,6 +2095,7 @@ func (q *Queries) UserProfilesOfIDs(ctx context.Context, ids []string) ([]UserPr
 			&i.UserHost,
 			&i.MutedInstances,
 			&i.PinnedPageID,
+			&i.HardMutedEmojis,
 		); err != nil {
 			return nil, err
 		}

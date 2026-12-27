@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/config"
+	"github.com/PaloMiku/miuno/internal/core/emoji"
 	"github.com/PaloMiku/miuno/internal/core/role"
 	"github.com/PaloMiku/miuno/internal/core/sw"
 	"github.com/PaloMiku/miuno/internal/core/user"
@@ -298,6 +299,11 @@ func (s *Service) GetNotifications(ctx context.Context, userID string, opts List
 		limit = 10
 	}
 
+	muted, err := user.NewService(s.pool, s.queries, s.cfg).HardMutedEmojis(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
 	for {
 		page, err := s.store.Page(ctx, userID, sinceID, untilID, limit)
 		if err != nil {
@@ -308,6 +314,7 @@ func (s *Service) GetNotifications(ctx context.Context, userID string, opts List
 		}
 
 		filtered := filterTypes(page, opts.IncludeTypes, opts.ExcludeTypes)
+		filtered = filterHardMutedNotifications(filtered, muted)
 		if len(filtered) != 0 {
 			return filtered, nil
 		}
@@ -382,6 +389,67 @@ type batch struct {
 	// packer leaves its note notifications out.
 	notes     map[string]map[string]any
 	notesRead bool
+	// hardMuted holds the emojis of reactions the viewer hard-muted.
+	hardMuted     emoji.MuteSet
+	hardMutedRead bool
+}
+
+// hardMutedSet reads the emojis of reactions the viewer hard-muted once for
+// the page.
+func (s *Service) hardMutedSet(ctx context.Context, me *sqlc.User, page *batch) (emoji.MuteSet, error) {
+	if page != nil && page.hardMutedRead {
+		return page.hardMuted, nil
+	}
+	if me == nil {
+		if page != nil {
+			page.hardMuted = emoji.MuteSet{}
+			page.hardMutedRead = true
+		}
+		return emoji.MuteSet{}, nil
+	}
+
+	set, err := user.NewService(s.pool, s.queries, s.cfg).HardMutedEmojis(ctx, me.ID)
+	if err != nil {
+		return nil, err
+	}
+	if page != nil {
+		page.hardMuted = set
+		page.hardMutedRead = true
+	}
+	return set, nil
+}
+
+// filterHardMutedNotifications removes reaction notifications the viewer
+// hard-muted.
+func filterHardMutedNotifications(notifications []sqlc.Notification, muted emoji.MuteSet) []sqlc.Notification {
+	if len(muted) == 0 {
+		return notifications
+	}
+	out := make([]sqlc.Notification, 0, len(notifications))
+	for _, n := range notifications {
+		switch n.Type {
+		case "reaction":
+			if muted.Muted(n.Reaction) {
+				continue
+			}
+			out = append(out, n)
+		case "reaction:grouped":
+			reactions := make([]sqlc.NotificationReaction, 0, len(n.Reactions))
+			for _, r := range n.Reactions {
+				if !muted.Muted(r.Reaction) {
+					reactions = append(reactions, r)
+				}
+			}
+			if len(reactions) == 0 {
+				continue
+			}
+			n.Reactions = reactions
+			out = append(out, n)
+		default:
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // PackMany renders the notifications of an account.
@@ -566,6 +634,16 @@ func (s *Service) packOne(ctx context.Context, n sqlc.Notification, me *sqlc.Use
 		out["invitation"] = packed
 	}
 
+	if n.Type == "reaction" {
+		muted, err := s.hardMutedSet(ctx, me, page)
+		if err != nil {
+			return nil, err
+		}
+		if muted.Muted(n.Reaction) {
+			return nil, nil
+		}
+	}
+
 	switch n.Type {
 	case "reaction":
 		out["reaction"] = n.Reaction
@@ -597,7 +675,7 @@ func (s *Service) packOne(ctx context.Context, n sqlc.Notification, me *sqlc.Use
 		out["header"] = n.CustomHeader
 		out["icon"] = n.CustomIcon
 	case "reaction:grouped":
-		reactions, err := s.packReactions(ctx, n, me)
+		reactions, err := s.packReactions(ctx, n, me, page)
 		if err != nil {
 			return nil, err
 		}
@@ -641,7 +719,12 @@ func (s *Service) packedNote(ctx context.Context, noteID string, me *sqlc.User, 
 }
 
 // packReactions renders the reactions of a grouped reaction notification.
-func (s *Service) packReactions(ctx context.Context, n sqlc.Notification, me *sqlc.User) ([]any, error) {
+func (s *Service) packReactions(ctx context.Context, n sqlc.Notification, me *sqlc.User, page *batch) ([]any, error) {
+	muted, err := s.hardMutedSet(ctx, me, page)
+	if err != nil {
+		return nil, err
+	}
+
 	users := user.NewService(s.pool, s.queries, s.cfg)
 
 	ids := make([]string, 0, len(n.Reactions))
@@ -666,6 +749,9 @@ func (s *Service) packReactions(ctx context.Context, n sqlc.Notification, me *sq
 
 	out := make([]any, 0, len(n.Reactions))
 	for _, r := range n.Reactions {
+		if muted.Muted(r.Reaction) {
+			continue
+		}
 		account, ok := byID[r.UserID]
 		if !ok {
 			continue
@@ -731,6 +817,16 @@ func (s *Service) accepts(ctx context.Context, notifieeID string, n sqlc.Notific
 
 	if rule.Type == "never" {
 		return false, nil
+	}
+
+	if n.Type == "reaction" {
+		mutedEmojis, err := emoji.DecodeMuteSet(profile.HardMutedEmojis)
+		if err != nil {
+			return false, err
+		}
+		if mutedEmojis.Muted(n.Reaction) {
+			return false, nil
+		}
 	}
 
 	if !n.HasNotifier() {

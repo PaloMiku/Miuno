@@ -59,8 +59,13 @@ func (s *Service) Partial(ctx context.Context, noteIDs []string, me *sqlc.User) 
 	}
 
 	meID := ""
+	muted := emoji.MuteSet{}
 	if me != nil {
 		meID = me.ID
+		muted, err = s.users.HardMutedEmojis(ctx, me.ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// The followings of the caller are read once for the batch rather than
@@ -120,6 +125,7 @@ func (s *Service) Partial(ctx context.Context, noteIDs []string, me *sqlc.User) 
 			}
 		}
 		reactions = convertReactions(reactions)
+		reactions = filterHardMuted(reactions, muted)
 
 		// The custom emojis of the reactions of the note are the ones of
 		// another instance: the emoji of the instance itself is known to the

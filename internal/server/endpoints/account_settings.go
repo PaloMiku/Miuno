@@ -339,6 +339,12 @@ func readUpdateOptions(params api.Params) (user.UpdateOptions, error) {
 	}
 	opts.HardMutedWords = hardMutedWords
 
+	hardMutedEmojis, err := optionalStringList(params, "hardMutedEmojis")
+	if err != nil {
+		return opts, err
+	}
+	opts.HardMutedEmojis = hardMutedEmojis
+
 	notificationConfig, err := optionalObject(params, "notificationRecieveConfig")
 	if err != nil {
 		return opts, err
