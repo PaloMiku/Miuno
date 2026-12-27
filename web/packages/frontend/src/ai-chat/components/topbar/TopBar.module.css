@@ -13,6 +13,7 @@
 }
 
 .title {
+  flex: 1 1 auto;
   min-width: 0;
   margin-left: 4px;
   overflow: hidden;

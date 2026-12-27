@@ -233,3 +233,10 @@
     display: none;
   }
 }
+
+/* 窄屏优先保证会话标题可读，用量数值通过按钮提示查看 */
+@media not all and (min-width: 520px) {
+  .value {
+    display: none;
+  }
+}
