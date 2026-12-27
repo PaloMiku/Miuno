@@ -26,6 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:withReplies="withReplies"
 		:withSensitive="withSensitive"
 		:onlyFiles="onlyFiles"
+		:excludeBots="excludeBots"
 		:sound="true"
 		:customSound="soundSetting"
 	/>
@@ -57,6 +58,7 @@ const withRenotes = ref(props.column.withRenotes ?? true);
 const withReplies = ref(props.column.withReplies ?? false);
 const withSensitive = ref(props.column.withSensitive ?? true);
 const onlyFiles = ref(props.column.onlyFiles ?? false);
+const excludeBots = ref(props.column.excludeBots ?? false);
 
 watch(withRenotes, v => {
 	updateColumn(props.column.id, {
@@ -79,6 +81,12 @@ watch(withSensitive, v => {
 watch(onlyFiles, v => {
 	updateColumn(props.column.id, {
 		onlyFiles: v,
+	});
+});
+
+watch(excludeBots, v => {
+	updateColumn(props.column.id, {
+		excludeBots: v,
 	});
 });
 
@@ -145,6 +153,10 @@ const menu = computed<MenuItem[]>(() => {
 	}
 
 	menuItems.push({
+		type: 'switch',
+		text: i18n.ts.excludeBots,
+		ref: excludeBots,
+	}, {
 		type: 'switch',
 		text: i18n.ts.fileAttachedOnly,
 		ref: onlyFiles,

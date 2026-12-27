@@ -1851,6 +1851,10 @@ export interface Locale extends ILocale {
      */
     "antennaExcludeBots": string;
     /**
+     * Botアカウントを除外
+     */
+    "excludeBots": string;
+    /**
      * スペースで区切るとAND指定になり、改行で区切るとOR指定になります
      */
     "antennaKeywordsDescription": string;

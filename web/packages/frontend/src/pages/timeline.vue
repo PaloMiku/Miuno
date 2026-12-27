@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:withReplies="withReplies"
 			:withSensitive="withSensitive"
 			:onlyFiles="onlyFiles"
+			:excludeBots="excludeBots"
 			:sound="true"
 		/>
 	</div>
@@ -102,6 +103,11 @@ watch([withReplies, onlyFiles], ([withRepliesTo, onlyFilesTo]) => {
 const withSensitive = computed<boolean>({
 	get: () => store.r.tl.value.filter.withSensitive,
 	set: (x) => saveTlFilter('withSensitive', x),
+});
+
+const excludeBots = computed<boolean>({
+	get: () => store.r.tl.value.filter.excludeBots ?? false,
+	set: (x) => saveTlFilter('excludeBots', x),
 });
 
 const showFixedPostForm = prefer.model('showFixedPostForm');
@@ -233,6 +239,11 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 				icon: 'ti ti-eye-exclamation',
 				text: i18n.ts.withSensitive,
 				ref: withSensitive,
+			}, {
+				type: 'switch',
+				icon: 'ti ti-robot',
+				text: i18n.ts.excludeBots,
+				ref: excludeBots,
 			}, {
 				type: 'switch',
 				icon: 'ti ti-photo',
