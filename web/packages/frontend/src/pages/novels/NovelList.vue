@@ -15,51 +15,58 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</MkInfo>
 		<div v-if="mode === 'explore' && displayBooks.length" :class="$style.shelf">
-			<MkA
+			<div
 				v-for="entry in displayBooks"
 				:key="entry.key"
-				:to="bookPath(entry.book.id)"
-				:title="exploreBookTitle(entry.book)"
 				:data-tone="bookTone(entry.book.id)"
 				:class="$style.book"
 			>
-				<span :class="[$style.cover, hasBookCover(entry.book) && $style.customCover]">
-					<img
-						v-if="hasBookCover(entry.book)"
-						:src="entry.book.coverUrl ?? undefined"
-						:class="$style.coverImage"
-						alt=""
-						loading="lazy"
-						decoding="async"
-						@error="onBookCoverError(entry.book.id)"
-					/>
-					<template v-else>
-						<span :class="$style.spine" aria-hidden="true"></span>
-						<span :class="$style.ornament" aria-hidden="true"><i></i></span>
-						<span :class="$style.coverTitle">{{ entry.book.title }}</span>
-					</template>
-				</span>
+				<MkA
+					:to="bookPath(entry.book.id)"
+					:title="exploreBookTitle(entry.book)"
+					:class="$style.bookCoverLink"
+				>
+					<span :class="[$style.cover, hasBookCover(entry.book) && $style.customCover]">
+						<img
+							v-if="hasBookCover(entry.book)"
+							:src="entry.book.coverUrl ?? undefined"
+							:class="$style.coverImage"
+							alt=""
+							loading="lazy"
+							decoding="async"
+							@error="onBookCoverError(entry.book.id)"
+						/>
+						<template v-else>
+							<span :class="$style.spine" aria-hidden="true"></span>
+							<span :class="$style.ornament" aria-hidden="true"><i></i></span>
+							<span :class="$style.coverTitle">{{ entry.book.title }}</span>
+						</template>
+					</span>
+				</MkA>
 				<span :class="$style.bookMeta">
-					<span v-if="hasBookCover(entry.book)" :class="$style.bookTitle">{{ entry.book.title }}</span>
-					<span :class="$style.bookAuthor">@{{ entry.book.username }}</span>
-					<span :class="$style.bookChapters">{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</span>
+					<MkA v-if="hasBookCover(entry.book)" :to="bookPath(entry.book.id)" :class="$style.bookTitle">{{ entry.book.title }}</MkA>
+					<NovelAuthor :username="entry.book.username" :class="$style.bookAuthor"/>
+					<MkA :to="bookPath(entry.book.id)" :class="$style.bookChapters">{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</MkA>
 				</span>
-			</MkA>
+			</div>
 		</div>
 		<div v-else-if="displayBooks.length" class="_gaps">
 			<article v-for="entry in displayBooks" :key="entry.key" class="_panel" :class="$style.card">
-				<MkA :to="bookPath(entry.book.id)" :class="$style.main">
-					<img
-						v-if="hasBookCover(entry.book)"
-						:src="entry.book.coverUrl ?? undefined"
-						:class="$style.listCover"
-						alt=""
-						loading="lazy"
-						decoding="async"
-						@error="onBookCoverError(entry.book.id)"
-					/>
+				<div :class="$style.main">
+					<MkA v-if="hasBookCover(entry.book)" :to="bookPath(entry.book.id)" :class="$style.listCoverLink">
+						<img
+							:src="entry.book.coverUrl ?? undefined"
+							:class="$style.listCover"
+							alt=""
+							loading="lazy"
+							decoding="async"
+							@error="onBookCoverError(entry.book.id)"
+						/>
+					</MkA>
 					<div :class="$style.cardBody">
-						<h2 :title="entry.book.title">{{ entry.book.title }}</h2>
+						<h2 :title="entry.book.title">
+							<MkA :to="bookPath(entry.book.id)" :class="$style.cardTitle">{{ entry.book.title }}</MkA>
+						</h2>
 						<p v-if="entry.book.description" :title="entry.book.description" :class="$style.description">{{ entry.book.description }}</p>
 						<p
 							v-else-if="entry.book.latestChapterExcerpt"
@@ -67,8 +74,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:class="$style.description"
 						>{{ entry.book.latestChapterExcerpt }}</p>
 						<div :class="$style.meta">
-							<span :class="$style.author">@{{ entry.book.username }}</span>
-							<span>{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</span>
+							<NovelAuthor :username="entry.book.username" :class="$style.author"/>
+							<MkA :to="bookPath(entry.book.id)" :class="$style.chapterCount">{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</MkA>
 							<span v-if="mode === 'mine' && entry.book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
 							<span v-if="entry.book.latestChapterId">
 								{{ t.latestChapter }} · {{ entry.book.latestChapterTitle }}
@@ -79,7 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</span>
 						</div>
 					</div>
-				</MkA>
+				</div>
 				<div :class="$style.actions">
 					<template v-if="mode === 'shelf' && entry.shelf">
 						<MkButton
@@ -138,6 +145,7 @@ import MkResult from '@/components/global/MkResult.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
+import NovelAuthor from './NovelAuthor.vue';
 import {
 	BOOK_PAGE_SIZE,
 	bookPath,
@@ -492,19 +500,36 @@ onBeforeUnmount(() => {
 }
 
 .bookAuthor {
+	--novel-author-avatar: 18px;
+
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.88);
 	font-size: 0.9rem;
 	font-weight: 600;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
 }
 
 .bookChapters {
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.6);
 	font-size: 0.8rem;
 	font-variant-numeric: tabular-nums;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
+}
+
+.bookCoverLink {
+	display: block;
+	color: inherit;
 }
 
 @media (hover: hover) {
-	.book:hover .cover {
+	.bookCoverLink:hover .cover {
 		box-shadow:
 			0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 28%, var(--MI_THEME-divider)),
 			0 18px 24px -16px rgb(0 0 0 / 0.56),
@@ -514,7 +539,7 @@ onBeforeUnmount(() => {
 	}
 }
 
-.book:focus-visible .cover {
+.bookCoverLink:focus-visible .cover {
 	box-shadow:
 		0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 28%, var(--MI_THEME-divider)),
 		0 18px 24px -16px rgb(0 0 0 / 0.56),
@@ -528,8 +553,8 @@ onBeforeUnmount(() => {
 		transition: none;
 	}
 
-	.book:hover .cover,
-	.book:focus-visible .cover {
+	.bookCoverLink:hover .cover,
+	.bookCoverLink:focus-visible .cover {
 		transform: none;
 	}
 }
@@ -567,16 +592,26 @@ onBeforeUnmount(() => {
 	color: inherit;
 	overflow-wrap: anywhere;
 
-	&:hover {
-		text-decoration: none;
-		background: var(--MI_THEME-panelHighlight);
-	}
-
 	h2 {
 		margin: 0;
 		font-size: 1.05em;
 		line-height: 1.45;
 	}
+}
+
+.cardTitle {
+	color: inherit;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
+}
+
+.listCoverLink {
+	flex: none;
+	width: 72px;
+	color: inherit;
 }
 
 .cardBody {
@@ -588,8 +623,7 @@ onBeforeUnmount(() => {
 }
 
 .listCover {
-	flex: none;
-	width: 72px;
+	width: 100%;
 	aspect-ratio: 2 / 3;
 	object-fit: cover;
 	display: block;
@@ -622,7 +656,23 @@ onBeforeUnmount(() => {
 }
 
 .author {
+	--novel-author-avatar: 18px;
+
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.78);
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
+}
+
+.chapterCount {
+	color: inherit;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
 }
 
 .badge {

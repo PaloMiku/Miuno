@@ -5,6 +5,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
+	<template #leading>
+		<MkA class="_button" :class="$style.backLink" to="/novels" :aria-label="t.name" :title="t.name">
+			<i class="ti ti-chevron-left"></i>
+		</MkA>
+	</template>
 	<div
 		ref="pageEl"
 		class="_spacer"
@@ -13,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkLoading v-if="loading"/>
 		<MkError v-else-if="failed" @retry="load"/>
 		<template v-else-if="context">
-			<div :class="$style.progressRail" aria-hidden="true">
+			<div v-if="readingPosition > 0" :class="$style.progressRail" aria-hidden="true">
 				<span
 					:class="$style.progressTrack"
 				>
@@ -25,109 +30,55 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div class="_gaps">
-				<nav :class="$style.topNav" :aria-label="t.catalog">
-					<div :class="$style.topNavPrimary">
-						<MkA class="_link" :class="$style.backLink" to="/novels">
-							<i class="ti ti-chevron-left"></i>
-							<span>{{ t.name }}</span>
-						</MkA>
-						<span :class="$style.navDivider" aria-hidden="true"></span>
-						<MkA
-							class="_link"
-							:class="$style.catalogLink"
-							:to="bookPath(context.book.id)"
-							:title="t.catalog"
-						>
-							<i class="ti ti-list"></i>
-							<span>{{ t.catalog }}</span>
-						</MkA>
-					</div>
-					<div v-if="isOwner" :class="$style.ownerActions">
-						<MkButton
-							small
-							transparent
-							iconOnly
-							type="routerLink"
-							:to="'/novels/' + context.chapter.id + '/edit'"
-							:aria-label="t.editChapter"
-							:title="t.editChapter"
-						>
-							<i class="ti ti-pencil"></i>
-						</MkButton>
-						<MkButton
-							small
-							transparent
-							iconOnly
-							type="routerLink"
-							:to="bookPath(context.book.id) + '/chapters/new'"
-							:aria-label="t.addChapter"
-							:title="t.addChapter"
-						>
-							<i class="ti ti-pencil-plus"></i>
-						</MkButton>
-					</div>
-				</nav>
+				<div v-if="isOwner" :class="$style.ownerActions">
+					<MkButton
+						small
+						transparent
+						iconOnly
+						type="routerLink"
+						:to="'/novels/' + context.chapter.id + '/edit'"
+						:aria-label="t.editChapter"
+						:title="t.editChapter"
+					>
+						<i class="ti ti-pencil"></i>
+					</MkButton>
+					<MkButton
+						small
+						transparent
+						iconOnly
+						type="routerLink"
+						:to="bookPath(context.book.id) + '/chapters/new'"
+						:aria-label="t.addChapter"
+						:title="t.addChapter"
+					>
+						<i class="ti ti-pencil-plus"></i>
+					</MkButton>
+				</div>
 
-				<section v-if="showSettings" class="_panel" :class="$style.settings">
-					<header :class="$style.settingsHeader">
-						<strong><i class="ti ti-adjustments"></i> {{ t.readerSettings }}</strong>
-					</header>
-					<div :class="$style.settingsGrid">
-						<MkRange
-							v-model="reader.fontSize"
-							:min="14"
-							:max="28"
-							:step="1"
-							:textConverter="(v) => `${Math.round(v)}px`"
-						>
-							<template #label>{{ t.fontSize }}</template>
-							<template #caption>{{ reader.fontSize }} px</template>
-						</MkRange>
-						<MkRange
-							v-model="reader.lineHeight"
-							:min="1.4"
-							:max="2.8"
-							:step="0.1"
-							:textConverter="(v) => v.toFixed(1)"
-						>
-							<template #label>{{ t.lineHeight }}</template>
-							<template #caption>{{ reader.lineHeight.toFixed(1) }}</template>
-						</MkRange>
-						<MkRange
-							v-model="reader.width"
-							:min="560"
-							:max="1100"
-							:step="20"
-							:textConverter="(v) => `${Math.round(v)}px`"
-						>
-							<template #label>{{ t.readingWidth }}</template>
-							<template #caption>{{ reader.width }} px</template>
-						</MkRange>
-					</div>
-				</section>
-
-				<article ref="contentEl" class="_selectable" :class="$style.page">
+				<article ref="contentEl" class="_selectable" :class="[$style.page, $style['font_' + reader.fontFamily]]">
 					<header :class="$style.chapterHeader">
 						<div v-if="context.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
 						<h1>{{ context.chapter.title }}</h1>
 						<div :class="$style.byline">
-							<MkA class="_link" :class="$style.author" :to="'/@' + context.chapter.username">
-								<i class="ti ti-user"></i>
-								<span>@{{ context.chapter.username }}</span>
-							</MkA>
+							<NovelAuthor class="_link" :class="$style.author" :username="context.chapter.username"/>
 							<span :class="$style.metaDivider" aria-hidden="true">·</span>
 							<span :class="$style.wordCount">{{ chapterLength.toLocaleString() }} {{ t.characters }}</span>
 						</div>
 					</header>
 					<div
-						:class="$style.body"
-						:style="{ fontSize: reader.fontSize + 'px', lineHeight: reader.lineHeight }"
+						:class="[
+							$style.body,
+							$style['align_' + reader.textAlign],
+							{ [$style.indented]: reader.paragraphIndent },
+						]"
+						:style="bodyStyle"
 					>
-						<MkMfm
-							v-if="context.chapter.body !== ''"
-							v-memo="[context.chapter.body, prefer.s.advancedMfm, prefer.s.animatedMfm]"
-							:text="context.chapter.body"
-						/>
+						<p v-for="(paragraph, index) in paragraphs" :key="index">
+							<MkMfm
+								v-memo="[paragraph, prefer.s.advancedMfm, prefer.s.animatedMfm]"
+								:text="paragraph"
+							/>
+						</p>
 					</div>
 				</article>
 
@@ -154,31 +105,232 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</template>
 	</div>
+
+	<Teleport to="body">
+		<Transition
+			:enterActiveClass="prefer.s.animation ? $style.settingsDrawerEnterActive : ''"
+			:leaveActiveClass="prefer.s.animation ? $style.settingsDrawerLeaveActive : ''"
+			:enterFromClass="prefer.s.animation ? $style.settingsDrawerEnterFrom : ''"
+			:leaveToClass="prefer.s.animation ? $style.settingsDrawerLeaveTo : ''"
+		>
+			<div v-if="showCatalog && context" :class="$style.settingsOverlay" @click.self="showCatalog = false">
+				<aside :class="$style.settingsPanel" role="dialog" aria-modal="true" :aria-label="t.catalog">
+					<header :class="$style.settingsHeader">
+						<div :class="$style.catalogHeaderText">
+							<strong><i class="ti ti-list"></i> {{ t.catalog }}</strong>
+							<span :class="$style.catalogBookTitle">{{ context.book.title }}</span>
+						</div>
+						<button class="_button" :class="$style.settingsClose" :aria-label="i18n.ts.close" @click="showCatalog = false">
+							<i class="ti ti-x"></i>
+						</button>
+					</header>
+
+					<div :class="$style.catalogBody">
+						<MkLoading v-if="catalogLoading && catalogChapters.length === 0"/>
+						<MkResult v-else-if="catalogFailed && catalogChapters.length === 0" type="error" :text="t.loadError">
+							<MkButton primary rounded @click="fetchCatalogPage(context.book.id)">
+								<i class="ti ti-refresh"></i> {{ i18n.ts.retry }}
+							</MkButton>
+						</MkResult>
+						<div v-else :class="$style.catalogList">
+							<MkA
+								v-for="chapter in catalogChapters"
+								:key="chapter.id"
+								:to="'/novels/' + chapter.id"
+								class="_button"
+								:class="[$style.catalogItem, { [$style.catalogItemActive]: chapter.id === context.chapter.id }]"
+								:aria-current="chapter.id === context.chapter.id ? 'page' : undefined"
+								@click="showCatalog = false"
+							>
+								<span :class="$style.catalogItemTitle">
+									{{ chapter.title }}
+									<small v-if="chapter.draft" :class="$style.catalogBadge">{{ i18n.ts.draft }}</small>
+								</span>
+								<small v-if="chapter.excerpt" :class="$style.catalogExcerpt">{{ chapter.excerpt }}</small>
+								<small :class="$style.catalogMeta">{{ chapter.length.toLocaleString() }} {{ t.characters }}</small>
+							</MkA>
+							<MkLoading v-if="catalogLoading"/>
+							<MkInfo v-else-if="catalogFailed" warn>
+								<div :class="$style.catalogErrorRow">
+									<span>{{ t.loadError }}</span>
+									<MkButton small @click="fetchCatalogPage(context.book.id)">{{ i18n.ts.retry }}</MkButton>
+								</div>
+							</MkInfo>
+							<MkButton v-else-if="catalogMore" full @click="fetchCatalogPage(context.book.id)">
+								<i class="ti ti-chevron-down"></i> {{ i18n.ts.loadMore }}
+							</MkButton>
+						</div>
+					</div>
+				</aside>
+			</div>
+		</Transition>
+	</Teleport>
+
+	<Teleport to="body">
+		<Transition
+			:enterActiveClass="prefer.s.animation ? $style.settingsDrawerEnterActive : ''"
+			:leaveActiveClass="prefer.s.animation ? $style.settingsDrawerLeaveActive : ''"
+			:enterFromClass="prefer.s.animation ? $style.settingsDrawerEnterFrom : ''"
+			:leaveToClass="prefer.s.animation ? $style.settingsDrawerLeaveTo : ''"
+		>
+			<div v-if="showSettings" :class="$style.settingsOverlay" @click.self="showSettings = false">
+				<aside :class="$style.settingsPanel" role="dialog" aria-modal="true" :aria-label="t.readerSettings">
+					<header :class="$style.settingsHeader">
+						<strong><i class="ti ti-adjustments"></i> {{ t.readerSettings }}</strong>
+						<button class="_button" :class="$style.settingsClose" :aria-label="i18n.ts.close" @click="showSettings = false">
+							<i class="ti ti-x"></i>
+						</button>
+					</header>
+
+					<div :class="$style.settingsBody">
+						<section :class="$style.settingsSection">
+							<div :class="$style.sectionTitle">{{ t.readerFont }}</div>
+							<div :class="$style.optionRow">
+								<button
+									v-for="option in fontOptions"
+									:key="option.value"
+									class="_button"
+									:class="[
+										$style.optionButton,
+										$style['font_' + option.value],
+										{ [$style.optionActive]: reader.fontFamily === option.value },
+									]"
+									:aria-pressed="reader.fontFamily === option.value"
+									@click="reader.fontFamily = option.value"
+								>
+									<span :class="$style.fontPreview">{{ option.label }}</span>
+								</button>
+							</div>
+						</section>
+
+						<section :class="$style.settingsSection">
+							<div :class="$style.sectionTitle">{{ t.readerLayout }}</div>
+							<div :class="$style.settingRows">
+								<div :class="$style.settingRow">
+									<span :class="$style.settingLabel">{{ t.fontSize }}</span>
+									<div :class="$style.stepper">
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.fontSize <= 14" :aria-label="`- ${t.fontSize}`" @click="stepSetting('fontSize', -1, 14, 32)">
+											<i class="ti ti-minus"></i>
+										</button>
+										<span :class="$style.stepperValue">{{ reader.fontSize }} px</span>
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.fontSize >= 32" :aria-label="`+ ${t.fontSize}`" @click="stepSetting('fontSize', 1, 14, 32)">
+											<i class="ti ti-plus"></i>
+										</button>
+									</div>
+								</div>
+								<div :class="$style.settingRow">
+									<span :class="$style.settingLabel">{{ t.lineHeight }}</span>
+									<div :class="$style.stepper">
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.lineHeight <= 1.4" :aria-label="`- ${t.lineHeight}`" @click="stepSetting('lineHeight', -0.1, 1.4, 3)">
+											<i class="ti ti-minus"></i>
+										</button>
+										<span :class="$style.stepperValue">{{ reader.lineHeight.toFixed(1) }}</span>
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.lineHeight >= 3" :aria-label="`+ ${t.lineHeight}`" @click="stepSetting('lineHeight', 0.1, 1.4, 3)">
+											<i class="ti ti-plus"></i>
+										</button>
+									</div>
+								</div>
+								<div :class="$style.settingRow">
+									<span :class="$style.settingLabel">{{ t.letterSpacing }}</span>
+									<div :class="$style.stepper">
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.letterSpacing <= 0" :aria-label="`- ${t.letterSpacing}`" @click="stepSetting('letterSpacing', -0.01, 0, 0.15)">
+											<i class="ti ti-minus"></i>
+										</button>
+										<span :class="$style.stepperValue">{{ reader.letterSpacing.toFixed(2) }} em</span>
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.letterSpacing >= 0.15" :aria-label="`+ ${t.letterSpacing}`" @click="stepSetting('letterSpacing', 0.01, 0, 0.15)">
+											<i class="ti ti-plus"></i>
+										</button>
+									</div>
+								</div>
+								<div :class="$style.settingRow">
+									<span :class="$style.settingLabel">{{ t.paragraphSpacing }}</span>
+									<div :class="$style.stepper">
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.paragraphSpacing <= 0" :aria-label="`- ${t.paragraphSpacing}`" @click="stepSetting('paragraphSpacing', -0.1, 0, 1.5)">
+											<i class="ti ti-minus"></i>
+										</button>
+										<span :class="$style.stepperValue">{{ reader.paragraphSpacing.toFixed(1) }} em</span>
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.paragraphSpacing >= 1.5" :aria-label="`+ ${t.paragraphSpacing}`" @click="stepSetting('paragraphSpacing', 0.1, 0, 1.5)">
+											<i class="ti ti-plus"></i>
+										</button>
+									</div>
+								</div>
+								<div :class="$style.settingRow">
+									<span :class="$style.settingLabel">{{ t.readingWidth }}</span>
+									<div :class="$style.stepper">
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.width <= 560" :aria-label="`- ${t.readingWidth}`" @click="stepSetting('width', -60, 560, 1100)">
+											<i class="ti ti-minus"></i>
+										</button>
+										<span :class="$style.stepperValue">{{ reader.width }} px</span>
+										<button class="_button" :class="$style.stepperButton" :disabled="reader.width >= 1100" :aria-label="`+ ${t.readingWidth}`" @click="stepSetting('width', 60, 560, 1100)">
+											<i class="ti ti-plus"></i>
+										</button>
+									</div>
+								</div>
+							</div>
+						</section>
+
+						<section :class="$style.settingsSection">
+							<div :class="$style.sectionTitle">{{ t.readerParagraph }}</div>
+							<div :class="$style.optionRow">
+								<button
+									v-for="option in alignOptions"
+									:key="option.value"
+									class="_button"
+									:class="[$style.optionButton, { [$style.optionActive]: reader.textAlign === option.value }]"
+									:aria-pressed="reader.textAlign === option.value"
+									@click="reader.textAlign = option.value"
+								>
+									{{ option.label }}
+								</button>
+							</div>
+							<div :class="$style.switchRow">
+								<MkSwitch v-model="reader.paragraphIndent">
+									<template #label>{{ t.paragraphIndent }}</template>
+									<template #caption>{{ t.paragraphIndentDescription }}</template>
+								</MkSwitch>
+							</div>
+						</section>
+					</div>
+
+					<footer :class="$style.settingsFooter">
+						<MkButton full @click="resetReaderSettings">
+							<i class="ti ti-refresh"></i> {{ t.resetSettings }}
+						</MkButton>
+					</footer>
+				</aside>
+			</div>
+		</Transition>
+	</Teleport>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
 import { getScrollContainer } from '@@/js/scroll.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
+import MkInfo from '@/components/MkInfo.vue';
 import MkMfm from '@/components/global/MkMfm.js';
-import MkRange from '@/components/MkRange.vue';
+import MkResult from '@/components/global/MkResult.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
-import { bookPath, fetchChapter } from './books.js';
-import type { ChapterContext } from './books.js';
+import NovelAuthor from './NovelAuthor.vue';
+import { BOOK_PAGE_SIZE, bookPath, fetchBookChapters, fetchChapter } from './books.js';
+import type { BookChapter, ChapterContext } from './books.js';
 import { novelBookKey, writeNovelReadProgress } from './series.js';
 import {
+	DEFAULT_READER_PREFERENCES,
 	readGuestChapterPosition,
 	readReaderPreferences,
 	writeGuestChapterPosition,
 	writeReaderPreferences,
 } from './reader.js';
+import type { ReaderFont, ReaderTextAlign } from './reader.js';
 
 const MAX_POSITION = 10000;
 const SAVE_DEBOUNCE_MS = 600;
@@ -189,13 +341,55 @@ const context = ref<ChapterContext | null>(null);
 const loading = ref(false);
 const failed = ref(false);
 const showSettings = ref(false);
+const showCatalog = ref(false);
+const catalogChapters = ref<BookChapter[]>([]);
+const catalogLoading = ref(false);
+const catalogFailed = ref(false);
+const catalogMore = ref(false);
 const readingPosition = ref(0);
 const reader = reactive(readReaderPreferences());
 const pageEl = ref<HTMLElement | null>(null);
 const contentEl = ref<HTMLElement | null>(null);
 
+const fontOptions = computed<{ value: ReaderFont; label: string }[]>(() => [
+	{ value: 'serif', label: t.readerFontSerif },
+	{ value: 'sans', label: t.readerFontSans },
+	{ value: 'kai', label: t.readerFontKai },
+	{ value: 'rounded', label: t.readerFontRounded },
+]);
+const alignOptions = computed<{ value: ReaderTextAlign; label: string }[]>(() => [
+	{ value: 'start', label: t.textAlignStart },
+	{ value: 'justify', label: t.textAlignJustify },
+]);
+const paragraphs = computed(() => {
+	const body = context.value?.chapter.body;
+	if (body == null || body === '') return [];
+	return body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '');
+});
+const bodyStyle = computed(() => ({
+	fontSize: `${reader.fontSize}px`,
+	lineHeight: String(reader.lineHeight),
+	letterSpacing: `${reader.letterSpacing}em`,
+	'--novel-paragraph-gap': `${reader.paragraphSpacing}em`,
+}));
+
+type NumericReaderSetting = 'fontSize' | 'lineHeight' | 'letterSpacing' | 'paragraphSpacing' | 'width';
+
+function stepSetting(key: NumericReaderSetting, delta: number, min: number, max: number): void {
+	const next = Math.round((reader[key] + delta) * 100) / 100;
+	reader[key] = Math.min(max, Math.max(min, next));
+}
+
+function resetReaderSettings(): void {
+	Object.assign(reader, DEFAULT_READER_PREFERENCES);
+}
+
 let controller: AbortController | null = null;
 let generation = 0;
+let catalogController: AbortController | null = null;
+let catalogGeneration = 0;
+let catalogBookId = '';
+let catalogCursor: string | undefined;
 let activeAccountId: string | null = null;
 let restoring = false;
 let pageActive = true;
@@ -213,14 +407,65 @@ const isOwner = computed(() => context.value != null && $i?.id === context.value
 const chapterLength = computed(() => context.value == null ? 0 : Array.from(context.value.chapter.body).length);
 const readingProgress = computed(() => clampPosition(readingPosition.value) / MAX_POSITION);
 
-const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : [{
-	icon: 'ti ti-adjustments',
-	text: t.readerSettings,
-	highlighted: showSettings.value,
-	handler: () => {
-		showSettings.value = !showSettings.value;
+const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : [
+	{
+		icon: 'ti ti-list',
+		text: t.catalog,
+		highlighted: showCatalog.value,
+		handler: toggleCatalog,
 	},
-}]);
+	{
+		icon: 'ti ti-adjustments',
+		text: t.readerSettings,
+		highlighted: showSettings.value,
+		handler: () => {
+			showSettings.value = !showSettings.value;
+			if (showSettings.value) showCatalog.value = false;
+		},
+	},
+]);
+
+async function fetchCatalogPage(bookId: string): Promise<void> {
+	if (catalogLoading.value) return;
+	if (catalogBookId !== bookId) {
+		catalogGeneration++;
+		catalogController?.abort();
+		catalogChapters.value = [];
+		catalogCursor = undefined;
+		catalogMore.value = false;
+		catalogBookId = bookId;
+	}
+	const run = catalogGeneration;
+	const current = new AbortController();
+	catalogController = current;
+	catalogLoading.value = true;
+	catalogFailed.value = false;
+	try {
+		const batch = await fetchBookChapters(bookId, catalogCursor, current.signal);
+		if (run !== catalogGeneration || current.signal.aborted) return;
+		const known = new Set(catalogChapters.value.map(chapter => chapter.id));
+		catalogChapters.value.push(...batch.filter(chapter => !known.has(chapter.id)));
+		catalogCursor = batch.at(-1)?.id ?? catalogCursor;
+		catalogMore.value = batch.length === BOOK_PAGE_SIZE;
+	} catch {
+		if (run === catalogGeneration && !current.signal.aborted) catalogFailed.value = true;
+	} finally {
+		if (run === catalogGeneration) catalogLoading.value = false;
+	}
+}
+
+function toggleCatalog(): void {
+	showCatalog.value = !showCatalog.value;
+	if (!showCatalog.value) return;
+	showSettings.value = false;
+	const bookId = context.value?.book.id;
+	if (bookId == null) return;
+	if (catalogBookId !== bookId) {
+		void fetchCatalogPage(bookId);
+	} else if (catalogChapters.value.length === 0 && !catalogLoading.value) {
+		void fetchCatalogPage(bookId);
+	}
+}
 
 function clampPosition(value: number): number {
 	return Math.min(MAX_POSITION, Math.max(0, Math.round(value)));
@@ -475,13 +720,26 @@ onDeactivated(() => {
 	cancelScrollSaveTimer();
 });
 
+function onGlobalKeydown(ev: KeyboardEvent): void {
+	if (ev.key !== 'Escape') return;
+	if (showSettings.value) showSettings.value = false;
+	if (showCatalog.value) showCatalog.value = false;
+}
+
+onMounted(() => {
+	window.addEventListener('keydown', onGlobalKeydown);
+});
+
 onBeforeUnmount(() => {
+	window.removeEventListener('keydown', onGlobalKeydown);
 	stopPageListeners();
 	flushProgress();
 	pageActive = false;
 	cancelScrollSaveTimer();
 	generation++;
 	controller?.abort();
+	catalogGeneration++;
+	catalogController?.abort();
 	context.value = null;
 });
 
@@ -520,65 +778,18 @@ definePage(() => {
 	transition: transform 80ms linear;
 }
 
-.topNav {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	min-width: 0;
-	padding: 0 2px;
-}
-
-.topNavPrimary {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.topNav .backLink,
-.topNav .catalogLink {
-	color: color-mix(in srgb, var(--MI_THEME-fg) 70%, transparent);
+.backLink {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: calc(var(--height, 40px) - 8px);
+	height: var(--height, 40px);
+	border-radius: 5px;
+	color: inherit;
 
 	&:hover {
-		color: var(--MI_THEME-accent);
+		background: var(--MI_THEME-panelHighlight);
 		text-decoration: none;
-	}
-}
-
-.backLink {
-	display: inline-flex;
-	flex: 0 0 auto;
-	align-items: center;
-	gap: 2px;
-	font-size: 0.9em;
-	white-space: nowrap;
-}
-
-.navDivider {
-	flex-shrink: 0;
-	width: 1px;
-	height: 16px;
-	background: var(--MI_THEME-divider);
-}
-
-.catalogLink {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-	font-size: 0.9em;
-	font-weight: 600;
-
-	> i {
-		flex-shrink: 0;
-	}
-
-	> span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 }
 
@@ -588,12 +799,34 @@ definePage(() => {
 	gap: 2px;
 }
 
-.settings {
-	overflow: clip;
+.settingsOverlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	justify-content: flex-end;
+	background: var(--MI_THEME-modalBg);
+}
+
+.settingsPanel {
+	display: flex;
+	flex-direction: column;
+	width: min(320px, 92vw);
+	height: 100%;
+	min-height: 0;
+	background: var(--MI-paper), var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	border-left: solid 0.5px var(--MI_THEME-divider);
+	box-shadow: -12px 0 32px -20px rgb(0 0 0 / 0.5);
 }
 
 .settingsHeader {
-	padding: 12px 16px;
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 14px 12px 18px;
 	border-bottom: solid 0.5px var(--MI_THEME-divider);
 	font-size: 0.95em;
 
@@ -604,16 +837,276 @@ definePage(() => {
 	}
 }
 
-.settingsGrid {
+.settingsClose {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 18px;
-	padding: 16px;
+	flex-shrink: 0;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 70%, transparent);
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
+}
+
+.settingsBody {
+	flex: 1;
+	min-height: 0;
+	padding: 14px 16px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.settingsSection {
+	& + & {
+		margin-top: 16px;
+		padding-top: 16px;
+		border-top: solid 0.5px var(--MI_THEME-divider);
+	}
+}
+
+.sectionTitle {
+	margin-bottom: 8px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 58%, transparent);
+	font-size: 0.78em;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+}
+
+.optionRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.optionButton {
+	padding: 5px 11px;
+	border: solid 1px var(--MI_THEME-divider);
+	border-radius: 999px;
+	color: inherit;
+	font-size: 0.86em;
+	line-height: 1.4;
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+	}
+}
+
+.optionActive {
+	border-color: var(--MI_THEME-accent);
+	color: var(--MI_THEME-accent);
+	background: var(--MI_THEME-accentedBg);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
+}
+
+.fontPreview {
+	display: inline-block;
+	max-width: 4.5em;
+	overflow: hidden;
+	font-family: var(--novel-reading-font);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settingRows {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.settingRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 32px;
+}
+
+.settingLabel {
+	font-size: 0.86em;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 78%, transparent);
+}
+
+.stepper {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	padding: 2px;
+	border: solid 0.5px var(--MI_THEME-divider);
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
+}
+
+.stepperButton {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
+	font-size: 0.82em;
+
+	&:hover:not(:disabled) {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
+
+	&:disabled {
+		opacity: 0.28;
+		cursor: default;
+	}
+}
+
+.stepperValue {
+	min-width: 58px;
+	padding: 0 2px;
+	font-size: 0.82em;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.switchRow {
+	margin-top: 10px;
+}
+
+.settingsFooter {
+	flex-shrink: 0;
+	padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+	border-top: solid 0.5px var(--MI_THEME-divider);
+}
+
+.catalogHeaderText {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.catalogBookTitle {
+	overflow: hidden;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 58%, transparent);
+	font-size: 0.82em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.catalogBody {
+	flex: 1;
+	min-height: 0;
+	padding: 8px 10px 14px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.catalogList {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.catalogItem {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+	padding: 10px 12px;
+	border-radius: 9px;
+	color: inherit;
+	text-align: left;
+
+	&:hover {
+		background: var(--MI_THEME-panelHighlight);
+		text-decoration: none;
+	}
+}
+
+.catalogItemActive {
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
+}
+
+.catalogItemTitle {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	font-size: 0.94em;
+	font-weight: 600;
+	line-height: 1.45;
+}
+
+.catalogBadge {
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	font-size: 0.72em;
+	font-weight: 600;
+}
+
+.catalogExcerpt {
+	display: -webkit-box;
+	overflow: hidden;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
+	font-size: 0.8em;
+	line-height: 1.55;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.catalogMeta {
+	color: color-mix(in srgb, var(--MI_THEME-fg) 50%, transparent);
+	font-size: 0.75em;
+	font-variant-numeric: tabular-nums;
+}
+
+.catalogErrorRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.settingsDrawerEnterActive,
+.settingsDrawerLeaveActive {
+	transition: background 220ms ease-out;
+
+	> .settingsPanel {
+		transition: transform 220ms ease-out;
+	}
+}
+
+.settingsDrawerEnterFrom,
+.settingsDrawerLeaveTo {
+	background: transparent;
+
+	> .settingsPanel {
+		transform: translateX(100%);
+	}
+}
+
+.font_serif {
+	--novel-reading-font: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK KR", Georgia, serif;
+}
+
+.font_sans {
+	--novel-reading-font: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK JP", system-ui, sans-serif;
+}
+
+.font_kai {
+	--novel-reading-font: "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif CJK SC", "Songti SC", serif;
+}
+
+.font_rounded {
+	--novel-reading-font: "Hiragino Maru Gothic ProN", "YouYuan", "幼圆", "PingFang SC", "Noto Sans CJK SC", sans-serif;
 }
 
 .page {
-	--novel-reading-font: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK KR", Georgia, serif;
-
 	min-width: 0;
 	padding: clamp(8px, 2.5cqi, 20px) 0 clamp(24px, 6cqi, 56px);
 	overflow-wrap: anywhere;
@@ -657,9 +1150,8 @@ definePage(() => {
 }
 
 .author {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
+	--novel-author-avatar: 18px;
+
 	min-width: 0;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
 	overflow-wrap: anywhere;
@@ -684,14 +1176,34 @@ definePage(() => {
 	color: color-mix(in srgb, var(--MI_THEME-fg) 92%, transparent);
 	font-family: var(--novel-reading-font);
 	font-weight: 400;
-	letter-spacing: 0.01em;
 	overflow-wrap: anywhere;
+
+	> p {
+		margin: 0 0 var(--novel-paragraph-gap, 0.8em);
+	}
+
+	> p:last-child {
+		margin-bottom: 0;
+	}
 
 	:global(pre),
 	:global(.mfm-math-block) {
 		max-width: 100%;
 		overflow-x: auto;
 	}
+}
+
+.align_start {
+	text-align: start;
+}
+
+.align_justify {
+	text-align: justify;
+	text-justify: inter-ideograph;
+}
+
+.indented > p {
+	text-indent: 2em;
 }
 
 .navigation {
@@ -748,12 +1260,6 @@ definePage(() => {
 }
 
 @container (max-width: 560px) {
-	.settingsGrid {
-		grid-template-columns: 1fr;
-		gap: 14px;
-		padding: 14px 16px;
-	}
-
 	.navGrid {
 		grid-template-columns: 1fr;
 		gap: 0;
@@ -777,6 +1283,15 @@ definePage(() => {
 @media (prefers-reduced-motion: reduce) {
 	.progressBar {
 		transition: none;
+	}
+
+	.settingsDrawerEnterActive,
+	.settingsDrawerLeaveActive {
+		transition: none;
+
+		> .settingsPanel {
+			transition: none;
+		}
 	}
 }
 </style>

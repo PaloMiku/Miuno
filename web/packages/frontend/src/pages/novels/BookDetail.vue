@@ -5,44 +5,56 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
+	<template #leading>
+		<MkA :class="$style.backLink" to="/novels" :aria-label="t.name" :title="t.name">
+			<i class="ti ti-chevron-left"></i>
+		</MkA>
+	</template>
 	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px;">
-		<MkA class="_link" to="/novels"><i class="ti ti-chevron-left"></i> {{ t.name }}</MkA>
 		<MkLoading v-if="loading && book == null"/>
 		<MkError v-else-if="failed && book == null" @retry="reset"/>
 		<template v-else-if="book">
-			<section :class="[$style.overview, showCover && $style.withCover]">
-				<img
-					v-if="showCover"
-					:src="book.coverUrl ?? undefined"
-					:class="$style.cover"
-					alt=""
-					loading="lazy"
-					decoding="async"
-					@error="coverFailed = true"
-				/>
+			<section :class="[$style.overview, !hasSide && $style.noSide]">
+				<div :class="$style.coverWrap">
+					<img
+						v-if="showCover"
+						:src="book.coverUrl ?? undefined"
+						:class="$style.cover"
+						alt=""
+						loading="lazy"
+						decoding="async"
+						@error="coverFailed = true"
+					/>
+					<div v-else :class="$style.coverPlaceholder">
+						<i class="ti ti-book"></i>
+					</div>
+				</div>
 				<div :class="$style.details">
 					<h1>{{ book.title }}</h1>
 					<div :class="$style.meta">
-						<MkA class="_link" :to="'/@' + book.username">@{{ book.username }}</MkA>
+						<NovelAuthor class="_link" :username="book.username"/>
 						<span v-if="book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
 					</div>
 					<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
 					<p v-else :class="$style.noDescription">{{ t.noDescription }}</p>
-					<div v-if="book.latestChapterId || isOwner || $i" class="_buttons" :class="$style.actions">
-						<MkButton v-if="earliestPublished" primary type="routerLink" :to="'/novels/' + earliestPublished.id">
+				</div>
+				<div v-if="hasSide" :class="$style.side">
+					<div :class="$style.actions">
+						<MkButton full v-if="earliestPublished" primary type="routerLink" :to="'/novels/' + earliestPublished.id">
 							<i class="ti ti-player-play"></i> {{ t.readFromStart }}
 						</MkButton>
-						<MkButton v-if="isOwner" :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
+						<MkButton full v-if="isOwner" :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
 							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
 						</MkButton>
-						<MkButton v-if="isOwner" type="routerLink" :to="bookPath(book.id) + '/edit'">
+						<MkButton full v-if="isOwner" type="routerLink" :to="bookPath(book.id) + '/edit'">
 							<i class="ti ti-pencil"></i> {{ t.editBook }}
 						</MkButton>
-						<MkButton v-if="$i" :wait="shelfBusy" @click="toggleShelf">
+						<MkButton full v-if="$i" :wait="shelfBusy" @click="toggleShelf">
 							<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
 							{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
 						</MkButton>
 						<MkButton
+							full
 							v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
 							type="routerLink"
 							:to="'/novels/' + book.latestChapterId"
@@ -118,6 +130,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import * as os from '@/os.js';
+import NovelAuthor from './NovelAuthor.vue';
 import {
 	BOOK_PAGE_SIZE,
 	bookPath,
@@ -148,6 +161,7 @@ let initialActivation = true;
 
 const isOwner = computed(() => book.value != null && $i?.id === book.value.authorId);
 const showCover = computed(() => !coverFailed.value && Boolean(book.value?.coverUrl));
+const hasSide = computed(() => book.value != null && Boolean(book.value.latestChapterId || isOwner.value || $i));
 const orderOptions = computed<MkRadiosOption[]>(() => [
 	{ value: 'newest', label: t.newestFirst },
 	{ value: 'oldest', label: t.oldestFirst },
@@ -275,17 +289,30 @@ definePage(() => ({
 <style lang="scss" module>
 @use './catalog';
 
+.backLink {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	padding: 0 4px;
+	color: inherit;
+	font-weight: 600;
+	white-space: nowrap;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
+}
+
 .overview {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
+	display: grid;
+	grid-template-columns: clamp(84px, 20cqi, 112px) minmax(0, 1fr) clamp(120px, 24cqi, 168px);
+	gap: 16px 20px;
+	align-items: start;
 	min-width: 0;
 
-	&.withCover {
-		display: grid;
-		grid-template-columns: 112px minmax(0, 1fr);
-		gap: 18px;
-		align-items: start;
+	&.noSide {
+		grid-template-columns: clamp(84px, 20cqi, 112px) minmax(0, 1fr);
 	}
 
 	h1 {
@@ -296,16 +323,31 @@ definePage(() => ({
 	}
 }
 
-.cover {
+.coverWrap {
+	min-width: 0;
+}
+
+.cover,
+.coverPlaceholder {
 	display: block;
 	width: 100%;
 	aspect-ratio: 2 / 3;
-	object-fit: cover;
 	border-radius: 6px;
 	background: var(--MI_THEME-panel);
 	box-shadow:
 		0 0 0 1px var(--MI_THEME-divider),
 		0 10px 18px -12px rgb(0 0 0 / 0.44);
+}
+
+.cover {
+	object-fit: cover;
+}
+
+.coverPlaceholder {
+	display: grid;
+	place-items: center;
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.35);
+	font-size: 2em;
 }
 
 .details {
@@ -341,15 +383,33 @@ definePage(() => ({
 	overflow-wrap: anywhere;
 }
 
-.actions {
-	padding-top: 12px;
-	border-top: solid 0.5px var(--MI_THEME-divider);
+.side {
+	min-width: 0;
 }
 
-@media (max-width: 520px) {
-	.overview.withCover {
+.actions {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+}
+
+@container (max-width: 420px) {
+	.overview,
+	.overview.noSide {
 		grid-template-columns: 84px minmax(0, 1fr);
-		gap: 12px;
+		gap: 12px 16px;
+	}
+
+	.side {
+		grid-column: 1 / -1;
+	}
+
+	.actions {
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding-top: 12px;
+		border-top: solid 0.5px var(--MI_THEME-divider);
 	}
 }
 </style>

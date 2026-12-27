@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template v-else>
 			<section class="_panel" :class="$style.overview">
 				<div :class="$style.meta">
-					<MkA v-if="username" class="_link" :to="'/@' + username">@{{ username }}</MkA>
+					<NovelAuthor v-if="username" class="_link" :username="username"/>
 					<span v-if="complete">{{ i18n.tsx._novels.totalChapters({ n: items.length }) }}</span>
 					<span v-else>{{ i18n.tsx._novels.loadedChapters({ n: items.length }) }}</span>
 				</div>
@@ -95,6 +95,7 @@ import { miunoApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
+import NovelAuthor from './NovelAuthor.vue';
 import * as os from '@/os.js';
 
 const props = defineProps<{ authorId: string; series?: string }>();

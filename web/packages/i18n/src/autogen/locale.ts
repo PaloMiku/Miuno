@@ -4100,6 +4100,66 @@ export interface Locale extends ILocale {
          */
         "readingWidth": string;
         /**
+         * フォント
+         */
+        "readerFont": string;
+        /**
+         * 明朝体
+         */
+        "readerFontSerif": string;
+        /**
+         * ゴシック体
+         */
+        "readerFontSans": string;
+        /**
+         * 楷書体
+         */
+        "readerFontKai": string;
+        /**
+         * 丸ゴシック
+         */
+        "readerFontRounded": string;
+        /**
+         * レイアウト
+         */
+        "readerLayout": string;
+        /**
+         * 字間
+         */
+        "letterSpacing": string;
+        /**
+         * 段落間隔
+         */
+        "paragraphSpacing": string;
+        /**
+         * 段落
+         */
+        "readerParagraph": string;
+        /**
+         * 文字揃え
+         */
+        "textAlign": string;
+        /**
+         * 左揃え
+         */
+        "textAlignStart": string;
+        /**
+         * 両端揃え
+         */
+        "textAlignJustify": string;
+        /**
+         * 段落先頭の字下げ
+         */
+        "paragraphIndent": string;
+        /**
+         * 各段落の先頭を二字下げる
+         */
+        "paragraphIndentDescription": string;
+        /**
+         * デフォルトに戻す
+         */
+        "resetSettings": string;
+        /**
          * 自分の作品だけ編集できます。
          */
         "ownerOnly": string;
