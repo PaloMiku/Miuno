@@ -1023,6 +1023,10 @@ func (a *inboxActions) Announce(ctx context.Context, actor *activitypub.RemoteAc
 		return activitypub.AnswerOK, nil
 	}
 
+	if isPureRenote(renote) {
+		return "skip: cannot renote pure renote", nil
+	}
+
 	me, err := a.userOf(ctx, actor)
 	if err != nil {
 		return "", err

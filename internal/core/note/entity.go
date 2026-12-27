@@ -37,7 +37,14 @@ type PackOptions struct {
 	// WithReactionAndUserPairCache adds the cache of the reactions, which
 	// only the streams use.
 	WithReactionAndUserPairCache bool
+	// renoteDepth is the number of the renote links that lead to the note
+	// from the root note of the packing.
+	renoteDepth int
 }
+
+// maxRenoteDetailDepth is the number of the renote links whose target is
+// packed in detail.
+const maxRenoteDetailDepth = 2
 
 // PackNote packs the note with the given identifier for the viewer.
 //
@@ -993,9 +1000,10 @@ func (p *packer) pack(ctx context.Context, n *sqlc.Note, opts PackOptions) (map[
 				out["renote"] = nil
 			} else {
 				packed, err := p.pack(ctx, renote, PackOptions{
-					Detail:                       true,
+					Detail:                       opts.renoteDepth < maxRenoteDetailDepth,
 					SkipHide:                     opts.SkipHide,
 					WithReactionAndUserPairCache: opts.WithReactionAndUserPairCache,
+					renoteDepth:                  opts.renoteDepth + 1,
 				})
 				if err != nil {
 					return nil, err
