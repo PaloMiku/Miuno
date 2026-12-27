@@ -398,9 +398,31 @@ onBeforeUnmount(() => {
 	}
 
 	.tabs {
+		--shell-tab-fg: var(--MI_THEME-navFg);
+		background: transparent;
+		box-shadow: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
 		border-radius: inherit;
 		border-bottom-left-radius: 0;
 		border-bottom-right-radius: 0;
+	}
+
+	.tabWrap {
+		height: 34px;
+		padding: 0 10px;
+		border-radius: 10px;
+		color: color-mix(in srgb, var(--shell-tab-fg) 70%, transparent);
+
+		&:hover {
+			background: var(--MI_THEME-panelHighlight);
+		}
+
+		&.tabWrapActive {
+			background: var(--MI-softAccentBg);
+			color: var(--MI_THEME-accent);
+			box-shadow: inset 0 0 0 1px var(--MI-softAccentBorder);
+		}
 	}
 
 	.action {

@@ -41,7 +41,7 @@ provide('isNestingMenu', true);
 const el = useTemplateRef('el');
 const align = 'left';
 
-const SCROLLBAR_THICKNESS = 16;
+const MARGIN = 16;
 
 function setPosition() {
 	if (el.value == null) return;
@@ -50,13 +50,21 @@ function setPosition() {
 	const myRect = el.value.getBoundingClientRect();
 
 	let left = props.anchorElement.offsetWidth;
-	let top = (parentRect.top - rootRect.top) - 8;
-	if (rootRect.left + left + myRect.width >= (window.innerWidth - SCROLLBAR_THICKNESS)) {
+	let viewportLeft = rootRect.left + left;
+	if (viewportLeft + myRect.width > window.innerWidth - MARGIN) {
 		left = -myRect.width;
+		viewportLeft = rootRect.left + left;
 	}
-	if (rootRect.top + top + myRect.height >= (window.innerHeight - SCROLLBAR_THICKNESS)) {
-		top = top - ((rootRect.top + top + myRect.height) - (window.innerHeight - SCROLLBAR_THICKNESS));
-	}
+	const maxLeft = Math.max(MARGIN, window.innerWidth - MARGIN - myRect.width);
+	viewportLeft = Math.min(Math.max(viewportLeft, MARGIN), maxLeft);
+	left = viewportLeft - rootRect.left;
+
+	let top = (parentRect.top - rootRect.top) - 8;
+	let viewportTop = rootRect.top + top;
+	const maxTop = Math.max(MARGIN, window.innerHeight - MARGIN - myRect.height);
+	viewportTop = Math.min(Math.max(viewportTop, MARGIN), maxTop);
+	top = viewportTop - rootRect.top;
+
 	el.value.style.left = left + 'px';
 	el.value.style.top = top + 'px';
 }

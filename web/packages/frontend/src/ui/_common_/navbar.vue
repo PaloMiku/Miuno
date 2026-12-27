@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, { [$style.iconOnly]: iconOnly }]">
+<div :class="[$style.root, { [$style.iconOnly]: iconOnly, [$style.drawer]: props.asDrawer }]">
 	<div :class="$style.body">
 		<div :class="$style.top">
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" :aria-label="instance.name ?? i18n.ts.instance" @click="openInstanceMenu">
@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button v-if="!forceIconOnly && prefer.r.showNavbarSubButtons.value" v-tooltip.noDelay.right="i18n.ts.navbar" class="_button" :class="$style.toolButton" :aria-label="i18n.ts.navbar" @click="menuEdit">
 					<i class="ti ti-settings-2 ti-fw"></i>
 				</button>
-				<button v-if="!forceIconOnly" v-tooltip.noDelay.right="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" class="_button" :class="$style.toolButton" :aria-label="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" :aria-expanded="!iconOnly" @click="toggleIconOnly">
+				<button v-if="!props.asDrawer && !forceIconOnly" v-tooltip.noDelay.right="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" class="_button" :class="$style.toolButton" :aria-label="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" :aria-expanded="!iconOnly" @click="toggleIconOnly">
 					<i :class="iconOnly ? 'ti ti-layout-sidebar-left-expand' : 'ti ti-layout-sidebar-left-collapse'"></i>
 				</button>
 			</div>
@@ -50,10 +50,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkA v-if="$i != null && ($i.isAdmin || $i.isModerator)" v-tooltip.noDelay.right="i18n.ts.controlPanel" :class="$style.item" :activeClass="$style.active" to="/admin">
 				<i :class="$style.itemIcon" class="ti ti-dashboard ti-fw" style="view-transition-name: navbar-controlPanel;"></i><span :class="$style.itemText">{{ i18n.ts.controlPanel }}</span>
 			</MkA>
-			<button class="_button" :class="$style.item" @click="more">
+			<button v-tooltip.noDelay.right="i18n.ts.more" class="_button" :class="$style.item" :aria-expanded="moreExpanded" @click="toggleMore">
 				<i :class="$style.itemIcon" class="ti ti-grid-dots ti-fw" style="view-transition-name: navbar-more;"></i><span :class="$style.itemText">{{ i18n.ts.more }}</span>
+				<i v-if="!iconOnly" :class="[$style.moreChevron, { [$style.moreChevronOpen]: moreExpanded }]" class="ti ti-chevron-down"></i>
 				<span v-if="otherMenuItemIndicated" :class="$style.itemIndicator" class="_blink"><i class="_indicatorCircle"></i></span>
 			</button>
+			<template v-if="moreExpanded">
+				<component
+					:is="navbarItemDef[item].to ? 'MkA' : 'button'"
+					v-for="item in moreMenuItems"
+					:key="item"
+					v-tooltip.noDelay.right="navbarItemDef[item].title"
+					class="_button"
+					:class="[$style.item, $style.subItem]"
+					:activeClass="$style.active"
+					:to="navbarItemDef[item].to"
+					@click="onMoreItemClick(item, $event)"
+				>
+					<i class="ti-fw" :class="[$style.itemIcon, navbarItemDef[item].icon]" :style="{ viewTransitionName: 'navbar-item-' + item }"></i><span :class="$style.itemText">{{ navbarItemDef[item].title }}</span>
+					<span v-if="navbarItemDef[item].indicated" :class="$style.itemIndicator" class="_blink">
+						<span v-if="navbarItemDef[item].indicateValue" class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ navbarItemDef[item].indicateValue }}</span>
+						<i v-else class="_indicatorCircle"></i>
+					</span>
+				</component>
+			</template>
 			<MkA v-tooltip.noDelay.right="i18n.ts.settings" :class="$style.item" :activeClass="$style.active" to="/settings">
 				<i :class="$style.itemIcon" class="ti ti-settings ti-fw" style="view-transition-name: navbar-settings;"></i><span :class="$style.itemText">{{ i18n.ts.settings }}</span>
 			</MkA>
@@ -73,14 +93,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
-import { openInstanceMenu, toggleRealtimeMode } from './common.js';
+import { openInstanceMenu } from './common.js';
 import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
 import { isNavbarItemVisible, navbarItemDef, isMoreMenuItem } from '@/navbar.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
-import { getHTMLElementOrNull } from '@/utility/get-dom-node-or-null.js';
 import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
 import { getAccountMenu } from '@/accounts.js';
@@ -88,8 +107,26 @@ import { $i } from '@/i.js';
 
 const router = useRouter();
 
-const forceIconOnly = ref(window.innerWidth <= 1279);
-const iconOnly = computed(() => forceIconOnly.value || store.r.menuDisplay.value === 'sideIcon');
+const props = defineProps<{
+	asDrawer?: boolean;
+}>();
+
+const forceIconOnly = ref(!props.asDrawer && window.innerWidth <= 1279);
+const iconOnly = computed(() => {
+	return !props.asDrawer && (forceIconOnly.value || (store.r.menuDisplay.value === 'sideIcon'));
+});
+
+const moreExpanded = ref(false);
+
+const moreMenuItems = computed(() => {
+	const items: string[] = [];
+	for (const def in navbarItemDef) {
+		if (!isMoreMenuItem(def)) continue;
+		if (prefer.r.menu.value.includes(def)) continue;
+		items.push(def);
+	}
+	return items;
+});
 
 const otherMenuItemIndicated = computed(() => {
 	for (const def in navbarItemDef) {
@@ -120,6 +157,20 @@ function toggleIconOnly() {
 	}
 }
 
+function toggleRealtimeMode(ev: PointerEvent) {
+	os.popupMenu([{
+		type: 'label',
+		text: i18n.ts.realtimeMode,
+	}, {
+		text: store.s.realtimeMode ? i18n.ts.turnItOff : i18n.ts.turnItOn,
+		icon: store.s.realtimeMode ? 'ti ti-bolt-off' : 'ti ti-bolt',
+		action: () => {
+			store.set('realtimeMode', !store.s.realtimeMode);
+			window.location.reload();
+		},
+	}], ev.currentTarget ?? ev.target);
+}
+
 async function openAccountMenu(ev: PointerEvent) {
 	const menuItems = await getAccountMenu({
 		withExtraOperation: true,
@@ -128,14 +179,17 @@ async function openAccountMenu(ev: PointerEvent) {
 	os.popupMenu(menuItems, ev.currentTarget ?? ev.target);
 }
 
-async function more(ev: PointerEvent) {
-	const target = getHTMLElementOrNull(ev.currentTarget ?? ev.target);
-	if (!target) return;
-	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLaunchPad.vue').then(x => x.default), {
-		anchorElement: target,
-	}, {
-		closed: () => dispose(),
-	});
+function toggleMore() {
+	moreExpanded.value = !moreExpanded.value;
+}
+
+function onMoreItemClick(key: string, ev: MouseEvent) {
+	const def = navbarItemDef[key];
+	if (def.action) {
+		def.action(ev as PointerEvent);
+	} else {
+		moreExpanded.value = false;
+	}
 }
 
 function menuEdit() {
@@ -306,6 +360,10 @@ function menuEdit() {
 
 .root:not(.iconOnly) {
 	--nav-row-height: 34px;
+
+	&.drawer {
+		--nav-row-height: 36px;
+	}
 
 	.body {
 		width: var(--nav-width);
@@ -515,6 +573,22 @@ function menuEdit() {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		font-size: 13px;
+	}
+
+	.moreChevron {
+		flex-shrink: 0;
+		margin-left: auto;
+		font-size: 11px;
+		opacity: 0.6;
+		transition: transform 0.15s ease;
+	}
+
+	.moreChevronOpen {
+		transform: rotate(180deg);
+	}
+
+	.subItem {
+		padding-left: 28px;
 	}
 }
 

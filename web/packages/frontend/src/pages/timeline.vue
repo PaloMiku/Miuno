@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, useTemplateRef, ref, onMounted, onScopeDispose, onActivated } from 'vue';
+import { computed, watch, useTemplateRef, ref, onMounted, onActivated } from 'vue';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
@@ -41,7 +41,6 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { antennasCache, userListsCache, favoritedChannelsCache } from '@/cache.js';
-import { deviceKind } from '@/utility/device-kind.js';
 import { deepMerge } from '@/utility/merge.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBasicTimeline, basicTimelineIconClass } from '@/timelines.js';
@@ -210,16 +209,6 @@ onActivated(() => {
 	switchTlIfNeeded();
 });
 
-const mobileWidth = window.matchMedia('(max-width: 500px)');
-const narrow = ref(mobileWidth.matches);
-
-function updateWidth(): void {
-	narrow.value = mobileWidth.matches;
-}
-
-mobileWidth.addEventListener('change', updateWidth);
-onScopeDispose(() => mobileWidth.removeEventListener('change', updateWidth));
-
 const headerActions = computed<PageHeaderItem[]>(() => {
 	const items: PageHeaderItem[] = [{
 		icon: 'ti ti-dots',
@@ -272,15 +261,13 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 		},
 	}];
 
-	if ((deviceKind === 'desktop' && !narrow.value) || !prefer.r.enablePullToRefresh.value) {
-		items.unshift({
-			icon: 'ti ti-refresh',
-			text: i18n.ts.reload,
-			handler: () => {
-				tlComponent.value?.reloadTimeline();
-			},
-		});
-	}
+	items.unshift({
+		icon: 'ti ti-refresh',
+		text: i18n.ts.reload,
+		handler: () => {
+			tlComponent.value?.reloadTimeline();
+		},
+	});
 
 	return items;
 });

@@ -40,7 +40,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 			<button v-if="compact" class="_button" :class="$style.picker" aria-haspopup="menu" @click.stop="openTabs">
-				<span class="_nowrap">{{ props.tabs.find(t => t.key === tab)?.title ?? pageMetadata.title }}</span>
+				<i v-if="activeTab?.icon ?? pageMetadata.icon" :class="activeTab?.icon ?? pageMetadata.icon"></i>
+				<span class="_nowrap">{{ activeTab?.title ?? pageMetadata.title }}</span>
 				<i class="ti ti-chevron-down"></i>
 			</button>
 			<XTabs v-else-if="hasTabs && (!narrow || hideTitle)" :showAllTitles="!narrow" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
@@ -50,8 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkA v-if="action.to" :to="action.to" v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @touchstart="preventDrag"><i :class="action.icon"></i></MkA>
 				<button v-else v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler?.($event)" @touchstart="preventDrag"><i :class="action.icon"></i></button>
 			</template>
-			<MkA v-if="compact" to="/search" :class="$style.button" :aria-label="i18n.ts.search"><i class="ti ti-search"></i></MkA>
-			<button v-else-if="hasShellPanelToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>
+			<button v-if="hasShellPanelToggle && !mobile" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-label="i18n.ts.widgets" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>
 		</div>
 
 		<template v-if="!compact && narrow && !hideTitle && hasTabs" #lower>
@@ -114,7 +114,9 @@ const thin_ = props.thin || inject('shouldHeaderThin', false);
 const el = useTemplateRef('el');
 const narrow = ref(false);
 const hasTabs = computed(() => props.tabs.length > 0);
-const compact = computed(() => props.compactTabs && hasTabs.value && (narrow.value || deviceKind === 'smartphone'));
+const mobile = computed(() => narrow.value || deviceKind === 'smartphone');
+const compact = computed(() => props.compactTabs && hasTabs.value && mobile.value);
+const activeTab = computed(() => props.tabs.find(t => t.key === props.tab));
 
 function openTabs(ev: PointerEvent): void {
 	os.popupMenu(props.tabs.map(t => ({
@@ -328,18 +330,12 @@ onUnmounted(() => {
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
-	padding: 0 10px;
-	height: 44px;
-	font-size: 16px;
+	padding: 0 8px;
+	height: var(--height);
 	font-weight: 600;
 
 	i {
 		font-size: 14px;
 	}
-}
-
-.picker + .buttons .button {
-	width: 44px;
-	font-size: 19px;
 }
 </style>

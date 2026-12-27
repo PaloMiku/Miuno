@@ -849,13 +849,13 @@ var EndpointParams = map[string][]Param{
 		{Name: "untilDate", Type: "Integer"},
 	},
 	"miuno/arcade/play": {
-		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory"}},
+		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory", "tower"}},
 		{Name: "command", Type: "String", Required: true, Enum: []string{"resume", "start", "move"}},
 		{Name: "revision", Type: "Integer", Minimum: 1, HasMinimum: true},
 		{Name: "action", Type: "Integer", Minimum: 0, HasMinimum: true, Maximum: 161, HasMaximum: true},
 	},
 	"miuno/arcade/ranking": {
-		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory"}},
+		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory", "tower"}},
 	},
 	"bubble-game/ranking": {
 		{Name: "gameMode", Type: "String", Required: true},

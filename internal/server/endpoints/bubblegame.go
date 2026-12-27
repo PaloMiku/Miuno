@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/bubblegame"
-	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
@@ -139,22 +138,9 @@ func packBubbleGameRecords(ctx context.Context, req *api.Request, records []sqlc
 		}
 	}
 
-	accounts := make([]*sqlc.User, 0, len(userIDs))
-	if len(userIDs) > 0 {
-		found, err := req.Deps.Users.FindByIDs(ctx, userIDs)
-		if err != nil {
-			return nil, err
-		}
-		accounts = found
-	}
-
-	packedUsers := make(map[string]any, len(accounts))
-	for _, account := range accounts {
-		packed, err := req.Deps.Users.Pack(ctx, account, user.PackOptions{Schema: user.SchemaLite})
-		if err != nil {
-			return nil, err
-		}
-		packedUsers[account.ID] = packed
+	packedUsers, err := packRankingUsers(ctx, req, userIDs)
+	if err != nil {
+		return nil, err
 	}
 
 	out := make([]any, 0, len(records))

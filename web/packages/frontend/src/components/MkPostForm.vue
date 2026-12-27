@@ -124,10 +124,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<EditorAiControl :getEditor="getEditor"/>
 			</template>
 		</MkPostFormToolbar>
-		<button type="button" class="_button" :class="[$style.textCount, { [$style.countWarn]: textLength > maxTextLength * 0.9 && textLength <= maxTextLength, [$style.countOver]: textLength > maxTextLength, [$style.countOpen]: countOpen }]" :style="{ '--countProgress': `${Math.min(100, textLength / maxTextLength * 100)}%` }" :aria-label="`${textLength} / ${maxTextLength}`" :aria-expanded="countOpen" @click="countOpen = !countOpen" @blur="countOpen = false">
-			<span :class="$style.countRing"></span>
-			<span :class="$style.countTip">{{ textLength }} / {{ maxTextLength }}</span>
-		</button>
+		<span v-if="textLength > 0" :class="[$style.textCount, { [$style.countWarn]: textLength > maxTextLength * 0.9 && textLength <= maxTextLength, [$style.countOver]: textLength > maxTextLength }]" :aria-label="`${textLength} / ${maxTextLength}`">{{ textLength }} / {{ maxTextLength }}</span>
 	</footer>
 </div>
 </template>
@@ -266,7 +263,6 @@ const poll = ref<PollEditorModelValue | null>(null);
 const showPreview = ref(store.s.showPreview);
 watch(showPreview, () => store.set('showPreview', showPreview.value));
 const composerMode = ref<'visual' | 'source'>(miLocalStorage.getItem('composerMode') === 'source' ? 'source' : 'visual');
-const countOpen = ref(false);
 const showAddMfmFunction = ref(prefer.s.enableQuickAddMfmFunction);
 watch(showAddMfmFunction, () => prefer.commit('enableQuickAddMfmFunction', showAddMfmFunction.value));
 const visibleUsers = ref<Misskey.entities.UserDetailed[]>([]);
@@ -1878,56 +1874,23 @@ html[data-color-scheme=light] .preview {
 }
 
 .textCount {
-	--countColor: var(--MI_THEME-accent);
-
-	position: relative;
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
-	justify-content: center;
-	width: 40px;
 	height: 40px;
-	padding: 0;
-	border-radius: 50%;
+	margin-left: 8px;
+	font-size: .85em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--MI_THEME-fg);
 
 	&.countWarn {
-		--countColor: var(--MI_THEME-warn);
+		color: var(--MI_THEME-warn);
 	}
 
 	&.countOver {
-		--countColor: var(--MI_THEME-error);
+		color: var(--MI_THEME-error);
 	}
-
-	&:hover .countTip,
-	&:focus-visible .countTip,
-	&.countOpen .countTip {
-		display: block;
-	}
-}
-
-.countRing {
-	display: block;
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-	background: conic-gradient(var(--countColor) var(--countProgress), var(--MI-overlay15) 0);
-	mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-}
-
-.countTip {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 4px);
-	display: none;
-	padding: 4px 8px;
-	font-size: .85em;
-	white-space: nowrap;
-	color: var(--MI_THEME-fg);
-	background: var(--MI_THEME-popup);
-	border-radius: 6px;
-	box-shadow: 0 0 0 0.5px var(--MI_THEME-divider), 0 2px 8px var(--MI_THEME-shadow);
-	pointer-events: none;
 }
 
 .footer {

@@ -77,11 +77,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<XNavbarH v-if="!isMobile && prefer.r['deck.navbarPosition'].value === 'bottom'" :acrylic="withWallpaper"/>
 
-			<XMobileFooterMenu v-if="isMobile"/>
+			<XMobileFooterMenu v-if="isMobile" v-model:drawerMenuShowing="drawerMenuShowing" v-model:widgetsShowing="widgetsShowing"/>
 		</div>
 	</div>
 
-	<XCommon/>
+	<XCommon v-model:drawerMenuShowing="drawerMenuShowing" v-model:widgetsShowing="widgetsShowing"/>
 </div>
 </template>
 
@@ -159,7 +159,16 @@ window.addEventListener('resize', () => {
 // ポインターイベント非対応用に初期値はUAから出す
 const snapScroll = ref(deviceKind === 'smartphone' || deviceKind === 'tablet');
 const withWallpaper = prefer.s['deck.wallpaper'] != null;
+const drawerMenuShowing = ref(false);
+const widgetsShowing = ref(false);
 const gap = prefer.r['deck.columnGap'];
+
+/*
+const route = 'TODO';
+watch(route, () => {
+	drawerMenuShowing.value = false;
+});
+*/
 
 function showSettings() {
 	os.pageWindow('/settings/deck');
@@ -367,10 +376,6 @@ window.document.documentElement.style.scrollBehavior = 'auto';
 }
 
 .bottomMenu {
-	& + nav {
-		--deckMenuHeight: 32px;
-	}
-
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: row;

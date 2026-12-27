@@ -182,7 +182,7 @@ definePage(() => ({
 		--pattern: radial-gradient(#6fa04d40 1.6px, transparent 2px) 0 0 / 15px 15px;
 	}
 
-	&[data-game="memory"] {
+	&[data-game="tower"] {
 		--ink: #8761bd;
 		--paper: #e8daff;
 		--pattern: radial-gradient(#fff 1.7px, transparent 2px) 0 0 / 24px 24px,

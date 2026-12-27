@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/arcade"
+	"github.com/PaloMiku/miuno/internal/core/user"
+	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 )
@@ -22,7 +24,7 @@ func registerArcade(r *api.Registry) {
 		RequireCredential: true,
 		AppPermission:     "write:account",
 		Limit:             &api.Limit{Duration: time.Minute, Max: 600},
-		Description:       "Resume, start or move. Use directions left/up/right/down (0–3), or zero-based cell indices. Add 81 to toggle a flag.",
+		Description:       "Resume, start or move. Use directions left/up/right/down (0–3), or zero-based cell indices. Add 81 to toggle a flag. Tower uses a drop position (0–160) and returns the last eight stable positions in cells.",
 		Response: api.JSON(api.Object(map[string]api.Schema{
 			"cells":    api.ArrayOf(api.Integer()),
 			"revision": api.Integer(),
@@ -38,14 +40,35 @@ func registerArcade(r *api.Registry) {
 		Name:        "miuno/arcade/ranking",
 		Tags:        []string{"arcade"},
 		AllowGet:    true,
-		Description: "Top ten players by points, completion milliseconds or pair attempts.",
+		Description: "Top ten players by height, points, completion milliseconds or pair attempts.",
 		Response: api.JSON(api.ArrayOf(api.Object(map[string]api.Schema{
 			"username": api.String(),
+			"user":     api.Ref("UserLite"),
 			"best":     api.Integer(),
 		}, "username", "best"))),
 		Handler: func(ctx context.Context, req *api.Request) (any, error) {
 			game, _ := req.Params.String("game")
-			return req.Deps.Arcade.Ranking(ctx, game)
+			entries, err := req.Deps.Arcade.Ranking(ctx, game)
+			if err != nil {
+				return nil, err
+			}
+			ids := make([]string, len(entries))
+			for i, entry := range entries {
+				ids[i] = entry.UserID
+			}
+			users, err := packRankingUsers(ctx, req, ids)
+			if err != nil {
+				return nil, err
+			}
+			type record struct {
+				arcade.Entry
+				User any `json:"user,omitempty"`
+			}
+			result := make([]record, len(entries))
+			for i, entry := range entries {
+				result[i] = record{Entry: entry, User: users[entry.UserID]}
+			}
+			return result, nil
 		},
 	})
 }
@@ -67,4 +90,26 @@ func arcadePlay(ctx context.Context, req *api.Request) (any, error) {
 		return nil, apierr.NewInvalidParam()
 	}
 	return view, err
+}
+
+func packRankingUsers(ctx context.Context, req *api.Request, userIDs []string) (map[string]any, error) {
+	accounts := make([]*sqlc.User, 0, len(userIDs))
+	if len(userIDs) > 0 {
+		found, err := req.Deps.Users.FindByIDs(ctx, userIDs)
+		if err != nil {
+			return nil, err
+		}
+		accounts = found
+	}
+
+	packedUsers := make(map[string]any, len(accounts))
+	for _, account := range accounts {
+		packed, err := req.Deps.Users.Pack(ctx, account, user.PackOptions{Schema: user.SchemaLite})
+		if err != nil {
+			return nil, err
+		}
+		packedUsers[account.ID] = packed
+	}
+
+	return packedUsers, nil
 }

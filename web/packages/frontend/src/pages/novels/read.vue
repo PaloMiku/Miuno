@@ -784,12 +784,18 @@ definePage(() => {
 	place-items: center;
 	width: calc(var(--height, 40px) - 8px);
 	height: var(--height, 40px);
-	border-radius: 5px;
+	border-radius: 8px;
+	overflow: clip;
 	color: inherit;
 
 	&:hover {
 		background: var(--MI_THEME-panelHighlight);
 		text-decoration: none;
+	}
+
+	&:focus-visible {
+		outline: none;
+		box-shadow: inset 0 0 0 2px var(--MI_THEME-focus);
 	}
 }
 

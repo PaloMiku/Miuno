@@ -14,6 +14,7 @@ import (
 const (
 	Tiles     = "2048"
 	Mines     = "mines"
+	Tower     = "tower"
 	Memory    = "memory"
 	side      = 9
 	mineCount = 10
@@ -39,6 +40,9 @@ func newBoard(game string) *board {
 	case Tiles:
 		b.spawn()
 		b.spawn()
+		return b
+	case Tower:
+		b.Visible = []int{}
 		return b
 	case Mines:
 		b.Visible = make([]int, side*side)
@@ -70,6 +74,8 @@ func (b *board) move(game string, action int, now time.Time) bool {
 			b.Status = "lost"
 		}
 		return true
+	case Tower:
+		return b.drop(action)
 	case Memory:
 		return b.flip(action)
 	case Mines:
@@ -253,4 +259,44 @@ func (b *board) canMove() bool {
 		}
 	}
 	return false
+}
+
+// Each drop is a horizontal position. Only the last eight layers remain soft.
+// Older layers have set, keeping both the saved state and move cost bounded.
+func (b *board) drop(x int) bool {
+	if x > 160 {
+		return false
+	}
+	landing := x
+	moment, mass := 0, 0
+	for i := len(b.Visible); i >= 0; i-- {
+		level := b.Score - len(b.Visible) + i
+		weight := 1
+		if level >= 5 && level%5 == 4 { // brown sugar
+			weight = 2
+		}
+		moment += x * weight
+		mass += weight
+		center, radius := 80, 34 // plate
+		if i > 0 {
+			center, radius = b.Visible[i-1], 20
+			if level >= 6 && (level-1)%5 == 0 { // sticky matcha support
+				radius = 26
+			}
+		} else if level > 0 {
+			break
+		}
+		// The center of mass above every joint must stay over its support.
+		if moment < (center-radius)*mass || moment > (center+radius)*mass {
+			b.Status = "lost"
+			return true
+		}
+		x = center
+	}
+	b.Visible = append(b.Visible, landing)
+	if len(b.Visible) > 8 {
+		b.Visible = b.Visible[1:]
+	}
+	b.Score++
+	return true
 }

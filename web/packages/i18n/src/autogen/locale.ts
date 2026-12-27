@@ -7339,9 +7339,9 @@ export interface Locale extends ILocale {
              */
             "mines": string;
             /**
-             * 動物のペアを8組見つけよう
+             * おだんごを雲まで積み上げよう
              */
-            "memory": string;
+            "tower": string;
             /**
              * 絵文字を落として連鎖を狙おう
              */
@@ -7368,13 +7368,9 @@ export interface Locale extends ILocale {
          */
         "safe": string;
         /**
-         * もう一度！
+         * タップで落とす
          */
-        "tryAgain": string;
-        /**
-         * ペアを見つけよう
-         */
-        "findPair": string;
+        "drop": string;
         /**
          * 最初のランクインを目指そう！
          */
@@ -7384,9 +7380,9 @@ export interface Locale extends ILocale {
          */
         "mines": string;
         /**
-         * 絵合わせ
+         * おだんごタワー
          */
-        "memory": string;
+        "tower": string;
         /**
          * スワイプか矢印キーで同じ果物を合体させて2048を目指そう。合計得点で順位が決まります。
          */
@@ -7396,17 +7392,17 @@ export interface Locale extends ILocale {
          */
         "minesHelp": string;
         /**
-         * 2枚ずつめくって8組のペアを見つけよう。試行回数が少ないほど上位になります。
+         * タップかスペースキーで落とします。上の重心が支えから外れないように、傾いたら逆側を狙おう。抹茶はくっつきやすく、黒糖は重め。安定した段数で順位が決まります。
          */
-        "memoryHelp": string;
+        "towerHelp": string;
         /**
          * 旗モード
          */
         "flag": string;
         /**
-         * 試行回数
+         * 段数
          */
-        "attempts": string;
+        "layers": string;
         /**
          * タイム
          */

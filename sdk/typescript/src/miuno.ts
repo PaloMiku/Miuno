@@ -1412,8 +1412,8 @@ export interface OperationInputs {
   "invite/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "meta": { "detail"?: boolean; };
   "miauth/gen-token": { "description"?: string | null; "iconUrl"?: string | null; "name"?: string | null; "permission": Array<unknown>; "session": string | null; };
-  "miuno/arcade/play": { "action"?: number; "command": "move" | "resume" | "start"; "game": "2048" | "memory" | "mines"; "revision"?: number; };
-  "miuno/arcade/ranking": { "game": "2048" | "memory" | "mines"; };
+  "miuno/arcade/play": { "action"?: number; "command": "move" | "resume" | "start"; "game": "2048" | "memory" | "mines" | "tower"; "revision"?: number; };
+  "miuno/arcade/ranking": { "game": "2048" | "memory" | "mines" | "tower"; };
   "miuno/avatar-decoration/export": Record<string, never>;
   "miuno/avatar-decoration/import-zip": { "fileId": string; };
   "miuno/books/chapter": { "chapterId": string; };
@@ -1929,7 +1929,7 @@ export interface OperationOutputs {
   "meta": MetaLite | MetaDetailed;
   "miauth/gen-token": { "token": string; };
   "miuno/arcade/play": { "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; };
-  "miuno/arcade/ranking": Array<{ "best": number; "username": string; }>;
+  "miuno/arcade/ranking": Array<{ "best": number; "user"?: UserLite; "username": string; }>;
   "miuno/avatar-decoration/export": { "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; };
   "miuno/avatar-decoration/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/books/chapter": { "book": { "authorId": string; "description": string; "id": string; "title": string; "username": string; }; "chapter": { "authorId": string; "body": string; "draft": boolean; "id": string; "series": string; "title": string; "username": string; }; "next": { "draft": boolean; "id": string; "title": string; } | null; "previous": { "draft": boolean; "id": string; "title": string; } | null; "progress": { "position": number; } | null; };
@@ -3058,10 +3058,10 @@ export interface MiauthOperations {
 }
 
 export interface MiunoOperations {
-  /** Resume, start or move. Use directions left/up/right/down (0–3), or zero-based cell indices. Add 81 to toggle a flag. */
+  /** Resume, start or move. Use directions left/up/right/down (0–3), or zero-based cell indices. Add 81 to toggle a flag. Tower uses a drop position (0–160) and returns the last eight stable positions in cells. */
   arcadePlay(input: OperationInputs["miuno/arcade/play"]): Promise<{ "best": number; "cells": Array<number>; "elapsed": number; "mismatch": Array<number>; "revision": number; "score": number; "status": string; }>;
-  /** Top ten players by points, completion milliseconds or pair attempts. */
-  arcadeRanking(input: OperationInputs["miuno/arcade/ranking"]): Promise<Array<{ "best": number; "username": string; }>>;
+  /** Top ten players by height, points, completion milliseconds or pair attempts. */
+  arcadeRanking(input: OperationInputs["miuno/arcade/ranking"]): Promise<Array<{ "best": number; "user"?: UserLite; "username": string; }>>;
   /** Export the avatar decorations into the drive of the caller and name the archive. */
   avatarDecorationExport(): Promise<{ "exported": number; "failures": Array<{ "fileName": string; "name": string; "reason": string; }>; "fileId": string; "missing": number; "name": string; "url": string; }>;
   /** Import avatar decorations from a zip archive and report what the import did. */

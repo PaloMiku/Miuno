@@ -74,7 +74,7 @@ func (s *Service) Play(ctx context.Context, userID, game, command string, revisi
 
 	// Lower times and fewer attempts rank higher. Zero means no result.
 	var result int32
-	if game == Tiles {
+	if game == Tiles || game == Tower {
 		result = int32(b.Score)
 	} else if b.Status == "won" && b.Score <= 1<<31-1 {
 		result = -int32(b.Score)
@@ -110,6 +110,7 @@ func (s *Service) start(ctx context.Context, userID, game string, expected int32
 }
 
 type Entry struct {
+	UserID   string `json:"-"`
 	Username string `json:"username"`
 	Best     int    `json:"best"`
 }
@@ -121,7 +122,7 @@ func (s *Service) Ranking(ctx context.Context, game string) ([]Entry, error) {
 	}
 	entries := make([]Entry, 0, len(rows))
 	for _, row := range rows {
-		entries = append(entries, Entry{Username: row.Username, Best: magnitude(row.Best)})
+		entries = append(entries, Entry{UserID: row.UserID, Username: row.Username, Best: magnitude(row.Best)})
 	}
 	return entries, nil
 }

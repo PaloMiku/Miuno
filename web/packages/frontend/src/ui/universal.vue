@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<StackingRouterView v-if="prefer.s['experimental.stackingRouterView']" :class="$style.content"/>
 				<RouterView v-else :class="$style.content"/>
-				<XMobileFooterMenu v-if="isMobile"/>
+				<XMobileFooterMenu v-if="isMobile" ref="navFooter" v-model:drawerMenuShowing="drawerMenuShowing"/>
 			</div>
 
 			<MkShellPanel
@@ -44,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 
-	<XCommon/>
+	<XCommon v-model:drawerMenuShowing="drawerMenuShowing" v-model:widgetsShowing="widgetsShowing"/>
 </div>
 </template>
 
@@ -165,6 +165,7 @@ const panelPages = ref<ShellPanelPage[]>(loadPanelPages());
 const panelActivePageId = ref<string>(loadPanelActivePageId(panelPages.value));
 
 const pageMetadata = ref<null | PageMetadata>(null);
+const widgetsShowing = ref(false);
 
 const panelAvailable = computed(() => pageMetadata.value?.needWideArea !== true);
 const panelMaxWidth = computed(() => panelDocked.value ? Math.min(MAX_PANEL_WIDTH, workspaceWidth.value - MIN_CONTENT_WIDTH) : MAX_PANEL_WIDTH);
@@ -289,12 +290,18 @@ provideMetadataReceiver((metadataGetter) => {
 });
 provideReactiveMetadata(pageMetadata);
 
+const drawerMenuShowing = ref(false);
+
 function onResize() {
 	isMobile.value = deviceKind === 'smartphone' || window.innerWidth <= MOBILE_THRESHOLD;
 }
 
 window.addEventListener('resize', onResize);
 onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+
+mainRouter.on('change', () => {
+	drawerMenuShowing.value = false;
+});
 
 if (window.innerWidth > 1024) {
 	const tempUI = miLocalStorage.getItem('ui_temp');
