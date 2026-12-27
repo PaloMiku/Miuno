@@ -179,7 +179,7 @@ func adminRelaysRemove(ctx context.Context, req *api.Request) (any, error) {
 	}
 	var relay *federatedinstance.Relay
 	for _, candidate := range relays {
-		if candidate.Inbox == inbox {
+		if federatedinstance.SameRelayInbox(candidate.Inbox, inbox) {
 			relay = candidate
 			break
 		}

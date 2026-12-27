@@ -662,10 +662,10 @@ func (a *inboxActions) isRelayActor(ctx context.Context, actor *activitypub.Remo
 	}
 
 	for _, inbox := range inboxes {
-		if actor.Inbox != "" && inbox == actor.Inbox {
+		if actor.Inbox != "" && federatedinstance.SameRelayInbox(inbox, actor.Inbox) {
 			return true, nil
 		}
-		if actor.SharedInbox != nil && *actor.SharedInbox != "" && inbox == *actor.SharedInbox {
+		if actor.SharedInbox != nil && *actor.SharedInbox != "" && federatedinstance.SameRelayInbox(inbox, *actor.SharedInbox) {
 			return true, nil
 		}
 	}

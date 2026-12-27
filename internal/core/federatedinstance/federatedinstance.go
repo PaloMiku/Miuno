@@ -650,7 +650,7 @@ func (s *Service) AddRelay(ctx context.Context, inbox string) (*Relay, error) {
 
 	relay, err := s.queries.RelayCreate(ctx, sqlc.RelayCreateParams{
 		ID:     id,
-		Inbox:  inbox,
+		Inbox:  NormalizeRelayInbox(inbox),
 		Status: sqlc.RelayStatusEnumRequesting,
 	})
 	if err != nil {
@@ -671,12 +671,31 @@ func (s *Service) AddRelay(ctx context.Context, inbox string) (*Relay, error) {
 //
 // Source: packages/backend/src/core/RelayService.ts
 func (s *Service) AnswerRelay(ctx context.Context, id, inbox, sharedInbox, status string) (int64, error) {
+	relays, err := s.ListRelays(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	var matched *Relay
+	for _, relay := range relays {
+		if relay.ID != id {
+			continue
+		}
+		if SameRelayInbox(relay.Inbox, inbox) || (sharedInbox != "" && SameRelayInbox(relay.Inbox, sharedInbox)) {
+			matched = relay
+		}
+		break
+	}
+	if matched == nil {
+		return 0, nil
+	}
+
 	taken, err := s.queries.RelayAnswer(ctx, sqlc.RelayAnswerParams{
-		ID:          id,
+		ID:          matched.ID,
 		Status:      sqlc.RelayStatusEnum(status),
 		Requesting:  sqlc.RelayStatusEnumRequesting,
-		Inbox:       inbox,
-		SharedInbox: sharedInbox,
+		Inbox:       matched.Inbox,
+		SharedInbox: matched.Inbox,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("federatedinstance: record the answer of the relay: %w", err)
@@ -709,7 +728,25 @@ func (s *Service) AcceptedRelayInboxes(ctx context.Context) ([]string, error) {
 //
 // Source: packages/backend/src/core/RelayService.ts
 func (s *Service) RemoveRelay(ctx context.Context, inbox string) error {
-	taken, err := s.queries.RelayDelete(ctx, inbox)
+	relays, err := s.ListRelays(ctx)
+	if err != nil {
+		return err
+	}
+
+	var target string
+	found := false
+	for _, relay := range relays {
+		if SameRelayInbox(relay.Inbox, inbox) {
+			target = relay.Inbox
+			found = true
+			break
+		}
+	}
+	if !found {
+		return ErrNoSuchInstance
+	}
+
+	taken, err := s.queries.RelayDelete(ctx, target)
 	if err != nil {
 		return fmt.Errorf("federatedinstance: take the relay away: %w", err)
 	}
