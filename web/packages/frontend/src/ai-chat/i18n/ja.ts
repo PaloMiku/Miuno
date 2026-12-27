@@ -393,5 +393,9 @@ export const ja = {
 	askUserSkipped: '質問をスキップしました',
 	askUserFailed: '質問を完了できませんでした',
 	askUserExpired: '質問は無効になりました',
+	miunoResultsTitle: 'Miuno の内容',
+	miunoResultsMore: '残り {count} 件を表示',
+	miunoResultsCollapse: '折りたたむ',
+	miunoTrendUsers: '{count} 人',
 	latestReminderLanguage: '日本語',
 } satisfies Record<keyof typeof zh, string>;

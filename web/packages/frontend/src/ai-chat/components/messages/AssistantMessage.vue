@@ -23,6 +23,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:sources="view.sources"
 		:onToAssistant="onToAssistant"
 	/>
+	<MiunoToolResults
+		v-if="!refused && view.miunoResults.length > 0"
+		:cards="view.miunoResults"
+	/>
 	<div v-if="waiting" :class="styles.waiting">
 		<span v-for="index in 3" :key="index" :class="styles.waitingDot"></span>
 	</div>
@@ -129,6 +133,7 @@ import ShareDialog from '../share/ShareDialog.vue';
 import ReadAloudButton from './ReadAloudButton.vue';
 import CopyButton from './CopyButton.vue';
 import ReplyArea from './ReplyArea.vue';
+import MiunoToolResults from './MiunoToolResults.vue';
 import { useReplyView } from './useReplyView.js';
 import BranchSwitcher from './BranchSwitcher.vue';
 import styles from './AssistantMessage.module.css';

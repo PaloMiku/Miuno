@@ -14,6 +14,8 @@ import type {
 	WebSearchResult,
 	WebSearchToolResultBlock,
 } from '../providers/types.js';
+import { createMiunoCardCollector } from './miunoResults.js';
+import type { MiunoResultCard } from './miunoResults.js';
 import type { AssistantMessage, ThinkingPart } from './types.js';
 
 /**
@@ -112,6 +114,8 @@ export type ReplyView = {
 	sources: Source[]
 	/** 搜索到的网页（去重），用于底部汇总与搜索结果列表 */
 	searchResults: Source[]
+	/** 工具返回的 Miuno 实体，按出现顺序去重后用于内联原生卡片 */
+	miunoResults: MiunoResultCard[]
 };
 
 export const getSiteName = (url: string) => {
@@ -276,6 +280,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 		}
 	}
 
+	const miunoCards = createMiunoCardCollector();
 	const registry = new SourceRegistry();
 	const searchResults: Source[] = [];
 	const steps: Step[] = [];
@@ -378,6 +383,9 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 					status,
 				});
 				return;
+			}
+			if (result?.type === 'tool_result' && !result.is_error) {
+				miunoCards.addToolResult(block.name, block.input, result.content);
 			}
 			const last = steps.at(-1);
 			const isResult = result?.type === 'tool_result';
@@ -493,6 +501,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 		answer: answer && answer.text ? answer : null,
 		sources: registry.list,
 		searchResults,
+		miunoResults: miunoCards.cards,
 	};
 };
 

@@ -383,5 +383,9 @@ export const zhTW = {
 	askUserSkipped: '已跳過回答',
 	askUserFailed: '提問未能完成',
 	askUserExpired: '提問已失效',
+	miunoResultsTitle: 'Miuno 內容',
+	miunoResultsMore: '展開其餘 {count} 項',
+	miunoResultsCollapse: '收合',
+	miunoTrendUsers: '{count} 人',
 	latestReminderLanguage: '繁體中文',
 } satisfies Record<keyof typeof zh, string>;

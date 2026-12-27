@@ -393,5 +393,9 @@ export const en = {
 	askUserSkipped: 'Question skipped',
 	askUserFailed: 'Question could not be completed',
 	askUserExpired: 'This question is no longer active',
+	miunoResultsTitle: 'Miuno content',
+	miunoResultsMore: 'Show {count} more',
+	miunoResultsCollapse: 'Show less',
+	miunoTrendUsers: '{count} users',
 	latestReminderLanguage: 'English',
 } satisfies Record<keyof typeof zh, string>;

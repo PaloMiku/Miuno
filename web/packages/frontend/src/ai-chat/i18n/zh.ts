@@ -380,5 +380,9 @@ export const zh = {
 	askUserSkipped: '已跳过回答',
 	askUserFailed: '提问未能完成',
 	askUserExpired: '提问已失效',
+	miunoResultsTitle: 'Miuno 内容',
+	miunoResultsMore: '展开其余 {count} 项',
+	miunoResultsCollapse: '收起',
+	miunoTrendUsers: '{count} 人',
 	latestReminderLanguage: '中文',
 } as const;

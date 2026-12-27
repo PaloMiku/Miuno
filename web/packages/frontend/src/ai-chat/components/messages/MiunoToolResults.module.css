@@ -1,0 +1,212 @@
+/*
+ * SPDX-FileCopyrightText: Miuno
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 10px;
+	margin-bottom: 4px;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 24px;
+}
+
+.title {
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--MI_THEME-fg);
+	opacity: 0.65;
+}
+
+.toggle {
+	padding: 0;
+	border: none;
+	background: none;
+	font: inherit;
+	font-size: 12.5px;
+	line-height: 1.4;
+	color: var(--MI_THEME-accent);
+	cursor: pointer;
+
+	&:hover {
+		text-decoration: underline;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--MI_THEME-accent);
+		outline-offset: 2px;
+		border-radius: 4px;
+	}
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.card {
+	overflow: hidden;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: var(--MI-radius, 12px);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+}
+
+.noteCard {
+	> :first-child {
+		border-radius: 0;
+		background: transparent;
+	}
+}
+
+.userCard {
+	> :first-child {
+		border-radius: 0;
+		background: transparent;
+	}
+}
+
+.notificationCard {
+	> :first-child {
+		background: transparent;
+	}
+}
+
+.announcement {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 16px 18px;
+}
+
+.announcementHeader {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.announcementIcon {
+	flex-shrink: 0;
+	margin-top: 3px;
+	font-size: 16px;
+	line-height: 1;
+}
+
+.announcementTitle {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.announcementTime {
+	flex-shrink: 0;
+	font-size: 12px;
+	line-height: 1.6;
+	color: var(--MI_THEME-fg);
+	opacity: 0.55;
+}
+
+.announcementText {
+	font-size: 14px;
+	line-height: 1.7;
+	overflow-wrap: anywhere;
+}
+
+.announcementImage {
+	display: block;
+	width: 100%;
+	max-height: 300px;
+	object-fit: cover;
+	border-radius: 8px;
+}
+
+.trends {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.trend {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	max-width: 100%;
+	padding: 6px 10px;
+	border-radius: 999px;
+	background: var(--MI_THEME-buttonBg);
+	color: var(--MI_THEME-fg);
+	font-size: 13px;
+	line-height: 1.4;
+	text-decoration: none;
+	transition: background 0.15s ease, color 0.15s ease;
+
+	&:hover {
+		background: var(--MI_THEME-accentedBg);
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
+	}
+}
+
+.trendTag {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.trendCount {
+	font-size: 11px;
+	opacity: 0.6;
+	white-space: nowrap;
+}
+
+.emojis {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.emoji {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	max-width: 200px;
+	padding: 4px 8px;
+	border-radius: 8px;
+	background: var(--MI_THEME-buttonBg);
+	color: var(--MI_THEME-fg);
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.emojiImage {
+	flex-shrink: 0;
+	width: 22px;
+	height: 22px;
+	object-fit: contain;
+}
+
+.emojiName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.emojiMore {
+	font-size: 12px;
+	color: var(--MI_THEME-fg);
+	opacity: 0.55;
+}
