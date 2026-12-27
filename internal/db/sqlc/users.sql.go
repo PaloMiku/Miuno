@@ -106,7 +106,9 @@ INNER JOIN user_profile profile ON profile."userId" = following."followeeId"
 WHERE following."followerId" = $1
   AND (get_birthday_date(profile.birthday) BETWEEN $2::smallint AND 1231
     OR get_birthday_date(profile.birthday) BETWEEN 101 AND $3::smallint)
-ORDER BY get_birthday_date(profile.birthday) ASC
+ORDER BY CASE WHEN get_birthday_date(profile.birthday) >= $2::smallint
+  THEN get_birthday_date(profile.birthday)
+  ELSE get_birthday_date(profile.birthday) + 10000 END ASC
 LIMIT $5 OFFSET $4
 `
 
@@ -131,7 +133,9 @@ type UserFollowingByBirthdayWrapRow struct {
 //	WHERE following."followerId" = $1
 //	  AND (get_birthday_date(profile.birthday) BETWEEN $2::smallint AND 1231
 //	    OR get_birthday_date(profile.birthday) BETWEEN 101 AND $3::smallint)
-//	ORDER BY get_birthday_date(profile.birthday) ASC
+//	ORDER BY CASE WHEN get_birthday_date(profile.birthday) >= $2::smallint
+//	  THEN get_birthday_date(profile.birthday)
+//	  ELSE get_birthday_date(profile.birthday) + 10000 END ASC
 //	LIMIT $5 OFFSET $4
 func (q *Queries) UserFollowingByBirthdayWrap(ctx context.Context, arg UserFollowingByBirthdayWrapParams) ([]UserFollowingByBirthdayWrapRow, error) {
 	rows, err := q.db.Query(ctx, userFollowingByBirthdayWrap,

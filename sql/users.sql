@@ -41,7 +41,9 @@ INNER JOIN user_profile profile ON profile."userId" = following."followeeId"
 WHERE following."followerId" = sqlc.arg('me_id')
   AND (get_birthday_date(profile.birthday) BETWEEN sqlc.arg('begin')::smallint AND 1231
     OR get_birthday_date(profile.birthday) BETWEEN 101 AND sqlc.arg('end')::smallint)
-ORDER BY get_birthday_date(profile.birthday) ASC
+ORDER BY CASE WHEN get_birthday_date(profile.birthday) >= sqlc.arg('begin')::smallint
+  THEN get_birthday_date(profile.birthday)
+  ELSE get_birthday_date(profile.birthday) + 10000 END ASC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: AbuseReportCreate :exec
