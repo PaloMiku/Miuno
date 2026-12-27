@@ -413,7 +413,7 @@ func (c *PackCache) moderatorOf(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	for _, role := range roles {
-		if role.IsModerator || role.IsAdministrator {
+		if IsModeratorRole(role, true) {
 			c.moderator = true
 			break
 		}

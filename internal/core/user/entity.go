@@ -622,8 +622,8 @@ func packedRolesOf(roles []Role) []packedRole {
 			Color:           role.Color,
 			IconURL:         role.IconURL,
 			Description:     role.Description,
-			IsModerator:     role.IsModerator,
-			IsAdministrator: role.IsAdministrator,
+			IsModerator:     IsModeratorRole(role, false),
+			IsAdministrator: IsAdministratorRole(role),
 			DisplayOrder:    role.DisplayOrder,
 		})
 	}

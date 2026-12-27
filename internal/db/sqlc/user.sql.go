@@ -1701,7 +1701,8 @@ const userPrivilegedIDs = `-- name: UserPrivilegedIDs :many
 SELECT DISTINCT assign."userId"
 FROM role_assignment assign
 JOIN role ON role.id = assign."roleId"
-WHERE CASE $1::text
+WHERE role.target = 'manual'
+  AND CASE $1::text
   WHEN 'moderator' THEN role."isModerator" = TRUE
   WHEN 'adminOrModerator' THEN role."isModerator" = TRUE OR role."isAdministrator" = TRUE
   ELSE role."isAdministrator" = TRUE
@@ -1713,7 +1714,8 @@ END
 //	SELECT DISTINCT assign."userId"
 //	FROM role_assignment assign
 //	JOIN role ON role.id = assign."roleId"
-//	WHERE CASE $1::text
+//	WHERE role.target = 'manual'
+//	  AND CASE $1::text
 //	  WHEN 'moderator' THEN role."isModerator" = TRUE
 //	  WHEN 'adminOrModerator' THEN role."isModerator" = TRUE OR role."isAdministrator" = TRUE
 //	  ELSE role."isAdministrator" = TRUE

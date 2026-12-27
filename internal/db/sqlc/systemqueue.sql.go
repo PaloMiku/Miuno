@@ -103,7 +103,8 @@ WHERE u.id IN (
   SELECT assign."userId"
   FROM role_assignment assign
   JOIN role ON role.id = assign."roleId"
-  WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
+  WHERE role.target = 'manual'
+    AND (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
     AND (assign."expiresAt" IS NULL OR assign."expiresAt" > now())
 ) OR ($1::text IS NOT NULL AND u.id = $1::text)
 ORDER BY u.id
@@ -125,7 +126,8 @@ type SystemModeratorsRow struct {
 //	  SELECT assign."userId"
 //	  FROM role_assignment assign
 //	  JOIN role ON role.id = assign."roleId"
-//	  WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
+//	  WHERE role.target = 'manual'
+//	    AND (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
 //	    AND (assign."expiresAt" IS NULL OR assign."expiresAt" > now())
 //	) OR ($1::text IS NOT NULL AND u.id = $1::text)
 //	ORDER BY u.id

@@ -8915,6 +8915,10 @@ export interface Locale extends ILocale {
          */
         "descriptionOfPermission": string;
         /**
+         * 管理者・モデレーターはマニュアルロールでのみ指定できます。
+         */
+        "permissionRequiresManualRole": string;
+        /**
          * アサイン
          */
         "assignTarget": string;

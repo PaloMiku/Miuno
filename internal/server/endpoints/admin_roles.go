@@ -29,16 +29,18 @@ import (
 // The upstream backend declares them in the meta of every endpoint, so that a
 // client of the upstream backend reacts the same way to this backend.
 const (
-	errIDAdminNoSuchRoleShow     = "07dc7d34-c0d8-49b7-96c6-db3ce64ee0b3"
-	errIDAdminNoSuchRoleUsers    = "224eff5e-2488-4b18-b3e7-f50d94421648"
-	errIDAdminNoSuchRoleUpdate   = "cd23ef55-09ad-428a-ac61-95a45e124b32"
-	errIDAdminNoSuchRoleDelete   = "de0d6ecd-8e0a-4253-88ff-74bc89ae3d45"
-	errIDAdminNoSuchRoleAssign   = "6503c040-6af4-4ed9-bf07-f2dd16678eab"
-	errIDAdminNoSuchRoleUnassign = "6e519036-a70d-4c76-b679-bc8fb18194e2"
-	errIDAdminNoSuchUserAssign   = "558ea170-f653-4700-94d0-5a818371d0df"
-	errIDAdminNoSuchUserUnassign = "2b730f78-1179-461b-88ad-d24c9af1a5ce"
-	errIDAdminAccessDeniedAssign = "25b5bc31-dc79-4ebd-9bd2-c84978fd052c"
-	errIDAdminAccessDeniedUn     = "24636eee-e8c1-493e-94b2-e16ad401e262"
+	errIDAdminNoSuchRoleShow       = "07dc7d34-c0d8-49b7-96c6-db3ce64ee0b3"
+	errIDAdminNoSuchRoleUsers      = "224eff5e-2488-4b18-b3e7-f50d94421648"
+	errIDAdminNoSuchRoleUpdate     = "cd23ef55-09ad-428a-ac61-95a45e124b32"
+	errIDAdminNoSuchRoleDelete     = "de0d6ecd-8e0a-4253-88ff-74bc89ae3d45"
+	errIDAdminNoSuchRoleAssign     = "6503c040-6af4-4ed9-bf07-f2dd16678eab"
+	errIDAdminNoSuchRoleUnassign   = "6e519036-a70d-4c76-b679-bc8fb18194e2"
+	errIDAdminNoSuchUserAssign     = "558ea170-f653-4700-94d0-5a818371d0df"
+	errIDAdminNoSuchUserUnassign   = "2b730f78-1179-461b-88ad-d24c9af1a5ce"
+	errIDAdminAccessDeniedAssign   = "25b5bc31-dc79-4ebd-9bd2-c84978fd052c"
+	errIDAdminAccessDeniedUn       = "24636eee-e8c1-493e-94b2-e16ad401e262"
+	errIDAdminPrivilegedRoleCreate = "123a11ee-0695-4891-b8c5-d39f67872581"
+	errIDAdminPrivilegedRoleUpdate = "10e5e267-c86d-4441-aa46-2c5105d740e1"
 )
 
 // adminRolesList returns every role of the instance.
@@ -201,6 +203,9 @@ func adminRolesCreate(ctx context.Context, req *api.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if opts.Target != "manual" && (opts.IsAdministrator || opts.IsModerator) {
+		return nil, newAdminError("Administrator or moderator role must be a manual role.", "PRIVILEGED_ROLE_MUST_BE_MANUAL", errIDAdminPrivilegedRoleCreate)
+	}
 
 	service := req.Deps.Roles
 
@@ -248,6 +253,23 @@ func adminRolesUpdate(ctx context.Context, req *api.Request) (any, error) {
 	}
 	if before == nil {
 		return nil, newAdminError("No such role.", "NO_SUCH_ROLE", errIDAdminNoSuchRoleUpdate)
+	}
+
+	target := before.Target
+	if value, ok := sets["target"]; ok {
+		target = sqlc.RoleTargetEnum(value.(string))
+	}
+	if target != sqlc.RoleTargetEnumManual {
+		if value, ok := sets["isModerator"]; ok && value.(bool) {
+			return nil, newAdminError("Administrator or moderator role must be a manual role.", "PRIVILEGED_ROLE_MUST_BE_MANUAL", errIDAdminPrivilegedRoleUpdate)
+		}
+		if value, ok := sets["isAdministrator"]; ok && value.(bool) {
+			return nil, newAdminError("Administrator or moderator role must be a manual role.", "PRIVILEGED_ROLE_MUST_BE_MANUAL", errIDAdminPrivilegedRoleUpdate)
+		}
+		// Moving a role to a condition or leaving it there ends its
+		// privileges, even when the caller did not name the flags.
+		sets["isModerator"] = false
+		sets["isAdministrator"] = false
 	}
 
 	after, err := service.Update(ctx, roleID, sets)

@@ -14,6 +14,7 @@ SELECT DISTINCT assign."userId"
 FROM role_assignment assign
 JOIN role ON role.id = assign."roleId"
 WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
+  AND role.target = 'manual'
   AND (assign."expiresAt" IS NULL OR assign."expiresAt" > now())
 `
 
@@ -23,6 +24,7 @@ WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
 //	FROM role_assignment assign
 //	JOIN role ON role.id = assign."roleId"
 //	WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
+//	  AND role.target = 'manual'
 //	  AND (assign."expiresAt" IS NULL OR assign."expiresAt" > now())
 func (q *Queries) AbuseModeratorIDs(ctx context.Context) ([]string, error) {
 	rows, err := q.db.Query(ctx, abuseModeratorIDs)

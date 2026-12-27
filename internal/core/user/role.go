@@ -22,6 +22,23 @@ import (
 // role domain reads them as well.
 type Role = sqlc.Role
 
+// IsModeratorRole reports whether a role grants the moderator privilege.
+//
+// Only a manual role grants a privilege: a conditional role is handed out
+// and taken back by its condition, so its privilege would change without an
+// event that an account could observe. A conditional role that still holds
+// the flag in the database is ignored here as well as cleared by the
+// migration of the release.
+func IsModeratorRole(role Role, includeAdmins bool) bool {
+	return role.Target == sqlc.RoleTargetEnumManual && (role.IsModerator || (includeAdmins && role.IsAdministrator))
+}
+
+// IsAdministratorRole reports whether a role grants the administrator
+// privilege. Only a manual role grants a privilege.
+func IsAdministratorRole(role Role) bool {
+	return role.Target == sqlc.RoleTargetEnumManual && role.IsAdministrator
+}
+
 // Roles returns the roles of a user.
 //
 // Beside the roles that are assigned by hand, the conditional roles whose
@@ -137,7 +154,7 @@ func (s *Service) IsModerator(ctx context.Context, userID string) (bool, error) 
 		return false, err
 	}
 	for _, role := range roles {
-		if role.IsModerator || role.IsAdministrator {
+		if IsModeratorRole(role, true) {
 			return true, nil
 		}
 	}
@@ -159,7 +176,7 @@ func (s *Service) IsAdministrator(ctx context.Context, userID string) (bool, err
 		return false, err
 	}
 	for _, role := range roles {
-		if role.IsAdministrator {
+		if IsAdministratorRole(role) {
 			return true, nil
 		}
 	}

@@ -64,7 +64,8 @@ WHERE u.id IN (
   SELECT assign."userId"
   FROM role_assignment assign
   JOIN role ON role.id = assign."roleId"
-  WHERE (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
+  WHERE role.target = 'manual'
+    AND (role."isModerator" = TRUE OR role."isAdministrator" = TRUE)
     AND (assign."expiresAt" IS NULL OR assign."expiresAt" > now())
 ) OR (sqlc.narg('root_user_id')::text IS NOT NULL AND u.id = sqlc.narg('root_user_id')::text)
 ORDER BY u.id;

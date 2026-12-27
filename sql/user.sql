@@ -308,7 +308,8 @@ LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 SELECT DISTINCT assign."userId"
 FROM role_assignment assign
 JOIN role ON role.id = assign."roleId"
-WHERE CASE sqlc.arg('state')::text
+WHERE role.target = 'manual'
+  AND CASE sqlc.arg('state')::text
   WHEN 'moderator' THEN role."isModerator" = TRUE
   WHEN 'adminOrModerator' THEN role."isModerator" = TRUE OR role."isAdministrator" = TRUE
   ELSE role."isAdministrator" = TRUE
