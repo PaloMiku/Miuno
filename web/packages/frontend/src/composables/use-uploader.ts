@@ -720,11 +720,14 @@ export function useUploader(options: {
 		const needsCompress = item.compressionLevel !== 0 && compressionSettings && IMAGE_EDITING_SUPPORTED_TYPES.includes(preprocessedFile.type) && !(await isAnimated(preprocessedFile));
 
 		if (needsCompress) {
+			const mimeType = isWebpSupported()
+				? 'image/webp'
+				: preprocessedFile.type === 'image/png' ? 'image/png' : 'image/jpeg';
 			const config = {
-				mimeType: (isWebpSupported() ? 'image/webp' : 'image/jpeg') as 'image/webp' | 'image/jpeg',
+				mimeType: mimeType as 'image/webp' | 'image/png' | 'image/jpeg',
 				maxWidth: compressionSettings.maxWidth,
 				maxHeight: compressionSettings.maxHeight,
-				quality: isWebpSupported() ? 0.85 : 0.8,
+				quality: mimeType === 'image/webp' ? 0.85 : 0.8,
 			};
 
 			try {
