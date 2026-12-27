@@ -88,6 +88,8 @@ const (
 	ErrIDAuthentication = "b0a7f5f8-dc2f-4171-b91f-de88ad238e14"
 	// ErrIDInvalidParam is the identifier of the invalid parameter error.
 	ErrIDInvalidParam = "3d81ceae-475f-4600-b2a8-2bc116157532"
+	// ErrIDTooManyUserIds is the identifier of the error for too many userIds.
+	ErrIDTooManyUserIds = "3c2b5348-2d79-4fc9-b7fa-0ea4d3325ab3"
 	// ErrIDRateLimit is the identifier of the rate limit error.
 	ErrIDRateLimit = "d5826d14-3982-4d2e-8011-b9e9f02499ef"
 	// ErrIDCredentialRequired is the identifier of the error that reports a
@@ -226,6 +228,17 @@ func NewInvalidParamWithReason(reason string) *APIError {
 		Message:        "Invalid param: " + reason,
 		Code:           "INVALID_PARAM",
 		ID:             ErrIDInvalidParam,
+		Kind:           KindClient,
+		HTTPStatusCode: http.StatusBadRequest,
+	}
+}
+
+// NewTooManyUserIds returns the error for too many userIds in users/show.
+func NewTooManyUserIds() *APIError {
+	return &APIError{
+		Message:        "Too many userIds.",
+		Code:           "TOO_MANY_USER_IDS",
+		ID:             ErrIDTooManyUserIds,
 		Kind:           KindClient,
 		HTTPStatusCode: http.StatusBadRequest,
 	}

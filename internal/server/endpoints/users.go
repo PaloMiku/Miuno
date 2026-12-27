@@ -58,6 +58,9 @@ func usersShow(ctx context.Context, req *api.Request) (any, error) {
 		if len(ids) == 0 {
 			return []any{}, nil
 		}
+		if len(ids) > 100 {
+			return nil, apierr.NewTooManyUserIds()
+		}
 
 		requested := make([]string, 0, len(ids))
 		for _, item := range ids {
