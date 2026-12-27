@@ -22,7 +22,19 @@ type userContextKey struct{}
 
 // WithUser returns a context that carries the authenticated user.
 func WithUser(ctx context.Context, user *api.User) context.Context {
-	return context.WithValue(ctx, userContextKey{}, user)
+	ctx = context.WithValue(ctx, userContextKey{}, user)
+
+	restricted := false
+	if user != nil && user.IsApplication {
+		restricted = true
+		for _, permission := range user.Permissions {
+			if permission == auth.PermissionReadAllNotes {
+				restricted = false
+				break
+			}
+		}
+	}
+	return auth.WithPrivateNotesRestriction(ctx, restricted)
 }
 
 // UserFromContext returns the authenticated user of a request, if any.

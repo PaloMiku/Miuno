@@ -2675,6 +2675,7 @@ _permissions:
   "read:mutes": "查看已隐藏用户列表"
   "write:mutes": "编辑已隐藏用户列表"
   "write:notes": "撰写或删除帖子"
+  "read:all-notes": "查看所有帖子"
   "read:notifications": "查看通知"
   "write:notifications": "管理通知"
   "read:reactions": "查看回应"

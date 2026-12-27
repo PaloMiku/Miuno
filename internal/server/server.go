@@ -915,7 +915,11 @@ func (s *Server) endpointHandler(spec api.Spec, native *api.NativeRoute) http.Ha
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
 
-		result, err := spec.Handler(r.Context(), req)
+		handlerCtx := r.Context()
+		if req.User != nil {
+			handlerCtx = WithUser(handlerCtx, req.User)
+		}
+		result, err := spec.Handler(handlerCtx, req)
 
 		for key, values := range req.ResponseHeader {
 			for i, value := range values {

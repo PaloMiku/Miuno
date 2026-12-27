@@ -19,6 +19,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/PaloMiku/miuno/internal/core/antenna"
+	"github.com/PaloMiku/miuno/internal/core/auth"
 	"github.com/PaloMiku/miuno/internal/core/clip"
 	"github.com/PaloMiku/miuno/internal/core/reversi"
 	"github.com/PaloMiku/miuno/internal/core/userlist"
@@ -1412,9 +1413,14 @@ func (c *connection) deliverInternal(ctx context.Context, event stream.Event) er
 //
 // The upstream backend sends the change of a note to the connections that
 // watch the note.
-func (c *connection) deliverNoteEvent(_ context.Context, event stream.Event) error {
+func (c *connection) deliverNoteEvent(ctx context.Context, event stream.Event) error {
 	change, ok := event.Body.(stream.NoteStreamEvent)
 	if !ok {
+		return nil
+	}
+
+	if auth.PrivateNotesRestricted(ctx) &&
+		(change.Visibility == "followers" || change.Visibility == "specified") {
 		return nil
 	}
 

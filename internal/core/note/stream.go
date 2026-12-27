@@ -210,6 +210,10 @@ func (s *Service) StreamFilter(ctx context.Context, packed map[string]any, meID 
 //
 // The rules are the ones of the upstream NoteEntityService.
 func (s *Service) shouldHidePackedNote(ctx context.Context, packed map[string]any, meID string, follows Follows) (bool, error) {
+	if restrictedPrivateNotesHidden(ctx, packed) {
+		return true, nil
+	}
+
 	authorID, _ := packed["userId"].(string)
 	if meID != "" && meID == authorID {
 		return false, nil

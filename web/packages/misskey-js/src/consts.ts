@@ -63,6 +63,7 @@ export const permissions = [
 	'read:mutes',
 	'write:mutes',
 	'write:notes',
+	'read:all-notes',
 	'read:notifications',
 	'write:notifications',
 	'read:reactions',

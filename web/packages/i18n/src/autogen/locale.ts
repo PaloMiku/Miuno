@@ -10408,6 +10408,10 @@ export interface Locale extends ILocale {
          */
         "write:notes": string;
         /**
+         * すべてのノートを見る
+         */
+        "read:all-notes": string;
+        /**
          * 通知を見る
          */
         "read:notifications": string;

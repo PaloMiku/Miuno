@@ -334,6 +334,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	restricted := token != nil
+	if restricted {
+		for _, permission := range token.Permission {
+			if permission == auth.PermissionReadAllNotes {
+				restricted = false
+				break
+			}
+		}
+	}
+	ctx = auth.WithPrivateNotesRestriction(ctx, restricted)
+
 	// The number of the connections the server serves at once is bounded, so
 	// that a flood of upgrades cannot hold more file descriptors and
 	// goroutines than the instance has room for. A caller that finds no seat

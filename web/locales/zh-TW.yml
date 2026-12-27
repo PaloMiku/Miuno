@@ -2674,6 +2674,7 @@ _permissions:
   "read:mutes": "顯示已靜音列表"
   "write:mutes": "編輯已靜音列表"
   "write:notes": "撰寫或刪除貼文"
+  "read:all-notes": "查看所有貼文"
   "read:notifications": "查看通知"
   "write:notifications": "編輯通知"
   "read:reactions": "查看反應"

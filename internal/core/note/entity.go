@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/PaloMiku/miuno/internal/core/auth"
 	"github.com/PaloMiku/miuno/internal/core/drive"
 	"github.com/PaloMiku/miuno/internal/core/emoji"
 	"github.com/PaloMiku/miuno/internal/core/meta"
@@ -201,7 +202,14 @@ func (s *Service) PackCreated(ctx context.Context, n *sqlc.Note, me *sqlc.User) 
 	}
 
 	slog.Default().Warn("the note was written but it could not be packed", "note", n.ID, "error", err)
-	return packedFromRow(n, me)
+	fallback := packedFromRow(n, me)
+	if auth.PrivateNotesRestricted(ctx) {
+		visibility := string(n.Visibility)
+		if visibility == "followers" || visibility == "specified" {
+			hideNote(fallback)
+		}
+	}
+	return fallback
 }
 
 // packedFromRow renders a written note from the row and its author alone.
@@ -1317,10 +1325,24 @@ func (p *packer) follows(ctx context.Context, userID string) (bool, error) {
 	return following, nil
 }
 
+// restrictedPrivateNotesHidden reports whether an application token without
+// read:all-notes may not read a note of the given visibility.
+func restrictedPrivateNotesHidden(ctx context.Context, packed map[string]any) bool {
+	if !auth.PrivateNotesRestricted(ctx) {
+		return false
+	}
+	visibility, _ := packed["visibility"].(string)
+	return visibility == "followers" || visibility == "specified"
+}
+
 // shouldHide reports whether the caller may not see the content of the note.
 //
 // The rules are the ones of the upstream NoteEntityService.
 func (p *packer) shouldHide(ctx context.Context, n *sqlc.Note, packed map[string]any) (bool, error) {
+	if restrictedPrivateNotesHidden(ctx, packed) {
+		return true, nil
+	}
+
 	me := p.me
 	if me != nil && me.ID == n.UserID {
 		return false, nil
