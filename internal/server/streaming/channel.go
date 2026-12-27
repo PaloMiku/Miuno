@@ -19,6 +19,9 @@ import (
 type channelSpec struct {
 	// RequireCredential marks the channels that need a signed in user.
 	RequireCredential bool
+	// RequireModerator marks the channels that need a moderator or an
+	// administrator.
+	RequireModerator bool
 	// Kind names the permission an application needs to call the channel.
 	Kind string
 	// Policy names the policy that decides whether the channel is open.
@@ -121,14 +124,20 @@ var channelSpecs = map[string]channelSpec{
 		// credential, and every connection watches the role it wants.
 	},
 	"serverStats": {
-		// The upstream channel of the measures of the instance needs no
-		// credential, and every connection of the instance reads the same
-		// measures.
+		// The upstream channel of the measures of the instance belongs to
+		// the moderators and the administrators, and every connection of an
+		// account reads the same measures.
+		RequireCredential: true,
+		RequireModerator:  true,
+		Kind:              "read:admin:server-info",
 	},
 	"queueStats": {
-		// The upstream channel of the measures of the queues needs no
-		// credential, and every connection of the instance reads the same
-		// measures.
+		// The upstream channel of the measures of the queues belongs to the
+		// moderators and the administrators, and every connection of an
+		// account reads the same measures.
+		RequireCredential: true,
+		RequireModerator:  true,
+		Kind:              "read:admin:queue",
 	},
 	"hashtag": {
 		// The upstream channel of a hashtag needs no credential, and every
@@ -137,9 +146,10 @@ var channelSpecs = map[string]channelSpec{
 	},
 	"admin": {
 		// The upstream channel of the administrators belongs to the
-		// administrators, and every connection of an account hears of the
-		// same reports.
+		// moderators and the administrators, and every connection of an
+		// account hears of the same reports.
 		RequireCredential: true,
+		RequireModerator:  true,
 		Kind:              "read:admin:stream",
 	},
 }

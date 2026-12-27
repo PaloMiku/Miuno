@@ -45,6 +45,12 @@ export const federationWidgets = [
 	'instanceCloud',
 ] as const;
 
+// モデレーター・管理者のみが利用できるウィジェット
+export const moderatorWidgets = [
+	'serverMetric',
+	'jobQueue',
+] as const;
+
 export const widgets = [
 	'profile',
 	'instanceInfo',

@@ -458,11 +458,11 @@ func (c *connection) connect(ctx context.Context, body json.RawMessage) error {
 		}
 	}
 
-	// The channel of the administrators hears of the reports of the
-	// accounts, and every connection of the account hears of the same
-	// reports. The check of the token above asks a session for nothing, so
-	// the channel asks for the privilege of the account here.
-	if request.Channel == "admin" {
+	// The administrative channels hear of the reports and the measures of
+	// the instance, and every connection of the account hears of the same
+	// events. The check of the token above asks a session for nothing, so
+	// the channels ask for the privilege of the account here.
+	if spec.RequireModerator {
 		moderator, err := c.isModerator(ctx)
 		if err != nil {
 			return err
