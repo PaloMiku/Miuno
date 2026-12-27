@@ -870,7 +870,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "i/pages": { method: "GET", path: "/me/pages", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "i/pin": { method: "POST", path: "/me/pinned-notes/{noteId}", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "i/read-announcement": { method: "POST", path: "/announcements/{announcementId}/read", pathParams: ["announcementId"], queryParams: [], bodyParams: [], multipart: false },
-  "i/regenerate-token": { method: "POST", path: "/me/session-token/rotate", pathParams: [], queryParams: [], bodyParams: ["password"], multipart: false },
+  "i/regenerate-token": { method: "POST", path: "/me/session-token/rotate", pathParams: [], queryParams: [], bodyParams: ["password", "token"], multipart: false },
   "i/registry/get": { method: "POST", path: "/me/registry/lookup", pathParams: [], queryParams: [], bodyParams: ["domain", "key", "scope"], multipart: false },
   "i/registry/get-all": { method: "POST", path: "/me/registry/entries", pathParams: [], queryParams: [], bodyParams: ["domain", "scope"], multipart: false },
   "i/registry/get-detail": { method: "POST", path: "/me/registry/detail", pathParams: [], queryParams: [], bodyParams: ["domain", "key", "scope"], multipart: false },
@@ -1386,7 +1386,7 @@ export interface OperationInputs {
   "i/pages": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "i/pin": { "noteId": string; };
   "i/read-announcement": { "announcementId": string; };
-  "i/regenerate-token": { "password": string; };
+  "i/regenerate-token": { "password": string; "token"?: string | null; };
   "i/registry/get": { "domain"?: string | null; "key": string; "scope": Array<unknown>; };
   "i/registry/get-all": { "domain"?: string | null; "scope": Array<unknown>; };
   "i/registry/get-detail": { "domain"?: string | null; "key": string; "scope": Array<unknown>; };

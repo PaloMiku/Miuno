@@ -1825,6 +1825,7 @@ var EndpointParams = map[string][]Param{
 	},
 	"i/regenerate-token": {
 		{Name: "password", Type: "String", Required: true},
+		{Name: "token", Type: "String", Nullable: true},
 	},
 	"i/registry/get": {
 		{Name: "key", Type: "String", Required: true},

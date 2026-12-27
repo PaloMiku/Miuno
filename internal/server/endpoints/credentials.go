@@ -284,6 +284,12 @@ func iRegenerateToken(ctx context.Context, req *api.Request) (any, error) {
 		return nil, newCredentialError("Incorrect password.", "INCORRECT_PASSWORD", "")
 	}
 
+	if profile.TwoFactorEnabled {
+		if err := authenticateSecondFactor(ctx, req, profile); err != nil {
+			return nil, err
+		}
+	}
+
 	token, err := secure.Lower(16)
 	if err != nil {
 		return nil, fmt.Errorf("endpoints: draw the token: %w", err)
