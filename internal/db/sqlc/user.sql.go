@@ -1177,6 +1177,7 @@ func (q *Queries) UserMemosOfTargets(ctx context.Context, arg UserMemosOfTargets
 const userMfaUnset = `-- name: UserMfaUnset :exec
 UPDATE user_profile
 SET "twoFactorSecret" = NULL, "twoFactorBackupSecret" = NULL,
+    "twoFactorTempSecret" = NULL,
     "twoFactorEnabled" = FALSE, "usePasswordLessLogin" = FALSE
 WHERE "userId" = $1
 `
@@ -1185,6 +1186,7 @@ WHERE "userId" = $1
 //
 //	UPDATE user_profile
 //	SET "twoFactorSecret" = NULL, "twoFactorBackupSecret" = NULL,
+//	    "twoFactorTempSecret" = NULL,
 //	    "twoFactorEnabled" = FALSE, "usePasswordLessLogin" = FALSE
 //	WHERE "userId" = $1
 func (q *Queries) UserMfaUnset(ctx context.Context, userID string) error {
@@ -1801,12 +1803,14 @@ func (q *Queries) UserProfileOfUser(ctx context.Context, userID string) (UserPro
 	return i, err
 }
 
-const userProfileTwoFactorEnable = `-- name: UserProfileTwoFactorEnable :exec
+const userProfileTwoFactorEnable = `-- name: UserProfileTwoFactorEnable :execrows
 UPDATE user_profile
 SET "twoFactorSecret" = $1::text,
     "twoFactorBackupSecret" = $2::varchar[],
+    "twoFactorTempSecret" = NULL,
     "twoFactorEnabled" = TRUE
 WHERE "userId" = $3
+  AND "twoFactorTempSecret" = $1::text
 `
 
 type UserProfileTwoFactorEnableParams struct {
@@ -1820,11 +1824,16 @@ type UserProfileTwoFactorEnableParams struct {
 //	UPDATE user_profile
 //	SET "twoFactorSecret" = $1::text,
 //	    "twoFactorBackupSecret" = $2::varchar[],
+//	    "twoFactorTempSecret" = NULL,
 //	    "twoFactorEnabled" = TRUE
 //	WHERE "userId" = $3
-func (q *Queries) UserProfileTwoFactorEnable(ctx context.Context, arg UserProfileTwoFactorEnableParams) error {
-	_, err := q.db.Exec(ctx, userProfileTwoFactorEnable, arg.Secret, arg.BackupSecret, arg.UserID)
-	return err
+//	  AND "twoFactorTempSecret" = $1::text
+func (q *Queries) UserProfileTwoFactorEnable(ctx context.Context, arg UserProfileTwoFactorEnableParams) (int64, error) {
+	result, err := q.db.Exec(ctx, userProfileTwoFactorEnable, arg.Secret, arg.BackupSecret, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const userProfileTwoFactorTempSecretSet = `-- name: UserProfileTwoFactorTempSecretSet :exec

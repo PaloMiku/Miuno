@@ -163,12 +163,16 @@ func i2FADone(ctx context.Context, req *api.Request) (any, error) {
 		backupCodes = append(backupCodes, code)
 	}
 
-	if err := req.Deps.Queries.UserProfileTwoFactorEnable(ctx, sqlc.UserProfileTwoFactorEnableParams{
+	enabled, err := req.Deps.Queries.UserProfileTwoFactorEnable(ctx, sqlc.UserProfileTwoFactorEnableParams{
 		Secret:       *profile.TwoFactorTempSecret,
 		BackupSecret: backupCodes,
 		UserID:       me.ID,
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, fmt.Errorf("endpoints: enable the second factor: %w", err)
+	}
+	if enabled == 0 {
+		return nil, newTwoFactorError("not verified", "NOT_VERIFIED", "")
 	}
 
 	if err := publishMeUpdated(ctx, req, me); err != nil {

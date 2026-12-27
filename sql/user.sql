@@ -493,6 +493,7 @@ UPDATE user_security_key SET name = sqlc.arg('name') WHERE id = sqlc.arg('id');
 -- name: UserMfaUnset :exec
 UPDATE user_profile
 SET "twoFactorSecret" = NULL, "twoFactorBackupSecret" = NULL,
+    "twoFactorTempSecret" = NULL,
     "twoFactorEnabled" = FALSE, "usePasswordLessLogin" = FALSE
 WHERE "userId" = sqlc.arg('user_id');
 
@@ -508,12 +509,14 @@ WHERE "userId" = sqlc.arg('user_id');
 UPDATE user_profile SET "twoFactorTempSecret" = sqlc.arg('secret')::text
 WHERE "userId" = sqlc.arg('user_id');
 
--- name: UserProfileTwoFactorEnable :exec
+-- name: UserProfileTwoFactorEnable :execrows
 UPDATE user_profile
 SET "twoFactorSecret" = sqlc.arg('secret')::text,
     "twoFactorBackupSecret" = sqlc.arg('backup_secret')::varchar[],
+    "twoFactorTempSecret" = NULL,
     "twoFactorEnabled" = TRUE
-WHERE "userId" = sqlc.arg('user_id');
+WHERE "userId" = sqlc.arg('user_id')
+  AND "twoFactorTempSecret" = sqlc.arg('secret')::text;
 
 -- name: UserTokenOf :one
 SELECT token FROM "user" WHERE id = sqlc.arg('id');
