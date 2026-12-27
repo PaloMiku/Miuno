@@ -369,6 +369,8 @@ export const zhTW = {
 	retry: '重試',
 	toolUnavailable: '此工具目前無法使用',
 	toolCallLimitExceeded: '工具呼叫次數超過上限',
+	toolFailed: '工具 {name} 執行失敗',
+	toolTimeout: '工具 {name} 執行逾時',
 	intelligentUiRenderFailed: '無法顯示互動介面',
 	intelligentUiPartialRenderFailed: '介面部分內容未能顯示',
 	intelligentUiFollowUpFailed: '目前無法傳送訊息，請稍後再試',

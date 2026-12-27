@@ -428,7 +428,7 @@ export async function* streamMessage(
 				if (call.id) {
 					entry.id = call.id;
 				}
-				if (call.function?.name) {
+				if (call.function?.name && call.function.name !== entry.name) {
 					entry.name += call.function.name;
 				}
 				if (call.function?.arguments) {

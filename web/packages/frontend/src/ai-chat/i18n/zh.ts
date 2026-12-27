@@ -366,6 +366,8 @@ export const zh = {
 	retry: '重试',
 	toolUnavailable: '该工具当前不可用',
 	toolCallLimitExceeded: '工具调用次数超过上限',
+	toolFailed: '工具 {name} 执行失败',
+	toolTimeout: '工具 {name} 执行超时',
 	intelligentUiRenderFailed: '无法渲染交互界面',
 	intelligentUiPartialRenderFailed: '界面部分内容未能渲染',
 	intelligentUiFollowUpFailed: '当前无法发送消息，请稍后再试',

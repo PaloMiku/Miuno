@@ -4,6 +4,7 @@
  */
 
 import { getProvider } from '../providers/index.js';
+import { completeText } from '../providers/text.js';
 import type { CreateMessageRequest } from '../providers/types.js';
 import type { Credential } from '../credential.js';
 
@@ -23,24 +24,14 @@ export const summarizeConversation = async (
 	credential: Credential,
 	body: CreateMessageRequest,
 	signal: AbortSignal,
+	provider = getProvider(),
 ): Promise<string> => {
-	let text = '';
-	for await (const event of getProvider().streamMessage(credential, body, signal)) {
-		if (event.type === 'content_block_start') {
-			if (event.content_block.type === 'text') {
-				text += event.content_block.text;
-			}
-		} else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-			text += event.delta.text;
-		} else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
-			throw new Error('context summary refused');
-		} else if (event.type === 'message_stop') {
-			break;
-		}
+	const { text, refused } = await completeText(provider, credential, body, signal);
+	if (refused) {
+		throw new Error('context summary refused');
 	}
-	const summary = text.trim();
-	if (!summary) {
+	if (!text) {
 		throw new Error('empty context summary');
 	}
-	return summary;
+	return text;
 };

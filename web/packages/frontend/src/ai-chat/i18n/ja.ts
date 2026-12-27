@@ -379,6 +379,8 @@ export const ja = {
 	retry: '再試行',
 	toolUnavailable: 'このツールは現在利用できません',
 	toolCallLimitExceeded: 'ツール呼び出しの上限を超えました',
+	toolFailed: 'ツール {name} の実行に失敗しました',
+	toolTimeout: 'ツール {name} の実行がタイムアウトしました',
 	intelligentUiRenderFailed: 'インタラクティブ UI を表示できません',
 	intelligentUiPartialRenderFailed: 'インタラクティブ UI の一部を表示できませんでした',
 	intelligentUiFollowUpFailed: '現在メッセージを送信できません。しばらくしてからもう一度お試しください',

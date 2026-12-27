@@ -328,6 +328,28 @@ export const toToolAssistantParam = (
 	return { role: 'assistant', content };
 };
 
+/** 回放给模型的单条工具结果上限；更长内容会截断并注明省略的字符数。 */
+export const MAX_TOOL_RESULT_CHARS = 12_000;
+
+const truncateToolText = (text: string): string => {
+	if (text.length <= MAX_TOOL_RESULT_CHARS) {
+		return text;
+	}
+	const omitted = text.length - MAX_TOOL_RESULT_CHARS;
+	return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n\n[内容已截断，省略 ${omitted} 个字符]`;
+};
+
+export const limitToolResultContent = (
+	content: ToolResultContentParam,
+): ToolResultContentParam => {
+	if (typeof content === 'string') {
+		return truncateToolText(content);
+	}
+	return content.map((part) =>
+		part.type === 'text' ? { ...part, text: truncateToolText(part.text) } : part,
+	);
+};
+
 export const toToolResultParam = (
 	toolUseId: string,
 	content: ToolResultContentParam,
@@ -335,7 +357,7 @@ export const toToolResultParam = (
 ): ToolResultBlockParam => ({
 	type: 'tool_result',
 	tool_use_id: toolUseId,
-	content,
+	content: limitToolResultContent(content),
 	...(isError ? { is_error: true } : {}),
 });
 

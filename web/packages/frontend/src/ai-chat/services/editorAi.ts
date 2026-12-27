@@ -4,6 +4,7 @@
  */
 
 import { getProvider } from './providers/index.js';
+import { completeText } from './providers/text.js';
 import { getCredential } from './credential.js';
 import { getActiveEditorAiModel, useSettings } from './settings.js';
 import type { CreateMessageRequest } from './providers/types.js';
@@ -63,21 +64,15 @@ export const runEditorAi = async (
 			}
 			: {}),
 	};
-	let output = '';
-	for await (const event of getProvider().streamMessage(credential, body, signal)) {
-		if (event.type === 'content_block_start') {
-			if (event.content_block.type === 'text') {
-				output += event.content_block.text;
-			}
-		} else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-			output += event.delta.text;
-		} else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
-			throw new EditorAiError('refused');
-		} else if (event.type === 'message_stop') {
-			break;
-		}
+	const { text: result, refused } = await completeText(
+		getProvider(settings.aiProvider),
+		credential,
+		body,
+		signal,
+	);
+	if (refused) {
+		throw new EditorAiError('refused');
 	}
-	const result = output.trim();
 	if (!result) {
 		throw new EditorAiError('empty');
 	}

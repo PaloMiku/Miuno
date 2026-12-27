@@ -5,6 +5,7 @@
 
 import { getLocale, translate } from '../i18n/index.js';
 import { getProvider } from './providers/index.js';
+import { completeText } from './providers/text.js';
 import { classifyApiError } from './providers/errors.js';
 import { getCredential } from './credential.js';
 import { getActiveNoteAssistantModel, useSettings } from './settings.js';
@@ -69,22 +70,16 @@ const completeNote = async (system: string, text: string, signal?: AbortSignal):
 			}
 			: {}),
 	};
-	let output = '';
 	const requestSignal = signal ?? new AbortController().signal;
-	for await (const event of getProvider().streamMessage(credential, body, requestSignal)) {
-		if (event.type === 'content_block_start') {
-			if (event.content_block.type === 'text') {
-				output += event.content_block.text;
-			}
-		} else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-			output += event.delta.text;
-		} else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
-			throw new NoteAssistantError('refused');
-		} else if (event.type === 'message_stop') {
-			break;
-		}
+	const { text: result, refused } = await completeText(
+		getProvider(settings.aiProvider),
+		credential,
+		body,
+		requestSignal,
+	);
+	if (refused) {
+		throw new NoteAssistantError('refused');
 	}
-	const result = output.trim();
 	if (!result) {
 		throw new NoteAssistantError('empty');
 	}

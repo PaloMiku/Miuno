@@ -379,6 +379,8 @@ export const en = {
 	retry: 'Retry',
 	toolUnavailable: 'This tool is currently unavailable',
 	toolCallLimitExceeded: 'Tool call limit exceeded',
+	toolFailed: 'Tool {name} failed',
+	toolTimeout: 'Tool {name} timed out',
 	intelligentUiRenderFailed: 'Unable to render the interactive UI',
 	intelligentUiPartialRenderFailed: 'Some parts of the interactive UI could not be rendered',
 	intelligentUiFollowUpFailed: 'Unable to send the message right now. Please try again later.',

@@ -8,7 +8,7 @@ import { mainRouter } from '@/router.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { createStore } from '../store.js';
 import { createId } from '../../utils/id.js';
-import { ApiError } from '../providers/errors.js';
+import { ApiError, isRetryableApiError } from '../providers/errors.js';
 import { getProvider } from '../providers/index.js';
 import { getActiveModel, useSettings } from '../settings.js';
 import { getCredential } from '../credential.js';
@@ -42,6 +42,7 @@ import {
 	applyEvent,
 	canContinueReply,
 	getContextRounds,
+	limitToolResultContent,
 	settleReply,
 	toRequestMessages,
 	toToolAssistantParam,
@@ -56,7 +57,9 @@ import type {
 	ChatModel,
 	CreateMessageRequest,
 	MessageParam,
+	MessageStreamEvent,
 } from '../providers/types.js';
+import type { AIProvider } from '../providers/index.js';
 import type { ClientToolResultPart, ClientToolUsePart } from './types.js';
 
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
@@ -68,6 +71,12 @@ const safetyCheck = (enabled: boolean): CreateMessageRequest['safety_check'] => 
 
 /** 单次回复内允许的客户端工具往返轮数 */
 const MAX_TOOL_ROUNDS = 24;
+
+/** 普通客户端工具单次执行上限；ask_user 需要等待用户操作，不设超时。 */
+const MAX_TOOL_TIMEOUT_MS = 30_000;
+
+/** 首个流事件到达前的重试间隔。 */
+const STREAM_RETRY_DELAY_MS = 600;
 
 /** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
 const titleRequests = new Set<AbortController>();
@@ -915,6 +924,84 @@ const notifyReplyCompleted = (sessionId: string) => {
 	});
 };
 
+const waitForRetry = (milliseconds: number, signal: AbortSignal): Promise<void> => {
+	if (signal.aborted) {
+		return Promise.resolve();
+	}
+	return new Promise((resolve) => {
+		const onAbort = () => {
+			window.clearTimeout(timer);
+			resolve();
+		};
+		const timer = window.setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve();
+		}, milliseconds);
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
+};
+
+/** 隔离单个工具的异常与超时；外层中止时继续保持中止语义，让整条回复进入 stopped。 */
+const runClientTool = async (
+	selected: ReturnType<typeof selectClientTools>,
+	tool: ClientToolUsePart,
+	context: { sessionId: string; messageId: string; signal: AbortSignal },
+): Promise<{ content: string; isError?: boolean }> => {
+	const signal = context.signal;
+	if (tool.name === 'ask_user') {
+		try {
+			return await executeClientTool(selected, tool.name, tool.input, {
+				...context,
+				toolUseId: tool.id,
+			});
+		} catch (error) {
+			if (signal.aborted) {
+				throw error;
+			}
+			console.error('[ai-chat] client tool failed', tool.name, error);
+			return { content: translate('toolFailed', { name: tool.name }), isError: true };
+		}
+	}
+	const toolController = new AbortController();
+	const forwardAbort = () => toolController.abort(signal.reason);
+	if (signal.aborted) {
+		forwardAbort();
+	} else {
+		signal.addEventListener('abort', forwardAbort, { once: true });
+	}
+	let timer: number | undefined;
+	try {
+		const timeout = new Promise<'timeout'>((resolve) => {
+			timer = window.setTimeout(() => {
+				toolController.abort();
+				resolve('timeout');
+			}, MAX_TOOL_TIMEOUT_MS);
+		});
+		const result = await Promise.race([
+			executeClientTool(selected, tool.name, tool.input, {
+				...context,
+				toolUseId: tool.id,
+				signal: toolController.signal,
+			}),
+			timeout,
+		]);
+		return result === 'timeout'
+			? { content: translate('toolTimeout', { name: tool.name }), isError: true }
+			: result;
+	} catch (error) {
+		if (signal.aborted) {
+			throw error;
+		}
+		console.error('[ai-chat] client tool failed', tool.name, error);
+		return { content: translate('toolFailed', { name: tool.name }), isError: true };
+	} finally {
+		if (timer !== undefined) {
+			window.clearTimeout(timer);
+		}
+		signal.removeEventListener('abort', forwardAbort);
+	}
+};
+
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
 	const controller = new AbortController();
 	// 临时聊天不需要生成标题，也不应把标题写回任何列表。
@@ -946,6 +1033,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 		updateReply(sessionId, reply);
 		persist(sessionId);
 		const settings = useSettings.getState();
+		const provider: AIProvider = getProvider(settings.aiProvider);
+		const credential = getCredential() ?? { token: '' };
 		const requestModel = initial.model ?? getActiveModel(settings);
 		if (!requestModel) {
 			throw new Error(translate('chatNoModel'));
@@ -962,7 +1051,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			latestReminder,
 			true,
 		);
-		const tools = requestTools(settings, selected.tools);
+		const tools = requestTools(settings, selected.tools, provider);
 		const systemPrompt = buildSystemPrompt(summary?.text);
 
 		for (let round = 0; ; round++) {
@@ -970,43 +1059,57 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			// 新请求可能在首个事件前断流，不能沿用上一轮的结束原因。
 			reply = { ...reply, stopReason: undefined, stopDetails: undefined };
 			const roundStart = reply.blocks.length;
-			const events = getProvider().streamMessage(
-				getCredential() ?? { token: '' },
-				{
-					model: requestModel,
-					system: systemPrompt,
-					messages,
-					thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-					output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
-					safety_check: safetyCheck(initial.safetyCheck ?? false),
-					tools,
-					...(settings.aiProvider === 'openrouter' &&
-					(initial.search ?? settings.webSearchEnabled) &&
-					settings.webSearchProvider === 'deepseek'
-						? { web_search: true }
-						: {}),
-					...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
-						? {
-							provider: {
-								only: [settings.openrouterProvider],
-								allow_fallbacks: false,
-							},
-						}
-						: {}),
-					...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-				},
-				controller.signal,
-			);
+			const requestBody: CreateMessageRequest = {
+				model: requestModel,
+				system: systemPrompt,
+				messages,
+				thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+				output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
+				safety_check: safetyCheck(initial.safetyCheck ?? false),
+				tools,
+				...(settings.aiProvider === 'openrouter' &&
+				(initial.search ?? settings.webSearchEnabled) &&
+				settings.webSearchProvider === 'deepseek'
+					? { web_search: true }
+					: {}),
+				...(settings.aiProvider === 'openrouter' && settings.openrouterProvider
+					? {
+						provider: {
+							only: [settings.openrouterProvider],
+							allow_fallbacks: false,
+						},
+					}
+					: {}),
+				...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+			};
+			// 首个事件到达前可以安全重试一次；已产生内容块后不再重试，避免重复输出。
+			let iterator: AsyncIterator<MessageStreamEvent> | undefined;
+			let first: IteratorResult<MessageStreamEvent> | undefined;
+			for (let attempt = 0; ; attempt++) {
+				try {
+					const stream = provider.streamMessage(credential, requestBody, controller.signal);
+					iterator = stream[Symbol.asyncIterator]();
+					first = await iterator.next();
+					break;
+				} catch (error) {
+					if (attempt === 0 && !controller.signal.aborted && isRetryableApiError(error)) {
+						await waitForRetry(STREAM_RETRY_DELAY_MS, controller.signal);
+						controller.signal.throwIfAborted();
+						continue;
+					}
+					throw error;
+				}
+			}
 			const blockIndexes = new Map<number, number>();
-			for await (const event of events) {
+			const handleEvent = (event: MessageStreamEvent) => {
 				controller.signal.throwIfAborted();
 				if (
 					event.type === 'message_delta' &&
-          (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
-          event.delta.title?.trim() &&
-          titleRequests.has(controller) &&
-          !controller.signal.aborted &&
-          !get().importingHistory
+					(event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
+					event.delta.title?.trim() &&
+					titleRequests.has(controller) &&
+					!controller.signal.aborted &&
+					!get().importingHistory
 				) {
 					const title = event.delta.title.trim();
 					updateSession(sessionId, (session) => (session.title ? session : { ...session, title }));
@@ -1014,6 +1117,20 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 				}
 				reply = applyEvent(reply, event, Date.now(), blockIndexes);
 				scheduleFlush();
+			};
+			try {
+				if (first && !first.done) {
+					handleEvent(first.value);
+				}
+				while (iterator) {
+					const next = await iterator.next();
+					if (next.done) {
+						break;
+					}
+					handleEvent(next.value);
+				}
+			} finally {
+				await iterator?.return?.().catch(() => undefined);
 			}
 
 			controller.signal.throwIfAborted();
@@ -1031,17 +1148,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 			persist(sessionId);
 			const results: ClientToolResultPart[] = await Promise.all(
 				toolUses.map(async (tool): Promise<ClientToolResultPart> => {
-					const result = await executeClientTool(selected, tool.name, tool.input, {
+					const result = await runClientTool(selected, tool, {
 						sessionId,
 						messageId: reply.id,
-						toolUseId: tool.id,
 						signal: controller.signal,
 					});
 					controller.signal.throwIfAborted();
 					return {
 						type: 'tool_result',
 						tool_use_id: tool.id,
-						content: result.content,
+						content: limitToolResultContent(result.content),
 						...(result.isError ? { is_error: true } : {}),
 					};
 				}),
@@ -1122,6 +1238,7 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 	}
 	const targetId = lastRound[1].id;
 	const settings = useSettings.getState();
+	const provider = getProvider(settings.aiProvider);
 	let model: ChatModel | null = getActiveModel(settings);
 	for (let index = path.length - 1; index >= 0; index--) {
 		const message = path[index];
@@ -1170,6 +1287,7 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 				safety_check: safetyCheck(settings.safetyCheck),
 			},
 			controller.signal,
+			provider,
 		);
 		const latest = getSession(sessionId);
 		if (!latest || !getVisibleMessages(latest).some((message) => message.id === targetId)) {

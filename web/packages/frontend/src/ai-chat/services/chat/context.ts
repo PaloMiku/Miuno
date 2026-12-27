@@ -12,7 +12,7 @@ import { getProvider } from '../providers/index.js';
 import { cachedMiunoDirectTools } from '../tools/mcp.js';
 import { createClientToolGroups, selectClientTools } from '../tools/registry.js';
 import { getVisibleMessages } from './branches.js';
-import { getContextRounds } from './reply.js';
+import { getContextRounds, limitToolResultContent } from './reply.js';
 import type { CreateMessageRequest } from '../providers/types.js';
 import type {
 	AssistantMessage,
@@ -41,14 +41,17 @@ export type WebSearchSettings = {
  * 阅读链接始终开启；网页搜索开启且选择 DeepSeek 时声明内置搜索工具（含边想边搜），
  * 第三方搜索服务在客户端工具列表中提供 web_search 工具。
  */
-export const serverTools = (settings: WebSearchSettings): CreateMessageRequest['tools'] =>
-	getProvider().buildServerTools(settings);
+export const serverTools = (
+	settings: WebSearchSettings,
+	provider = getProvider(),
+): CreateMessageRequest['tools'] => provider.buildServerTools(settings);
 
 /** 服务端工具始终可用，客户端工具只附带本次请求命中的分组，避免干扰联网搜索等普通对话。 */
 export const requestTools = (
 	settings: WebSearchSettings,
 	clientTools: CreateMessageRequest['tools'],
-): CreateMessageRequest['tools'] => [...serverTools(settings), ...clientTools];
+	provider = getProvider(),
+): CreateMessageRequest['tools'] => [...serverTools(settings, provider), ...clientTools];
 
 export type ContextSettings = WebSearchSettings;
 
@@ -122,7 +125,7 @@ const assistantBlockText = (block: ReplyBlock): number => {
 		return 0;
 	}
 	if (block.type === 'tool_result') {
-		return estimateTokens(contentText(block.content));
+		return estimateTokens(contentText(limitToolResultContent(block.content)));
 	}
 	return estimateTokens(JSON.stringify(block));
 };
@@ -180,9 +183,9 @@ export const applyContextSummary = (
 
 const toTokens = (text: string) => estimateTokens(text);
 
-const contextTools = (settings: ContextSettings) => {
+const contextTools = (settings: ContextSettings, provider = getProvider()) => {
 	const selected = selectClientTools(createClientToolGroups(settings, cachedMiunoDirectTools()));
-	return requestTools(settings, selected.tools);
+	return requestTools(settings, selected.tools, provider);
 };
 
 /**
@@ -198,7 +201,7 @@ export const computeContextUsage = (session: Session | undefined): ContextUsage 
 
 	const categories: Record<ContextCategoryId, number> = {
 		system: toTokens(buildSystemPrompt()),
-		tools: toTokens(JSON.stringify(contextTools(settings))),
+		tools: toTokens(JSON.stringify(contextTools(settings, getProvider(settings.aiProvider)))),
 		user: 0,
 		reminder: 0,
 		assistant: summary ? toTokens(summary.text) + 32 : 0,

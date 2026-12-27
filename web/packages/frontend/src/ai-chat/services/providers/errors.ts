@@ -77,10 +77,12 @@ export const classifyApiError = (error: unknown): ApiErrorCondition => {
 
 /** 重试可能成功的情况：网络、限流、服务端繁忙；参数或鉴权类错误重试无用 */
 export const isRetryableApiError = (error: unknown): boolean => {
+	if (!(error instanceof ApiError)) {
+		return false;
+	}
 	const condition = classifyApiError(error);
 	return (
-		!(error instanceof ApiError) ||
-    condition === 'network' ||
+		condition === 'network' ||
     condition === 'rateLimited' ||
     condition === 'serverBusy'
 	);
