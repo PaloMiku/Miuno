@@ -51,9 +51,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 			</div>
 
-			<MkTextarea v-if="!isSystem" v-model="moderationNote" manualSave>
+			<MkTextarea v-if="!isSystem" v-model="moderationNote" :maxlength="8192" manualSave>
 				<template #label>{{ i18n.ts.moderationNote }}</template>
-				<template #caption>{{ i18n.ts.moderationNoteDescription }}</template>
+				<template #caption>{{ i18n.ts.moderationNoteDescription }} ({{ moderationNote?.length ?? 0 }} / 8192)</template>
 			</MkTextarea>
 
 			<!--
@@ -305,7 +305,7 @@ function _fetch_() {
 }
 
 watch(moderationNote, async () => {
-	await misskeyApi('admin/update-user-note', { userId: user.value.id, text: moderationNote.value });
+	await os.apiWithDialog('admin/update-user-note', { userId: user.value.id, text: moderationNote.value });
 	await refreshUser();
 });
 

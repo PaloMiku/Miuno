@@ -16,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:required="required"
 			:readonly="readonly"
 			:placeholder="placeholder"
+			:maxlength="maxlength"
 			:pattern="pattern"
 			:autocomplete="autocomplete"
 			:spellcheck="spellcheck"
@@ -49,6 +50,7 @@ const props = defineProps<{
 	readonly?: boolean;
 	disabled?: boolean;
 	pattern?: string;
+	maxlength?: number;
 	placeholder?: string;
 	autofocus?: boolean;
 	autocomplete?: string;

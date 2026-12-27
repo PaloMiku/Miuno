@@ -746,7 +746,7 @@ var EndpointParams = map[string][]Param{
 	},
 	"admin/update-user-note": {
 		{Name: "userId", Type: "String", Required: true},
-		{Name: "text", Type: "String", Required: true},
+		{Name: "text", Type: "String", Required: true, MaxLength: 8192},
 	},
 	"announcements": {
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},
