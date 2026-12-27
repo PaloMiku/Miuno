@@ -94,7 +94,7 @@ func (s *Service) DeliverQuestionUpdate(ctx context.Context, noteID string) erro
 	if err != nil {
 		return err
 	}
-	document, err := s.renderer.RenderNote(shape)
+	document, err := s.renderer.RenderNote(shape, true)
 	if err != nil {
 		return err
 	}

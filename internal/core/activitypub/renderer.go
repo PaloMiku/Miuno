@@ -131,7 +131,7 @@ func published(note *Note) string {
 // other instances cannot read.
 //
 // Source: packages/backend/src/core/activitypub/ApRendererService.ts
-func (r *Renderer) RenderNote(note *Note) (IObject, error) {
+func (r *Renderer) RenderNote(note *Note, includeReply bool) (IObject, error) {
 	if note == nil {
 		return nil, newAPError("renderNote: the note is missing")
 	}
@@ -244,10 +244,13 @@ func (r *Renderer) RenderNote(note *Note) (IObject, error) {
 		"published":    published(note),
 		"to":           to,
 		"cc":           cc,
-		"inReplyTo":    note.InReplyTo,
 		"attachment":   r.renderAttachments(note.Attachments),
 		"sensitive":    sensitive,
 		"tag":          tags,
+	}
+
+	if includeReply {
+		document["inReplyTo"] = note.InReplyTo
 	}
 
 	// The upstream backend writes no field `summary` into the document of

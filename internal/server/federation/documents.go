@@ -109,7 +109,7 @@ func (s *Service) serveNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	document, err := s.renderer.RenderNote(shape)
+	document, err := s.renderer.RenderNote(shape, true)
 	if err != nil {
 		s.logger.Error("render the note of the request", "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -200,7 +200,7 @@ func (s *Service) packActivity(r *http.Request, row *sqlc.Note, note *activitypu
 		return s.renderer.RenderAnnounce(uri, note)
 	}
 
-	document, err := s.renderer.RenderNote(note)
+	document, err := s.renderer.RenderNote(note, true)
 	if err != nil {
 		return nil, err
 	}
@@ -904,7 +904,7 @@ func (s *Service) serveFeatured(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		document, err := s.renderer.RenderNote(shape)
+		document, err := s.renderer.RenderNote(shape, false)
 		if err != nil {
 			s.logger.Error("render the pinned note of the account of the request", "error", err)
 			w.WriteHeader(http.StatusInternalServerError)

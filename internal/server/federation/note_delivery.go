@@ -102,7 +102,7 @@ func (s *Service) noteDeliveryActivity(ctx context.Context, q *sqlc.Queries, n, 
 		}
 		return s.renderer.AddContext(announce), nil
 	}
-	document, err := s.renderer.RenderNote(shape)
+	document, err := s.renderer.RenderNote(shape, true)
 	if err != nil {
 		return nil, err
 	}

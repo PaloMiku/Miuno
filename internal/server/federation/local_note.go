@@ -55,7 +55,7 @@ func (s *Service) RenderLocalNote(ctx context.Context, noteID string, dive bool)
 				return nil, err
 			}
 
-			document, err := s.renderer.RenderNote(answerShape)
+			document, err := s.renderer.RenderNote(answerShape, true)
 			if err != nil {
 				return nil, err
 			}
@@ -64,5 +64,5 @@ func (s *Service) RenderLocalNote(ctx context.Context, noteID string, dive bool)
 		}
 	}
 
-	return s.renderer.RenderNote(shape)
+	return s.renderer.RenderNote(shape, true)
 }
