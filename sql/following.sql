@@ -39,9 +39,6 @@ SELECT * FROM following WHERE "followerId" = sqlc.arg('follower_id') AND "follow
 -- name: FollowRequestPair :one
 SELECT * FROM follow_request WHERE "followeeId" = sqlc.arg('followee_id') AND "followerId" = sqlc.arg('follower_id');
 
--- name: FollowRequestExists :one
-SELECT EXISTS (SELECT 1 FROM follow_request WHERE "followeeId" = sqlc.arg('followee_id') AND "followerId" = sqlc.arg('follower_id'));
-
 -- name: FollowingBlocks :one
 SELECT
   EXISTS (SELECT 1 FROM blocking b1 WHERE b1."blockerId" = sqlc.arg('blocker_id') AND b1."blockeeId" = sqlc.arg('blockee_id')) AS blocking,
@@ -88,14 +85,18 @@ LIMIT sqlc.arg('limit');
 -- name: FollowingDelete :execrows
 DELETE FROM following WHERE id = sqlc.arg('id');
 
+-- name: FollowingRequestIDUpdate :exec
+UPDATE following SET "requestId" = sqlc.arg('request_id')
+WHERE "followerId" = sqlc.arg('follower_id') AND "followeeId" = sqlc.arg('followee_id');
+
 -- name: FollowingCreate :exec
 INSERT INTO following (
   id, "followerId", "followeeId", "withReplies",
   "followerHost", "followerInbox", "followerSharedInbox",
-  "followeeHost", "followeeInbox", "followeeSharedInbox"
+  "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId"
 ) VALUES (sqlc.arg('id'), sqlc.arg('follower_id'), sqlc.arg('followee_id'), sqlc.arg('with_replies'),
   sqlc.arg('follower_host'), sqlc.arg('follower_inbox'), sqlc.arg('follower_shared_inbox'),
-  sqlc.arg('followee_host'), sqlc.arg('followee_inbox'), sqlc.arg('followee_shared_inbox'));
+  sqlc.arg('followee_host'), sqlc.arg('followee_inbox'), sqlc.arg('followee_shared_inbox'), sqlc.arg('request_id'));
 
 -- name: FollowRequestCreate :exec
 INSERT INTO follow_request (id, "followeeId", "followerId", "requestId", "withReplies")

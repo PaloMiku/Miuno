@@ -847,12 +847,12 @@ func (q *Queries) UserFollowingsDeleteOfFollower(ctx context.Context, userID str
 }
 
 const userFollowingsOf = `-- name: UserFollowingsOf :many
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following WHERE "followerId" = $1
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following WHERE "followerId" = $1
 `
 
 // UserFollowingsOf
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following WHERE "followerId" = $1
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following WHERE "followerId" = $1
 func (q *Queries) UserFollowingsOf(ctx context.Context, meID string) ([]Following, error) {
 	rows, err := q.db.Query(ctx, userFollowingsOf, meID)
 	if err != nil {
@@ -875,6 +875,7 @@ func (q *Queries) UserFollowingsOf(ctx context.Context, meID string) ([]Followin
 			&i.FolloweeHost,
 			&i.FolloweeInbox,
 			&i.FolloweeSharedInbox,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}

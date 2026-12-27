@@ -1696,7 +1696,8 @@ CREATE TABLE public.following (
     "followerSharedInbox" character varying(512),
     "followeeHost" character varying(128),
     "followeeInbox" character varying(512),
-    "followeeSharedInbox" character varying(512)
+    "followeeSharedInbox" character varying(512),
+    "requestId" character varying(512)
 );
 
 COMMENT ON COLUMN public.following."followeeId" IS 'The followee user ID.';
@@ -1714,6 +1715,8 @@ COMMENT ON COLUMN public.following."followeeHost" IS '[Denormalized]';
 COMMENT ON COLUMN public.following."followeeInbox" IS '[Denormalized]';
 
 COMMENT ON COLUMN public.following."followeeSharedInbox" IS '[Denormalized]';
+
+COMMENT ON COLUMN public.following."requestId" IS 'id of Follow Activity.';
 
 CREATE TABLE public.gallery_like (
     id character varying(32) NOT NULL,

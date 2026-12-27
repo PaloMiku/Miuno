@@ -470,7 +470,7 @@ func (q *Queries) FederationFollowersOf(ctx context.Context, arg FederationFollo
 }
 
 const federationFollowersOfHost = `-- name: FederationFollowersOfHost :many
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 WHERE "followeeHost" = $1
   AND ($2::text IS NULL OR id > $2::text)
   AND ($3::text IS NULL OR id < $3::text)
@@ -490,7 +490,7 @@ type FederationFollowersOfHostParams struct {
 
 // FederationFollowersOfHost
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 //	WHERE "followeeHost" = $1
 //	  AND ($2::text IS NULL OR id > $2::text)
 //	  AND ($3::text IS NULL OR id < $3::text)
@@ -526,6 +526,7 @@ func (q *Queries) FederationFollowersOfHost(ctx context.Context, arg FederationF
 			&i.FolloweeHost,
 			&i.FolloweeInbox,
 			&i.FolloweeSharedInbox,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}
@@ -603,7 +604,7 @@ func (q *Queries) FederationFollowingOf(ctx context.Context, arg FederationFollo
 }
 
 const federationFollowingOfHost = `-- name: FederationFollowingOfHost :many
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 WHERE "followerHost" = $1
   AND ($2::text IS NULL OR id > $2::text)
   AND ($3::text IS NULL OR id < $3::text)
@@ -623,7 +624,7 @@ type FederationFollowingOfHostParams struct {
 
 // FederationFollowingOfHost
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 //	WHERE "followerHost" = $1
 //	  AND ($2::text IS NULL OR id > $2::text)
 //	  AND ($3::text IS NULL OR id < $3::text)
@@ -659,6 +660,7 @@ func (q *Queries) FederationFollowingOfHost(ctx context.Context, arg FederationF
 			&i.FolloweeHost,
 			&i.FolloweeInbox,
 			&i.FolloweeSharedInbox,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}

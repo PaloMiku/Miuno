@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/core/activitypub"
+	"github.com/PaloMiku/miuno/internal/core/following"
 	notecore "github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 )
@@ -565,10 +566,7 @@ func (s *Service) serveFollowRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	requestID := textOf(request.RequestID)
-	if requestID == "" {
-		requestID = request.ID
-	}
+	requestID := following.LocalFollowRequestActivityID(s.cfg, request.RequestID, request.ID)
 
 	s.writeFollow(w, r, follower, followee, requestID)
 }

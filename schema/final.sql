@@ -2853,7 +2853,8 @@ CREATE TABLE public.following (
     "followerSharedInbox" character varying(512),
     "followeeHost" character varying(128),
     "followeeInbox" character varying(512),
-    "followeeSharedInbox" character varying(512)
+    "followeeSharedInbox" character varying(512),
+    "requestId" character varying(512)
 );
 
 
@@ -2911,6 +2912,13 @@ COMMENT ON COLUMN public.following."followeeInbox" IS '[Denormalized]';
 --
 
 COMMENT ON COLUMN public.following."followeeSharedInbox" IS '[Denormalized]';
+
+
+--
+-- Name: COLUMN following."requestId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.following."requestId" IS 'id of Follow Activity.';
 
 
 --

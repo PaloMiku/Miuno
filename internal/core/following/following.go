@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -178,6 +179,18 @@ func (s *Service) Follow(ctx context.Context, follower, followee *sqlc.User, opt
 		return FollowNone, err
 	}
 	if following {
+		// A follow of another instance that arrives again for a relation
+		// that is already there refreshes the identifier of the activity,
+		// so that taking the relation back names it.
+		if follower.IsRemote() && followee.IsLocal() && opts.RequestID != "" {
+			if err := s.queries.FollowingRequestIDUpdate(ctx, sqlc.FollowingRequestIDUpdateParams{
+				RequestID:  nullableText(opts.RequestID),
+				FollowerID: follower.ID,
+				FolloweeID: followee.ID,
+			}); err != nil {
+				return FollowNone, fmt.Errorf("following: update the identifier of the relation: %w", err)
+			}
+		}
 		return FollowNone, ErrAlreadyFollowing
 	}
 
@@ -373,13 +386,21 @@ func (s *Service) Unfollow(ctx context.Context, follower, followee *sqlc.User, s
 	//
 	// Source: packages/backend/src/core/UserFollowingService.ts:404-413
 	if follower.IsLocal() && !followee.IsLocal() {
+		requestID := ""
+		if following.RequestID != nil {
+			requestID = *following.RequestID
+		}
 		s.deliver("unfollow", func(d Deliverer) error {
-			return d.DeliverUndoFollow(ctx, follower, followee)
+			return d.DeliverUndoFollow(ctx, follower, followee, requestID)
 		})
 	}
 	if follower.IsRemote() && followee.IsLocal() {
+		requestID := ""
+		if following.RequestID != nil {
+			requestID = *following.RequestID
+		}
 		s.deliver("follow refused", func(d Deliverer) error {
-			return d.DeliverReject(ctx, follower, followee, "")
+			return d.DeliverReject(ctx, follower, followee, requestID)
 		})
 	}
 
@@ -496,6 +517,20 @@ func requestIDOrRow(requestID, rowID string) string {
 	return rowID
 }
 
+// LocalFollowRequestActivityID returns the identifier of the follow of a
+// request of a local account. A request of the instance itself carries no
+// identifier, so the address derives it from the row of the request.
+func LocalFollowRequestActivityID(cfg *config.Config, requestID *string, rowID string) string {
+	if requestID != nil && *requestID != "" {
+		return *requestID
+	}
+	url := ""
+	if cfg != nil {
+		url = strings.TrimSuffix(cfg.URL, "/")
+	}
+	return url + "/follows/" + rowID
+}
+
 // CancelFollowRequest takes back the request of the follower.
 //
 // The rules are the ones of the upstream
@@ -506,19 +541,25 @@ func requestIDOrRow(requestID, rowID string) string {
 //
 // Source: packages/backend/src/core/UserFollowingService.ts:554-589
 func (s *Service) CancelFollowRequest(ctx context.Context, followee, follower *sqlc.User) error {
-	exists, err := s.requestExists(ctx, followee.ID, follower.ID)
+	request, err := s.FindRequest(ctx, followee.ID, follower.ID)
 	if err != nil {
 		return err
 	}
-	if !exists {
-		return ErrFollowRequestNotFound
+
+	requestID := ""
+	if request != nil {
+		requestID = LocalFollowRequestActivityID(s.cfg, request.RequestID, request.ID)
 	}
 
 	// The instance of the followee hears that the request was taken back.
 	if follower.IsLocal() && !followee.IsLocal() {
 		s.deliver("follow request taken back", func(d Deliverer) error {
-			return d.DeliverUndoFollow(ctx, follower, followee)
+			return d.DeliverUndoFollow(ctx, follower, followee, requestID)
 		})
+	}
+
+	if request == nil {
+		return ErrFollowRequestNotFound
 	}
 
 	if err := s.queries.FollowRequestPairDelete(ctx, sqlc.FollowRequestPairDeleteParams{
@@ -554,7 +595,12 @@ func (s *Service) AcceptFollowRequest(ctx context.Context, followee, follower *s
 		requestID = *request.RequestID
 	}
 
-	err = s.insertFollowing(ctx, followee, follower, FollowOptions{WithReplies: &withReplies}, false)
+	followActivityID := requestID
+	if follower.IsLocal() && followee.IsRemote() {
+		followActivityID = LocalFollowRequestActivityID(s.cfg, request.RequestID, request.ID)
+	}
+
+	err = s.insertFollowing(ctx, followee, follower, FollowOptions{WithReplies: &withReplies, RequestID: followActivityID}, false)
 	if err != nil {
 		return err
 	}
@@ -668,6 +714,18 @@ func (s *Service) RejectFollowRequest(ctx context.Context, followee, follower *s
 		requestID = *request.RequestID
 	}
 
+	// A request made without an identifier is refused under the identifier
+	// of the relation when the relation was written first.
+	if requestID == "" {
+		relation, err := s.Find(ctx, follower.ID, followee.ID)
+		if err != nil {
+			return err
+		}
+		if relation != nil && relation.RequestID != nil {
+			requestID = *relation.RequestID
+		}
+	}
+
 	// The instance of the follower hears that the request was turned down.
 	//
 	// Source: packages/backend/src/core/UserFollowingService.ts:756-764
@@ -728,6 +786,7 @@ func (s *Service) insertFollowing(ctx context.Context, followee, follower *sqlc.
 			FolloweeHost:        followee.Host,
 			FolloweeInbox:       remoteInboxOf(followee),
 			FolloweeSharedInbox: remoteSharedInboxOf(followee),
+			RequestID:           nullableText(opts.RequestID),
 		}); err != nil {
 			return fmt.Errorf("following: insert the relation: %w", err)
 		}
@@ -946,19 +1005,6 @@ func (s *Service) FindRequest(ctx context.Context, followeeID, followerID string
 		return nil, fmt.Errorf("following: read the follow request: %w", err)
 	}
 	return &request, nil
-}
-
-// requestExists reports whether the follower asked the followee to be
-// followed.
-func (s *Service) requestExists(ctx context.Context, followeeID, followerID string) (bool, error) {
-	exists, err := s.queries.FollowRequestExists(ctx, sqlc.FollowRequestExistsParams{
-		FolloweeID: followeeID,
-		FollowerID: followerID,
-	})
-	if err != nil {
-		return false, fmt.Errorf("following: read the follow request: %w", err)
-	}
-	return exists, nil
 }
 
 // blocking reports whether the first user blocks the second one, and whether

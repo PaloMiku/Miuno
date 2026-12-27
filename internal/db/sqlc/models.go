@@ -1202,6 +1202,8 @@ type Following struct {
 	FolloweeInbox *string
 	// [Denormalized]
 	FolloweeSharedInbox *string
+	// id of Follow Activity.
+	RequestID *string
 }
 
 type GalleryLike struct {

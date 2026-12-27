@@ -37,25 +37,6 @@ func (q *Queries) FollowRequestCreate(ctx context.Context, arg FollowRequestCrea
 	return err
 }
 
-const followRequestExists = `-- name: FollowRequestExists :one
-SELECT EXISTS (SELECT 1 FROM follow_request WHERE "followeeId" = $1 AND "followerId" = $2)
-`
-
-type FollowRequestExistsParams struct {
-	FolloweeID string
-	FollowerID string
-}
-
-// FollowRequestExists
-//
-//	SELECT EXISTS (SELECT 1 FROM follow_request WHERE "followeeId" = $1 AND "followerId" = $2)
-func (q *Queries) FollowRequestExists(ctx context.Context, arg FollowRequestExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, followRequestExists, arg.FolloweeID, arg.FollowerID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const followRequestFollowedOf = `-- name: FollowRequestFollowedOf :many
 SELECT "followeeId" FROM following
 WHERE "followerId" = $1 AND "followeeId" = ANY($2::text[])
@@ -336,10 +317,10 @@ const followingCreate = `-- name: FollowingCreate :exec
 INSERT INTO following (
   id, "followerId", "followeeId", "withReplies",
   "followerHost", "followerInbox", "followerSharedInbox",
-  "followeeHost", "followeeInbox", "followeeSharedInbox"
+  "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId"
 ) VALUES ($1, $2, $3, $4,
   $5, $6, $7,
-  $8, $9, $10)
+  $8, $9, $10, $11)
 `
 
 type FollowingCreateParams struct {
@@ -353,6 +334,7 @@ type FollowingCreateParams struct {
 	FolloweeHost        *string
 	FolloweeInbox       *string
 	FolloweeSharedInbox *string
+	RequestID           *string
 }
 
 // FollowingCreate
@@ -360,10 +342,10 @@ type FollowingCreateParams struct {
 //	INSERT INTO following (
 //	  id, "followerId", "followeeId", "withReplies",
 //	  "followerHost", "followerInbox", "followerSharedInbox",
-//	  "followeeHost", "followeeInbox", "followeeSharedInbox"
+//	  "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId"
 //	) VALUES ($1, $2, $3, $4,
 //	  $5, $6, $7,
-//	  $8, $9, $10)
+//	  $8, $9, $10, $11)
 func (q *Queries) FollowingCreate(ctx context.Context, arg FollowingCreateParams) error {
 	_, err := q.db.Exec(ctx, followingCreate,
 		arg.ID,
@@ -376,6 +358,7 @@ func (q *Queries) FollowingCreate(ctx context.Context, arg FollowingCreateParams
 		arg.FolloweeHost,
 		arg.FolloweeInbox,
 		arg.FolloweeSharedInbox,
+		arg.RequestID,
 	)
 	return err
 }
@@ -408,7 +391,7 @@ func (q *Queries) FollowingDeleteOfFollowerHost(ctx context.Context, host *strin
 }
 
 const followingList = `-- name: FollowingList :many
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 WHERE ($1::text IS NULL OR "followerId" = $1::text)
   AND ($2::text IS NULL OR "followeeId" = $2::text)
   AND (NOT $3::boolean OR notify IS NOT NULL)
@@ -429,7 +412,7 @@ type FollowingListParams struct {
 
 // FollowingList
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 //	WHERE ($1::text IS NULL OR "followerId" = $1::text)
 //	  AND ($2::text IS NULL OR "followeeId" = $2::text)
 //	  AND (NOT $3::boolean OR notify IS NOT NULL)
@@ -466,6 +449,7 @@ func (q *Queries) FollowingList(ctx context.Context, arg FollowingListParams) ([
 			&i.FolloweeHost,
 			&i.FolloweeInbox,
 			&i.FolloweeSharedInbox,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}
@@ -478,7 +462,7 @@ func (q *Queries) FollowingList(ctx context.Context, arg FollowingListParams) ([
 }
 
 const followingListAsc = `-- name: FollowingListAsc :many
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 WHERE ($1::text IS NULL OR "followerId" = $1::text)
   AND ($2::text IS NULL OR "followeeId" = $2::text)
   AND (NOT $3::boolean OR notify IS NOT NULL)
@@ -499,7 +483,7 @@ type FollowingListAscParams struct {
 
 // FollowingListAsc
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following
 //	WHERE ($1::text IS NULL OR "followerId" = $1::text)
 //	  AND ($2::text IS NULL OR "followeeId" = $2::text)
 //	  AND (NOT $3::boolean OR notify IS NOT NULL)
@@ -536,6 +520,7 @@ func (q *Queries) FollowingListAsc(ctx context.Context, arg FollowingListAscPara
 			&i.FolloweeHost,
 			&i.FolloweeInbox,
 			&i.FolloweeSharedInbox,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}
@@ -548,7 +533,7 @@ func (q *Queries) FollowingListAsc(ctx context.Context, arg FollowingListAscPara
 }
 
 const followingPair = `-- name: FollowingPair :one
-SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following WHERE "followerId" = $1 AND "followeeId" = $2
+SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following WHERE "followerId" = $1 AND "followeeId" = $2
 `
 
 type FollowingPairParams struct {
@@ -558,7 +543,7 @@ type FollowingPairParams struct {
 
 // FollowingPair
 //
-//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox" FROM following WHERE "followerId" = $1 AND "followeeId" = $2
+//	SELECT id, "followeeId", "followerId", notify, "withReplies", "isFollowerHibernated", "followerHost", "followerInbox", "followerSharedInbox", "followeeHost", "followeeInbox", "followeeSharedInbox", "requestId" FROM following WHERE "followerId" = $1 AND "followeeId" = $2
 func (q *Queries) FollowingPair(ctx context.Context, arg FollowingPairParams) (Following, error) {
 	row := q.db.QueryRow(ctx, followingPair, arg.FollowerID, arg.FolloweeID)
 	var i Following
@@ -575,6 +560,7 @@ func (q *Queries) FollowingPair(ctx context.Context, arg FollowingPairParams) (F
 		&i.FolloweeHost,
 		&i.FolloweeInbox,
 		&i.FolloweeSharedInbox,
+		&i.RequestID,
 	)
 	return i, err
 }
@@ -596,6 +582,26 @@ func (q *Queries) FollowingPairExists(ctx context.Context, arg FollowingPairExis
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const followingRequestIDUpdate = `-- name: FollowingRequestIDUpdate :exec
+UPDATE following SET "requestId" = $1
+WHERE "followerId" = $2 AND "followeeId" = $3
+`
+
+type FollowingRequestIDUpdateParams struct {
+	RequestID  *string
+	FollowerID string
+	FolloweeID string
+}
+
+// FollowingRequestIDUpdate
+//
+//	UPDATE following SET "requestId" = $1
+//	WHERE "followerId" = $2 AND "followeeId" = $3
+func (q *Queries) FollowingRequestIDUpdate(ctx context.Context, arg FollowingRequestIDUpdateParams) error {
+	_, err := q.db.Exec(ctx, followingRequestIDUpdate, arg.RequestID, arg.FollowerID, arg.FolloweeID)
+	return err
 }
 
 const followingUpdate = `-- name: FollowingUpdate :execrows

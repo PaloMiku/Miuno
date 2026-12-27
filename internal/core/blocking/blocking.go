@@ -312,6 +312,23 @@ func (s *Service) cancelRequest(ctx context.Context, follower, followee *sqlc.Us
 		return nil
 	}
 
+	if deliverer := s.currentDeliverer(); deliverer != nil {
+		var err error
+		switch {
+		case follower.IsLocal() && !followee.IsLocal():
+			err = deliverer.DeliverUndoFollow(ctx, follower, followee, following.LocalFollowRequestActivityID(s.cfg, request.RequestID, request.ID))
+		case follower.IsRemote() && followee.IsLocal():
+			requestID := ""
+			if request.RequestID != nil {
+				requestID = *request.RequestID
+			}
+			err = deliverer.DeliverReject(ctx, follower, followee, requestID)
+		}
+		if err != nil {
+			slog.Default().Warn("the follow request was not told to the other instance", "follower", follower.ID, "followee", followee.ID, "error", err)
+		}
+	}
+
 	if err := s.queries.FollowRequestDelete(ctx, sqlc.FollowRequestDeleteParams{
 		FolloweeID: followee.ID,
 		FollowerID: follower.ID,

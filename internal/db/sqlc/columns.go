@@ -2554,6 +2554,11 @@ moment the relation was made.`,
 		Doc: `Notify tells how the follower wants to be notified about the followee.
 A null value means that the follower wants no notification at all.`,
 	},
+	"following.requestId": {
+		Table:  "following",
+		Column: "requestId",
+		Doc:    `RequestID holds the identifier of the ActivityPub Follow activity the relation came from. It is null for a relation made without one.`,
+	},
 	"following.withReplies": {
 		Table:  "following",
 		Column: "withReplies",

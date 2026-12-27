@@ -32,7 +32,7 @@ type Deliverer interface {
 	// or the request of it, was taken back.
 	//
 	// Source: packages/backend/src/core/UserFollowingService.ts:405
-	DeliverUndoFollow(ctx context.Context, follower, followee *sqlc.User) error
+	DeliverUndoFollow(ctx context.Context, follower, followee *sqlc.User, requestID string) error
 
 	// DeliverAccept tells the instance of the follower that its follow was
 	// accepted.

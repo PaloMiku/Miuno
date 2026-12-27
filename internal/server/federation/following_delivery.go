@@ -42,13 +42,13 @@ func (s *Service) DeliverFollow(ctx context.Context, follower, followee *sqlc.Us
 //
 // Source: packages/backend/src/core/UserFollowingService.ts:404-407,
 // packages/backend/src/core/UserFollowingService.ts:562-568
-func (s *Service) DeliverUndoFollow(ctx context.Context, follower, followee *sqlc.User) error {
+func (s *Service) DeliverUndoFollow(ctx context.Context, follower, followee *sqlc.User, requestID string) error {
 	deliverer := s.deliverer
 	if deliverer == nil {
 		return nil
 	}
 
-	follow, err := s.followActivityOf(follower, followee, "")
+	follow, err := s.followActivityOf(follower, followee, requestID)
 	if err != nil {
 		return err
 	}
