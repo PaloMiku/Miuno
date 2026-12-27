@@ -291,7 +291,7 @@ func registerNotes(r *api.Registry) {
 	r.Register(api.Spec{
 		Name:              "notes/drafts/create",
 		Tags:              []string{"notes", "drafts"},
-		AppPermission:     "write:account",
+		AppPermission:     "write:notes",
 		RequireCredential: true,
 		ProhibitMoved:     true,
 		Limit:             &api.Limit{Duration: time.Hour, Max: 300},
@@ -302,7 +302,7 @@ func registerNotes(r *api.Registry) {
 	r.Register(api.Spec{
 		Name:              "notes/drafts/delete",
 		Tags:              []string{"notes", "drafts"},
-		AppPermission:     "write:account",
+		AppPermission:     "write:notes",
 		RequireCredential: true,
 		ProhibitMoved:     true,
 		Description:       "Take a draft of a note away.",
@@ -322,7 +322,7 @@ func registerNotes(r *api.Registry) {
 	r.Register(api.Spec{
 		Name:              "notes/drafts/update",
 		Tags:              []string{"notes", "drafts"},
-		AppPermission:     "write:account",
+		AppPermission:     "write:notes",
 		RequireCredential: true,
 		ProhibitMoved:     true,
 		Limit:             &api.Limit{Duration: time.Hour, Max: 300},
