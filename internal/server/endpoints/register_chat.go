@@ -254,7 +254,7 @@ func registerChat(r *api.Registry) {
 		Name:              "drive/files/attached-chat-messages",
 		Tags:              []string{"drive", "chat"},
 		RequireCredential: true,
-		AppPermission:     "read:drive",
+		AppPermission:     "read:chat",
 		Description:       "List the chat messages that carry a file.",
 		Handler:           driveAttachedChatMessages,
 	})
