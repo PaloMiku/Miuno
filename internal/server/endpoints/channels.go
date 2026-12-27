@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -47,6 +48,9 @@ const (
 	errIDCannotChangeOwner       = "20b5225d-fc1e-4254-b7e7-8eb983953f0a"
 	errIDNoSuchChannelThread     = "51cb2c52-a646-4312-a77c-e0c0f0cd485c"
 )
+
+// channelColorPattern matches a hexadecimal color of a channel.
+var channelColorPattern = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
 // channelsCreate makes a channel.
 //
@@ -97,7 +101,7 @@ func channelsCreate(ctx context.Context, req *api.Request) (any, error) {
 
 	if raw, present := req.Params["color"]; present {
 		color, ok := raw.(string)
-		if !ok || color == "" || len(color) > 16 {
+		if !ok || !channelColorPattern.MatchString(color) {
 			return nil, apierr.NewInvalidParam()
 		}
 		opts.Color = &color
@@ -280,7 +284,7 @@ func channelsUpdate(ctx context.Context, req *api.Request) (any, error) {
 
 	if raw, present := req.Params["color"]; present {
 		color, ok := raw.(string)
-		if !ok || color == "" || len(color) > 16 {
+		if !ok || !channelColorPattern.MatchString(color) {
 			return nil, apierr.NewInvalidParam()
 		}
 		opts.Color = &color
