@@ -56,7 +56,7 @@ export const navbarItemDef = reactive<Record<string, NavbarItemDef>>({
 	},
 	aiChat: {
 		title: i18n.ts.aiAssistant,
-		icon: 'ti ti-sparkles',
+		icon: 'miuno-assistant-icon',
 		to: '/ai-chat',
 		show: computed(() => $i != null),
 	},

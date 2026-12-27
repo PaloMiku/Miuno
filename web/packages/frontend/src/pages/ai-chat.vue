@@ -49,7 +49,7 @@ onBeforeUnmount(() => {
 
 definePage(() => ({
 	title: i18n.ts.aiAssistant,
-	icon: 'ti ti-sparkles',
+	icon: 'miuno-assistant-icon',
 	hideHeader: true,
 }));
 </script>

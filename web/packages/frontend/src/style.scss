@@ -264,6 +264,16 @@ rt {
 	}
 }
 
+.miuno-assistant-icon::before {
+	content: "";
+	display: inline-block;
+	width: 1.28em;
+	height: 1.28em;
+	vertical-align: -0.25em;
+	background: currentColor;
+	mask: url('../assets/miuno/brand/assistant.svg') center / contain no-repeat;
+}
+
 .ti-fw {
 	display: inline-block;
 	text-align: center;
