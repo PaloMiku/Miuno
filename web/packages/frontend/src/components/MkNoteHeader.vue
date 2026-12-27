@@ -119,4 +119,10 @@ const mock = inject(DI.mock, false);
 	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
 	font-size: .88em;
 }
+
+@media (max-width: 500px) {
+	.username {
+		min-width: min(28%, 7em);
+	}
+}
 </style>

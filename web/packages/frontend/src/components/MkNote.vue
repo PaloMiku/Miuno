@@ -813,4 +813,18 @@ const keymap = {
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
 }
+
+@media (max-width: 500px) {
+	.root:not(.showActionsOnlyHover) .footer {
+		gap: 0;
+		justify-content: space-between;
+		margin: 4px 0 -12px;
+
+		.footerButton {
+			min-width: 44px;
+			min-height: 44px;
+			padding: 4px;
+		}
+	}
+}
 </style>

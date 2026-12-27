@@ -118,4 +118,21 @@ const emit = defineEmits<{
 		width: 36px;
 	}
 }
+
+@media (max-width: 500px) {
+	.content {
+		min-width: 0;
+	}
+
+	.footerLeft {
+		display: flex;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.footerButton {
+		flex: 0 0 44px;
+		height: 44px;
+	}
+}
 </style>

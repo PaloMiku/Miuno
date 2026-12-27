@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<header :class="$style.header">
 		<div :class="$style.headerLeft">
-			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
+			<button v-if="!fixed" :class="$style.cancel" class="_button" :aria-label="i18n.ts.cancel" @click="cancel"><i class="ti ti-x"></i></button>
 			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" class="_button" :disabled="isEditing" @click="openAccountMenu">
 				<img :class="$style.avatar" :src="(postAccount ?? $i).avatarUrl" style="border-radius: 100%;"/>
 			</button>
@@ -1984,5 +1984,32 @@ html[data-color-scheme=light] .preview {
 		gap: 0;
 	}
 
+}
+
+@container (max-width: 500px) {
+	.headerLeft {
+		padding-left: 4px;
+		gap: 0;
+	}
+
+	.headerRight {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		padding-left: 0;
+		gap: 0;
+	}
+
+	.headerRightItem, .cancel {
+		padding: 0;
+		width: clamp(36px, 11cqi, 44px);
+		min-height: 44px;
+		font-size: 16px;
+	}
+
+	.submitInner {
+		min-width: 64px;
+		padding: 0 10px;
+		border-radius: 18px;
+	}
 }
 </style>

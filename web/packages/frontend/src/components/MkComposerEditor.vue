@@ -455,7 +455,7 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	box-sizing: border-box;
 	width: 100%;
 	padding: 12px var(--pad);
-	min-height: 110px;
+	min-height: var(--composer-min-height, 110px);
 	max-height: min(500px, 50dvh);
 	overflow-y: auto;
 	field-sizing: content;

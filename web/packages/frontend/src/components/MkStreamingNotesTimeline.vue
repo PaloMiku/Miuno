@@ -590,4 +590,19 @@ defineExpose({
 	padding: 16px;
 	background: var(--MI_THEME-panel);
 }
+
+@media (max-width: 500px) {
+	.notes > :not(:first-child, :empty),
+	.date + .note:not(:empty) {
+		margin-top: 0;
+	}
+
+	.notes .note:not(:empty) {
+		background: var(--MI_THEME-panel);
+		border: 0;
+		border-bottom: 1px solid var(--MI_THEME-divider);
+		border-radius: 0;
+		font-size: max(15px, 1em);
+	}
+}
 </style>
