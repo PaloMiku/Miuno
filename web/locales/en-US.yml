@@ -2415,6 +2415,10 @@ _ffVisibility:
   private: "Private"
 _signup:
   almostThere: "Almost there"
+  reason: "Reason for signing up (optional)"
+  reasonInfo: "This will be shown to the moderator who reviews your request."
+  pendingApprovalTitle: "Request received"
+  pendingApproval: "Your sign-up request has been sent to the moderators. Once it is approved, you can sign in with your username and password."
   emailAddressInfo: "Please enter your email address. It will not be made public."
   emailSent: "A confirmation email has been sent to your email address ({email}). Please click the included link to complete account creation."
 _accountDelete:
@@ -3400,7 +3404,27 @@ _gridComponent:
     notUnique: "This value must be unique"
 _roleSelectDialog:
   notSelected: "Not selected"
+approvalRequiredForRegistration: "Require moderator approval for sign-up"
 _adminPanel:
+  _signupApproval:
+    title: "Sign-up requests"
+    description: "Requests waiting for a moderator's approval. Approving creates the account and sends the applicant a notification when email is configured."
+    selectAll: "Select all"
+    approve: "Approve"
+    reject: "Reject"
+    approveSelected: "Approve selected"
+    rejectSelected: "Reject selected"
+    approved: "Approved {count} sign-up request(s)."
+    rejected: "Rejected {count} sign-up request(s)."
+    failedTitle: "Some sign-up requests could not be processed"
+    partialSuccess: "Processed {count} sign-up request(s), but some failed:"
+    rejectTitle: "Reject sign-up request"
+    rejectNote: "Optional note to send to the applicant:"
+    empty: "There are no sign-up requests waiting for approval."
+    refresh: "Refresh"
+    pendingApprovalWarning: "There are sign-up requests waiting for approval."
+    check: "Check"
+    settingDescription: "New sign-up requests are held until a moderator approves or rejects them."
   _overview:
     stats: "Stats"
     activeUsers: "Active users"

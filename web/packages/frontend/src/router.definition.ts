@@ -551,6 +551,10 @@ export const ROUTE_DEF = [{
 		name: 'updater',
 		component: page(() => import('@/pages/admin/updater.vue')),
 	}, {
+		path: '/signup-approval',
+		name: 'signupApproval',
+		component: page(() => import('@/pages/admin/signup-approval.vue')),
+	}, {
 		path: '/invites',
 		name: 'invites',
 		component: page(() => import('@/pages/admin/invites.vue')),

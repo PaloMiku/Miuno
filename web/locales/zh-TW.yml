@@ -2414,6 +2414,10 @@ _ffVisibility:
   private: "私密"
 _signup:
   almostThere: "即將完成"
+  reason: "註冊理由（可選）"
+  reasonInfo: "該理由會顯示給審核您申請的管理員。"
+  pendingApprovalTitle: "申請已提交"
+  pendingApproval: "您的註冊申請已發送給管理員。審核通過後，您可以使用使用者名稱和password登入。"
   emailAddressInfo: "請輸入您所使用的電子郵件地址。電子郵件地址不會被公開。"
   emailSent: "已發送確認郵件至您輸入的電子郵件地址（{email}）。請開啟電子郵件中的連結完成註冊。"
 _accountDelete:
@@ -3399,7 +3403,27 @@ _gridComponent:
     notUnique: "此值必須是唯一的"
 _roleSelectDialog:
   notSelected: "未選擇"
+approvalRequiredForRegistration: "註冊帳戶需要管理員審核"
 _adminPanel:
+  _signupApproval:
+    title: "註冊申請"
+    description: "等待管理員審核的註冊申請。批准後將建立帳戶，並在已設定郵件時發送通知。"
+    selectAll: "全選"
+    approve: "批准"
+    reject: "拒絕"
+    approveSelected: "批准所選"
+    rejectSelected: "拒絕所選"
+    approved: "已批准 {count} 個註冊申請。"
+    rejected: "已拒絕 {count} 個註冊申請。"
+    failedTitle: "部分註冊申請處理失敗"
+    partialSuccess: "已處理 {count} 個註冊申請，但部分失敗："
+    rejectTitle: "拒絕註冊申請"
+    rejectNote: "可選：發送給申請人的說明："
+    empty: "目前沒有等待審核的註冊申請。"
+    refresh: "重新整理"
+    pendingApprovalWarning: "有等待審核的註冊申請。"
+    check: "查看"
+    settingDescription: "新的註冊申請會被暫存，直到管理員批准或拒絕。"
   _overview:
     stats: "統計"
     activeUsers: "活躍使用者"

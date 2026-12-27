@@ -45,6 +45,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-else-if="emailState === 'error'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.error }}</span>
 				</template>
 			</MkInput>
+			<MkTextarea v-if="approvalRequired" v-model="reason">
+				<template #label>{{ i18n.ts._signup.reason }}</template>
+				<template #caption>{{ i18n.ts._signup.reasonInfo }}</template>
+			</MkTextarea>
 			<MkInput v-model="password" type="password" autocomplete="new-password" required data-testid="signup-password" @update:modelValue="onChangePassword">
 				<template #label>{{ i18n.ts.password }}</template>
 				<template #prefix><i class="ti ti-lock"></i></template>
@@ -85,6 +89,7 @@ import * as Misskey from 'misskey-js';
 import * as config from '@@/js/config.js';
 import MkButton from './MkButton.vue';
 import MkInput from './MkInput.vue';
+import MkTextarea from './MkTextarea.vue';
 import type { Captcha } from '@/components/MkCaptcha.vue';
 import MkCaptcha from '@/components/MkCaptcha.vue';
 import * as os from '@/os.js';
@@ -102,6 +107,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(ev: 'signup', user: Misskey.entities.SignupResponse): void;
 	(ev: 'signupEmailPending'): void;
+	(ev: 'signupApprovalPending'): void;
 }>();
 
 const host = toUnicode(config.host);
@@ -117,6 +123,8 @@ const password = ref<string>('');
 const retypedPassword = ref<string>('');
 const invitationCode = ref<string>('');
 const email = ref('');
+const reason = ref('');
+const approvalRequired = computed(() => (instance as typeof instance & { approvalRequiredForRegistration?: boolean }).approvalRequiredForRegistration === true);
 const usernameState = ref<null | 'wait' | 'ok' | 'unavailable' | 'error' | 'invalid-format' | 'min-range' | 'max-range'>(null);
 const emailState = ref<null | 'wait' | 'ok' | 'unavailable:used' | 'unavailable:format' | 'unavailable:disposable' | 'unavailable:banned' | 'unavailable:mx' | 'unavailable:smtp' | 'unavailable' | 'error'>(null);
 const passwordStrength = ref<'' | 'low' | 'medium' | 'high'>('');
@@ -261,6 +269,7 @@ async function onSubmit(): Promise<void> {
 		password: password.value,
 		emailAddress: email.value,
 		invitationCode: invitationCode.value,
+		reason: approvalRequired.value ? reason.value.trim() : undefined,
 		'hcaptcha-response': hCaptchaResponse.value,
 		'm-captcha-response': mCaptchaResponse.value,
 		'g-recaptcha-response': reCaptchaResponse.value,
@@ -278,13 +287,22 @@ async function onSubmit(): Promise<void> {
 		return;
 	}
 
-	if (result.value == null || instance.emailRequiredForSignup) {
-		os.alert({
-			type: 'success',
-			title: i18n.ts._signup.almostThere,
-			text: i18n.tsx._signup.emailSent({ email: email.value }),
-		});
-		emit('signupEmailPending');
+	if (result.value == null) {
+		if (approvalRequired.value) {
+			os.alert({
+				type: 'success',
+				title: i18n.ts._signup.pendingApprovalTitle,
+				text: i18n.ts._signup.pendingApproval,
+			});
+			emit('signupApprovalPending');
+		} else {
+			os.alert({
+				type: 'success',
+				title: i18n.ts._signup.almostThere,
+				text: i18n.tsx._signup.emailSent({ email: email.value }),
+			});
+			emit('signupEmailPending');
+		}
 	} else {
 		const resJson = result.value as Misskey.entities.SignupResponse;
 		if (_DEV_) console.log(resJson);

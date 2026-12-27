@@ -9422,6 +9422,22 @@ export interface Locale extends ILocale {
          */
         "almostThere": string;
         /**
+         * 登録理由（任意）
+         */
+        "reason": string;
+        /**
+         * この理由は申請を確認するモデレーターに表示されます。
+         */
+        "reasonInfo": string;
+        /**
+         * 申請を受け付けました
+         */
+        "pendingApprovalTitle": string;
+        /**
+         * 登録申請をモデレーターに送信しました。承認されると、ユーザー名とpasswordでログインできます。
+         */
+        "pendingApproval": string;
+        /**
          * あなたが使っているメールアドレスを入力してください。メールアドレスが公開されることはありません。
          */
         "emailAddressInfo": string;
@@ -13158,7 +13174,85 @@ export interface Locale extends ILocale {
          */
         "notSelected": string;
     };
+    /**
+     * アカウント登録にモデレーターの承認を必須にする
+     */
+    "approvalRequiredForRegistration": string;
     "_adminPanel": {
+        "_signupApproval": {
+            /**
+             * 登録申請
+             */
+            "title": string;
+            /**
+             * モデレーターの承認を待っている登録申請です。承認するとアカウントが作成され、メールが設定されている場合は申請者に通知が送信されます。
+             */
+            "description": string;
+            /**
+             * すべて選択
+             */
+            "selectAll": string;
+            /**
+             * 承認
+             */
+            "approve": string;
+            /**
+             * 拒否
+             */
+            "reject": string;
+            /**
+             * 選択を承認
+             */
+            "approveSelected": string;
+            /**
+             * 選択を拒否
+             */
+            "rejectSelected": string;
+            /**
+             * {count} 件の登録申請を承認しました。
+             */
+            "approved": ParameterizedString<"count">;
+            /**
+             * {count} 件の登録申請を拒否しました。
+             */
+            "rejected": ParameterizedString<"count">;
+            /**
+             * 一部の登録申請を処理できませんでした
+             */
+            "failedTitle": string;
+            /**
+             * {count} 件の登録申請を処理しましたが、一部が失敗しました：
+             */
+            "partialSuccess": ParameterizedString<"count">;
+            /**
+             * 登録申請を拒否
+             */
+            "rejectTitle": string;
+            /**
+             * 申請者に送る任意のメモ：
+             */
+            "rejectNote": string;
+            /**
+             * 承認待ちの登録申請はありません。
+             */
+            "empty": string;
+            /**
+             * 更新
+             */
+            "refresh": string;
+            /**
+             * 承認待ちの登録申請があります。
+             */
+            "pendingApprovalWarning": string;
+            /**
+             * 確認
+             */
+            "check": string;
+            /**
+             * 新しい登録申請は、モデレーターが承認または拒否するまで保留されます。
+             */
+            "settingDescription": string;
+        };
         "_overview": {
             /**
              * 統計

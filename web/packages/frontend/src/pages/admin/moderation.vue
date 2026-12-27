@@ -24,6 +24,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkSwitch>
 				</SearchMarker>
 
+				<SearchMarker :keywords="['approval', 'required', 'signup', 'moderator']">
+					<MkSwitch v-model="approvalRequiredForRegistration" @change="onChange_approvalRequiredForRegistration">
+						<template #label><SearchLabel>{{ i18n.ts.approvalRequiredForRegistration }}</SearchLabel></template>
+						<template #caption><SearchText>{{ i18n.ts._adminPanel._signupApproval.settingDescription }}</SearchText></template>
+					</MkSwitch>
+				</SearchMarker>
+
 				<SearchMarker :keywords="['ugc', 'content', 'visibility', 'visitor', 'guest']">
 					<MkSelect v-model="ugcVisibilityForVisitor" :items="ugcVisibilityForVisitorDef" @update:modelValue="onChange_ugcVisibilityForVisitor">
 						<template #label><SearchLabel>{{ i18n.ts._serverSettings.userGeneratedContentsVisibilityForVisitor }}</SearchLabel></template>
@@ -159,7 +166,7 @@ import XServerRules from './server-rules.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { miunoApi, misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
@@ -172,6 +179,7 @@ const meta = await misskeyApi('admin/meta');
 
 const enableRegistration = ref(!meta.disableRegistration);
 const emailRequiredForSignup = ref(meta.emailRequiredForSignup);
+const approvalRequiredForRegistration = ref((meta as { approvalRequiredForRegistration?: boolean }).approvalRequiredForRegistration === true);
 const {
 	model: ugcVisibilityForVisitor,
 	def: ugcVisibilityForVisitorDef,
@@ -215,6 +223,18 @@ function onChange_emailRequiredForSignup(value: boolean) {
 		emailRequiredForSignup: value,
 	}).then(() => {
 		fetchInstance(true);
+	});
+}
+
+function onChange_approvalRequiredForRegistration(value: boolean) {
+	miunoApi('admin/update-meta', { approvalRequiredForRegistration: value }).then(() => {
+		fetchInstance(true);
+	}).catch((error: unknown) => {
+		os.alert({
+			type: 'error',
+			title: i18n.ts._adminPanel._signupApproval.failedTitle,
+			text: error instanceof Error ? error.message : String(error),
+		});
 	});
 }
 

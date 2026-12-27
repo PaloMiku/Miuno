@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div class="_gaps_s">
+					<MkInfo v-if="pendingSignupApprovals > 0" warn>{{ i18n.ts._adminPanel._signupApproval.pendingApprovalWarning }} ({{ pendingSignupApprovals }}) <MkA to="/admin/signup-approval" class="_link">{{ i18n.ts._adminPanel._signupApproval.check }}</MkA></MkInfo>
 					<MkInfo v-if="thereIsUnresolvedAbuseReport" warn>{{ i18n.ts.thereIsUnresolvedAbuseReportWarning }} <MkA to="/admin/abuses" class="_link">{{ i18n.ts.check }}</MkA></MkInfo>
 					<MkInfo v-if="noMaintainerInformation" warn>{{ i18n.ts.noMaintainerInformationWarning }} <MkA to="/admin/settings" class="_link">{{ i18n.ts.configure }}</MkA></MkInfo>
 					<MkInfo v-if="noInquiryUrl" warn>{{ i18n.ts.noInquiryUrlWarning }} <MkA to="/admin/settings" class="_link">{{ i18n.ts.configure }}</MkA></MkInfo>
@@ -41,7 +42,7 @@ import MkInfo from '@/components/MkInfo.vue';
 import { instance } from '@/instance.js';
 import { lookup } from '@/utility/lookup.js';
 import * as os from '@/os.js';
-import { misskeyApi } from '@/utility/misskey-api.js';
+import { miunoApi, misskeyApi } from '@/utility/misskey-api.js';
 import { lookupUser, lookupUserByEmail, lookupFile } from '@/utility/admin-lookup.js';
 import { definePage, provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { DI } from '@/di.js';
@@ -72,6 +73,7 @@ const noBotProtection = computed(() => !instance.disableRegistration && !instanc
 const noEmailServer = computed(() => !instance.enableEmail);
 const noInquiryUrl = computed(() => isEmpty(instance.inquiryUrl));
 const thereIsUnresolvedAbuseReport = ref(false);
+const pendingSignupApprovals = ref(0);
 const currentPage = computed(() => router.currentRef.value.child);
 
 misskeyApi('admin/abuse-user-reports', {
@@ -79,6 +81,10 @@ misskeyApi('admin/abuse-user-reports', {
 	limit: 1,
 }).then(reports => {
 	if (reports.length > 0) thereIsUnresolvedAbuseReport.value = true;
+});
+
+miunoApi('admin/signup-approval/list', {}).then(requests => {
+	pendingSignupApprovals.value = requests.length;
 });
 
 provide(DI.pageMenu, computed(() => narrow.value ? { to: '/admin', title: i18n.ts.controlPanel } : null));
@@ -116,6 +122,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.users,
 		to: '/admin/users',
 		active: currentPage.value?.route.name === 'users',
+	}, {
+		icon: 'ti ti-user-check',
+		text: i18n.ts._adminPanel._signupApproval.title,
+		to: '/admin/signup-approval',
+		active: currentPage.value?.route.name === 'signupApproval',
 	}, {
 		icon: 'ti ti-user-plus',
 		text: i18n.ts.invite,
