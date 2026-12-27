@@ -829,6 +829,14 @@ func (s *Service) accepts(ctx context.Context, notifieeID string, n sqlc.Notific
 		}
 	}
 
+	hardMuted, err := s.isHardMutedNotification(ctx, notifieeID, profile.HardMutedWords, n)
+	if err != nil {
+		return false, err
+	}
+	if hardMuted {
+		return false, nil
+	}
+
 	if !n.HasNotifier() {
 		return true, nil
 	}

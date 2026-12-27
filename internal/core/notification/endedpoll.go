@@ -58,3 +58,15 @@ func (s *Service) NotifyOfEndedPoll(ctx context.Context, noteID string) error {
 
 	return nil
 }
+
+// noteByID reads a note, or answers nil when it is gone.
+func (s *Service) noteByID(ctx context.Context, id string) (*sqlc.Note, error) {
+	note, err := s.queries.NoteOfID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("notification: read the note: %w", err)
+	}
+	return &note, nil
+}
