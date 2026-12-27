@@ -1183,6 +1183,11 @@ func (s *PersonService) UpdateFeatured(ctx context.Context, userID string, resol
 		return nil
 	}
 
+	featuredHost, err := punyHostOf(*account.Featured)
+	if err != nil || featuredHost != punyHostName(account.Host) {
+		return nil
+	}
+
 	if resolver == nil {
 		resolver = s.Resolver
 	}
@@ -1210,13 +1215,17 @@ func (s *PersonService) UpdateFeatured(ctx context.Context, userID string, resol
 	// items of another kind stand between them. The port reads the items
 	// in the order of the collection, and it stops the reading when the
 	// five notes are in, because the notes behind the fifth one are held
-	// by the account the same way the ones in front of it are.
+	// by the account the same way the ones in front of it are. It also
+	// resolves at most ten items, so that a collection of other objects
+	// cannot keep the reader busy.
 	notes := make([]string, 0, FeaturedNotesLimit)
+	resolvedItems := 0
 	for _, item := range toArrayAP(items) {
-		if len(notes) == FeaturedNotesLimit {
+		if len(notes) == FeaturedNotesLimit || resolvedItems == 10 {
 			break
 		}
 
+		resolvedItems++
 		resolved, err := resolver.Resolve(ctx, item)
 		if err != nil {
 			return err
