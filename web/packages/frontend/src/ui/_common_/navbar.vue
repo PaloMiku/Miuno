@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, { [$style.iconOnly]: iconOnly, [$style.drawer]: props.asDrawer }]">
+<div :class="[$style.root, { [$style.iconOnly]: iconOnly }]">
 	<div :class="$style.body">
 		<div :class="$style.top">
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" :aria-label="instance.name ?? i18n.ts.instance" @click="openInstanceMenu">
@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button v-if="!forceIconOnly && prefer.r.showNavbarSubButtons.value" v-tooltip.noDelay.right="i18n.ts.navbar" class="_button" :class="$style.toolButton" :aria-label="i18n.ts.navbar" @click="menuEdit">
 					<i class="ti ti-settings-2 ti-fw"></i>
 				</button>
-				<button v-if="!props.asDrawer && !forceIconOnly" v-tooltip.noDelay.right="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" class="_button" :class="$style.toolButton" :aria-label="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" :aria-expanded="!iconOnly" @click="toggleIconOnly">
+				<button v-if="!forceIconOnly" v-tooltip.noDelay.right="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" class="_button" :class="$style.toolButton" :aria-label="iconOnly ? i18n.ts._menuDisplay.sideFull : i18n.ts._menuDisplay.sideIcon" :aria-expanded="!iconOnly" @click="toggleIconOnly">
 					<i :class="iconOnly ? 'ti ti-layout-sidebar-left-expand' : 'ti ti-layout-sidebar-left-collapse'"></i>
 				</button>
 			</div>
@@ -73,7 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
-import { openInstanceMenu } from './common.js';
+import { openInstanceMenu, toggleRealtimeMode } from './common.js';
 import { MIUNO_SYMBOL_URL } from '@@/js/brand.js';
 import * as os from '@/os.js';
 import { isNavbarItemVisible, navbarItemDef, isMoreMenuItem } from '@/navbar.js';
@@ -88,14 +88,8 @@ import { $i } from '@/i.js';
 
 const router = useRouter();
 
-const props = defineProps<{
-	asDrawer?: boolean;
-}>();
-
-const forceIconOnly = ref(!props.asDrawer && window.innerWidth <= 1279);
-const iconOnly = computed(() => {
-	return !props.asDrawer && (forceIconOnly.value || (store.r.menuDisplay.value === 'sideIcon'));
-});
+const forceIconOnly = ref(window.innerWidth <= 1279);
+const iconOnly = computed(() => forceIconOnly.value || store.r.menuDisplay.value === 'sideIcon');
 
 const otherMenuItemIndicated = computed(() => {
 	for (const def in navbarItemDef) {
@@ -124,20 +118,6 @@ function toggleIconOnly() {
 	} else {
 		store.set('menuDisplay', iconOnly.value ? 'sideFull' : 'sideIcon');
 	}
-}
-
-function toggleRealtimeMode(ev: PointerEvent) {
-	os.popupMenu([{
-		type: 'label',
-		text: i18n.ts.realtimeMode,
-	}, {
-		text: store.s.realtimeMode ? i18n.ts.turnItOff : i18n.ts.turnItOn,
-		icon: store.s.realtimeMode ? 'ti ti-bolt-off' : 'ti ti-bolt',
-		action: () => {
-			store.set('realtimeMode', !store.s.realtimeMode);
-			window.location.reload();
-		},
-	}], ev.currentTarget ?? ev.target);
 }
 
 async function openAccountMenu(ev: PointerEvent) {
@@ -326,10 +306,6 @@ function menuEdit() {
 
 .root:not(.iconOnly) {
 	--nav-row-height: 34px;
-
-	&.drawer {
-		--nav-row-height: 36px;
-	}
 
 	.body {
 		width: var(--nav-width);

@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="show" ref="el">
 	<MkTopBar>
+		<slot name="leading"></slot>
 		<MkA v-if="pageMenu" v-tooltip.noDelay="pageMenu.title" :to="pageMenu.to" :aria-label="pageMenu.title" :class="$style.button">
 			<i class="ti ti-menu-2"></i>
 		</MkA>
@@ -38,16 +39,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</div>
-			<XTabs v-if="hasTabs && (!narrow || hideTitle)" :showAllTitles="!narrow" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<button v-if="compact" class="_button" :class="$style.picker" aria-haspopup="menu" @click.stop="openTabs">
+				<span class="_nowrap">{{ props.tabs.find(t => t.key === tab)?.title ?? pageMetadata.title }}</span>
+				<i class="ti ti-chevron-down"></i>
+			</button>
+			<XTabs v-else-if="hasTabs && (!narrow || hideTitle)" :showAllTitles="!narrow" :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
-		<div v-if="hasActions || hasShellPanelToggle" :class="$style.buttons">
+		<div v-if="compact || hasActions || hasShellPanelToggle" :class="$style.buttons">
 			<template v-for="action in actions">
-				<button v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler" @touchstart="preventDrag"><i :class="action.icon"></i></button>
+				<MkA v-if="action.to" :to="action.to" v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @touchstart="preventDrag"><i :class="action.icon"></i></MkA>
+				<button v-else v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler?.($event)" @touchstart="preventDrag"><i :class="action.icon"></i></button>
 			</template>
-			<button v-if="hasShellPanelToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>
+			<MkA v-if="compact" to="/search" :class="$style.button" :aria-label="i18n.ts.search"><i class="ti ti-search"></i></MkA>
+			<button v-else-if="hasShellPanelToggle" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>
 		</div>
 
-		<template v-if="narrow && !hideTitle && hasTabs" #lower>
+		<template v-if="!compact && narrow && !hideTitle && hasTabs" #lower>
 			<XTabs :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
 	</MkTopBar>
@@ -64,6 +71,7 @@ export type PageHeaderProps = {
 	tabs?: Tab[];
 	tab?: string;
 	actions?: PageHeaderItem[] | null;
+	compactTabs?: boolean;
 	thin?: boolean;
 	hideTitle?: boolean;
 	canOmitTitle?: boolean;
@@ -106,6 +114,20 @@ const thin_ = props.thin || inject('shouldHeaderThin', false);
 const el = useTemplateRef('el');
 const narrow = ref(false);
 const hasTabs = computed(() => props.tabs.length > 0);
+const compact = computed(() => props.compactTabs && hasTabs.value && (narrow.value || deviceKind === 'smartphone'));
+
+function openTabs(ev: PointerEvent): void {
+	os.popupMenu(props.tabs.map(t => ({
+		icon: t.key === props.tab ? 'ti ti-check' : t.icon,
+		text: t.title,
+		action: () => {
+			if (t.onClick) t.onClick(ev);
+			else if (t.key === props.tab) top();
+			else emit('update:tab', t.key);
+		},
+	})), ev.currentTarget ?? ev.target);
+}
+
 const hasActions = computed(() => props.actions && props.actions.length > 0);
 const show = computed(() => {
 	return pageMenu?.value != null || !hideTitle.value || hasTabs.value || hasActions.value || hasShellPanelToggle.value;
@@ -137,10 +159,10 @@ let ro: ResizeObserver | null;
 
 onMounted(() => {
 	if (el.value && el.value.parentElement) {
-		narrow.value = el.value.parentElement.offsetWidth < 500;
+		narrow.value = el.value.parentElement.offsetWidth <= 500;
 		ro = new ResizeObserver((entries, observer) => {
 			if (el.value && el.value.parentElement && window.document.body.contains(el.value as HTMLElement)) {
-				narrow.value = el.value.parentElement.offsetWidth < 500;
+				narrow.value = el.value.parentElement.offsetWidth <= 500;
 			}
 		});
 		ro.observe(el.value.parentElement as HTMLElement);
@@ -299,5 +321,25 @@ onUnmounted(() => {
 			margin-left: 6px;
 		}
 	}
+}
+
+.picker {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 0 10px;
+	height: 44px;
+	font-size: 16px;
+	font-weight: 600;
+
+	i {
+		font-size: 14px;
+	}
+}
+
+.picker + .buttons .button {
+	width: 44px;
+	font-size: 19px;
 }
 </style>

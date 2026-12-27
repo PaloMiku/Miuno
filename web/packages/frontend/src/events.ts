@@ -8,6 +8,7 @@ import * as Misskey from 'misskey-js';
 import { onBeforeUnmount } from 'vue';
 
 type Events = {
+	openWidgets: () => void;
 	clientNotification: (notification: Misskey.entities.Notification) => void;
 	notePosted: (note: Misskey.entities.Note) => void;
 	noteEdited: (noteId: Misskey.entities.Note['id'], patch: NoteEditedPatch) => void;

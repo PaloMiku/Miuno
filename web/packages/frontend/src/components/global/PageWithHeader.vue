@@ -7,8 +7,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="rootEl" :class="reversed ? '_pageScrollableReversed' : '_pageScrollable'">
 	<MkStickyContainer>
 		<template #header>
-			<MkPageHeader v-if="prefer.s.showPageTabBarBottom && (props.tabs?.length ?? 0) > 0" v-bind="pageHeaderPropsWithoutTabs"/>
-			<MkPageHeader v-else v-model:tab="tab" v-bind="pageHeaderProps"/>
+			<MkPageHeader v-if="prefer.s.showPageTabBarBottom && (props.tabs?.length ?? 0) > 0" v-bind="pageHeaderPropsWithoutTabs">
+				<template v-if="$slots.leading" #leading><slot name="leading"/></template>
+			</MkPageHeader>
+			<MkPageHeader v-else v-model:tab="tab" v-bind="pageHeaderProps">
+				<template v-if="$slots.leading" #leading><slot name="leading"/></template>
+			</MkPageHeader>
 		</template>
 		<div :class="$style.body">
 			<MkSwiper v-if="prefer.s.enableHorizontalSwipe && swipable && (props.tabs?.length ?? 1) > 1" v-model:tab="tab" :class="$style.swiper" :tabs="props.tabs ?? []">

@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader v-model:tab="src" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true" :canOmitTitle="true">
+<PageWithHeader v-model:tab="src" compactTabs :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true" :canOmitTitle="true">
 	<div class="_spacer" style="--MI_SPACER-w: var(--MI-shellReadingWidth);">
 		<MkTip v-if="isBasicTimeline(src)" :k="`tl.${src}`" style="margin-bottom: var(--MI-margin);">
 			{{ i18n.ts._timelineDescription[src] }}
@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, useTemplateRef, ref, onMounted, onActivated } from 'vue';
+import { computed, watch, useTemplateRef, ref, onMounted, onScopeDispose, onActivated } from 'vue';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
@@ -210,6 +210,16 @@ onActivated(() => {
 	switchTlIfNeeded();
 });
 
+const mobileWidth = window.matchMedia('(max-width: 500px)');
+const narrow = ref(mobileWidth.matches);
+
+function updateWidth(): void {
+	narrow.value = mobileWidth.matches;
+}
+
+mobileWidth.addEventListener('change', updateWidth);
+onScopeDispose(() => mobileWidth.removeEventListener('change', updateWidth));
+
 const headerActions = computed<PageHeaderItem[]>(() => {
 	const items: PageHeaderItem[] = [{
 		icon: 'ti ti-dots',
@@ -262,7 +272,7 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 		},
 	}];
 
-	if (deviceKind === 'desktop') {
+	if ((deviceKind === 'desktop' && !narrow.value) || !prefer.r.enablePullToRefresh.value) {
 		items.unshift({
 			icon: 'ti ti-refresh',
 			text: i18n.ts.reload,
@@ -343,5 +353,13 @@ definePage(() => ({
 	background: var(--MI-paper), var(--MI_THEME-bg);
 	border-radius: var(--MI-radius);
 	overflow: clip;
+}
+
+@media (max-width: 500px) {
+	.tl {
+		margin-inline: calc(-1 * var(--MI-margin));
+		border-radius: 0;
+		background: var(--MI_THEME-panel);
+	}
 }
 </style>

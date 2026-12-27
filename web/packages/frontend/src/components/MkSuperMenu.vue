@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" class="rrevdjwu" :class="{ grid }">
+<div ref="rootEl" class="rrevdjwu" :class="{ grid, large: grid && props.large }">
 	<MkInput
 		v-if="searchIndex && searchIndex.length > 0"
 		v-model="searchQuery"
@@ -23,15 +23,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div class="items">
 				<template v-for="(item, i) in group.items">
-					<a v-if="item.type === 'a'" :href="item.href" :target="item.target" class="_button item" :class="{ danger: item.danger, active: item.active }">
+					<a v-if="item.type === 'a'" :href="item.href" :target="item.target" class="_button item" :class="{ danger: item.danger, active: item.active, indicated: item.indicated }">
 						<span v-if="item.icon" class="icon"><i :class="item.icon" class="ti-fw"></i></span>
 						<span class="text">{{ item.text }}</span>
 					</a>
-					<button v-else-if="item.type === 'button'" class="_button item" :class="{ danger: item.danger, active: item.active }" :disabled="item.active" @click="ev => item.action(ev)">
+					<button v-else-if="item.type === 'button'" class="_button item" :class="{ danger: item.danger, active: item.active, indicated: item.indicated }" :disabled="item.active" @click="ev => item.action(ev)">
 						<span v-if="item.icon" class="icon"><i :class="item.icon" class="ti-fw"></i></span>
 						<span class="text">{{ item.text }}</span>
 					</button>
-					<MkA v-else :to="item.to" class="_button item" :class="{ danger: item.danger, active: item.active }">
+					<MkA v-else :to="item.to" class="_button item" :class="{ danger: item.danger, active: item.active, indicated: item.indicated }">
 						<span v-if="item.icon" class="icon"><i :class="item.icon" class="ti-fw"></i></span>
 						<span class="text">{{ item.text }}</span>
 					</MkA>
@@ -68,7 +68,7 @@ import type { Awaitable } from '@/types/misc.js';
 
 export type SuperMenuDef = {
 	title?: string;
-	items: ({
+	items: ({ indicated?: boolean } & ({
 		type: 'a';
 		href: string;
 		target?: string;
@@ -90,7 +90,7 @@ export type SuperMenuDef = {
 		text: string;
 		danger?: boolean;
 		active?: boolean;
-	})[];
+	}))[];
 };
 </script>
 
@@ -107,6 +107,7 @@ import { initIntlString, compareStringIncludes } from '@/utility/intl-string.js'
 const props = defineProps<{
 	def: SuperMenuDef[];
 	grid?: boolean;
+	large?: boolean;
 	searchIndex?: SearchIndexItem[];
 }>();
 
@@ -365,6 +366,7 @@ function searchOnKeyDown(ev: KeyboardEvent) {
 						margin-right: 0;
 						margin-bottom: 6px;
 						font-size: 1.5em;
+						position: relative;
 						width: 60px;
 						height: 60px;
 						aspect-ratio: 1;
@@ -372,10 +374,47 @@ function searchOnKeyDown(ev: KeyboardEvent) {
 						border-radius: 100%;
 					}
 
+					&.indicated > .icon::after {
+						content: "";
+						position: absolute;
+						top: 4px;
+						right: 4px;
+						width: 9px;
+						height: 9px;
+						border-radius: 50%;
+						background: var(--MI_THEME-indicator);
+					}
+
 					> .text {
 						padding-right: 0;
 						width: 100%;
 						font-size: 0.8em;
+					}
+				}
+			}
+		}
+	}
+
+	&.grid.large {
+		> .group {
+			> .title {
+				margin: 0 0 12px 16px;
+			}
+
+			> .items {
+				grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+				grid-gap: 20px;
+
+				> .item {
+					> .icon {
+						margin-bottom: 8px;
+						width: 72px;
+						height: 72px;
+						font-size: 1.9em;
+					}
+
+					> .text {
+						font-size: 0.88em;
 					}
 				}
 			}
