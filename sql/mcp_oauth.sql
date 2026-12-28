@@ -27,22 +27,23 @@ VALUES (
     sqlc.arg('resource'), sqlc.arg('expires_at')
 );
 
+-- name: McpOAuthAuthorizationGet :one
+SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+       a.resource, a.expires_at, c.name AS client_name
+FROM mcp_oauth_authorization AS a
+JOIN mcp_oauth_client AS c ON c.id = a.client_id
+WHERE a.id = sqlc.arg('id') AND a.expires_at > now();
+
 -- name: McpOAuthAuthorizationLock :one
-SELECT id, client_id, redirect_uri, scope, state, code_challenge, resource, expires_at
-FROM mcp_oauth_authorization
-WHERE id = sqlc.arg('id') AND expires_at > now()
-FOR UPDATE;
+SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+       a.resource, a.expires_at, c.name AS client_name
+FROM mcp_oauth_authorization AS a
+JOIN mcp_oauth_client AS c ON c.id = a.client_id
+WHERE a.id = sqlc.arg('id') AND a.expires_at > now()
+FOR UPDATE OF a;
 
 -- name: McpOAuthAuthorizationDelete :exec
 DELETE FROM mcp_oauth_authorization WHERE id = sqlc.arg('id');
-
--- name: AccessTokenTakeFetchedWithPermission :one
---
--- Only redeem the canonical permission list shown on the consent screen.
-UPDATE access_token SET fetched = true
-WHERE session = sqlc.arg('session')::text AND fetched = false
-  AND permission::text[] = sqlc.arg('permission')::text[]
-RETURNING id, "userId";
 
 -- name: McpOAuthTokenAllows :one
 SELECT EXISTS (

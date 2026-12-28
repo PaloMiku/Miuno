@@ -26,7 +26,10 @@ SELECT * FROM "user" WHERE id = sqlc.arg('id');
 -- authenticating a request reads them in one round trip.
 -- name: AccessTokenWithUserOfToken :one
 SELECT sqlc.embed(t), sqlc.embed(u),
-  a.id AS app_id, a.permission AS app_permission
+  a.id AS app_id, a.permission AS app_permission,
+  EXISTS (
+    SELECT 1 FROM mcp_oauth_token AS m WHERE m.access_token_id = t.id
+  ) AS is_mcp_oauth
 FROM access_token AS t
 JOIN "user" AS u ON u.id = t."userId"
 LEFT JOIN app AS a ON a.id = t."appId"

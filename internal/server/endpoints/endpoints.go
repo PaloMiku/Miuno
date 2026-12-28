@@ -79,6 +79,7 @@ func Register(r *api.Registry) {
 	registerPromo(r)
 	registerSw(r)
 	registerMiauth(r)
+	registerMCPOAuth(r)
 	registerAdmin(r)
 	registerCharts(r)
 	registerV2(r)

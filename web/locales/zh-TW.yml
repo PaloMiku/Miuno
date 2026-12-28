@@ -4108,6 +4108,7 @@ _mcp:
   writeBody: "以你的身分發文、編輯或刪除貼文、追蹤或封鎖使用者，也能刪除雲端硬碟檔案。"
   warning: "授予寫入權限後，Miuno 不會逐次詢問。如需在操作前確認，請在用戶端開啟相關選項。"
   manageTokens: "查看或撤銷應用程式授權"
+  authorizationExpired: "授權請求無效或已過期。"
 
 _composerEditor:
   crop: "裁剪"

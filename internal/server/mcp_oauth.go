@@ -19,28 +19,26 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/PaloMiku/miuno/internal/core/auth"
 	"github.com/PaloMiku/miuno/internal/core/ratelimit"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/secure"
-	"github.com/PaloMiku/miuno/internal/server/api"
 )
 
 // The OAuth 2.1 authorization layer of the MCP endpoint.
 //
 // MCP clients discover the authorization server from the protected resource
 // metadata, register themselves dynamically, and send the user through the
-// authorization endpoint. The authorization endpoint delegates the sign in
-// and the consent screen to MiAuth, which already owns the browser session,
-// and exchanges the resulting MiAuth token for a short-lived authorization
-// code bound to PKCE, the client and the MCP resource.
+// authorization endpoint. The authorization endpoint creates a pending
+// authorization and sends the browser to the consent page of the web client,
+// which approves or denies it with the account of the browser session. The
+// approval issues an access token and exchanges it for a short-lived
+// authorization code bound to PKCE, the client and the MCP resource.
 
 const (
 	mcpOAuthPath              = "/mcp/oauth"
@@ -51,11 +49,6 @@ const (
 	mcpOAuthMaxRedirectURILen = 512
 	mcpOAuthMinVerifierLen    = 43
 	mcpOAuthMaxVerifierLen    = 128
-)
-
-var (
-	errMCPOAuthPendingInvalid   = errors.New("mcp oauth: pending authorization is missing or expired")
-	errMCPOAuthTokenUnavailable = errors.New("mcp oauth: MiAuth token is not available")
 )
 
 // mcpOAuthScopes lists the scopes the MCP resource accepts in the canonical
@@ -74,7 +67,6 @@ func (s *Server) mcpOAuthRoutes() {
 	s.mux.HandleFunc("GET /mcp/oauth/.well-known/oauth-authorization-server", s.serveMCPAuthorizationServerMetadata)
 	s.mux.HandleFunc("POST /mcp/oauth/register", s.serveMCPOAuthRegister)
 	s.mux.HandleFunc("GET /mcp/oauth/authorize", s.serveMCPOAuthAuthorize)
-	s.mux.HandleFunc("GET /mcp/oauth/callback", s.serveMCPOAuthCallback)
 	s.mux.HandleFunc("POST /mcp/oauth/token", s.serveMCPOAuthToken)
 	s.mux.HandleFunc("POST /mcp/oauth/revoke", s.serveMCPOAuthRevoke)
 }
@@ -353,7 +345,6 @@ func (s *Server) serveMCPOAuthAuthorize(w http.ResponseWriter, r *http.Request) 
 		redirectError("server_error", "The authorization request could not be created.")
 		return
 	}
-	session = auth.MCPSessionPrefix + session
 	if err := queries.McpOAuthPurgeExpired(r.Context()); err != nil {
 		s.logger.Warn("purge expired MCP OAuth requests", "error", err)
 	}
@@ -372,140 +363,9 @@ func (s *Server) serveMCPOAuthAuthorize(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	permissions := s.mcpOAuthScopePermissions(scopes)
-	miauthQuery := url.Values{}
-	miauthQuery.Set("callback", base+"/mcp/oauth/callback")
-	miauthQuery.Set("name", client.Name)
-	miauthQuery.Set("permission", strings.Join(permissions, ","))
-	target := base + "/miauth/" + url.PathEscape(session) + "?" + miauthQuery.Encode()
+	target := base + "/mcp-authorize/" + url.PathEscape(session)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, target, http.StatusFound)
-}
-
-func (s *Server) serveMCPOAuthCallback(w http.ResponseWriter, r *http.Request) {
-	if !s.mcpOAuthLimit(w, r, "callback", 60, time.Minute) {
-		writeMCPOAuthPage(w, http.StatusTooManyRequests, "Too many requests. Try again later.")
-		return
-	}
-	queries, ok := s.mcpOAuthQueries()
-	if !ok {
-		writeMCPOAuthPage(w, http.StatusServiceUnavailable, "The authorization service is unavailable.")
-		return
-	}
-	base := s.mcpOAuthBaseURL(r)
-	if base == "" {
-		writeMCPOAuthPage(w, http.StatusInternalServerError, "The instance URL is not configured.")
-		return
-	}
-	session := strings.TrimSpace(r.URL.Query().Get("session"))
-	if session == "" {
-		writeMCPOAuthPage(w, http.StatusBadRequest, "The authorization callback is missing its session.")
-		return
-	}
-
-	code, err := randomURLToken(32)
-	if err != nil {
-		s.logger.Error("draw an MCP authorization code", "error", err)
-		writeMCPOAuthPage(w, http.StatusInternalServerError, "The authorization could not be completed.")
-		return
-	}
-	codeHash := hashOAuthCode(code)
-
-	var (
-		pending sqlc.McpOAuthAuthorizationLockRow
-		issued  bool
-	)
-	err = db.Transaction(r.Context(), s.pool(), func(tx pgx.Tx) error {
-		q := queries.WithTx(tx)
-		row, err := q.McpOAuthAuthorizationLock(r.Context(), session)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errMCPOAuthPendingInvalid
-		}
-		if err != nil {
-			return fmt.Errorf("lock pending authorization: %w", err)
-		}
-		pending = row
-		permissions := s.mcpOAuthScopePermissions(row.Scope)
-		if len(permissions) == 0 {
-			return errors.New("mcp oauth: the requested scope has no permissions")
-		}
-		taken, err := q.AccessTokenTakeFetchedWithPermission(r.Context(), sqlc.AccessTokenTakeFetchedWithPermissionParams{
-			Permission: permissions,
-			Session:    session,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errMCPOAuthTokenUnavailable
-		}
-		if err != nil {
-			return fmt.Errorf("take MiAuth token: %w", err)
-		}
-		if err := q.McpOAuthCodeCreate(r.Context(), sqlc.McpOAuthCodeCreateParams{
-			CodeHash:      codeHash,
-			ClientID:      row.ClientID,
-			UserID:        taken.UserID,
-			RedirectURI:   row.RedirectURI,
-			Scope:         row.Scope,
-			CodeChallenge: row.CodeChallenge,
-			Resource:      row.Resource,
-			AccessTokenID: taken.ID,
-			ExpiresAt:     sqlc.At(time.Now().Add(mcpOAuthCodeTTL)),
-		}); err != nil {
-			return fmt.Errorf("create authorization code: %w", err)
-		}
-		if err := q.McpOAuthTokenCreate(r.Context(), sqlc.McpOAuthTokenCreateParams{
-			AccessTokenID: taken.ID,
-			ClientID:      row.ClientID,
-			Scope:         row.Scope,
-			Resource:      row.Resource,
-		}); err != nil {
-			return fmt.Errorf("map access token to client: %w", err)
-		}
-		if err := q.McpOAuthAuthorizationDelete(r.Context(), session); err != nil {
-			return fmt.Errorf("delete pending authorization: %w", err)
-		}
-		issued = true
-		return nil
-	})
-	if err != nil {
-		if errors.Is(err, errMCPOAuthPendingInvalid) {
-			writeMCPOAuthPage(w, http.StatusBadRequest, "This authorization request is unknown or has expired.")
-			return
-		}
-		if errors.Is(err, errMCPOAuthTokenUnavailable) {
-			if pending.RedirectURI != "" {
-				redirectMCPOAuthError(w, r, base+mcpOAuthPath, pending.RedirectURI, pending.State, "access_denied", "The MiAuth authorization was not completed.")
-				return
-			}
-			writeMCPOAuthPage(w, http.StatusBadRequest, "The MiAuth authorization was not completed.")
-			return
-		}
-		s.logger.Error("complete the MCP authorization callback", "error", err)
-		if pending.RedirectURI != "" {
-			redirectMCPOAuthError(w, r, base+mcpOAuthPath, pending.RedirectURI, pending.State, "server_error", "The authorization could not be completed.")
-			return
-		}
-		writeMCPOAuthPage(w, http.StatusInternalServerError, "The authorization could not be completed.")
-		return
-	}
-	if !issued {
-		writeMCPOAuthPage(w, http.StatusInternalServerError, "The authorization could not be completed.")
-		return
-	}
-
-	target, err := url.Parse(pending.RedirectURI)
-	if err != nil {
-		writeMCPOAuthPage(w, http.StatusInternalServerError, "The redirect URI is invalid.")
-		return
-	}
-	values := target.Query()
-	values.Set("code", code)
-	if pending.State != "" {
-		values.Set("state", pending.State)
-	}
-	values.Set("iss", base+mcpOAuthPath)
-	target.RawQuery = values.Encode()
-	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, target.String(), http.StatusFound)
 }
 
 func (s *Server) serveMCPOAuthToken(w http.ResponseWriter, r *http.Request) {
@@ -764,40 +624,6 @@ func validateMCPRedirectURI(raw string) error {
 		}
 	}
 	return nil
-}
-
-func (s *Server) mcpOAuthScopePermissions(scopes []string) []string {
-	registry := s.registry
-	if registry == nil {
-		registry = api.Default
-	}
-	if registry == nil {
-		return nil
-	}
-	seen := make(map[string]bool)
-	add := func(names []string) {
-		for _, name := range names {
-			spec, ok := registry.Lookup(name)
-			if !ok || spec.AppPermission == "" {
-				continue
-			}
-			seen[spec.AppPermission] = true
-		}
-	}
-	for _, scope := range scopes {
-		switch scope {
-		case "read":
-			add(mcpAllowedRead)
-		case "write":
-			add(mcpAllowedWrite)
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for permission := range seen {
-		out = append(out, permission)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func redirectMCPOAuthError(w http.ResponseWriter, r *http.Request, issuer, redirectURI, state, code, description string) {

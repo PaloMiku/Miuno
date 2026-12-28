@@ -239,6 +239,20 @@ func portResponses() map[string]*api.Response {
 			"createdAt": api.String().WithFormat("date-time"),
 		}, "id", "provider", "username", "createdAt"))),
 		"miuno/oauth/unbind": api.JSON(api.Object(nil)),
+		"miuno/mcp/oauth/authorization": api.JSON(api.Object(map[string]api.Schema{
+			"clientName":  api.String(),
+			"redirectUri": api.String(),
+			"scopes":      api.ArrayOf(api.String()),
+			"permissions": api.ArrayOf(api.String()),
+			"resource":    api.String(),
+			"expiresAt":   api.String().WithFormat("date-time"),
+		}, "clientName", "redirectUri", "scopes", "permissions", "resource", "expiresAt")),
+		"miuno/mcp/oauth/approve": api.JSON(api.Object(map[string]api.Schema{
+			"redirectUrl": api.String(),
+		}, "redirectUrl")),
+		"miuno/mcp/oauth/deny": api.JSON(api.Object(map[string]api.Schema{
+			"redirectUrl": api.String(),
+		}, "redirectUrl")),
 
 		"miuno/i/update-status": api.JSON(api.Object(map[string]api.Schema{
 			"status":  api.Ref("UserStatus"),

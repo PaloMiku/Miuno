@@ -4,27 +4,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithAnimBg>
-	<div :class="$style.formContainer">
-		<div :class="$style.form">
-			<MkAuthConfirm
-				ref="authRoot"
-				:name="name"
-				:icon="logo"
-				:permissions="permissions"
-				:waitOnDeny="true"
-				@accept="onAccept"
-				@deny="onDeny"
-			/>
-		</div>
-	</div>
-</PageWithAnimBg>
+<MkAuthConsent
+	ref="authRoot"
+	:name="name"
+	:icon="logo"
+	:permissions="permissions"
+	:waitOnDeny="true"
+	@accept="onAccept"
+	@deny="onDeny"
+/>
 </template>
 
 <script lang="ts" setup>
 import * as Misskey from 'misskey-js';
 import { definePage } from '@/page.js';
-import MkAuthConfirm from '@/components/MkAuthConfirm.vue';
+import MkAuthConsent from '@/components/MkAuthConsent.vue';
 
 const transactionIdMeta = window.document.querySelector<HTMLMetaElement>('meta[name="misskey:oauth:transaction-id"]');
 if (transactionIdMeta) {
@@ -78,26 +72,3 @@ definePage(() => ({
 	icon: 'ti ti-apps',
 }));
 </script>
-
-<style lang="scss" module>
-.formContainer {
-	min-height: 100svh;
-	padding: 32px 32px calc(env(safe-area-inset-bottom, 0px) + 32px) 32px;
-	box-sizing: border-box;
-	display: grid;
-	place-content: center;
-}
-
-.form {
-	position: relative;
-	z-index: 10;
-	border-radius: var(--MI-radius);
-	background-color: var(--MI_THEME-panel);
-	box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-	overflow: clip;
-	max-width: 500px;
-	width: calc(100vw - 64px);
-	height: min(65svh, calc(100svh - calc(env(safe-area-inset-bottom, 0px) + 64px)));
-	overflow-y: scroll;
-}
-</style>

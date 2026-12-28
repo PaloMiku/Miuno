@@ -39,184 +39,6 @@ type mcpCallState struct {
 	RequestID  string
 }
 
-// mcpAllowedRead is the set of read-only endpoints exposed through MCP.
-//
-// The list is explicit rather than derived from the registry: administrative,
-// credential, token, webhook, import/export and upload endpoints are never
-// reachable through the model interface, even if an endpoint is added to the
-// registry later.
-var mcpAllowedRead = []string{
-	"meta",
-	"i",
-	"i/notifications",
-	"i/notifications-grouped",
-	"i/favorites",
-	"i/pages",
-	"i/gallery/likes",
-	"i/gallery/posts",
-	"announcements",
-	"announcements/show",
-	"notes/show",
-	"notes/show-partial-bulk",
-	"notes/children",
-	"notes/clips",
-	"notes/conversation",
-	"notes/featured",
-	"notes/global-timeline",
-	"notes/hybrid-timeline",
-	"notes/local-timeline",
-	"notes/timeline",
-	"notes/user-list-timeline",
-	"notes/mentions",
-	"notes/reactions",
-	"notes/renotes",
-	"notes/replies",
-	"notes/revisions",
-	"notes/search",
-	"notes/search-by-tag",
-	"notes/state",
-	"notes/polls/recommendation",
-	"notes/drafts/count",
-	"notes/drafts/list",
-	"users/show",
-	"users/search",
-	"users/search-by-username-and-host",
-	"users/achievements",
-	"users/clips",
-	"users/featured-notes",
-	"users/followers",
-	"users/following",
-	"users/gallery/posts",
-	"users/notes",
-	"users/pages",
-	"users/reactions",
-	"users/relation",
-	"users/recommendation",
-	"hashtags/list",
-	"hashtags/search",
-	"hashtags/show",
-	"hashtags/trend",
-	"hashtags/users",
-	"emojis",
-	"pinned-users",
-	"federation/stats",
-	"federation/instances",
-	"federation/show-instance",
-	"federation/users",
-	"drive/files",
-	"drive/files/show",
-	"drive/files/find",
-	"drive/files/find-by-hash",
-	"drive/files/check-existence",
-	"drive/files/attached-notes",
-	"drive/folders",
-	"drive/folders/show",
-	"drive/folders/find",
-	"following/list",
-	"following/requests/list",
-	"following/requests/sent",
-	"blocking/list",
-	"mute/list",
-	"renote-mute/list",
-	"users/lists/list",
-	"users/lists/show",
-	"users/lists/get-memberships",
-	"channels/show",
-	"channels/search",
-	"channels/featured",
-	"channels/followed",
-	"channels/timeline",
-	"channels/members",
-	"channels/owned",
-	"channels/my-favorites",
-	"channels/mute/list",
-	"clips/show",
-	"clips/list",
-	"clips/notes",
-	"clips/my-favorites",
-	"pages/show",
-	"pages/featured",
-}
-
-// mcpAllowedWrite is the set of mutating endpoints exposed through MCP.
-//
-// Only ordinary social actions are allowed. Account security, moderation,
-// federation control and administrative operations remain outside this list.
-var mcpAllowedWrite = []string{
-	"notes/create",
-	"notes/delete",
-	"notes/edit",
-	"notes/favorites/create",
-	"notes/favorites/delete",
-	"notes/reactions/create",
-	"notes/reactions/delete",
-	"notes/polls/vote",
-	"notes/unrenote",
-	"notes/thread-muting/create",
-	"notes/thread-muting/delete",
-	"notes/drafts/create",
-	"notes/drafts/update",
-	"notes/drafts/delete",
-	"following/create",
-	"following/delete",
-	"following/update",
-	"following/invalidate",
-	"following/requests/accept",
-	"following/requests/reject",
-	"following/requests/cancel",
-	"blocking/create",
-	"blocking/delete",
-	"mute/create",
-	"mute/delete",
-	"renote-mute/create",
-	"renote-mute/delete",
-	"users/lists/create",
-	"users/lists/update",
-	"users/lists/delete",
-	"users/lists/favorite",
-	"users/lists/unfavorite",
-	"users/lists/push",
-	"users/lists/pull",
-	"users/lists/create-from-public",
-	"users/lists/update-membership",
-	"users/update-memo",
-	"i/update",
-	"i/pin",
-	"i/unpin",
-	"i/read-announcement",
-	"channels/create",
-	"channels/update",
-	"channels/follow",
-	"channels/unfollow",
-	"channels/favorite",
-	"channels/unfavorite",
-	"channels/mute/create",
-	"channels/mute/delete",
-	"channels/read",
-	"clips/create",
-	"clips/update",
-	"clips/delete",
-	"clips/favorite",
-	"clips/unfavorite",
-	"clips/add-note",
-	"clips/remove-note",
-	"gallery/posts/create",
-	"gallery/posts/update",
-	"gallery/posts/delete",
-	"gallery/posts/like",
-	"gallery/posts/unlike",
-	"pages/create",
-	"pages/update",
-	"pages/delete",
-	"pages/like",
-	"pages/unlike",
-	"drive/folders/create",
-	"drive/folders/update",
-	"drive/folders/delete",
-	"drive/files/update",
-	"drive/files/delete",
-}
-
 // mcpDirectTools are endpoints offered as first-class tools. The remaining
 // allowlisted endpoints stay reachable through the discovery tools.
 var mcpDirectTools = []string{
@@ -317,15 +139,15 @@ func (s *Server) MCPHandler() http.Handler {
 		Instructions: "Miuno is a federated social server. Tools call authenticated Miuno API endpoints with the caller's own token and permissions. Use miuno_search_endpoints and miuno_describe_endpoint to find the remaining allowlisted endpoints.",
 	})
 
-	readSet := make(map[string]bool, len(mcpAllowedRead))
-	for _, name := range mcpAllowedRead {
+	readSet := make(map[string]bool, len(api.MCPAllowedRead))
+	for _, name := range api.MCPAllowedRead {
 		readSet[name] = true
 	}
-	allowSet := make(map[string]bool, len(mcpAllowedRead)+len(mcpAllowedWrite))
-	for _, name := range mcpAllowedRead {
+	allowSet := make(map[string]bool, len(api.MCPAllowedRead)+len(api.MCPAllowedWrite))
+	for _, name := range api.MCPAllowedRead {
 		allowSet[name] = true
 	}
-	for _, name := range mcpAllowedWrite {
+	for _, name := range api.MCPAllowedWrite {
 		allowSet[name] = true
 	}
 
@@ -334,7 +156,7 @@ func (s *Server) MCPHandler() http.Handler {
 		registry = api.Default
 	}
 	toolNames := make(map[string]bool)
-	for _, name := range append(append([]string{}, mcpAllowedRead...), mcpAllowedWrite...) {
+	for _, name := range append(append([]string{}, api.MCPAllowedRead...), api.MCPAllowedWrite...) {
 		if !allowSet[name] {
 			continue
 		}
@@ -983,7 +805,7 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized: send an Authorization: Bearer token", http.StatusUnauthorized)
 		return
 	}
-	user, accessToken, err := h.server.authenticator.AuthenticateMCP(r.Context(), token)
+	user, accessToken, isMcpOAuth, err := h.server.authenticator.AuthenticateMCP(r.Context(), token)
 	if err != nil {
 		if errors.Is(err, auth.ErrAccountSuspended) {
 			w.Header().Set("WWW-Authenticate", h.wwwAuthenticate(r, `error="invalid_token", error_description="Account suspended"`))
@@ -1009,7 +831,7 @@ func (h *mcpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	state := mcpCallState{
 		Caller:     caller,
-		OAuth:      accessToken != nil && auth.IsMCPSession(accessToken.Session),
+		OAuth:      isMcpOAuth,
 		RemoteAddr: h.server.clientAddress(r),
 		RequestID:  RequestID(r.Context()),
 	}

@@ -173,7 +173,10 @@ func (q *Queries) AccessTokenTouch(ctx context.Context, id string) error {
 
 const accessTokenWithUserOfToken = `-- name: AccessTokenWithUserOfToken :one
 SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope",
-  a.id AS app_id, a.permission AS app_permission
+  a.id AS app_id, a.permission AS app_permission,
+  EXISTS (
+    SELECT 1 FROM mcp_oauth_token AS m WHERE m.access_token_id = t.id
+  ) AS is_mcp_oauth
 FROM access_token AS t
 JOIN "user" AS u ON u.id = t."userId"
 LEFT JOIN app AS a ON a.id = t."appId"
@@ -186,13 +189,17 @@ type AccessTokenWithUserOfTokenRow struct {
 	User          User
 	AppID         *string
 	AppPermission []string
+	IsMcpOauth    bool
 }
 
 // The token, its account and its application are read together, so that
 // authenticating a request reads them in one round trip.
 //
 //	SELECT t.id, t.token, t.hash, t."userId", t."appId", t."lastUsedAt", t.session, t.name, t.description, t."iconUrl", t.permission, t.fetched, u.id, u."updatedAt", u.username, u."usernameLower", u.name, u."followersCount", u."followingCount", u."notesCount", u."avatarId", u."bannerId", u.tags, u."isSuspended", u."isLocked", u."isBot", u."isCat", u.emojis, u.token, u."isExplorable", u."lastActiveDate", u."hideOnlineStatus", u."isDeleted", u."avatarUrl", u."bannerUrl", u."avatarBlurhash", u."bannerBlurhash", u."movedToUri", u."alsoKnownAs", u."movedAt", u."isHibernated", u."avatarDecorations", u.score, u."requireSigninToViewContents", u."makeNotesFollowersOnlyBefore", u."makeNotesHiddenBefore", u."lastFetchedAt", u.host, u.inbox, u."sharedInbox", u.featured, u.uri, u."followersUri", u."chatScope",
-//	  a.id AS app_id, a.permission AS app_permission
+//	  a.id AS app_id, a.permission AS app_permission,
+//	  EXISTS (
+//	    SELECT 1 FROM mcp_oauth_token AS m WHERE m.access_token_id = t.id
+//	  ) AS is_mcp_oauth
 //	FROM access_token AS t
 //	JOIN "user" AS u ON u.id = t."userId"
 //	LEFT JOIN app AS a ON a.id = t."appId"
@@ -258,6 +265,7 @@ func (q *Queries) AccessTokenWithUserOfToken(ctx context.Context, token string) 
 		&i.User.ChatScope,
 		&i.AppID,
 		&i.AppPermission,
+		&i.IsMcpOauth,
 	)
 	return i, err
 }

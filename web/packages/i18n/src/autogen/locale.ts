@@ -15874,6 +15874,10 @@ export interface Locale extends ILocale {
          * アプリの権限を確認・取り消し
          */
         "manageTokens": string;
+        /**
+         * この認可リクエストは無効か、有効期限が切れています。
+         */
+        "authorizationExpired": string;
     };
     "_composerEditor": {
         /**

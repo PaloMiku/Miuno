@@ -4109,6 +4109,7 @@ _mcp:
   writeBody: "Post, edit or delete notes, follow or block users, and delete Drive files on your behalf."
   warning: "Once you grant write access, Miuno won’t ask again for each action. Turn on confirmations in your client if you want to review changes first."
   manageTokens: "View or revoke app access"
+  authorizationExpired: "This authorization request is invalid or has expired."
 
 _composerEditor:
   crop: "Crop"

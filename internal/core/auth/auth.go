@@ -17,7 +17,6 @@ package auth
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -78,38 +77,31 @@ func New(queries *sqlc.Queries) *Authenticator {
 // token, the access token itself. The access token is nil for native
 // application tokens.
 func (a *Authenticator) Authenticate(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error) {
-	return a.authenticate(ctx, token, false)
+	user, accessToken, _, err := a.authenticate(ctx, token, false)
+	return user, accessToken, err
 }
 
-// MCPSessionPrefix reserves OAuth sessions for the MCP authorization flow.
-const MCPSessionPrefix = "mcp-oauth-"
-
-// IsMCPSession matches the reserved prefix and 32-byte OAuth nonce.
-func IsMCPSession(session *string) bool {
-	return session != nil && len(*session) == len(MCPSessionPrefix)+base64.RawURLEncoding.EncodedLen(32) &&
-		strings.HasPrefix(*session, MCPSessionPrefix)
-}
-
-// AuthenticateMCP also accepts tokens issued exclusively for the MCP resource.
-func (a *Authenticator) AuthenticateMCP(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, error) {
+// AuthenticateMCP resolves a token of the MCP endpoint. It also accepts
+// tokens issued for the MCP resource and reports whether the token is one.
+func (a *Authenticator) AuthenticateMCP(ctx context.Context, token string) (*sqlc.User, *sqlc.AccessToken, bool, error) {
 	return a.authenticate(ctx, token, true)
 }
 
-func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool) (*sqlc.User, *sqlc.AccessToken, error) {
+func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool) (*sqlc.User, *sqlc.AccessToken, bool, error) {
 	if token == "" {
-		return nil, nil, ErrAuthenticationFailed
+		return nil, nil, false, ErrAuthenticationFailed
 	}
 
 	if len(token) == NativeTokenLength {
 		user, err := a.userByNativeToken(ctx, token)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, false, err
 		}
 		if user == nil {
-			return nil, nil, ErrAuthenticationFailed
+			return nil, nil, false, ErrAuthenticationFailed
 		}
 		if user.IsSuspended {
-			return nil, nil, ErrAccountSuspended
+			return nil, nil, false, ErrAccountSuspended
 		}
 		// The date of the last activity is a fact about the account and not
 		// a part of the call: a record that cannot be written is a notice in
@@ -118,22 +110,22 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 		if err := a.recordLastActiveDate(ctx, user); err != nil {
 			slog.Default().Warn("a step after the authentication failed", "step", "record the activity of the user", "error", err)
 		}
-		return user, nil, nil
+		return user, nil, false, nil
 	}
 
 	row, err := a.accessTokenAndUser(ctx, token)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
 	if row == nil {
-		return nil, nil, ErrAuthenticationFailed
+		return nil, nil, false, ErrAuthenticationFailed
 	}
 	accessToken, user := &row.AccessToken, &row.User
-	if !mcp && IsMCPSession(accessToken.Session) {
-		return nil, nil, ErrAuthenticationFailed
+	if row.IsMcpOauth && !mcp {
+		return nil, nil, false, ErrAuthenticationFailed
 	}
 	if user.IsSuspended {
-		return nil, nil, ErrAccountSuspended
+		return nil, nil, false, ErrAccountSuspended
 	}
 
 	// The upstream implementation records when the token was used. The
@@ -158,7 +150,7 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 	// with rather than the ones of that sign in.
 	if accessToken.AppID != nil {
 		if row.AppID == nil {
-			return nil, nil, ErrAuthenticationFailed
+			return nil, nil, false, ErrAuthenticationFailed
 		}
 		accessToken.Permission = effectivePermission(accessToken.Permission, row.AppPermission)
 	}
@@ -169,7 +161,7 @@ func (a *Authenticator) authenticate(ctx context.Context, token string, mcp bool
 		slog.Default().Warn("a step after the authentication failed", "step", "record the activity of the user", "error", err)
 	}
 
-	return user, accessToken, nil
+	return user, accessToken, row.IsMcpOauth, nil
 }
 
 // effectivePermission is the permission a token carries.

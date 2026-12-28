@@ -28,6 +28,9 @@ func registerNativeRoutes(r *api.Registry) {
 		{"miuno/oauth/url", http.MethodPost, "/oauth/authorizations"},
 		{"miuno/oauth/bindings", http.MethodGet, "/me/oauth/bindings"},
 		{"miuno/oauth/unbind", http.MethodDelete, "/me/oauth/bindings/{provider}"},
+		{"miuno/mcp/oauth/authorization", http.MethodGet, "/mcp/oauth/authorizations/{id}"},
+		{"miuno/mcp/oauth/approve", http.MethodPost, "/mcp/oauth/authorizations/{id}/approve"},
+		{"miuno/mcp/oauth/deny", http.MethodPost, "/mcp/oauth/authorizations/{id}/deny"},
 
 		{"admin/signup-approval/list", http.MethodGet, "/admin/signup-requests"},
 		{"admin/signup-approval/approve", http.MethodPost, "/admin/signup-requests/approve"},

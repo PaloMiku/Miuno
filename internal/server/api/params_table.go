@@ -2049,6 +2049,18 @@ var EndpointParams = map[string][]Param{
 		{Name: "provider", Type: "String"},
 		{Name: "binding", Type: "Boolean"},
 	},
+	// The parameters of this endpoint are Miuno-owned.
+	"miuno/mcp/oauth/authorization": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
+	// The parameters of this endpoint are Miuno-owned.
+	"miuno/mcp/oauth/approve": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
+	// The parameters of this endpoint are Miuno-owned.
+	"miuno/mcp/oauth/deny": {
+		{Name: "id", Type: "String", Required: true, MaxLength: 128},
+	},
 	"mute/create": {
 		{Name: "userId", Type: "String", Required: true},
 		{Name: "expiresAt", Type: "Integer", Nullable: true},
@@ -2686,12 +2698,6 @@ var EndpointParams = map[string][]Param{
 	"verify-email": {
 		{Name: "code", Type: "String", Required: true},
 	},
-}
-		{Name: "volumeId", Type: "String", Nullable: true},
-		{Name: "volumeId", Type: "String", Nullable: true},
-		{Name: "draft", Type: "Boolean"},
-		{Name: "draft", Type: "Boolean"},
-		{Name: "volumeId", Type: "String", Nullable: true},
 	"miuno/books/volumes": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 	},
@@ -2789,3 +2795,4 @@ var EndpointParams = map[string][]Param{
 	"miuno/admin/novels/volumes/delete": {
 		{Name: "volumeId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 	},
+}

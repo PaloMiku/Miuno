@@ -11,36 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const accessTokenTakeFetchedWithPermission = `-- name: AccessTokenTakeFetchedWithPermission :one
-UPDATE access_token SET fetched = true
-WHERE session = $1::text AND fetched = false
-  AND permission::text[] = $2::text[]
-RETURNING id, "userId"
-`
-
-type AccessTokenTakeFetchedWithPermissionParams struct {
-	Session    string
-	Permission []string
-}
-
-type AccessTokenTakeFetchedWithPermissionRow struct {
-	ID     string
-	UserID string
-}
-
-// Only redeem the canonical permission list shown on the consent screen.
-//
-//	UPDATE access_token SET fetched = true
-//	WHERE session = $1::text AND fetched = false
-//	  AND permission::text[] = $2::text[]
-//	RETURNING id, "userId"
-func (q *Queries) AccessTokenTakeFetchedWithPermission(ctx context.Context, arg AccessTokenTakeFetchedWithPermissionParams) (AccessTokenTakeFetchedWithPermissionRow, error) {
-	row := q.db.QueryRow(ctx, accessTokenTakeFetchedWithPermission, arg.Session, arg.Permission)
-	var i AccessTokenTakeFetchedWithPermissionRow
-	err := row.Scan(&i.ID, &i.UserID)
-	return i, err
-}
-
 const mcpOAuthAuthorizationCreate = `-- name: McpOAuthAuthorizationCreate :exec
 INSERT INTO mcp_oauth_authorization
     (id, client_id, redirect_uri, scope, state, code_challenge, resource, expires_at)
@@ -97,11 +67,57 @@ func (q *Queries) McpOAuthAuthorizationDelete(ctx context.Context, id string) er
 	return err
 }
 
+const mcpOAuthAuthorizationGet = `-- name: McpOAuthAuthorizationGet :one
+SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+       a.resource, a.expires_at, c.name AS client_name
+FROM mcp_oauth_authorization AS a
+JOIN mcp_oauth_client AS c ON c.id = a.client_id
+WHERE a.id = $1 AND a.expires_at > now()
+`
+
+type McpOAuthAuthorizationGetRow struct {
+	ID            string
+	ClientID      string
+	RedirectURI   string
+	Scope         []string
+	State         string
+	CodeChallenge string
+	Resource      string
+	ExpiresAt     pgtype.Timestamptz
+	ClientName    string
+}
+
+// McpOAuthAuthorizationGet
+//
+//	SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+//	       a.resource, a.expires_at, c.name AS client_name
+//	FROM mcp_oauth_authorization AS a
+//	JOIN mcp_oauth_client AS c ON c.id = a.client_id
+//	WHERE a.id = $1 AND a.expires_at > now()
+func (q *Queries) McpOAuthAuthorizationGet(ctx context.Context, id string) (McpOAuthAuthorizationGetRow, error) {
+	row := q.db.QueryRow(ctx, mcpOAuthAuthorizationGet, id)
+	var i McpOAuthAuthorizationGetRow
+	err := row.Scan(
+		&i.ID,
+		&i.ClientID,
+		&i.RedirectURI,
+		&i.Scope,
+		&i.State,
+		&i.CodeChallenge,
+		&i.Resource,
+		&i.ExpiresAt,
+		&i.ClientName,
+	)
+	return i, err
+}
+
 const mcpOAuthAuthorizationLock = `-- name: McpOAuthAuthorizationLock :one
-SELECT id, client_id, redirect_uri, scope, state, code_challenge, resource, expires_at
-FROM mcp_oauth_authorization
-WHERE id = $1 AND expires_at > now()
-FOR UPDATE
+SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+       a.resource, a.expires_at, c.name AS client_name
+FROM mcp_oauth_authorization AS a
+JOIN mcp_oauth_client AS c ON c.id = a.client_id
+WHERE a.id = $1 AND a.expires_at > now()
+FOR UPDATE OF a
 `
 
 type McpOAuthAuthorizationLockRow struct {
@@ -113,14 +129,17 @@ type McpOAuthAuthorizationLockRow struct {
 	CodeChallenge string
 	Resource      string
 	ExpiresAt     pgtype.Timestamptz
+	ClientName    string
 }
 
 // McpOAuthAuthorizationLock
 //
-//	SELECT id, client_id, redirect_uri, scope, state, code_challenge, resource, expires_at
-//	FROM mcp_oauth_authorization
-//	WHERE id = $1 AND expires_at > now()
-//	FOR UPDATE
+//	SELECT a.id, a.client_id, a.redirect_uri, a.scope, a.state, a.code_challenge,
+//	       a.resource, a.expires_at, c.name AS client_name
+//	FROM mcp_oauth_authorization AS a
+//	JOIN mcp_oauth_client AS c ON c.id = a.client_id
+//	WHERE a.id = $1 AND a.expires_at > now()
+//	FOR UPDATE OF a
 func (q *Queries) McpOAuthAuthorizationLock(ctx context.Context, id string) (McpOAuthAuthorizationLockRow, error) {
 	row := q.db.QueryRow(ctx, mcpOAuthAuthorizationLock, id)
 	var i McpOAuthAuthorizationLockRow
@@ -133,6 +152,7 @@ func (q *Queries) McpOAuthAuthorizationLock(ctx context.Context, id string) (Mcp
 		&i.CodeChallenge,
 		&i.Resource,
 		&i.ExpiresAt,
+		&i.ClientName,
 	)
 	return i, err
 }
