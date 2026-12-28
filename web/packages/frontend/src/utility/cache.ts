@@ -10,20 +10,35 @@ export class Cache<T> {
 	public value = ref<T | undefined>();
 	private lifetime: number;
 	private fetcher: () => Promise<T>;
+	private expiryTimer: number | null = null;
 
 	constructor(lifetime: Cache<never>['lifetime'], fetcher: () => Promise<T>) {
 		this.lifetime = lifetime;
 		this.fetcher = fetcher;
 	}
 
+	private clearExpiryTimer(): void {
+		if (this.expiryTimer !== null) {
+			window.clearTimeout(this.expiryTimer);
+			this.expiryTimer = null;
+		}
+	}
+
 	public set(value: T): void {
+		this.clearExpiryTimer();
 		this.cachedAt = Date.now();
 		this.value.value = value;
+		this.expiryTimer = window.setTimeout(() => {
+			this.expiryTimer = null;
+			this.cachedAt = null;
+			this.value.value = undefined;
+		}, this.lifetime);
 	}
 
 	private get(): T | undefined {
 		if (this.cachedAt == null) return undefined;
 		if ((Date.now() - this.cachedAt) > this.lifetime) {
+			this.clearExpiryTimer();
 			this.value.value = undefined;
 			this.cachedAt = null;
 			return undefined;
@@ -32,7 +47,9 @@ export class Cache<T> {
 	}
 
 	public delete() {
+		this.clearExpiryTimer();
 		this.cachedAt = null;
+		this.value.value = undefined;
 	}
 
 	/**

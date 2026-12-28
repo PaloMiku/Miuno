@@ -42,6 +42,7 @@ import {
 	applyEvent,
 	canContinueReply,
 	getContextRounds,
+	limitSessionToolResults,
 	limitToolResultContent,
 	settleReply,
 	toRequestMessages,
@@ -390,7 +391,7 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
 			if (!stored) {
 				throw new Error(`Session ${id} is missing from local storage`);
 			}
-			const settled = settleInterrupted(normalizeSession(stored));
+			const settled = settleInterrupted(limitSessionToolResults(normalizeSession(stored)));
 			// 读取期间可能已在列表重命名，保留最新元数据，不能让旧读取覆盖它。
 			const session = sameSummary(settled, summary) ? settled : { ...settled, ...summary };
 			touchSession(id);

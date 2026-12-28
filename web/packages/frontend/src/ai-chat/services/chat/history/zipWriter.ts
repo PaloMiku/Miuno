@@ -9,6 +9,8 @@ import { Zip, ZipPassThrough } from 'fflate';
 const ZIP64_SIZE = 0xffffffff;
 const ZIP64_COUNT = 0xffff;
 
+export type ArchiveEntryInput = { name: string; blob: Blob };
+
 export class ArchiveLimitError extends Error {
 	constructor() {
 		super('History archive requires unsupported ZIP64 fields');
@@ -40,36 +42,16 @@ const entryName = (name: string) => {
 	if (new TextDecoder().decode(bytes) !== normalized) {
 		invalid();
 	}
-	return { name: normalized, byteLength: bytes.length };
+	return normalized;
 };
 
-/** STORE 流式写入；成品必须能再次导入。 */
-export const writeArchive = async (entries: { name: string; blob: Blob }[]): Promise<Blob> => {
-	if (entries.length >= ZIP64_COUNT) {
-		throw new ArchiveLimitError();
-	}
+/** STORE 流式写入；成品必须能再次导入。条目边生成边写入，不要求调用方先收集全部 Blob。 */
+export const writeArchive = async (
+	entries: Iterable<ArchiveEntryInput> | AsyncIterable<ArchiveEntryInput>,
+): Promise<Blob> => {
 	const names = new Set<string>();
-	let dataSize = 0;
-	let directorySize = 0;
-	const prepared = entries.map(({ name, blob }) => {
-		const normalized = entryName(name);
-		if (names.has(normalized.name)) {
-			invalid();
-		}
-		names.add(normalized.name);
-		if (blob.size >= ZIP64_SIZE) {
-			throw new ArchiveLimitError();
-		}
-		dataSize += blob.size + 46 + normalized.byteLength;
-		directorySize += 46 + normalized.byteLength;
-		if (dataSize >= ZIP64_SIZE || directorySize >= ZIP64_SIZE) {
-			throw new ArchiveLimitError();
-		}
-		return { name: normalized.name, blob };
-	});
-
-	const expectedSize = dataSize + directorySize + 22;
 	const chunks: Blob[] = [];
+	let entryCount = 0;
 	let size = 0;
 	let completed = false;
 	const zip = new Zip((error, chunk, final) => {
@@ -77,15 +59,27 @@ export const writeArchive = async (entries: { name: string; blob: Blob }[]): Pro
 			throw error;
 		}
 		size += chunk.byteLength;
-		if (size > expectedSize) {
-			invalid();
+		if (size >= ZIP64_SIZE) {
+			throw new ArchiveLimitError();
 		}
 		chunks.push(new Blob([chunk]));
 		completed = final;
 	});
 	try {
-		for (const { name, blob } of prepared) {
-			const entry = new ZipPassThrough(name);
+		for await (const { name, blob } of entries) {
+			if (entryCount >= ZIP64_COUNT - 1) {
+				throw new ArchiveLimitError();
+			}
+			const normalizedName = entryName(name);
+			if (names.has(normalizedName)) {
+				invalid();
+			}
+			names.add(normalizedName);
+			if (blob.size >= ZIP64_SIZE) {
+				throw new ArchiveLimitError();
+			}
+			entryCount++;
+			const entry = new ZipPassThrough(normalizedName);
 			entry.mtime = new Date(1980, 0, 1);
 			zip.add(entry);
 			const reader = blob.stream().getReader();
@@ -112,7 +106,7 @@ export const writeArchive = async (entries: { name: string; blob: Blob }[]): Pro
 			}
 		}
 		zip.end();
-		if (!completed || size !== expectedSize) {
+		if (!completed) {
 			invalid();
 		}
 		return new Blob(chunks, { type: 'application/zip' });

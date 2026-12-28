@@ -19,6 +19,7 @@ import type {
 	Message,
 	ReplyBlock,
 	ReplyStatus,
+	Session,
 	UserMessage,
 } from './types.js';
 
@@ -345,9 +346,35 @@ export const limitToolResultContent = (
 	if (typeof content === 'string') {
 		return truncateToolText(content);
 	}
-	return content.map((part) =>
-		part.type === 'text' ? { ...part, text: truncateToolText(part.text) } : part,
-	);
+	let changed = false;
+	const parts = content.map((part) => {
+		if (part.type !== 'text') return part;
+		const text = truncateToolText(part.text);
+		if (text === part.text) return part;
+		changed = true;
+		return { ...part, text };
+	});
+	return changed ? parts : content;
+};
+
+/** 旧版本可能保存了未截断的客户端工具结果；读取时统一收紧并保留原对象引用以便跳过落盘。 */
+export const limitSessionToolResults = (session: Session): Session => {
+	let changed = false;
+	const messages = session.messages.map((message): Message => {
+		if (message.role !== 'assistant') return message;
+		let blocksChanged = false;
+		const blocks = message.blocks.map((block) => {
+			if (block.type !== 'tool_result') return block;
+			const content = limitToolResultContent(block.content);
+			if (content === block.content) return block;
+			blocksChanged = true;
+			return { ...block, content };
+		});
+		if (!blocksChanged) return message;
+		changed = true;
+		return { ...message, blocks };
+	});
+	return changed ? { ...session, messages } : session;
 };
 
 export const toToolResultParam = (
