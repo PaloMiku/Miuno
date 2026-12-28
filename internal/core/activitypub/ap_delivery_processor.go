@@ -283,6 +283,11 @@ func (p *DeliveryProcessor) Handle(ctx context.Context, job *queue.Job) (string,
 	}
 
 	if err := p.Requests.SignedPostWithDigest(ctx, data.UserID, data.To, []byte(data.Content), data.Digest); err != nil {
+		// The account that queued the delivery was deleted before the job ran.
+		// Retrying cannot succeed, and the remote instance did not fail.
+		if errors.Is(err, errAccountKeyMissing) {
+			return "", fmt.Errorf("%w: %w", queue.ErrUnrecoverable, err)
+		}
 		p.recordFailureOf(ctx, host, err)
 		p.recordDeliveryCharts(ctx, host, false)
 		return "", p.failureOf(data, err)

@@ -386,6 +386,11 @@ func assertDocumentMatchesAddress(target string, document IObject, res *http.Res
 	return err
 }
 
+// errAccountKeyMissing tells that the account that sends a request has no
+// keypair any more, for example because the account was deleted while a
+// delivery was still queued.
+var errAccountKeyMissing = errors.New("activitypub: the account holds no key")
+
 // keyOf returns the private key of an account of the instance and the name
 // of it.
 //
@@ -404,7 +409,7 @@ func (s *RequestService) keyOf(ctx context.Context, userID string) (*rsa.Private
 		return nil, "", err
 	}
 	if pem == "" {
-		return nil, "", newAPError("the account %s holds no key", userID)
+		return nil, "", fmt.Errorf("%w: %s", errAccountKeyMissing, userID)
 	}
 
 	key, err := keypair.ParsePrivateKey(pem)
