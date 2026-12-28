@@ -10,13 +10,10 @@ Read the [repository rules](../AGENTS.md), [SQL guide](../sql/AGENTS.md) and [re
 Run from the repository root with `MIUNO_TEST_DATABASE` pointing to an explicitly disposable PostgreSQL 18 server. The tool installs the snapshot and applies the later migrations in a scratch database, and the schema check recreates and removes `miuno_schema_final`.
 
 ```sh
-go run ./tools/schemadump -dsn "$MIUNO_TEST_DATABASE" -database-name miuno_schema_final
-make sqlc-config
-make sqlc
-bash scripts/dev.sh --db
+MIUNO_TEST_DATABASE=postgres://…/postgres bash scripts/refresh-schema.sh
 ```
 
-Review the generated diff. Check initial rows separately when they change.
+The script writes `schema/final.sql`, regenerates the sqlc configuration and code, and runs `bash scripts/dev.sh --db`. Review the generated diff. Check initial rows separately when they change.
 
 ## Preparing a release
 
@@ -33,10 +30,10 @@ Place the reviewed SQL in a new [numbered migration](../migrations/AGENTS.md), r
 
 ## Refreshing the installation snapshot
 
-Refresh [snapshot.sql](snapshot.sql) on disposable PostgreSQL 18 from a clean install that applies the current snapshot and every later migration. The generated file includes data, sequence state and the exact ledger entries. Keep earlier migrations for upgrades.
+Refresh [snapshot.sql](snapshot.sql) on disposable PostgreSQL 18 from a clean install that applies the current snapshot and every later migration. The generated file includes data, sequence state and the exact ledger entries. Keep migrations above the supported minimum for upgrades; remove those at or below [minimum_version](../migrations/minimum_version) after the refreshed snapshot records them. `bash scripts/check-snapshot.sh` in the gate checks that the snapshot covers the newest migration.
 
 ```sh
 go run ./tools/schemadump -dsn "$MIUNO_TEST_DATABASE" -database-name miuno_schema_final -snapshot
 ```
 
-Review the dump and manifest before shipping. Compare an empty install, full replay and an upgrade for schema, initial values, sequence state and ledger versions and names. New migrations after the snapshot still run on first boot. A non-empty database without migration records must be investigated before startup. Never fabricate records to skip an upgrade.
+Review the dump and manifest before shipping. Compare an empty install, full replay and an upgrade from the minimum supported version for schema, initial values, sequence state and ledger versions and names. New migrations after the snapshot still run on first boot. A non-empty database without migration records or below the minimum supported version must be investigated or upgraded with an earlier release first. Never fabricate records to skip an upgrade.

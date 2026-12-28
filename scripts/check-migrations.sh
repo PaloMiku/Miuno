@@ -3,13 +3,26 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Release migrations are numbered SQL files. Published migrations are immutable
-# and new ones append above every committed version.
+# and new ones append above every committed version. Migrations at or below the
+# minimum supported version live in the installation snapshot instead.
 set -eu
 # shellcheck source=_layout.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/_layout.sh"
 cd "$MIUNO_ROOT"
 
-rel=${MIUNO_MIGRATIONS_DIR#"$MIUNO_ROOT"/}
+rel=${MIUNO_MIGRATIONS_DIR#"${MIUNO_ROOT}"/}
+minimum_file="$rel/minimum_version"
+if [[ ! -f "$minimum_file" ]]; then
+    echo "check-migrations: missing $minimum_file" >&2
+    exit 1
+fi
+floor_raw=$(tr -d '[:space:]' <"$minimum_file")
+if [[ ! $floor_raw =~ ^[0-9]{4}$ ]]; then
+    echo "check-migrations: invalid minimum supported version $floor_raw" >&2
+    exit 1
+fi
+floor=$((10#$floor_raw))
+
 shopt -s nullglob
 files=("$rel"/*.sql)
 
@@ -22,7 +35,11 @@ while read -r path; do
     fi
     n=$((10#${BASH_REMATCH[1]}))
     if (( n > max )); then max=$n; fi
-    git diff --exit-code HEAD -- "$path"
+    if (( n > floor )); then
+        git diff --exit-code HEAD -- "$path"
+    elif [[ -e $path ]]; then
+        git diff --exit-code HEAD -- "$path"
+    fi
 done < <(git ls-tree --name-only -r HEAD -- "$rel" | grep '\.sql$')
 
 declare -A seen=()
@@ -32,7 +49,15 @@ for path in "${files[@]}"; do
         exit 1
     fi
     n=$((10#${BASH_REMATCH[1]}))
-    if [[ -n ${seen[$n]:-} ]] || (( n == 0 )); then
+    if (( n == 0 )); then
+        echo "check-migrations: duplicate or reserved version in $path" >&2
+        exit 1
+    fi
+    if (( n <= floor )); then
+        echo "check-migrations: $path is at or below the minimum supported version $floor and belongs in schema/snapshot.sql" >&2
+        exit 1
+    fi
+    if [[ -n ${seen[$n]:-} ]]; then
         echo "check-migrations: duplicate or reserved version in $path" >&2
         exit 1
     fi
@@ -42,4 +67,4 @@ for path in "${files[@]}"; do
         exit 1
     fi
 done
-printf 'check-migrations: %d release migrations\n' "${#files[@]}"
+printf 'check-migrations: %d release migrations above %s\n' "${#files[@]}" "$floor_raw"

@@ -563,6 +563,19 @@ END;
 $$;
 
 
+--
+-- Name: updater_task_audit_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.updater_task_audit_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'updater_task_audit is append-only';
+END;
+$$;
+
+
 SET LOCAL default_tablespace = '';
 
 SET LOCAL default_table_access_method = heap;
@@ -2840,7 +2853,8 @@ CREATE TABLE public.following (
     "followerSharedInbox" character varying(512),
     "followeeHost" character varying(128),
     "followeeInbox" character varying(512),
-    "followeeSharedInbox" character varying(512)
+    "followeeSharedInbox" character varying(512),
+    "requestId" character varying(512)
 );
 
 
@@ -2898,6 +2912,13 @@ COMMENT ON COLUMN public.following."followeeInbox" IS '[Denormalized]';
 --
 
 COMMENT ON COLUMN public.following."followeeSharedInbox" IS '[Denormalized]';
+
+
+--
+-- Name: COLUMN following."requestId"; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.following."requestId" IS 'id of Follow Activity.';
 
 
 --
@@ -3291,7 +3312,7 @@ CREATE TABLE public.meta (
     "serverErrorImageUrl" character varying(1024),
     "notFoundImageUrl" character varying(1024),
     "infoImageUrl" character varying(1024),
-    "enableServerMachineStats" boolean DEFAULT false NOT NULL,
+    "enableServerMachineStats" boolean DEFAULT true NOT NULL,
     "enableIdenticonGeneration" boolean DEFAULT true NOT NULL,
     "cacheRemoteSensitiveFiles" boolean DEFAULT true NOT NULL,
     "app192IconUrl" character varying(1024),
@@ -3386,7 +3407,8 @@ CREATE TABLE public.meta (
     "ipLoggingHeader" text,
     "enableCaptchaGate" boolean DEFAULT true NOT NULL,
     "capDifficulty" integer,
-    "maxNoteTextLength" integer DEFAULT 3000 NOT NULL
+    "maxNoteTextLength" integer DEFAULT 3000 NOT NULL,
+    "captchaGateTtlSeconds" integer
 );
 
 
@@ -3740,6 +3762,115 @@ CREATE TABLE public.notification_timeline (
 --
 
 COMMENT ON TABLE public.notification_timeline IS 'The notifications of the accounts of the instance.';
+
+
+--
+-- Name: novel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL,
+    series character varying(100) DEFAULT ''::character varying NOT NULL,
+    body text NOT NULL,
+    draft boolean NOT NULL,
+    book_id character varying(32) CONSTRAINT novel_book_id_not_null1 NOT NULL,
+    volume_id character varying(32)
+);
+
+
+--
+-- Name: novel_book; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_book (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL,
+    description character varying(2000) DEFAULT ''::character varying NOT NULL,
+    cover_file_id character varying(32),
+    draft boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: novel_book_rating; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_book_rating (
+    book_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    rating smallint NOT NULL,
+    CONSTRAINT novel_book_rating_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
+);
+
+
+--
+-- Name: novel_bookshelf; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_bookshelf (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL
+);
+
+
+--
+-- Name: novel_comment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_comment (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    chapter_id character varying(32),
+    kind character varying(16) NOT NULL,
+    paragraph_index integer,
+    body text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    reply_id character varying(32),
+    CONSTRAINT novel_comment_body_check CHECK ((char_length(body) <= 2000)),
+    CONSTRAINT novel_comment_paragraph_check CHECK (((paragraph_index IS NULL) OR (paragraph_index >= 0))),
+    CONSTRAINT novel_comment_target_check CHECK (((((kind)::text = 'book'::text) AND (chapter_id IS NULL) AND (paragraph_index IS NULL)) OR (((kind)::text = 'paragraph'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NOT NULL)) OR (((kind)::text = 'chapter'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NULL))))
+);
+
+
+--
+-- Name: novel_comment_like; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_comment_like (
+    comment_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL
+);
+
+
+--
+-- Name: novel_reading_progress; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_reading_progress (
+    user_id character varying(32) NOT NULL,
+    chapter_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT novel_reading_progress_position_check CHECK ((("position" >= 0) AND ("position" <= 10000)))
+);
+
+
+--
+-- Name: novel_volume; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_volume (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL
+);
 
 
 --
@@ -4209,7 +4340,8 @@ CREATE TABLE public.sw_subscription (
     endpoint character varying(512) NOT NULL,
     auth character varying(256) NOT NULL,
     publickey character varying(128) NOT NULL,
-    "sendReadMessage" boolean DEFAULT false NOT NULL
+    "sendReadMessage" boolean DEFAULT false NOT NULL,
+    "accessTokenId" character varying(32)
 );
 
 
@@ -4239,6 +4371,67 @@ CREATE TABLE public.system_webhook (
     url character varying(1024) NOT NULL,
     secret character varying(1024) NOT NULL
 );
+
+
+--
+-- Name: updater_task; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.updater_task (
+    id character varying(32) NOT NULL,
+    kind character varying(16) NOT NULL,
+    state character varying(32) NOT NULL,
+    "fromVersion" character varying(128) NOT NULL,
+    "toVersion" character varying(128) NOT NULL,
+    channel character varying(16) NOT NULL,
+    "operatorId" character varying(32) NOT NULL,
+    "manifestSha256" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "packageSha256" character varying(64) DEFAULT ''::character varying NOT NULL,
+    "backupPath" text,
+    "errorCode" character varying(128),
+    "createdAt" timestamp with time zone NOT NULL,
+    "updatedAt" timestamp with time zone NOT NULL,
+    "startedAt" timestamp with time zone,
+    "finishedAt" timestamp with time zone,
+    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY ((ARRAY['upgrade'::character varying, 'rollback'::character varying])::text[]))),
+    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'preparing'::character varying, 'backing_up'::character varying, 'downloading'::character varying, 'verifying'::character varying, 'migrating'::character varying, 'switching'::character varying, 'verifying_health'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[])))
+);
+
+
+--
+-- Name: updater_task_audit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.updater_task_audit (
+    id bigint NOT NULL,
+    "taskId" character varying(32) NOT NULL,
+    "actorUserId" character varying(32),
+    action character varying(64) NOT NULL,
+    "fromState" character varying(32) DEFAULT ''::character varying NOT NULL,
+    "toState" character varying(32) NOT NULL,
+    "errorCode" character varying(128),
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: updater_task_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.updater_task_audit_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: updater_task_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.updater_task_audit_id_seq OWNED BY public.updater_task_audit.id;
 
 
 --
@@ -4716,7 +4909,8 @@ CREATE TABLE public.user_profile (
     url character varying(512),
     "userHost" character varying(128),
     "mutedInstances" jsonb DEFAULT '[]'::jsonb NOT NULL,
-    "pinnedPageId" character varying(32)
+    "pinnedPageId" character varying(32),
+    "hardMutedEmojis" jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 
@@ -5148,6 +5342,13 @@ ALTER TABLE ONLY public.__chart_day__users ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.note_federation_event ALTER COLUMN id SET DEFAULT nextval('public.note_federation_event_id_seq'::regclass);
+
+
+--
+-- Name: updater_task_audit id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit ALTER COLUMN id SET DEFAULT nextval('public.updater_task_audit_id_seq'::regclass);
 
 
 --
@@ -5722,6 +5923,54 @@ ALTER TABLE ONLY public.user_ip ALTER COLUMN id SET DEFAULT nextval('public.user
 
 
 --
+-- Data for Name: novel; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_book; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_book_rating; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_bookshelf; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_comment; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_comment_like; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_reading_progress; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: novel_volume; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: oauth_state; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -5849,6 +6098,18 @@ ALTER TABLE ONLY public.user_ip ALTER COLUMN id SET DEFAULT nextval('public.user
 
 --
 -- Data for Name: system_webhook; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: updater_task; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: updater_task_audit; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -6191,6 +6452,13 @@ SELECT pg_catalog.setval('public.perfcache_note_revision_seq', 1, false);
 --
 
 SELECT pg_catalog.setval('public.perfcache_relation_revision_seq', 1, false);
+
+
+--
+-- Name: updater_task_audit_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.updater_task_audit_id_seq', 1, false);
 
 
 --
@@ -7489,6 +7757,70 @@ ALTER TABLE ONLY public.note_federation_event
 
 
 --
+-- Name: novel_book novel_book_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_book_rating novel_book_rating_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_pkey PRIMARY KEY (book_id, user_id);
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_comment_like novel_comment_like_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_pkey PRIMARY KEY (comment_id, user_id);
+
+
+--
+-- Name: novel_comment novel_comment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel novel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_pkey PRIMARY KEY (user_id, chapter_id);
+
+
+--
+-- Name: novel_volume novel_volume_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: oauth_state oauth_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7502,6 +7834,22 @@ ALTER TABLE ONLY public.oauth_state
 
 ALTER TABLE ONLY public.reaction_outbox
     ADD CONSTRAINT reaction_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: updater_task_audit updater_task_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit
+    ADD CONSTRAINT updater_task_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: updater_task updater_task_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task
+    ADD CONSTRAINT updater_task_pkey PRIMARY KEY (id);
 
 
 --
@@ -8555,6 +8903,13 @@ CREATE INDEX "IDX_9657d55550c3d37bfafaf7d4b0" ON public.promo_read USING btree (
 --
 
 CREATE INDEX "IDX_97754ca6f2baff9b4abb7f853d" ON public.sw_subscription USING btree ("userId");
+
+
+--
+-- Name: IDX_97efb48ec423a6c1ac4cd49f80; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "IDX_97efb48ec423a6c1ac4cd49f80" ON public.sw_subscription USING btree ("accessTokenId");
 
 
 --
@@ -9650,6 +10005,125 @@ CREATE INDEX note_local_timeline_idx ON public.note USING btree (id DESC) WHERE 
 
 
 --
+-- Name: novel_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_author_idx ON public.novel USING btree (author_id, id);
+
+
+--
+-- Name: novel_book_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_author_idx ON public.novel_book USING btree (author_id, id);
+
+
+--
+-- Name: novel_book_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
+
+
+--
+-- Name: novel_book_rating_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_rating_user_idx ON public.novel_book_rating USING btree (user_id);
+
+
+--
+-- Name: novel_bookshelf_user_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX novel_bookshelf_user_book_idx ON public.novel_bookshelf USING btree (user_id, book_id);
+
+
+--
+-- Name: novel_bookshelf_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_bookshelf_user_idx ON public.novel_bookshelf USING btree (user_id, id DESC);
+
+
+--
+-- Name: novel_comment_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_book_idx ON public.novel_comment USING btree (book_id, id DESC) WHERE ((kind)::text = 'book'::text);
+
+
+--
+-- Name: novel_comment_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_chapter_idx ON public.novel_comment USING btree (chapter_id, id DESC) WHERE ((kind)::text = 'chapter'::text);
+
+
+--
+-- Name: novel_comment_like_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_like_user_idx ON public.novel_comment_like USING btree (user_id);
+
+
+--
+-- Name: novel_comment_paragraph_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_paragraph_idx ON public.novel_comment USING btree (chapter_id, paragraph_index, id) WHERE ((kind)::text = 'paragraph'::text);
+
+
+--
+-- Name: novel_comment_reply_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_reply_idx ON public.novel_comment USING btree (reply_id) WHERE (reply_id IS NOT NULL);
+
+
+--
+-- Name: novel_comment_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_user_idx ON public.novel_comment USING btree (user_id, id DESC);
+
+
+--
+-- Name: novel_public_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_public_idx ON public.novel USING btree (id) WHERE (NOT draft);
+
+
+--
+-- Name: novel_reading_progress_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_reading_progress_book_idx ON public.novel_reading_progress USING btree (user_id, book_id, updated_at DESC);
+
+
+--
+-- Name: novel_volume_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_author_idx ON public.novel_volume USING btree (author_id, id);
+
+
+--
+-- Name: novel_volume_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_book_idx ON public.novel_volume USING btree (book_id, id);
+
+
+--
+-- Name: novel_volume_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_chapter_idx ON public.novel USING btree (volume_id, id);
+
+
+--
 -- Name: reaction_outbox_applied_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9668,6 +10142,34 @@ CREATE INDEX reaction_outbox_due_idx ON public.reaction_outbox USING btree (avai
 --
 
 CREATE INDEX reaction_outbox_pending_note_idx ON public.reaction_outbox USING btree (note_id, id) WHERE (applied_at IS NULL);
+
+
+--
+-- Name: updater_task_audit_task_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX updater_task_audit_task_id_idx ON public.updater_task_audit USING btree ("taskId", "createdAt" DESC, id DESC);
+
+
+--
+-- Name: updater_task_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX updater_task_created_at_idx ON public.updater_task USING btree ("createdAt" DESC, id DESC);
+
+
+--
+-- Name: updater_task_one_active_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]));
+
+
+--
+-- Name: user_suspended_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX user_suspended_id_idx ON public."user" USING btree (id) WHERE ("isSuspended" = true);
 
 
 --
@@ -9857,6 +10359,13 @@ CREATE TRIGGER perfcache_user_list_membership_revision AFTER INSERT OR DELETE OR
 --
 
 CREATE TRIGGER perfcache_user_suspension_revision AFTER UPDATE OF "isSuspended" ON public."user" FOR EACH ROW WHEN ((old."isSuspended" IS DISTINCT FROM new."isSuspended")) EXECUTE FUNCTION public.perfcache_relation_touch();
+
+
+--
+-- Name: updater_task_audit updater_task_audit_no_update_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER updater_task_audit_no_update_delete BEFORE DELETE OR UPDATE ON public.updater_task_audit FOR EACH ROW EXECUTE FUNCTION public.updater_task_audit_append_only();
 
 
 --
@@ -10329,6 +10838,14 @@ ALTER TABLE ONLY public.promo_read
 
 ALTER TABLE ONLY public.sw_subscription
     ADD CONSTRAINT "FK_97754ca6f2baff9b4abb7f853dd" FOREIGN KEY ("userId") REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: sw_subscription FK_97efb48ec423a6c1ac4cd49f801; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sw_subscription
+    ADD CONSTRAINT "FK_97efb48ec423a6c1ac4cd49f801" FOREIGN KEY ("accessTokenId") REFERENCES public.access_token(id) ON DELETE CASCADE;
 
 
 --
@@ -10836,11 +11353,179 @@ ALTER TABLE ONLY public.note_edit
 
 
 --
+-- Name: novel novel_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book novel_book_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book novel_book_cover_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book
+    ADD CONSTRAINT novel_book_cover_file_id_fkey FOREIGN KEY (cover_file_id) REFERENCES public.drive_file(id) ON DELETE SET NULL;
+
+
+--
+-- Name: novel novel_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book_rating novel_book_rating_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book_rating novel_book_rating_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_bookshelf novel_bookshelf_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_bookshelf
+    ADD CONSTRAINT novel_bookshelf_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_chapter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_chapter_id_fkey FOREIGN KEY (chapter_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment_like novel_comment_like_comment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_comment_id_fkey FOREIGN KEY (comment_id) REFERENCES public.novel_comment(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment_like novel_comment_like_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_reply_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_reply_id_fkey FOREIGN KEY (reply_id) REFERENCES public.novel_comment(id) ON DELETE SET NULL;
+
+
+--
+-- Name: novel_comment novel_comment_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_chapter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_chapter_id_fkey FOREIGN KEY (chapter_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reading_progress novel_reading_progress_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reading_progress
+    ADD CONSTRAINT novel_reading_progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_volume novel_volume_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_volume novel_volume_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel novel_volume_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_volume_id_fkey FOREIGN KEY (volume_id) REFERENCES public.novel_volume(id) ON DELETE SET NULL;
+
+
+--
 -- Name: reaction_outbox reaction_outbox_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.reaction_outbox
     ADD CONSTRAINT reaction_outbox_note_id_fkey FOREIGN KEY (note_id) REFERENCES public.note(id) ON DELETE CASCADE;
+
+
+--
+-- Name: updater_task_audit updater_task_audit_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.updater_task_audit
+    ADD CONSTRAINT updater_task_audit_task_id_fkey FOREIGN KEY ("taskId") REFERENCES public.updater_task(id) ON DELETE RESTRICT;
 
 
 --
@@ -10857,3 +11542,19 @@ INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0006', 'ip_log
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0007', 'captcha_gate');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0009', 'cap_difficulty');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0010', 'max_note_text_length');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0011', 'server_machine_stats');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0012', 'updater_tasks');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0013', 'captcha_gate_ttl');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0014', 'suspended_user_index');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0015', 'novel');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0016', 'novel_books');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0017', 'novel_book_covers');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0018', 'sw_subscription_access_token');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0019', 'following_request_id');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0020', 'clear_conditional_role_privileges');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0021', 'hard_muted_emojis');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0022', 'clear_two_factor_temp_codes');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0023', 'novel_book_draft');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0024', 'novel_comments');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0025', 'novel_volumes');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0026', 'novel_discussion');

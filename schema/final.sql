@@ -3806,6 +3806,18 @@ CREATE TABLE public.novel_book (
 
 
 --
+-- Name: novel_book_rating; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_book_rating (
+    book_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    rating smallint NOT NULL,
+    CONSTRAINT novel_book_rating_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
+);
+
+
+--
 -- Name: novel_bookshelf; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3827,14 +3839,22 @@ CREATE TABLE public.novel_comment (
     chapter_id character varying(32),
     kind character varying(16) NOT NULL,
     paragraph_index integer,
-    rating smallint,
     body text DEFAULT ''::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    reply_id character varying(32),
     CONSTRAINT novel_comment_body_check CHECK ((char_length(body) <= 2000)),
-    CONSTRAINT novel_comment_kind_check CHECK (((kind)::text = ANY ((ARRAY['book'::character varying, 'paragraph'::character varying, 'review'::character varying])::text[]))),
     CONSTRAINT novel_comment_paragraph_check CHECK (((paragraph_index IS NULL) OR (paragraph_index >= 0))),
-    CONSTRAINT novel_comment_rating_check CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5)))),
-    CONSTRAINT novel_comment_target_check CHECK (((((kind)::text = 'book'::text) AND (chapter_id IS NULL) AND (paragraph_index IS NULL) AND (rating IS NULL)) OR (((kind)::text = 'paragraph'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NOT NULL) AND (rating IS NULL)) OR (((kind)::text = 'review'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NULL) AND (rating IS NOT NULL))))
+    CONSTRAINT novel_comment_target_check CHECK (((((kind)::text = 'book'::text) AND (chapter_id IS NULL) AND (paragraph_index IS NULL)) OR (((kind)::text = 'paragraph'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NOT NULL)) OR (((kind)::text = 'chapter'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NULL))))
+);
+
+
+--
+-- Name: novel_comment_like; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_comment_like (
+    comment_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL
 );
 
 
@@ -4384,8 +4404,8 @@ CREATE TABLE public.updater_task (
     "updatedAt" timestamp with time zone NOT NULL,
     "startedAt" timestamp with time zone,
     "finishedAt" timestamp with time zone,
-    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY ((ARRAY['upgrade'::character varying, 'rollback'::character varying])::text[]))),
-    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'preparing'::character varying, 'backing_up'::character varying, 'downloading'::character varying, 'verifying'::character varying, 'migrating'::character varying, 'switching'::character varying, 'verifying_health'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[])))
+    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY (ARRAY[('upgrade'::character varying)::text, ('rollback'::character varying)::text]))),
+    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY (ARRAY[('pending'::character varying)::text, ('preparing'::character varying)::text, ('backing_up'::character varying)::text, ('downloading'::character varying)::text, ('verifying'::character varying)::text, ('migrating'::character varying)::text, ('switching'::character varying)::text, ('verifying_health'::character varying)::text, ('succeeded'::character varying)::text, ('failed'::character varying)::text, ('rolled_back'::character varying)::text])))
 );
 
 
@@ -6654,11 +6674,27 @@ ALTER TABLE ONLY public.novel_book
 
 
 --
+-- Name: novel_book_rating novel_book_rating_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_pkey PRIMARY KEY (book_id, user_id);
+
+
+--
 -- Name: novel_bookshelf novel_bookshelf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.novel_bookshelf
     ADD CONSTRAINT novel_bookshelf_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_comment_like novel_comment_like_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_pkey PRIMARY KEY (comment_id, user_id);
 
 
 --
@@ -8899,6 +8935,13 @@ CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
 
 
 --
+-- Name: novel_book_rating_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_rating_user_idx ON public.novel_book_rating USING btree (user_id);
+
+
+--
 -- Name: novel_bookshelf_user_book_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8920,6 +8963,20 @@ CREATE INDEX novel_comment_book_idx ON public.novel_comment USING btree (book_id
 
 
 --
+-- Name: novel_comment_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_chapter_idx ON public.novel_comment USING btree (chapter_id, id DESC) WHERE ((kind)::text = 'chapter'::text);
+
+
+--
+-- Name: novel_comment_like_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_like_user_idx ON public.novel_comment_like USING btree (user_id);
+
+
+--
 -- Name: novel_comment_paragraph_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8927,17 +8984,10 @@ CREATE INDEX novel_comment_paragraph_idx ON public.novel_comment USING btree (ch
 
 
 --
--- Name: novel_comment_review_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: novel_comment_reply_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX novel_comment_review_idx ON public.novel_comment USING btree (chapter_id, id DESC) WHERE ((kind)::text = 'review'::text);
-
-
---
--- Name: novel_comment_review_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX novel_comment_review_user_idx ON public.novel_comment USING btree (user_id, chapter_id) WHERE ((kind)::text = 'review'::text);
+CREATE INDEX novel_comment_reply_idx ON public.novel_comment USING btree (reply_id) WHERE (reply_id IS NOT NULL);
 
 
 --
@@ -9021,7 +9071,7 @@ CREATE INDEX updater_task_created_at_idx ON public.updater_task USING btree ("cr
 -- Name: updater_task_one_active_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]));
+CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL (ARRAY[('succeeded'::character varying)::text, ('failed'::character varying)::text, ('rolled_back'::character varying)::text]));
 
 
 --
@@ -10244,6 +10294,22 @@ ALTER TABLE ONLY public.novel
 
 
 --
+-- Name: novel_book_rating novel_book_rating_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_book_rating novel_book_rating_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_book_rating
+    ADD CONSTRAINT novel_book_rating_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
 -- Name: novel_bookshelf novel_bookshelf_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10273,6 +10339,30 @@ ALTER TABLE ONLY public.novel_comment
 
 ALTER TABLE ONLY public.novel_comment
     ADD CONSTRAINT novel_comment_chapter_id_fkey FOREIGN KEY (chapter_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment_like novel_comment_like_comment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_comment_id_fkey FOREIGN KEY (comment_id) REFERENCES public.novel_comment(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment_like novel_comment_like_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment_like
+    ADD CONSTRAINT novel_comment_like_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_reply_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_reply_id_fkey FOREIGN KEY (reply_id) REFERENCES public.novel_comment(id) ON DELETE SET NULL;
 
 
 --
