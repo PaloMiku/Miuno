@@ -35,6 +35,9 @@ var installationSQL string
 //go:embed migration_sql/applied.sql
 var appliedMigrationsSQL string
 
+//go:embed migration_sql/ledger_exists.sql
+var ledgerExistsSQL string
+
 //go:embed migration_sql/applied_version.sql
 var appliedMigrationVersionSQL string
 
@@ -119,6 +122,9 @@ func (m *Migrator) Up(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := checkMinimumSupportedVersion(applied); err != nil {
+		return err
+	}
 
 	byVersion := map[string]bool{}
 	byName := map[string]string{}
@@ -188,6 +194,70 @@ func (m *Migrator) ensureMigrationsTable(ctx context.Context) error {
 type appliedMigration struct {
 	Version string
 	Name    string
+}
+
+// checkMinimumSupportedVersion refuses a database that is too old for the
+// migrations this build carries. Pruned migrations cannot repair such a
+// database, so it has to upgrade through an earlier release first.
+func checkMinimumSupportedVersion(applied []appliedMigration) error {
+	floor := migrations.MinimumSupportedVersion()
+	floorNumber, err := migrationVersionNumber(floor)
+	if err != nil {
+		return fmt.Errorf("db: invalid minimum supported migration version %q: %w", floor, err)
+	}
+
+	newest := "none"
+	newestNumber := -1
+	for _, record := range applied {
+		n, err := migrationVersionNumber(record.Version)
+		if err != nil {
+			continue
+		}
+		if n > newestNumber {
+			newestNumber = n
+			newest = record.Version
+		}
+	}
+	if newestNumber < floorNumber {
+		return fmt.Errorf("db: the database migration history ends at %s, below the minimum supported version %s; upgrade with an earlier Miuno release first", newest, floor)
+	}
+	return nil
+}
+
+// migrationVersionNumber reads the four digit release prefix of a recorded
+// migration version. The baseline record carries a hash after its prefix.
+func migrationVersionNumber(version string) (int, error) {
+	prefix, _, _ := strings.Cut(version, "_")
+	if len(prefix) != 4 {
+		return 0, fmt.Errorf("expected a four digit version prefix")
+	}
+	n := 0
+	for _, c := range prefix {
+		if c < '0' || c > '9' {
+			return 0, fmt.Errorf("expected a four digit version prefix")
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, nil
+}
+
+// CheckCompatibility verifies that the database migration history can be
+// upgraded by this build without changing the database. Deployment scripts use
+// it before stopping the running instance, so an instance that is below the
+// minimum supported version fails before any downtime.
+func (m *Migrator) CheckCompatibility(ctx context.Context) error {
+	var exists bool
+	if err := m.pool.QueryRow(ctx, ledgerExistsSQL).Scan(&exists); err != nil {
+		return fmt.Errorf("db: inspect the migration history: %w", err)
+	}
+	if !exists {
+		return errors.New("db: the database has no migration history; initialize it or upgrade with an earlier Miuno release first")
+	}
+	applied, err := m.appliedMigrations(ctx)
+	if err != nil {
+		return err
+	}
+	return checkMinimumSupportedVersion(applied)
 }
 
 // appliedMigrations returns the migrations that were already applied.

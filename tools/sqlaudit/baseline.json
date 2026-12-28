@@ -890,6 +890,14 @@
    "note": "controlled SQL asset (record renumber of the migration table)"
   },
   {
+   "file": "internal/db/migrate.go",
+   "key": "c3e2b69bad52326c",
+   "line": 250,
+   "count": 1,
+   "disposition": "sql-asset",
+   "note": "controlled SQL asset (check whether the migration ledger exists)"
+  },
+  {
    "file": "internal/db/sqlc/helpers.go",
    "key": "774981e35f5d6c62",
    "line": 16,

@@ -52,6 +52,7 @@ func main() {
 	configPath := flags.String("config", "", "path of the configuration file")
 	migrate := flags.Bool("migrate", true, "apply the pending database migrations on start up")
 	migrateOnly := flags.Bool("migrate-only", false, "apply the database migrations and exit")
+	checkMigrations := flags.Bool("check-migrations", false, "check the database migration history can be upgraded by this build and exit")
 	showVersion := flags.Bool("version", false, "print the version and exit")
 	showBuildInfo := flags.Bool("build-info", false, "print the build version and source commit as JSON")
 	// The arguments that are left hold the flags of the command as well, and
@@ -85,6 +86,14 @@ func main() {
 			fmt.Fprintf(os.Stderr, "miuno: print build information: %v\n", err)
 			os.Exit(1)
 		}
+		return
+	}
+	if *checkMigrations {
+		if err := checkDatabaseMigrations(*configPath); err != nil {
+			fmt.Fprintf(os.Stderr, "miuno: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stdout, "miuno: database migration history is compatible")
 		return
 	}
 
@@ -226,7 +235,7 @@ func commandArgs(args []string) []string {
 
 		if strings.ContainsRune(arg, '=') && strings.HasPrefix(arg, "-") {
 			name := arg[:strings.IndexRune(arg, '=')]
-			if valueFlags[name] || name == "-migrate-only" || name == "--migrate-only" {
+			if valueFlags[name] || name == "-migrate-only" || name == "--migrate-only" || name == "-check-migrations" || name == "--check-migrations" {
 				continue
 			}
 		}
@@ -236,7 +245,7 @@ func commandArgs(args []string) []string {
 			continue
 		}
 
-		if arg == "-migrate-only" || arg == "--migrate-only" {
+		if arg == "-migrate-only" || arg == "--migrate-only" || arg == "-check-migrations" || arg == "--check-migrations" {
 			continue
 		}
 
@@ -269,6 +278,31 @@ func loadConfig(configPath string) (*config.Config, string, error) {
 	}
 
 	return cfg, configPath, nil
+}
+
+// checkDatabaseMigrations checks the migration history of the configured
+// database without writing to it, for a deploy that wants to fail before it
+// stops the running instance.
+func checkDatabaseMigrations(configPath string) error {
+	cfg, found, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	if found == "" {
+		return fmt.Errorf("no configuration file found, create %s", config.DefaultPath)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := db.Connect(ctx, db.Options{
+		DSN:      cfg.PostgresDSN(),
+		MaxConns: cfg.DBMaxConns(),
+		MinConns: cfg.DBMinConns(),
+	})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return db.NewMigrator(pool).CheckCompatibility(ctx)
 }
 
 func run(configPath string, migrate, migrateOnly bool) error {
@@ -847,7 +881,7 @@ func processArgs(args []string) []string {
 		}
 
 		switch arg {
-		case "-migrate", "--migrate", "-migrate-only", "--migrate-only", "-version", "--version":
+		case "-migrate", "--migrate", "-migrate-only", "--migrate-only", "-check-migrations", "--check-migrations", "-version", "--version":
 			out = append(out, arg)
 		}
 	}

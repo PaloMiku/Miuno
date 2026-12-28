@@ -13,11 +13,12 @@
 #
 # The script runs in this order:
 #
-#   1. the backup of the database, the binary and the build of the frontend
-#   2. the build of the binary, with the version of the checkout in it
-#   3. the copy of the build of the frontend into the instance
-#   4. the installation of the binary and the restart of the service
-#   5. the check of the instance, which fails the script when the instance
+#   1. the build of the binary, with the version of the checkout in it
+#   2. the database migration compatibility check, before anything stops
+#   3. the backup of the database, the binary and the build of the frontend
+#   4. the copy of the build of the frontend into the instance
+#   5. the installation of the binary and the restart of the service
+#   6. the check of the instance, which fails the script when the instance
 #      does not answer
 #
 # The build of the frontend is not made here: it needs node and pnpm, and
@@ -60,13 +61,7 @@ done
 
 cd "$RepoRoot"
 
-# 1. the backup.
-#
-# The backup is made before anything is changed, because the change that this
-# script makes is the one that a rollback needs a backup for.
-bash "$MIUNO_SCRIPTS_DIR/wsl-backup.sh"
-
-# 2. the build of the binary.
+# 1. the build of the binary.
 #
 # The build writes the version of the checkout into the binary, so that the
 # instance answers with the version of the tree it was built from and not with
@@ -75,7 +70,20 @@ OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 OUT="$OUT" bash "$MIUNO_SCRIPTS_DIR/build.sh"
 
-# 3. the copy of the build of the frontend.
+# 2. the compatibility check of the database.
+#
+# The new binary reads the migration history of the running database without
+# changing it. A database too old for this release fails the deploy before the
+# backup is taken or the service is stopped.
+"$OUT" -check-migrations -config "$Config"
+
+# 3. the backup.
+#
+# The backup is made before anything is changed, because the change that this
+# script makes is the one that a rollback needs a backup for.
+bash "$MIUNO_SCRIPTS_DIR/wsl-backup.sh"
+
+# 4. the copy of the build of the frontend.
 #
 # The copy is made into a directory of its own and is put in place after it
 # is complete, because a copy that was cut short leaves an instance that
@@ -103,7 +111,7 @@ fi
 
 chown -R miuno:miuno "$Staging"
 
-# 4. the installation of the binary and the restart of the service.
+# 5. the installation of the binary and the restart of the service.
 #
 # The binary is put in place under a name of its own and is moved over the
 # one that is running, so that a moment of the service is never a moment of a
@@ -135,7 +143,7 @@ Rollback() {
     systemctl restart "$Service"
 }
 
-# 5. the check of the instance.
+# 6. the check of the instance.
 #
 # The instance is given a moment to open its port, and it is asked for its
 # health and for its version. A script that deploys and does not check has
@@ -159,3 +167,9 @@ echo "the instance answers"
 
 # The instance answers, so the build it served before is not needed anymore.
 rm -rf "$Root/frontend/dist.old"
+
+# Keep a small number of binary backups so repeated deploys do not fill the
+# disk with copies of old binaries.
+if compgen -G "$Root/bin/miuno.bak-*" >/dev/null; then
+    ls -1t "$Root/bin"/miuno.bak-* | tail -n +4 | xargs -r rm -f --
+fi

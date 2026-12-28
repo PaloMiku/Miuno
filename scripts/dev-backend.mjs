@@ -14,7 +14,8 @@
  * into a file beside the running one, and restarts the process when the
  * build passes. A build that fails prints the errors of the compiler and
  * leaves the running backend alone, so a half-written function does not cost
- * the session.
+ * the session. A backend that exits on its own is started again with backoff,
+ * so a transient startup failure does not end the development loop.
  *
  * The script owns no dependency beyond Node, which the development loop
  * already needs for the proxy and Vite.
@@ -44,6 +45,8 @@ const WATCH_SUFFIXES = ['.go', '.sql'];
 const IGNORED = ['/frontend/', '/web/', '/deploy-artifacts/', '/scratch/', '/.local/', '/.git/', '/node_modules/', '/_frontend_dist_/', '/files/', '/data/'];
 const DEBOUNCE_MS = 350;
 const STOP_TIMEOUT_MS = 5000;
+const RESTART_MIN_MS = 1000;
+const RESTART_MAX_MS = 10000;
 
 /** @param {string} message */
 function fail(message) {
@@ -113,17 +116,42 @@ let pending = null;
 let rebuilding = false;
 let dirty = false;
 let stopping = false;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let restartTimer = null;
+let restartDelay = RESTART_MIN_MS;
+let startedAt = 0;
 
 function childArgs() {
 	return options.config === '' ? [] : ['-config', options.config];
 }
 
+function clearRestartTimer() {
+	if (restartTimer !== null) {
+		clearTimeout(restartTimer);
+		restartTimer = null;
+	}
+}
+
+function scheduleRestart() {
+	if (stopping || restartTimer !== null) return;
+	const delay = restartDelay;
+	restartDelay = Math.min(restartDelay * 2, RESTART_MAX_MS);
+	log(`the backend is not running; starting it again in ${delay}ms`);
+	restartTimer = setTimeout(() => {
+		restartTimer = null;
+		if (stopping || backend !== null) return;
+		startBackend();
+	}, delay);
+}
+
 function startBackend() {
+	clearRestartTimer();
 	const child = spawn(options.bin, childArgs(), {
 		cwd: options.dir,
 		stdio: 'inherit',
 	});
 	backend = child;
+	startedAt = Date.now();
 
 	child.on('error', (error) => {
 		log(`the backend cannot start: ${error.message}`);
@@ -132,7 +160,9 @@ function startBackend() {
 		if (stoppedOnPurpose.has(child)) return;
 		if (backend === child) backend = null;
 		const how = signal === null ? `code ${code}` : `signal ${signal}`;
-		log(`the backend stopped (${how}); the next change of the sources starts it again`);
+		log(`the backend stopped (${how})`);
+		if (Date.now() - startedAt >= 5000) restartDelay = RESTART_MIN_MS;
+		scheduleRestart();
 	});
 	log(`the backend is running (pid ${child.pid === undefined ? '?' : child.pid})`);
 }
@@ -156,6 +186,7 @@ function waitForExit(child) {
 }
 
 async function stopBackend() {
+	clearRestartTimer();
 	if (backend === null) return;
 	const child = backend;
 	backend = null;
@@ -268,6 +299,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 	process.on(signal, () => {
 		if (stopping) return;
 		stopping = true;
+		clearRestartTimer();
 		for (const watcher of watchers) watcher.close();
 		if (pending !== null) clearTimeout(pending);
 		void stopBackend().then(() => {

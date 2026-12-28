@@ -17,7 +17,7 @@
 # The paths are overridable through the environment so that a rehearsal can
 # run against a sandbox of directories and never touch the running instance:
 #   APP DATA RELEASES FRONTEND_LINK EMOJI_LINK BIN_LINK SERVICE HEALTH_URL
-#   DO_RESTART
+#   DO_RESTART CONFIG CHECK_DATABASE
 set -euo pipefail
 
 DEFAULT_TARBALL=/data/miuno/artifacts/work/miuno-release.tar.gz
@@ -44,6 +44,8 @@ BIN_LINK="${BIN_LINK:-$APP/bin/miuno}"
 SERVICE="${SERVICE:-miuno}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/healthz}"
 DO_RESTART="${DO_RESTART:-1}"
+CONFIG="${CONFIG:-/etc/miuno/config.yaml}"
+CHECK_DATABASE="${CHECK_DATABASE:-1}"
 KEEP="${KEEP:-3}"
 LOG="${LOG:-/var/log/miuno-deploy.log}"
 
@@ -173,6 +175,17 @@ cmd_deploy() {
     local version
     version=$(release_version "$staging/bin/miuno")
     log "package holds version $version"
+
+    # The new binary checks the database before anything of the running
+    # instance moves. A database below the minimum supported version fails
+    # here, while the old release is still serving, instead of failing after
+    # the service stops.
+    if [ "$CHECK_DATABASE" = "1" ]; then
+        [ -f "$CONFIG" ] || fail "configuration not found: $CONFIG (set CONFIG or CHECK_DATABASE=0)"
+        log "checking the database migration history with $CONFIG"
+        "$staging/bin/miuno" -check-migrations -config "$CONFIG" ||
+            fail "the database migration history cannot be upgraded by this release; nothing was switched"
+    fi
 
     local id
     id="$(date +%Y%m%d-%H%M%S)-$(echo "$version" | tr -c 'A-Za-z0-9._-' '-')"
