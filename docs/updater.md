@@ -9,10 +9,12 @@ The updater is an explicitly administrator-driven single-host service. It
 never installs or upgrades itself, schedules automatic upgrades, or supports
 multi-node, container or Kubernetes orchestration. An administrator may either
 provide a local signed manifest and release package or explicitly ask the
-updater to check the configured HTTPS release source, then confirm an online
-upgrade of the checked channel and version. The core and updater verify, back
-up, download into a private staging area when needed, activate and roll back
-that release. Nothing is downloaded or installed in the background.
+updater to check the configured GitHub repository's Releases, then confirm an
+upgrade or rollback for the selected channel and version. The same GitHub
+Releases list is used for online upgrades and online rollbacks. The core and
+updater verify, back up, download into a private staging area when needed,
+activate and recover that release. Nothing is downloaded or installed in the
+background.
 
 ## Components and permission boundary
 
@@ -23,24 +25,36 @@ that release. Nothing is downloaded or installed in the background.
   database credentials to the updater; it passes the local paths of the
   backup, manifest and package.
 - **`miuno-updater`** runs as the dedicated system user
-  `miuno-updater`. It owns updater state, trusted public-key loading, online
-  release checking and download, signed manifest and package verification,
-  task staging and task execution.
+  `miuno-updater`. It owns updater state, trusted public-key loading, GitHub
+  Releases metadata lookup and package download, local signed manifest and
+  package verification, task staging and task execution.
 - **Privileged helper** is a root-owned executable called by
   `miuno-updater` through a fixed `sudoers` rule. It requires effective
   UID 0 and accepts only `status`, `restart`,
-  `activate <release-id> <task-id>` and `rollback <release-id>`. It
-  revalidates that the staged release lives under the managed releases
-  directory, rechecks the signed manifest and package, activates only a
-  validated release directory under the managed layout, atomically switches
-  the release links and restarts only `miuno.service`. It accepts no
-  arbitrary paths, units or shell commands.
+  `activate <release-id> <task-id>` and `rollback <release-id>`. For a
+  local signed package it rechecks the manifest signature against
+  `/etc/miuno-updater/keys`. For an online GitHub release it independently
+  reads the root-owned `/etc/miuno-updater/release-source` file, queries the
+  GitHub Releases API for that exact version and requires every staged
+  manifest field to match the current GitHub release metadata before it
+  verifies the package size and SHA-256. It activates only a validated
+  release directory under the managed layout, atomically switches the
+  release links and restarts only `miuno.service`. It accepts no arbitrary
+  paths, units or shell commands.
 - **Local IPC**: the core and updater communicate only through a Unix domain
   socket (`/run/miuno-updater/updater.sock` by default), mode `0660`,
   owned by `miuno-updater:miuno-updater`. The core user must be in the
   `miuno-updater` group. The updater checks the caller UID with
   `SO_PEERCRED` against `-allowed-uids` (default `miuno`) and never listens
   on a network address.
+
+The updater and helper trust GitHub Releases only for the repository URL
+configured on the updater and independently pinned in the root-owned
+`/etc/miuno-updater/release-source` file. GitHub's release metadata supplies
+the asset size and SHA-256 digest; the downloaded full package is checked
+against that size and digest before it reaches staging, and the helper checks
+the same metadata again before switching the release. Local packages remain
+protected by minisign signatures and the trusted key files.
 
 ## Administration endpoints
 
@@ -50,21 +64,28 @@ application permission `read:admin:meta`. Checking online or creating a task req
 
 - `GET /api/admin/updater/status`: capability state, updater metadata,
   current core version and recent durable tasks.
-- `GET /api/admin/updater/releases`: signed releases verified by the
+- `GET /api/admin/updater/releases`: local signed releases verified by the
   updater for the selected `channel`, including optional `releaseNotes`.
-- `POST /api/admin/updater/check`: explicitly ask the updater to fetch and
-  verify all signed releases for the selected `channel`. It downloads
-  no package and changes no release. The response reports the probe status,
-  `checkedAt`, `signatureValid`, `updateAvailable`, the latest `release`, the full
-  verified `releases` list or an error code/message.
+  This local catalog is separate from the GitHub Releases list returned by
+  `check`.
+- `POST /api/admin/updater/check`: explicitly ask the updater to read all
+  valid GitHub Releases for the selected `channel` and the current server
+  architecture. It downloads no package and changes no release. The response
+  reports the probe status, `checkedAt`, `signatureValid` (kept for protocol
+  compatibility; true when GitHub release metadata was validated),
+  `updateAvailable`, the latest `release`, the full validated `releases`
+  list or an error code/message.
 - `POST /api/admin/updater/tasks`: create one explicit task. Parameters:
-  `kind` (`upgrade` or `rollback`), `version`, and for upgrades optional
-  `source` (`online` or `local`; omitted means `local` when paths are
-  present and `online` otherwise). Upgrades accept a `channel`. An online
-  upgrade requires the exact version in the last verified list for that
-  channel. A local upgrade requires the
-  absolute host paths `manifestPath` and `packagePath`. Rollback accepts
-  only `kind` and `version`.
+  `kind` (`upgrade` or `rollback`), `version`, and optional `source`
+  (`online` or `local`; omitted means `local` when paths are present and
+  `online` otherwise). Upgrades accept a `channel`. Rollbacks accept only
+  `kind`, `version` and optional `channel`; their source is always
+  `online`. An online upgrade or rollback takes its package from the
+  configured GitHub repository Release for that exact version in the selected
+  channel; it does not require a prior check. A local upgrade requires the
+  absolute host paths `manifestPath` and `packagePath`, and only supports
+  upgrade. An upgrade must be newer than the installed version; a rollback
+  must be older.
 - `GET /api/admin/updater/tasks?taskId=...`: one durable task and its audit
   records, including backup path and recovery instructions when relevant.
 
@@ -82,7 +103,7 @@ updater:
   enabled: true
   socket: /run/miuno-updater/updater.sock
   channel: stable          # stable, beta or rc
-  releaseSource: https://releases.example.com/miuno/
+  releaseSource: https://github.com/PaloMiku/Miuno
   publicKeys:
     - /etc/miuno-updater/keys/release-1.pub
   backupDir: /var/lib/miuno/updater-backups
@@ -95,16 +116,17 @@ updater:
   must not be empty.
 - `channel` defaults to `stable` and is validated against
   `stable`, `beta` and `rc`.
-- `releaseSource` is the optional HTTPS base URL of the signed release
-  source; when non-empty it must be an absolute `https://` URL without user
-  information, query or fragment. Online checks fetch
-  `<releaseSource>/<channel>/manifest.json` and its detached
-  `manifest.json.minisig`. A signed manifest's `packageUrl` must use the
-  same origin and stay under that base path.
-- `publicKeys` is a list of root-managed minisign public key files. Configuration
-  validation requires at least one entry when enabled; the core does not read
-  the key files. The updater loads them itself and supports rotating several
-  keys by listing each `-public-key` flag.
+- `releaseSource` is the optional GitHub repository URL used for online
+  checks, upgrades and rollbacks. When non-empty it must be exactly
+  `https://github.com/<owner>/<repository>` (an optional trailing slash is
+  accepted), with no port, user information, query or fragment. Online
+  operations use the GitHub Releases API and the full package asset
+  `miuno-v<version>-linux-<architecture>-full.tar.gz` from that repository.
+- `publicKeys` is a list of root-managed minisign public key files used for
+  local signed packages. Configuration validation requires at least one entry
+  when enabled; the core does not read the key files. The updater loads them
+  itself and supports rotating several keys by listing each `-public-key`
+  flag.
 - `backupDir` defaults to `/var/lib/miuno/updater-backups` and must be
   writable by the core. The updater must be able to inspect files in it, so
   create it for the core with group `miuno-updater` and mode `0750` as
@@ -112,8 +134,11 @@ updater:
 - `backupKeep` defaults to `5` and must be between 1 and 100. After a
   successful backup the core removes older managed dumps beyond this count.
 
-The updater accepts the same channel via `-channel` and key files via repeated
-`-public-key` flags. Run `miuno-updater -help` for all flags.
+The updater accepts the same channel via `-channel`, the GitHub repository via
+`-release-source`, and key files via repeated `-public-key` flags. The
+privileged helper independently reads the same repository URL from the
+root-owned file `/etc/miuno-updater/release-source`. Run
+`miuno-updater -help` for all flags.
 
 ## Unix socket protocol v1
 
@@ -125,9 +150,9 @@ Protocol name: `miuno-updater/1`.
   limit is answered with `invalid_request`; an oversized response is replaced
   with `internal_error`.
 - The core uses a 2 second connect and request deadline by default, extended
-  to 45 seconds for `check`. The updater closes connections after 3 seconds,
-  and extends a `check` connection deadline to 50 seconds while bounding that
-  request to 45 seconds.
+  to 45 seconds for `check` and `tasks/create`. The updater closes connections
+  after 3 seconds, and extends a `check` or `tasks/create` connection
+  deadline to 50 seconds while bounding that request to 45 seconds.
 - Requests:
   `{"protocol":"miuno-updater/1","id":"<32 hex chars>","action":"status","params":{}}`
 - Responses:
@@ -147,7 +172,7 @@ Protocol name: `miuno-updater/1`.
 {
   "updaterVersion": "0.0.1-dev",
   "channel": "stable",
-  "releaseSource": "https://releases.example.com/miuno/",
+  "releaseSource": "https://github.com/PaloMiku/Miuno",
   "publicKeys": [{"id": "0123456789ABCDEF", "algorithm": "ed25519"}],
   "capabilities": ["status", "releases", "check", "tasks"],
   "tasks": []
@@ -162,65 +187,86 @@ and, when present, `manifestSha256`, `packageSha256`, `backupPath` and
 
 `releases` accepts `{"channel":"stable"}` (or `beta` / `rc`; an omitted
 channel uses the updater's configured channel) and returns
-`{"channel":"stable","releases":[...]}`. Each release is a signed manifest.
-The updater scans `-manifest-dir` (default `<state-dir>/releases`) for
-`<name>.json` files, requires the adjacent detached minisign signature
-`<name>.json.minisig`, verifies it against the configured trusted keys and
-then validates the manifest. A missing or failing signature, malformed JSON,
-unknown manifest fields or invalid values fails with `verification_failed`.
-Only manifests whose channel matches the requested channel are listed.
+`{"channel":"stable","releases":[...]}`. Each release comes from a locally
+provided signed manifest. The updater scans `-manifest-dir` (default
+`<state-dir>/releases`) for `<name>.json` files, requires the adjacent
+detached minisign signature `<name>.json.minisig`, verifies it against the
+configured trusted keys and then validates the manifest. A missing or failing
+signature, malformed JSON, unknown manifest fields or invalid values fails
+with `verification_failed`. Only manifests whose channel matches the
+requested channel are listed.
 
-`check` accepts the same channel choices as `releases`. The updater fetches
-the manifest and detached
-signature from its HTTPS `releaseSource`, validates the signature, channel
-and every same-origin `packageUrl`, then caches the verified pair under
-`<state-dir>/online/<channel>/`. It returns:
+`check` accepts the same channel choices as `releases`. The updater calls the
+GitHub Releases API for the configured repository, `per_page=100` for up to
+`10` pages, and considers releases whose tag is `v<version>`. A release
+belongs to `stable` when its version has no prerelease suffix, or to `beta`
+or `rc` when its prerelease suffix is `beta.<digits>` or `rc.<digits>`.
+Drafts, unsupported tags, releases for other channels and releases without a
+complete current-architecture asset are omitted. The selected asset is
+exactly `miuno-v<version>-linux-<GOARCH>-full.tar.gz`; it must have state
+`uploaded`, a positive size, a GitHub `sha256:<64 hex>` digest and a
+`browser_download_url` under
+`https://github.com/<owner>/<repository>/releases/download/v<version>/<asset>`.
+The list is sorted newest first by semantic version. The response is:
 
 ```json
 {
   "channel": "stable",
-  "releaseSource": "https://releases.example.com/miuno/",
+  "releaseSource": "https://github.com/PaloMiku/Miuno",
   "checkedAt": "2026-12-22T00:00:00Z",
   "signatureValid": true,
   "release": { "...": "latest version" },
-  "releases": [{ "...": "validated manifest release fields" }]
+  "releases": [{ "...": "validated GitHub release fields" }]
 }
 ```
 
-Each HTTP fetch is bounded to 15 seconds and 1 MiB for the manifest or 16 KiB
-for the signature. Redirects are limited and every hop must remain on the
-same HTTPS origin under the configured source path. Network failure, timeout
-or non-200 status returns `network_error`; a URL outside the source returns
-`source_mismatch`; malformed or invalid signatures/manifests return
-`verification_failed`.
+Each GitHub API request is bounded to 15 seconds and 8 MiB and redirects are
+limited to the GitHub API host. Network failure, timeout or non-200 status
+returns `network_error`; a URL outside the configured repository returns
+`source_mismatch`; oversized responses return `check_failed`; invalid
+metadata or responses return `verification_failed`. The updater caches no
+online release list: every check and every new task asks GitHub for current
+metadata.
+
+For GitHub releases, `minSupportedVersion` is `0.0.0`,
+`migrationRollbackCompatible` is `false`, and the release body is exposed
+as `releaseNotes` (truncated to 16 KiB on a valid UTF-8 boundary).
 
 `tasks/create` accepts an explicit upgrade or rollback request:
 `taskId` (24 lowercase hex characters supplied by the core for idempotent
 submission), `kind`, `version`, `channel`, `fromVersion`, an absolute
-`backupPath`, and for upgrades `source` (`online` or `local`; omitted
-defaults as in the admin API). Local upgrades require absolute `manifestPath`
-and `packagePath`. Online upgrades must omit both paths; the updater pins a
-copy of the last verified cached manifest and signature into a task-specific
-directory and requires its channel and version to match the request. If no
-verified cache exists it returns `check_required`; a mismatched version or
-channel returns `source_mismatch`. At most one unfinished task may exist.
+`backupPath`, and `source`. Online upgrades and all rollbacks use
+`source: "online"` and must omit `manifestPath` and `packagePath`; local
+upgrades use `source: "local"` and require absolute `manifestPath` and
+`packagePath`. An upgrade must have a newer version than `fromVersion` and a
+rollback must have an older version. A rollback is not limited to the
+previously installed release.
 
-### Publishing multiple versions
+For an online task the updater fetches the exact GitHub Release
+`tags/v<version>` while creating the task, verifies that its derived channel
+matches the requested `channel`, and writes a strict pinned `manifest.json`
+under `<state-dir>/tasks/<taskId>/`. The pinned manifest records the GitHub
+asset URL, size, SHA-256, channel, version, release notes and compatibility
+fields; it has no minisign signature. At most one unfinished task may exist.
 
-Publish `<channel>/manifest.json` as a JSON array of the v1 objects below,
-one for each version still offered. Sign the exact bytes of the whole array
-with minisign and publish the detached `manifest.json.minisig` alongside it.
-A single v1 object still advertises one release. An empty signed array clears
-the list. The updater cannot discover versions omitted from this document.
-Keep the document and the resulting socket response within their 1 MiB limits.
+### Publishing releases
 
-Each entry must belong to the requested channel and have a distinct version.
-A bad entry rejects the entire document. The updater pins the signed document
-for the task. Both the updater and the privileged helper verify its signature
-and select the exact requested version before checking the package. Update
-the core, updater and helper together before publishing arrays.
+The GitHub release pipeline publishes the full package assets used by this
+updater. For a version `<Version>`, tag the repository `v<Version>` and
+publish as a release (prerelease for `beta` / `rc`) including:
 
-Manifest schema v1:
+- `miuno-v<Version>-linux-amd64-full.tar.gz`
+- `miuno-v<Version>-linux-arm64-full.tar.gz`
+
+The full package is the release archive produced by the repository release
+scripts, containing `bin/miuno` and the frontend assets under `frontend/`.
+GitHub automatically attaches a `sha256:` digest to each uploaded release
+asset; both the updater and the helper require that digest and the asset size
+to be present and valid. No minisign manifest is needed for GitHub online
+releases. The updater reads the GitHub release body as release notes.
+
+Local signed packages remain available for offline installation and the
+`releases` action. Their `manifest.json` schema is:
 
 ```json
 {
@@ -240,16 +286,21 @@ Validation requires `schemaVersion: 1`, a non-empty `version`, a valid
 channel, an absolute `https://` `packageUrl`, a 64-character hexadecimal
 `sha256`, positive `size`, a non-empty `minSupportedVersion`, and optional
 `releaseNotes` of at most 16 KiB. Missing `migrationRollbackCompatible` is
-treated as `false`. An online manifest is also required to use a `packageUrl`
-on the same HTTPS origin and below the configured `releaseSource` path.
+treated as `false`. A local signed manifest and its package are supplied by
+absolute host paths; the package is verified against the signed manifest's
+size and SHA-256. A manifest document may also be a JSON array of entries for
+the local `releases` catalog, signed as one file and listing distinct
+versions for one channel.
 
 ### Protocol errors and core status mapping
 
 Error codes: `invalid_request`, `incompatible_protocol`,
 `unsupported_action`, `invalid_params`, `verification_failed`,
 `internal_error`, `task_active`, `backup_required`, `network_error`,
-`source_mismatch`, `check_required` and `check_failed`. The core status
-probe maps `unsupported_action` and `incompatible_protocol` to
+`source_mismatch`, `check_required` and `check_failed`. Online task
+creation no longer requires a prior `check`; `check_required` remains in
+protocol v1 for compatibility. The core status probe maps
+`unsupported_action` and `incompatible_protocol` to
 `incompatible`; a failed admin `check` returns `status: check_failed`
 with its error code/message without changing the installed release.
 
@@ -266,8 +317,8 @@ A failed probe never prevents the core from starting or serving other routes.
 The status response includes both the configured channel/release source and
 the running updater's reported values, plus current core version and recent
 task summaries. The releases response returns the same status values; when
-the updater fails manifest verification it reports `incompatible` and the
-core logs the local failure without exposing socket paths.
+the updater fails local manifest verification it reports `incompatible` and
+the core logs the local failure without exposing socket paths.
 
 ## Task execution and recovery
 
@@ -279,29 +330,41 @@ core logs the local failure without exposing socket paths.
    before submitting the task to the updater.
 2. The updater verifies the task's source version against the running
    service and its health. For a local upgrade it verifies the signed manifest
-   and package hash using the trusted keys. For an online upgrade it verifies
-   the pinned signed manifest, rejects a target that is not newer than the
-   installed version, requires the pinned channel/version to match, and
-   streams the package from the verified URL into a private task directory
-   with a bounded timeout while checking the signed size and SHA-256; any
-   source mismatch, hash mismatch, interrupted download or network failure
-   ends the task without stopping or changing the running release. It then
-   copies the verified files into a private staging directory and records the
-   manifest/package digests and rollback compatibility declaration.
-3. The updater invokes the privileged helper to activate the staged release
-   (or roll back to the previous compatible release), switches the managed
-   links and restarts only `miuno.service`. It then polls the helper's
-   status until the service is active, healthy and reports the target version
-   through `/api/meta`.
+   and package hash using the trusted keys. For an online upgrade or rollback
+   it reads the pinned manifest, asks GitHub again for the exact release, and
+   requires every pinned field (version, channel, asset URL, size, SHA-256,
+   minimum version, rollback compatibility and notes) to match the current
+   GitHub metadata. It validates the target's channel and minimum supported
+   version, streams the GitHub asset into a private task directory with a
+   bounded timeout while checking the size and SHA-256, and verifies the
+   package again. Any source mismatch, metadata change, hash mismatch,
+   interrupted download or network failure ends the task without stopping or
+   changing the running release. It then copies the verified files into a
+   private staging directory and records the manifest/package digests and
+   rollback compatibility declaration.
+3. The updater invokes the privileged helper with `activate <toVersion>
+   <taskId>` for both upgrades and rollbacks. The helper revalidates the
+   staged package: local packages use the minisign manifest and trusted keys,
+   while online packages are checked against the helper's own GitHub API read
+   using the root-owned `/etc/miuno-updater/release-source` file. The helper
+   validates the package size and SHA-256, extracts and checks the binary
+   version and layout, switches the managed links and restarts only
+   `miuno.service`. The updater then polls helper status until the service is
+   active, healthy and reports the target version through `/api/meta`.
 4. On success the task is `succeeded`. If activation or the post-switch
-   health/version check fails and the upgrade declared
+   health/version check fails and the task is an upgrade that declared
    `migrationRollbackCompatible: true` with a known previous release, the
-   updater tries to activate the previous release and check its health; this
-   ends as `rolled_back` when healthy, or a recovery-required failure when
-   not. A release without that declaration, or any failed rollback, ends as
-   `failed` with a durable error code, backup path and manual recovery
-   instructions. The running release is never stopped merely to report a
-   failed validation.
+   updater tries the helper's local `rollback` action to activate the
+   previous release and check its health; this ends as `rolled_back` when
+   healthy, or a recovery-required failure when not. GitHub release metadata
+   currently sets `migrationRollbackCompatible: false`, so GitHub online
+   upgrades fail to manual recovery instead of automatic rollback. Local
+   signed packages may declare it true. An explicit rollback task installs
+   the selected older GitHub release and does not restore the database
+   automatically. A release without automatic rollback compatibility, or any
+   failed recovery, ends as `failed` with a durable error code, backup path
+   and manual recovery instructions. The running release is never stopped
+   merely to report a failed validation.
 
 A task interrupted by an updater restart is marked failed with
 `manual_recovery_required` unless it had already reached a terminal state.
@@ -316,9 +379,10 @@ Task states:
 
 Terminal states are `succeeded`, `failed` and `rolled_back`. Common task
 error codes include `source_mismatch`, `signature_invalid`,
-`hash_mismatch`, `min_version_unsupported`, `backup_failed`,
-`helper_failed`, `health_check_failed`, `rollback_failed`,
-`manual_recovery_required` and `internal_error`.
+`hash_mismatch`, `network_error`, `download_failed`,
+`min_version_unsupported`, `backup_failed`, `helper_failed`,
+`health_check_failed`, `rollback_failed`, `manual_recovery_required` and
+`internal_error`.
 
 ### Manual recovery
 
@@ -329,7 +393,10 @@ instructions. Stop the service, restore the recorded custom-format dump with
 compatible release directory and its signature, activate it through the
 updater/helper workflow (or reinstall the release), then restart the service
 and confirm `/healthz` and the version reported by `/api/meta` before
-clearing the task.
+clearing the task. A rollback task restores only the binary and frontend
+assets of the selected older release; it does not restore a database dump
+automatically, so restore the backup taken before the corresponding upgrade
+when schema changes are involved.
 
 ## Persistence
 
@@ -372,18 +439,31 @@ The templates are `distribution/miuno-updater.service`,
 2. Put trusted minisign public keys in `/etc/miuno-updater/keys/`
    (root-owned, not writable by `miuno-updater`). Never place a private key
    on the instance. The unit template names `release-1.pub`; add one
-   `-public-key` flag per key for rotation.
-3. Install the restricted sudoers rule as root, then validate it:
+   `-public-key` flag per key for rotation. Keys are used for local signed
+   packages and are still required by configuration and updater startup.
+3. Pin the GitHub repository the privileged helper may trust for online
+   releases. Create a root-owned regular file not writable by group or others,
+   containing only the repository URL:
+   ```sh
+   install -o root -g root -m 0644 /dev/stdin /etc/miuno-updater/release-source <<'EOF'
+   https://github.com/PaloMiku/Miuno
+   EOF
+   ```
+   Change this file and the unit's `-release-source` value together when
+   using another repository. The helper refuses an online activation when
+   this file is missing, malformed, writable by non-root or points outside
+   GitHub. Keep the updater's `updater.releaseSource` consistent with it.
+4. Install the restricted sudoers rule as root, then validate it:
    ```sh
    install -o root -g root -m 0440 distribution/miuno-updater.sudoers /etc/sudoers.d/miuno-updater
    visudo -cf /etc/sudoers.d/miuno-updater
    ```
-4. Let the core user reach the socket:
+5. Let the core user reach the socket:
    ```sh
    usermod -aG miuno-updater miuno
    ```
    Restart the core service after changing its supplementary groups.
-5. Install and start the unit:
+6. Install and start the unit:
    ```sh
    install -m 0644 distribution/miuno-updater.service /etc/systemd/system/miuno-updater.service
    systemctl daemon-reload
@@ -393,20 +473,23 @@ The templates are `distribution/miuno-updater.service`,
    The unit creates `/run/miuno-updater`, binds the socket mode `0660`,
    runs as `miuno-updater`, and allows the sudo helper while keeping the
    updater unprivileged. It does not listen on any network port.
-6. Enable the core configuration block shown above and restart `miuno`.
-   Set the same HTTPS base URL with `-release-source` on `miuno-updater`
-   (optional when only local packages are used). Open the administration
-   **System updates** page to confirm `ready`. Choose Stable, Beta or RC to
-   check that channel immediately. The browser remembers this choice. Click
-   **Check for updates** to refresh the selected channel. Expand an online
-   release to review its notes and rollback support, then confirm the upgrade.
-   The list combines all checked releases with verified local manifests
-   for the selected channel. It shows newer versions whose
-   minimum version requirement is met, newest first. For offline installation,
-   select a local version or open **Advanced** and choose the local package
-   option. Enter the absolute paths of the signed manifest and package on
-   the host. Recent tasks and their audit/backup
-   details remain visible after a core restart.
+7. Enable the core configuration block shown above and restart `miuno`.
+   Set the same GitHub repository URL with `-release-source` on
+   `miuno-updater` (optional when only local packages are used). Open the
+   administration **System updates** page to confirm `ready`. Choose Stable,
+   Beta or RC to check that channel immediately. The browser remembers this
+   choice. Click **Check for updates** to refresh the selected channel from
+   GitHub Releases. The online list includes newer releases offered for
+   upgrade and older releases offered for rollback for that channel; expand
+   a release to review its notes and compatibility hint, then confirm the
+   action. Deploying from GitHub requires the current architecture's full
+   package asset. The page also merges verified local manifests for the
+   selected channel, which can be installed offline. For local installation
+   open **Advanced** and choose the local package option; enter the absolute
+   paths of the signed manifest and package on the host. Rollback in
+   **Advanced** chooses an older release from the checked GitHub list.
+   Recent tasks and their audit/backup details remain visible after a core
+   restart.
 
 If the updater is stopped, the management page reports `not_installed`; the
 core and all other endpoints continue normally until the 2 second probe
@@ -434,11 +517,12 @@ deadline.
 
 Phases 0-3 are implemented: core configuration, admin status/releases/check/
 task endpoints and page, independent `miuno-updater` (socket peer UID check,
-manual online checks of selectable stable/beta/rc HTTPS channels, same-origin
-manifest and package download, minisign verification, staging, task
-persistence), restricted root helper with sudoers template, database backup
-and retention, durable task/audit records, health/version checks and
-automatic rollback for declared-compatible migrations. Local signed packages
-remain supported as the offline path. Broader maintenance notices,
-notifications, alerting and operations polish (Phase 4) remain outside this
-implementation.
+manual online checks of selectable stable/beta/rc channels against GitHub
+Releases with SHA-256 asset digest verification, download and private staging,
+task persistence), restricted root helper with sudoers template and
+independent root-owned repository pin verification, database backup and
+retention, durable task/audit records, health/version checks and automatic
+rollback for declared-compatible migrations. Online upgrades and rollbacks
+share the GitHub Releases version list; local signed packages remain supported
+as the offline path. Broader maintenance notices, notifications, alerting and
+operations polish (Phase 4) remain outside this implementation.

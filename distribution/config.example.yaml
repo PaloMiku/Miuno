@@ -55,16 +55,18 @@ frontend:
 # starts without it. The updater is a separate binary, systemd unit and Unix
 # socket; install docs/updater.md before enabling this block.
 #
-# publicKeys lists root-managed minisign public key files for documentation and
-# configuration validation. The updater process loads and trusts those key
-# files itself. releaseSource is the optional HTTPS base URL of signed online
-# release manifests (<releaseSource>/<channel>/manifest.json and .minisig).
+# publicKeys lists root-managed minisign public key files used for local signed
+# packages. The updater process loads and trusts those key files itself.
+# releaseSource is the GitHub repository URL whose Releases provide the online
+# version list and full packages for the current architecture. The helper also
+# requires the same repository URL in the root-owned file
+# /etc/miuno-updater/release-source before activating online releases.
 #
 # updater:
 #   enabled: false
 #   socket: /run/miuno-updater/updater.sock
 #   channel: stable
-#   releaseSource: https://releases.example.com/miuno/
+#   releaseSource: https://github.com/PaloMiku/Miuno
 #   publicKeys:
 #     - /etc/miuno-updater/keys/release-1.pub
 #   backupDir: /var/lib/miuno/updater-backups

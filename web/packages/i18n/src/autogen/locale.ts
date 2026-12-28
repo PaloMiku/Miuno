@@ -13611,7 +13611,7 @@ export interface Locale extends ILocale {
              */
             "title": string;
             /**
-             * 管理者はローカルで署名されたパッケージのアップグレードタスクを作成できます。また、移行のロールバックに対応する直近の成功したアップグレードのみロールバックできます。タスク実行中は手動でサービスを再起動しないでください。詳細な復旧手順はタスク履歴に表示されます。
+             * 管理者はローカルで署名されたパッケージのアップグレードタスク、または設定済みの GitHub Releases バージョン一覧からオンラインアップグレードとロールバックのタスクを作成できます。タスク実行中は手動でサービスを再起動しないでください。詳細な復旧手順はタスク履歴に表示されます。
              */
             "actionNotice": string;
             /**
@@ -13683,19 +13683,19 @@ export interface Locale extends ILocale {
              */
             "hintIncompatible": string;
             /**
-             * 更新可能なバージョン
+             * 利用可能なバージョン
              */
             "releases": string;
             /**
-             * このチャンネルに直接更新できるバージョンはありません。
+             * このチャンネルにはアップグレードまたはロールバックできるバージョンがありません。
              */
             "noReleases": string;
             /**
-             * 最近のアップグレードタスク
+             * 最近の更新タスク
              */
             "taskHistory": string;
             /**
-             * アップグレードタスクはありません。
+             * 更新タスクはありません。
              */
             "noTasks": string;
             /**
@@ -13759,7 +13759,7 @@ export interface Locale extends ILocale {
              */
             "pathHint": string;
             /**
-             * ロールバックは直前の成功したアップグレードが移行ロールバックに対応している場合のみ利用できます。そのタスクで記録されたバックアップと旧バージョンのリリースディレクトリを使用します。
+             * ロールバックは設定済みの GitHub Releases ソースから選択した旧バージョンをダウンロードしてインストールします。データベースは自動復元されません。移行に互換性がない場合は、アップグレード前のデータベースバックアップを手動で復元してください。
              */
             "rollbackNotice": string;
             /**
@@ -13919,7 +13919,11 @@ export interface Locale extends ILocale {
              */
             "useThisVersion": string;
             /**
-             * オンラインアップグレードタスクを作成する前に、更新を確認して利用可能なバージョンを確定してください。
+             * このチャンネルにはロールバックできる旧バージョンがありません。
+             */
+            "noRollbackReleases": string;
+            /**
+             * オンラインアップグレードまたはロールバックタスクを作成する前に、更新を確認して GitHub Releases のバージョン一覧を取得してください。
              */
             "checkRequired": string;
             /**
@@ -13927,7 +13931,7 @@ export interface Locale extends ILocale {
              */
             "taskSource": string;
             /**
-             * オンラインリリースソース
+             * GitHub Releases
              */
             "sourceOnline": string;
             /**
@@ -13935,7 +13939,7 @@ export interface Locale extends ILocale {
              */
             "sourceLocal": string;
             /**
-             * オンラインアップグレードは直近の確認で検証・キャッシュされた署名済みマニフェストを使用します。パッケージはタスク実行時にリリースソースからダウンロードされ、サイズと SHA-256 が検証されます。
+             * オンラインアップグレードとロールバックは確認時に取得した GitHub Releases バージョン一覧を使用します。タスク作成時に対象バージョンを固定し、実行時に GitHub Release のメタデータを再取得してサイズと SHA-256 を検証してからインストールします。
              */
             "onlineSourceHint": string;
         };

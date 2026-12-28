@@ -8,8 +8,15 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+var githubNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+func githubNameValid(value string) bool {
+	return value != "." && value != ".." && githubNamePattern.MatchString(value)
+}
 
 // UpdaterConfig holds the optional connection to the local updater service.
 //
@@ -23,7 +30,7 @@ type UpdaterConfig struct {
 	Socket string `yaml:"socket"`
 	// Channel selects stable, beta or rc releases.
 	Channel string `yaml:"channel"`
-	// ReleaseSource is the HTTPS base URL of signed online release manifests.
+	// ReleaseSource is the GitHub repository URL that publishes releases.
 	ReleaseSource string `yaml:"releaseSource"`
 	// PublicKeys are paths of root-managed minisign public key files.
 	PublicKeys []string `yaml:"publicKeys"`
@@ -67,10 +74,16 @@ func (c *Config) validateUpdater() error {
 	if c.Updater.Enabled && len(c.Updater.PublicKeys) == 0 {
 		return fmt.Errorf("config: updater.publicKeys requires at least one key when updater.enabled is true")
 	}
-	if c.Updater.ReleaseSource != "" {
-		parsed, err := url.Parse(strings.TrimSpace(c.Updater.ReleaseSource))
-		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-			return fmt.Errorf("config: updater.releaseSource %q must be an absolute HTTPS URL without user information, query or fragment", c.Updater.ReleaseSource)
+	if raw := strings.TrimSpace(c.Updater.ReleaseSource); raw != "" {
+		parsed, err := url.Parse(raw)
+		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || !strings.EqualFold(parsed.Hostname(), "github.com") || parsed.Port() != "" ||
+			parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.RawPath != "" {
+			return fmt.Errorf("config: updater.releaseSource %q must be a GitHub repository URL (https://github.com/<owner>/<repository>)", c.Updater.ReleaseSource)
+		}
+		repoPath := strings.TrimSuffix(strings.TrimPrefix(parsed.Path, "/"), "/")
+		parts := strings.Split(repoPath, "/")
+		if len(parts) != 2 || !githubNameValid(parts[0]) || !githubNameValid(parts[1]) {
+			return fmt.Errorf("config: updater.releaseSource %q must be a GitHub repository URL (https://github.com/<owner>/<repository>)", c.Updater.ReleaseSource)
 		}
 	}
 	if c.Updater.BackupKeep < 1 || c.Updater.BackupKeep > 100 {

@@ -160,13 +160,9 @@ func activate(releaseID, taskID string) error {
 	if err != nil {
 		return fail("invalid_request", "invalid staged release: %v", err)
 	}
-	keys, err := trustedKeys()
-	if err != nil {
-		return fail("verification_failed", "%v", err)
-	}
 	// Copy the staged inputs into a root-owned directory before verifying or
 	// extracting them. The updater user owns the staged tree and could replace
-	// a path between the signature check and the extraction otherwise.
+	// a path between the verification and the extraction otherwise.
 	verifyDir, err := os.MkdirTemp("", "miuno-updater-verify-")
 	if err != nil {
 		return fail("helper_failed", "create verification directory: %v", err)
@@ -178,12 +174,61 @@ func activate(releaseID, taskID string) error {
 	if err := copyRegularFile(filepath.Join(staged, "manifest.json"), manifestPath, maxManifestBytes); err != nil {
 		return fail("signature_invalid", "copy staged manifest: %v", err)
 	}
-	if err := copyRegularFile(filepath.Join(staged, "manifest.json.minisig"), signaturePath, maxSignatureBytes); err != nil {
-		return fail("signature_invalid", "copy staged signature: %v", err)
-	}
-	manifest, _, err := updater.VerifySignedManifest(keys, manifestPath, releaseID)
-	if err != nil {
-		return fail("signature_invalid", "%v", err)
+	stagedSignature := filepath.Join(staged, "manifest.json.minisig")
+	signatureInfo, signatureErr := os.Lstat(stagedSignature)
+	var manifest updater.Manifest
+	switch {
+	case signatureErr == nil:
+		if !signatureInfo.Mode().IsRegular() {
+			return fail("signature_invalid", "staged signature is not a regular file")
+		}
+		keys, err := trustedKeys()
+		if err != nil {
+			return fail("verification_failed", "%v", err)
+		}
+		if err := copyRegularFile(stagedSignature, signaturePath, maxSignatureBytes); err != nil {
+			return fail("signature_invalid", "copy staged signature: %v", err)
+		}
+		manifest, _, err = updater.VerifySignedManifest(keys, manifestPath, releaseID)
+		if err != nil {
+			return fail("signature_invalid", "%v", err)
+		}
+	case errors.Is(signatureErr, os.ErrNotExist):
+		manifest, _, err = updater.ReadManifestFile(manifestPath)
+		if err != nil {
+			return fail("verification_failed", "read staged manifest: %v", err)
+		}
+		source, err := updater.LoadTrustedReleaseSource(updater.TrustedReleaseSourcePath)
+		if err != nil {
+			return fail("verification_failed", "%v", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), updater.OnlineCheckTimeout)
+		defer cancel()
+		release, err := updater.FetchGitHubRelease(ctx, source, releaseID)
+		if err != nil {
+			switch {
+			case errors.Is(err, updater.ErrReleaseSource):
+				return fail("source_mismatch", "%v", err)
+			case errors.Is(err, updater.ErrReleaseNetwork):
+				return fail("network_error", "%v", err)
+			case errors.Is(err, updater.ErrReleaseTooLarge):
+				return fail("check_failed", "%v", err)
+			default:
+				return fail("verification_failed", "%v", err)
+			}
+		}
+		if release.Version != manifest.Version ||
+			release.Channel != manifest.Channel ||
+			release.PackageURL != manifest.PackageURL ||
+			!strings.EqualFold(release.SHA256, manifest.SHA256) ||
+			release.Size != manifest.Size ||
+			release.MinSupportedVersion != manifest.MinSupportedVersion ||
+			release.MigrationRollbackCompatible != manifest.MigrationRollbackCompatible ||
+			release.ReleaseNotes != manifest.ReleaseNotes {
+			return fail("verification_failed", "staged manifest does not match the configured GitHub release metadata")
+		}
+	default:
+		return fail("signature_invalid", "inspect staged signature: %v", signatureErr)
 	}
 	if err := copyRegularFile(filepath.Join(staged, "package.tar.gz"), packagePath, manifest.Size); err != nil {
 		return fail("hash_mismatch", "copy staged package: %v", err)

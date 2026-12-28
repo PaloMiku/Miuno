@@ -49,8 +49,6 @@ type storedTask struct {
 	// upgrade switched releases. It may be a timestamped deploy directory or
 	// an adopted legacy directory rather than the version string.
 	PreviousRelease string
-	// RollbackRelease is the release directory to activate for a rollback task.
-	RollbackRelease string
 }
 
 type taskDiskState struct {
@@ -208,8 +206,12 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "an online upgrade must not take manifestPath or packagePath"}
 		}
 	} else {
-		if params.Source != "" {
-			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "rollback does not take a source"}
+		switch params.Source {
+		case "":
+			params.Source = updater.TaskSourceOnline
+		case updater.TaskSourceOnline:
+		default:
+			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "rollback source must be online"}
 		}
 		if comparison >= 0 {
 			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "rollback target must be older than the installed version"}
@@ -219,49 +221,35 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 	}
 
 	s.tasksMu.Lock()
-	id := strings.TrimSpace(params.TaskID)
-	if id != "" {
-		if !validTaskID(id) {
-			s.tasksMu.Unlock()
-			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "taskId must be 24 lowercase hexadecimal characters"}
-		}
-		if existing, ok := s.tasks[id]; ok {
-			existingSource := existing.Source
-			if existingSource == "" && existing.Summary.Kind == updater.TaskKindUpgrade {
-				if strings.TrimSpace(existing.ManifestPath) == "" && strings.TrimSpace(existing.PackagePath) == "" {
-					existingSource = updater.TaskSourceOnline
-				} else {
-					existingSource = updater.TaskSourceLocal
-				}
-			}
-			pathsDiffer := params.Source == updater.TaskSourceLocal &&
-				(existing.ManifestPath != params.ManifestPath || existing.PackagePath != params.PackagePath)
-			if existing.Summary.Kind != params.Kind || existingSource != params.Source || existing.Summary.FromVersion != params.FromVersion ||
-				existing.Summary.ToVersion != params.Version || existing.Channel != params.Channel ||
-				pathsDiffer || existing.BackupPath != params.BackupPath {
-				s.tasksMu.Unlock()
-				return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "taskId is already used by a different task"}
-			}
-			summary := existing.Summary
-			summary.ManifestSHA256 = existing.ManifestSHA256
-			summary.PackageSHA256 = existing.PackageSHA256
-			s.tasksMu.Unlock()
-			return summary, nil
-		}
+	if summary, apiErr, handled := s.existingTaskLocked(params); handled {
+		s.tasksMu.Unlock()
+		return summary, apiErr
 	}
 	if s.activeID != "" {
 		s.tasksMu.Unlock()
 		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorTaskActive, Message: "another upgrade or rollback task is active"}
 	}
-	rollbackRelease := ""
-	if params.Kind == updater.TaskKindRollback {
-		var ok bool
-		rollbackRelease, ok = s.rollbackTargetLocked(params.FromVersion, params.Version)
-		if !ok {
-			s.tasksMu.Unlock()
-			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "rollback is only allowed to the immediately preceding successful compatible upgrade"}
+	s.tasksMu.Unlock()
+
+	var release updater.Release
+	if params.Source == updater.TaskSourceOnline {
+		var apiErr *updater.ResponseError
+		release, apiErr = s.fetchOnlineRelease(ctx, params.Channel, params.Version)
+		if apiErr != nil {
+			return updater.TaskSummary{}, apiErr
 		}
 	}
+
+	s.tasksMu.Lock()
+	if summary, apiErr, handled := s.existingTaskLocked(params); handled {
+		s.tasksMu.Unlock()
+		return summary, apiErr
+	}
+	if s.activeID != "" {
+		s.tasksMu.Unlock()
+		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorTaskActive, Message: "another upgrade or rollback task is active"}
+	}
+	id := strings.TrimSpace(params.TaskID)
 	now := time.Now().UTC().Format(time.RFC3339)
 	if id == "" {
 		var err error
@@ -277,14 +265,14 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 	pinDir := ""
 	if params.Source == updater.TaskSourceOnline {
 		releaseSource = s.releaseSource
-		variant, apiErr := s.pinOnlineManifestLocked(id, params.Channel, params.Version)
-		if apiErr != nil {
-			s.tasksMu.Unlock()
-			return updater.TaskSummary{}, apiErr
-		}
-		pinDir = filepath.Dir(variant)
-		manifestPath = variant
+		pinDir = filepath.Join(s.stateDir, "tasks", id)
+		manifestPath = filepath.Join(pinDir, updater.ReleaseManifestName)
 		packagePath = ""
+		if err := writePinnedManifest(pinDir, release); err != nil {
+			_ = os.RemoveAll(pinDir)
+			s.tasksMu.Unlock()
+			return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to persist the task manifest"}
+		}
 	}
 	task := &storedTask{
 		Summary: updater.TaskSummary{
@@ -297,13 +285,12 @@ func (s *service) createTask(ctx context.Context, params updater.CreateTaskParam
 			UpdatedAt:   now,
 			BackupPath:  params.BackupPath,
 		},
-		Channel:         params.Channel,
-		Source:          params.Source,
-		ReleaseSource:   releaseSource,
-		ManifestPath:    manifestPath,
-		PackagePath:     packagePath,
-		BackupPath:      params.BackupPath,
-		RollbackRelease: rollbackRelease,
+		Channel:       params.Channel,
+		Source:        params.Source,
+		ReleaseSource: releaseSource,
+		ManifestPath:  manifestPath,
+		PackagePath:   packagePath,
+		BackupPath:    params.BackupPath,
 	}
 	s.tasks[id] = task
 	s.activeID = id
@@ -374,31 +361,85 @@ func validTaskID(value string) bool {
 	return true
 }
 
-func (s *service) rollbackTargetLocked(fromVersion, targetVersion string) (string, bool) {
-	previous := s.lastSucceededUpgradeLocked()
-	if previous == nil || previous.Summary.ToVersion != fromVersion ||
-		previous.Summary.FromVersion != targetVersion || !previous.MigrationRollbackCompatible {
-		return "", false
+func (s *service) existingTaskLocked(params updater.CreateTaskParams) (updater.TaskSummary, *updater.ResponseError, bool) {
+	id := strings.TrimSpace(params.TaskID)
+	if id == "" {
+		return updater.TaskSummary{}, nil, false
 	}
-	releaseID := previous.PreviousRelease
-	if releaseID == "" {
-		releaseID = targetVersion
+	if !validTaskID(id) {
+		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "taskId must be 24 lowercase hexadecimal characters"}, true
 	}
-	return releaseID, true
+	existing, ok := s.tasks[id]
+	if !ok {
+		return updater.TaskSummary{}, nil, false
+	}
+	existingSource := existing.Source
+	if existingSource == "" {
+		existingSource = updater.TaskSourceOnline
+	}
+	pathsDiffer := params.Source == updater.TaskSourceLocal &&
+		(existing.ManifestPath != params.ManifestPath || existing.PackagePath != params.PackagePath)
+	if existing.Summary.Kind != params.Kind || existingSource != params.Source || existing.Summary.FromVersion != params.FromVersion ||
+		existing.Summary.ToVersion != params.Version || existing.Channel != params.Channel ||
+		pathsDiffer || existing.BackupPath != params.BackupPath {
+		return updater.TaskSummary{}, &updater.ResponseError{Code: updater.ErrorInvalidParams, Message: "taskId is already used by a different task"}, true
+	}
+	summary := existing.Summary
+	summary.ManifestSHA256 = existing.ManifestSHA256
+	summary.PackageSHA256 = existing.PackageSHA256
+	return summary, nil, true
 }
 
-func (s *service) lastSucceededUpgradeLocked() *storedTask {
-	var result *storedTask
-	for _, task := range s.tasks {
-		if task.Summary.Kind != updater.TaskKindUpgrade || task.Summary.State != updater.TaskStateSucceeded {
-			continue
-		}
-		if result == nil || result.Summary.UpdatedAt < task.Summary.UpdatedAt ||
-			(result.Summary.UpdatedAt == task.Summary.UpdatedAt && result.Summary.ID < task.Summary.ID) {
-			result = task
+func (s *service) fetchOnlineRelease(ctx context.Context, channel, version string) (updater.Release, *updater.ResponseError) {
+	release, err := updater.FetchGitHubRelease(ctx, s.releaseSource, version)
+	if err != nil {
+		switch {
+		case errors.Is(err, updater.ErrReleaseSource):
+			return updater.Release{}, &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source is invalid or does not match the requested GitHub release"}
+		case errors.Is(err, updater.ErrReleaseNetwork):
+			return updater.Release{}, &updater.ResponseError{Code: updater.ErrorNetwork, Message: "GitHub Releases could not be reached or returned an error"}
+		case errors.Is(err, updater.ErrReleaseTooLarge):
+			return updater.Release{}, &updater.ResponseError{Code: updater.ErrorCheckFailed, Message: "GitHub release metadata exceeds the allowed size"}
+		default:
+			return updater.Release{}, &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "GitHub release metadata verification failed"}
 		}
 	}
-	return result
+	if release.Channel != channel {
+		return updater.Release{}, &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "requested version does not belong to the selected channel"}
+	}
+	return release, nil
+}
+
+func writePinnedManifest(pinDir string, release updater.Release) error {
+	manifest := updater.Manifest{
+		SchemaVersion:               updater.ManifestSchemaVersion,
+		Version:                     release.Version,
+		Channel:                     release.Channel,
+		PackageURL:                  release.PackageURL,
+		SHA256:                      strings.ToLower(release.SHA256),
+		Size:                        release.Size,
+		MinSupportedVersion:         release.MinSupportedVersion,
+		MigrationRollbackCompatible: release.MigrationRollbackCompatible,
+		ReleaseNotes:                release.ReleaseNotes,
+	}
+	if err := manifest.Validate(); err != nil {
+		return err
+	}
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(pinDir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(pinDir, 0o750); err != nil {
+		return err
+	}
+	if err := updater.AtomicWriteFile(filepath.Join(pinDir, updater.ReleaseManifestName), data, 0o640); err != nil {
+		_ = os.RemoveAll(pinDir)
+		return err
+	}
+	return nil
 }
 
 func taskID() (string, error) {
@@ -476,9 +517,9 @@ func (s *service) executeTask(ctx context.Context, task *storedTask) error {
 		if err := s.recordPreviousRelease(task, status.CurrentRelease); err != nil {
 			return fail("internal_error", "persist previous release: %v", err)
 		}
-		if err := s.prepareUpgrade(ctx, task); err != nil {
-			return err
-		}
+	}
+	if err := s.prepareRelease(ctx, task); err != nil {
+		return err
 	}
 
 	s.updateTask(task, updater.TaskStateBackingUp, nil)
@@ -488,27 +529,13 @@ func (s *service) executeTask(ctx context.Context, task *storedTask) error {
 	s.updateTask(task, updater.TaskStateMigrating, nil)
 	s.updateTask(task, updater.TaskStateSwitching, nil)
 
-	if task.Summary.Kind == updater.TaskKindUpgrade {
-		_, callErr := s.runHelper(ctx, "activate", task.Summary.ToVersion, task.Summary.ID)
-		if callErr != nil {
-			code := helperErrorCode(callErr)
-			if code == "service_start_failed" {
-				return s.handlePostSwitchFailure(ctx, task, true)
-			}
-			return fail(code, "activate release failed: %v", callErr)
+	_, callErr := s.runHelper(ctx, "activate", task.Summary.ToVersion, task.Summary.ID)
+	if callErr != nil {
+		code := helperErrorCode(callErr)
+		if code == "service_start_failed" {
+			return s.handlePostSwitchFailure(ctx, task, task.Summary.Kind == updater.TaskKindUpgrade)
 		}
-	} else {
-		releaseID := task.RollbackRelease
-		if releaseID == "" {
-			releaseID = task.Summary.ToVersion
-		}
-		if _, callErr := s.runHelper(ctx, "rollback", releaseID); callErr != nil {
-			code := helperErrorCode(callErr)
-			if code == "service_start_failed" {
-				return s.handlePostSwitchFailure(ctx, task, false)
-			}
-			return fail(code, "rollback release failed: %v", callErr)
-		}
+		return fail(code, "activate release failed: %v", callErr)
 	}
 
 	s.updateTask(task, updater.TaskStateVerifyingHealth, nil)
@@ -519,10 +546,30 @@ func (s *service) executeTask(ctx context.Context, task *storedTask) error {
 	return nil
 }
 
-func (s *service) prepareUpgrade(ctx context.Context, task *storedTask) error {
-	manifest, data, err := updater.VerifySignedManifest(s.keys, task.ManifestPath, task.Summary.ToVersion)
-	if err != nil {
-		return fail("signature_invalid", "verify manifest: %v", err)
+func (s *service) prepareRelease(ctx context.Context, task *storedTask) error {
+	var (
+		manifest  updater.Manifest
+		data      []byte
+		signature []byte
+		err       error
+	)
+	if task.Source == updater.TaskSourceLocal {
+		manifest, data, err = updater.VerifySignedManifest(s.keys, task.ManifestPath, task.Summary.ToVersion)
+		if err != nil {
+			return fail("signature_invalid", "verify manifest: %v", err)
+		}
+		signature, err = os.ReadFile(task.ManifestPath + ".minisig")
+		if err != nil {
+			return fail("signature_invalid", "read signature: %v", err)
+		}
+	} else {
+		manifest, data, err = updater.ReadManifestFile(task.ManifestPath)
+		if err != nil {
+			return fail("verification_failed", "read pinned manifest: %v", err)
+		}
+		if manifest.Version != task.Summary.ToVersion {
+			return fail("source_mismatch", "pinned manifest version %q does not match task version %q", manifest.Version, task.Summary.ToVersion)
+		}
 	}
 	if manifest.Channel != task.Channel {
 		return fail("source_mismatch", "manifest channel %q does not match %q", manifest.Channel, task.Channel)
@@ -531,19 +578,25 @@ func (s *service) prepareUpgrade(ctx context.Context, task *storedTask) error {
 	if err != nil || comparison < 0 {
 		return fail("min_version_unsupported", "release requires at least %s", manifest.MinSupportedVersion)
 	}
-	signature, err := os.ReadFile(task.ManifestPath + ".minisig")
-	if err != nil {
-		return fail("signature_invalid", "read signature: %v", err)
-	}
 
 	s.updateTask(task, updater.TaskStateDownloading, nil)
 	packagePath := task.PackagePath
 	if task.Source == updater.TaskSourceOnline {
+		release, apiErr := s.fetchOnlineRelease(ctx, task.Channel, task.Summary.ToVersion)
+		if apiErr != nil {
+			return fail(apiErr.Code, "%s", apiErr.Message)
+		}
+		if release.Version != manifest.Version || release.Channel != manifest.Channel || release.PackageURL != manifest.PackageURL ||
+			strings.ToLower(release.SHA256) != strings.ToLower(manifest.SHA256) || release.Size != manifest.Size ||
+			release.MinSupportedVersion != manifest.MinSupportedVersion || release.MigrationRollbackCompatible != manifest.MigrationRollbackCompatible ||
+			release.ReleaseNotes != manifest.ReleaseNotes {
+			return fail("signature_invalid", "pinned manifest no longer matches the current GitHub release metadata")
+		}
 		if err := updater.ValidateReleaseURL(task.ReleaseSource, manifest.PackageURL); err != nil {
 			return fail("source_mismatch", "release package URL is outside the configured source: %v", err)
 		}
 		packagePath = filepath.Join(filepath.Dir(task.ManifestPath), "package.tar.gz")
-		err := updater.DownloadReleaseFile(ctx, task.ReleaseSource, manifest.PackageURL, packagePath, manifest.Size, manifest.SHA256, updater.OnlineFetchTimeout)
+		err := updater.DownloadReleaseFile(ctx, task.ReleaseSource, release.PackageURL, packagePath, release.Size, release.SHA256, updater.OnlineFetchTimeout)
 		switch {
 		case err == nil:
 		case errors.Is(err, updater.ErrReleaseSource):
@@ -574,8 +627,10 @@ func (s *service) prepareUpgrade(ctx context.Context, task *storedTask) error {
 	if err := os.WriteFile(filepath.Join(staged, "manifest.json"), data, 0o640); err != nil {
 		return fail("internal_error", "write staged manifest: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(staged, "manifest.json.minisig"), signature, 0o640); err != nil {
-		return fail("internal_error", "write staged signature: %v", err)
+	if task.Source == updater.TaskSourceLocal {
+		if err := os.WriteFile(filepath.Join(staged, "manifest.json.minisig"), signature, 0o640); err != nil {
+			return fail("internal_error", "write staged signature: %v", err)
+		}
 	}
 	if err := copyRegularFile(packagePath, filepath.Join(staged, "package.tar.gz")); err != nil {
 		return fail("hash_mismatch", "stage package: %v", err)
@@ -710,51 +765,6 @@ func (s *service) waitHealthy(ctx context.Context, expected string) error {
 	}
 }
 
-func (s *service) pinOnlineManifestLocked(taskID, channel, version string) (string, *updater.ResponseError) {
-	if _, err := updater.ValidateReleaseSource(s.releaseSource); err != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source is not configured as a valid HTTPS URL"}
-	}
-	cacheDir := filepath.Join(s.stateDir, "online", channel)
-	s.onlineMu.Lock()
-	manifestData, manifestErr := os.ReadFile(filepath.Join(cacheDir, updater.ReleaseManifestName))
-	signatureData, signatureErr := os.ReadFile(filepath.Join(cacheDir, updater.ReleaseManifestName+".minisig"))
-	s.onlineMu.Unlock()
-	if errors.Is(manifestErr, os.ErrNotExist) || errors.Is(signatureErr, os.ErrNotExist) {
-		return "", &updater.ResponseError{Code: updater.ErrorCheckRequired, Message: "check for updates before creating an online upgrade task"}
-	}
-	if manifestErr != nil || signatureErr != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to read the verified release manifest cache"}
-	}
-	manifests, err := updater.VerifyManifests(s.keys, manifestData, signatureData)
-	if err != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "cached release manifest is not valid; check for updates again"}
-	}
-	manifest, ok := updater.SelectManifest(manifests, version)
-	if !ok || manifest.Channel != channel {
-		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "requested version is not in the verified channel; check for updates again"}
-	}
-	if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release package URL is outside the configured HTTPS source"}
-	}
-	pinDir := filepath.Join(s.stateDir, "tasks", taskID)
-	if err := os.RemoveAll(pinDir); err != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to prepare the task manifest directory"}
-	}
-	if err := os.MkdirAll(pinDir, 0o750); err != nil {
-		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to create the task manifest directory"}
-	}
-	manifestPath := filepath.Join(pinDir, updater.ReleaseManifestName)
-	if err := updater.AtomicWriteFile(manifestPath, manifestData, 0o640); err != nil {
-		_ = os.RemoveAll(pinDir)
-		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to persist the task manifest"}
-	}
-	if err := updater.AtomicWriteFile(manifestPath+".minisig", signatureData, 0o640); err != nil {
-		_ = os.RemoveAll(pinDir)
-		return "", &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to persist the task manifest signature"}
-	}
-	return manifestPath, nil
-}
-
 func (s *service) cleanupStaged(taskID string) {
 	if !validTaskID(taskID) {
 		return
@@ -803,14 +813,11 @@ func (s *service) runHelper(ctx context.Context, action string, args ...string) 
 	if err != nil {
 		code := "helper_failed"
 		message := strings.TrimSpace(stderr.String())
-		if strings.HasPrefix(message, "service_start_failed:") {
-			code = "service_start_failed"
-		} else if strings.HasPrefix(message, "signature_invalid:") {
-			code = "signature_invalid"
-		} else if strings.HasPrefix(message, "hash_mismatch:") {
-			code = "hash_mismatch"
-		} else if strings.HasPrefix(message, "invalid_request:") {
-			code = "invalid_request"
+		if prefix, _, found := strings.Cut(message, ":"); found {
+			switch prefix {
+			case "service_start_failed", "signature_invalid", "hash_mismatch", "invalid_request", "source_mismatch", "network_error", "verification_failed", "check_failed":
+				code = prefix
+			}
 		}
 		if message == "" {
 			message = err.Error()

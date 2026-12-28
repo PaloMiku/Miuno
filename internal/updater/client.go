@@ -46,8 +46,8 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
-// Check asks the updater to verify and cache all releases of one
-// channel from the configured HTTPS release source.
+// Check asks the updater to read all releases of one channel from the
+// configured GitHub repository.
 func (c *Client) Check(ctx context.Context, channel string) (CheckResult, error) {
 	client := *c
 	if client.Timeout < OnlineCheckTimeout {
@@ -66,8 +66,12 @@ func (c *Client) Check(ctx context.Context, channel string) (CheckResult, error)
 
 // CreateTask submits one explicit upgrade or rollback to the local updater.
 func (c *Client) CreateTask(ctx context.Context, params CreateTaskParams) (TaskSummary, error) {
+	client := *c
+	if client.Timeout < OnlineCheckTimeout {
+		client.Timeout = OnlineCheckTimeout
+	}
 	var result CreateTaskResult
-	if err := c.call(ctx, ActionCreateTask, params, &result); err != nil {
+	if err := client.call(ctx, ActionCreateTask, params, &result); err != nil {
 		return TaskSummary{}, err
 	}
 	return result.Task, nil

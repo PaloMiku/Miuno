@@ -38,8 +38,6 @@ type service struct {
 	keys          []updater.TrustedKey
 	logger        *slog.Logger
 
-	onlineMu sync.Mutex
-
 	tasksMu  sync.Mutex
 	tasks    map[string]*storedTask
 	activeID string
@@ -181,13 +179,13 @@ func handleConnection(ctx context.Context, conn *net.UnixConn, allowedUIDs map[u
 
 	callCtx := ctx
 	callCancel := func() {}
-	if request.Action == updater.ActionCheck {
+	if request.Action == updater.ActionCheck || request.Action == updater.ActionCreateTask {
 		if err := conn.SetDeadline(time.Now().Add(updater.OnlineCheckTimeout + 5*time.Second)); err != nil {
 			writeResponse(conn, updater.Response{
 				Protocol: updater.ProtocolVersion,
 				ID:       request.ID,
 				OK:       false,
-				Error:    &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to extend check deadline"},
+				Error:    &updater.ResponseError{Code: updater.ErrorInternal, Message: "failed to extend request deadline"},
 			}, logger)
 			return
 		}
@@ -278,53 +276,14 @@ func (s *service) call(ctx context.Context, action string, params json.RawMessag
 }
 
 func (s *service) checkUpdates(ctx context.Context, channel string) (updater.CheckResult, error) {
-	manifestURL, err := updater.ReleaseManifestURL(s.releaseSource, channel)
-	if err != nil {
-		return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
-	}
-	manifestData, err := updater.FetchReleaseFile(ctx, s.releaseSource, manifestURL, updater.MaxFrameBytes, updater.OnlineFetchTimeout)
+	releases, err := updater.ListGitHubReleases(ctx, s.releaseSource, channel)
 	if err != nil {
 		return updater.CheckResult{}, err
 	}
-	signatureData, err := updater.FetchReleaseFile(ctx, s.releaseSource, manifestURL+".minisig", 16<<10, updater.OnlineFetchTimeout)
-	if err != nil {
-		return updater.CheckResult{}, err
-	}
-	manifests, err := updater.VerifyManifests(s.keys, manifestData, signatureData)
-	if err != nil {
-		return updater.CheckResult{}, err
-	}
-	releases := make([]updater.Release, 0, len(manifests))
 	var latest *updater.Release
-	for _, manifest := range manifests {
-		if manifest.Channel != channel {
-			return updater.CheckResult{}, errors.New("release manifest channel does not match the checked channel")
-		}
-		if err := updater.ValidateReleaseURL(s.releaseSource, manifest.PackageURL); err != nil {
-			return updater.CheckResult{}, fmt.Errorf("%w: %v", updater.ErrReleaseSource, err)
-		}
-		release := manifest.Release()
-		releases = append(releases, release)
-		if latest == nil {
-			latest = &release
-			continue
-		}
-		order, err := updater.CompareVersions(release.Version, latest.Version)
-		if err != nil {
-			return updater.CheckResult{}, err
-		}
-		if order > 0 {
-			latest = &release
-		}
-	}
-	cacheDir := filepath.Join(s.stateDir, "online", channel)
-	s.onlineMu.Lock()
-	defer s.onlineMu.Unlock()
-	if err := updater.AtomicWriteFile(filepath.Join(cacheDir, updater.ReleaseManifestName), manifestData, 0o640); err != nil {
-		return updater.CheckResult{}, fmt.Errorf("cache verified manifest: %w", err)
-	}
-	if err := updater.AtomicWriteFile(filepath.Join(cacheDir, updater.ReleaseManifestName+".minisig"), signatureData, 0o640); err != nil {
-		return updater.CheckResult{}, fmt.Errorf("cache verified manifest signature: %w", err)
+	if len(releases) > 0 {
+		release := releases[0]
+		latest = &release
 	}
 	return updater.CheckResult{
 		Channel:        channel,
@@ -339,13 +298,13 @@ func (s *service) checkUpdates(ctx context.Context, channel string) (updater.Che
 func checkResponseError(err error) *updater.ResponseError {
 	switch {
 	case errors.Is(err, updater.ErrReleaseSource):
-		return &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source or package URL is outside the configured HTTPS source"}
+		return &updater.ResponseError{Code: updater.ErrorSourceMismatch, Message: "release source is invalid or outside the configured GitHub repository"}
 	case errors.Is(err, updater.ErrReleaseNetwork):
-		return &updater.ResponseError{Code: updater.ErrorNetwork, Message: "release source could not be reached or returned an error"}
+		return &updater.ResponseError{Code: updater.ErrorNetwork, Message: "GitHub Releases could not be reached or returned an error"}
 	case errors.Is(err, updater.ErrReleaseTooLarge):
-		return &updater.ResponseError{Code: updater.ErrorCheckFailed, Message: "release manifest exceeds the allowed size"}
+		return &updater.ResponseError{Code: updater.ErrorCheckFailed, Message: "GitHub Releases response exceeds the allowed size"}
 	default:
-		return &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "release manifest signature, channel or package source verification failed"}
+		return &updater.ResponseError{Code: updater.ErrorVerificationFailed, Message: "GitHub release metadata verification failed"}
 	}
 }
 

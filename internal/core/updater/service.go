@@ -288,8 +288,12 @@ func (s *Service) validateInput(input CreateTaskInput) (CreateTaskInput, error) 
 			return input, &Error{Code: CodeInvalidParams, Message: "an online upgrade does not take manifestPath or packagePath"}
 		}
 	} else {
-		if input.Source != "" {
-			return input, &Error{Code: CodeInvalidParams, Message: "rollback does not take a source"}
+		switch input.Source {
+		case "":
+			input.Source = updaterproto.TaskSourceOnline
+		case updaterproto.TaskSourceOnline:
+		default:
+			return input, &Error{Code: CodeInvalidParams, Message: "rollback source must be online"}
 		}
 		if comparison >= 0 {
 			return input, &Error{Code: CodeInvalidParams, Message: "rollback target must be older than the installed version"}
@@ -374,7 +378,7 @@ func (s *Service) prepareAndSubmit(ctx context.Context, task Task, actorID strin
 	}
 	s.pruneBackups(finalBackup)
 
-	callCtx, cancel := context.WithTimeout(ctx, updaterproto.DefaultTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, updaterproto.OnlineCheckTimeout)
 	summary, err := updaterproto.NewClient(s.cfg.Updater.Socket).CreateTask(callCtx, updaterproto.CreateTaskParams{
 		TaskID:       task.ID,
 		Kind:         input.Kind,

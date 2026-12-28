@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"strings"
 )
 
@@ -78,6 +79,27 @@ func SelectManifest(manifests []Manifest, version string) (Manifest, bool) {
 		}
 	}
 	return Manifest{}, false
+}
+
+// ReadManifestFile reads and strictly validates one unsigned pinned manifest.
+func ReadManifestFile(filePath string) (Manifest, []byte, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return Manifest{}, nil, fmt.Errorf("updater: read manifest: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(bytes.TrimSpace(data)))
+	dec.DisallowUnknownFields()
+	var manifest Manifest
+	if err := dec.Decode(&manifest); err != nil {
+		return Manifest{}, nil, fmt.Errorf("updater: invalid manifest: %w", err)
+	}
+	if !errors.Is(dec.Decode(new(any)), io.EOF) {
+		return Manifest{}, nil, errors.New("updater: manifest has trailing data")
+	}
+	if err := manifest.Validate(); err != nil {
+		return Manifest{}, nil, err
+	}
+	return manifest, data, nil
 }
 
 // Validate reports whether the manifest is complete and safe to act on.

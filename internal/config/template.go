@@ -177,15 +177,16 @@ redis:
 # starts without it. The updater is a separate binary, systemd unit and Unix
 # socket; install docs/updater.md before enabling this block.
 #
-# publicKeys lists root-managed minisign public key files for documentation and
-# configuration validation. The updater process loads and trusts those key
-# files itself. releaseSource is a URL or identifier shown to the administrator.
+# publicKeys lists root-managed minisign public key files used for local signed
+# packages. The updater process loads and trusts those key files itself.
+# releaseSource is the GitHub repository URL whose Releases provide the
+# online version list and full packages for the current architecture.
 #
 # updater:
 #   enabled: false
 #   socket: /run/miuno-updater/updater.sock
 #   channel: stable
-#   releaseSource: https://releases.example.com/miuno/
+#   releaseSource: https://github.com/example/miuno
 #   publicKeys:
 #     - /etc/miuno-updater/keys/release-1.pub
 

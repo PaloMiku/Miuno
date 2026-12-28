@@ -52,10 +52,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<MkInfo :warn="!release.migrationRollbackCompatible">
 										{{ release.migrationRollbackCompatible ? t.rollbackCompatible : t.rollbackIncompatible }}
 									</MkInfo>
-									<MkButton v-if="release.online" primary :disabled="busy" @click="submitTask({ kind: 'upgrade', source: 'online', version: release.version })">
+									<MkButton v-if="release.online && canUpgrade(release)" primary :disabled="busy" @click="submitTask({ kind: 'upgrade', source: 'online', version: release.version })">
 										<i class="ti ti-arrow-up"></i> {{ t.kindUpgrade }} · {{ release.version }}
 									</MkButton>
-									<MkButton v-else :disabled="busy" @click="installLocal(release.version)">{{ t.useThisVersion }}</MkButton>
+									<MkButton v-else-if="release.online && canRollback(release)" :disabled="busy" @click="submitTask({ kind: 'rollback', source: 'online', version: release.version })">
+										<i class="ti ti-history"></i> {{ t.kindRollback }} · {{ release.version }}
+									</MkButton>
+									<MkButton v-else-if="!release.online" :disabled="busy" @click="installLocal(release.version)">{{ t.useThisVersion }}</MkButton>
 								</div>
 							</MkFolder>
 						</div>
@@ -183,6 +186,13 @@ function canUpgrade(release: UpdaterRelease) {
 		compareVersions(current.currentVersion, release.minSupportedVersion) >= 0;
 }
 
+function canRollback(release: UpdaterRelease) {
+	const current = status.value;
+	return current != null && release.channel === channel.value &&
+		validate(current.currentVersion) && validate(release.version) &&
+		compareVersions(release.version, current.currentVersion) < 0;
+}
+
 const releaseList = computed(() => {
 	const versions = new Map<string, UpdaterRelease & { online: boolean }>();
 	if (releases.value?.status === 'ready' && releases.value.channel === channel.value) {
@@ -192,7 +202,7 @@ const releaseList = computed(() => {
 	}
 	if (checkResult.value?.channel === channel.value) {
 		for (const release of checkResult.value.releases) {
-			if (canUpgrade(release)) versions.set(release.version, { ...release, online: true });
+			if (canUpgrade(release) || canRollback(release)) versions.set(release.version, { ...release, online: true });
 		}
 	}
 	return [...versions.values()].sort((a, b) => compareVersions(b.version, a.version));
@@ -294,13 +304,31 @@ async function installLocal(version = '') {
 	});
 }
 
-async function rollback() {
-	const { canceled, result } = await os.inputText({ title: t.kindRollback, text: t.rollbackNotice, placeholder: t.targetVersion, minLength: 1 });
-	if (!canceled) await submitTask({ kind: 'rollback', version: result.trim() });
+async function rollback(version = '') {
+	if (!ready.value || busy.value) return;
+	if (checkResult.value?.channel !== channel.value) {
+		await checkForUpdates();
+	}
+	if (checkResult.value?.channel !== channel.value) return;
+	const candidates = checkResult.value.releases.filter(canRollback);
+	if (candidates.length === 0) {
+		await os.alert({ type: 'warning', title: t.kindRollback, text: t.noRollbackReleases });
+		return;
+	}
+	if (!version) {
+		const { canceled, result } = await os.select({
+			title: t.kindRollback,
+			items: candidates.map(release => ({ label: release.version, value: release.version })),
+		});
+		if (canceled || result == null) return;
+		version = result;
+	}
+	if (!candidates.some(release => release.version === version)) return;
+	await submitTask({ kind: 'rollback', source: 'online', version });
 }
 
 type TaskInput =
-	| { kind: 'rollback'; version: string }
+	| { kind: 'rollback'; source: 'online'; version: string }
 	| { kind: 'upgrade'; source: 'online'; version: string }
 	| { kind: 'upgrade'; source: 'local'; version: string; manifestPath: string; packagePath: string };
 
@@ -314,12 +342,14 @@ async function submitTask(input: TaskInput) {
 		text: t.confirmTask,
 	});
 	if (canceled || busy.value || !ready.value || selected !== channel.value) return;
-	if (input.kind === 'upgrade' && input.source === 'online' && !releaseList.value.some(release => release.online && release.version === input.version)) return;
+	if (input.kind === 'rollback' || input.source === 'online') {
+		if (!releaseList.value.some(release => release.online && release.version === input.version)) return;
+	}
 	submitting.value = true;
 	submitted.value = false;
 	submitError.value = '';
 	try {
-		await miunoApi('admin/updater/create-task', input.kind === 'upgrade' ? { ...input, channel: selected } : input);
+		await miunoApi('admin/updater/create-task', { ...input, channel: selected });
 		submitted.value = true;
 		await load();
 	} catch (err) {
