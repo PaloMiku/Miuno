@@ -8,6 +8,7 @@ import { Schema } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView, Decoration, DecorationSet } from 'prosemirror-view';
 import { body } from './mfm-source.js';
+import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
 import type { AppContext } from 'vue';
 import type { Node } from 'prosemirror-model';
 import type { TextRange } from './text.js';
@@ -137,6 +138,7 @@ export function mountVisualEditor(host: HTMLElement, context: AppContext, option
 	enter: () => void;
 	editingPanel: () => boolean;
 	keydown: (event: KeyboardEvent) => void;
+	textColoring?: () => boolean;
 }) {
 	const initial = options.read();
 	const doc = documentFor(initial.text, initial.parts);
@@ -170,6 +172,20 @@ export function mountVisualEditor(host: HTMLElement, context: AppContext, option
 	function decorations(state: EditorState) {
 		const list: Decoration[] = [];
 		const { from, to } = state.selection;
+		const colorText = options.textColoring?.() ?? false;
+		if (colorText) {
+			state.doc.descendants((node, pos, parent) => {
+				if (!node.isText || node.text == null) return;
+				if (parent?.type.name === 'span' && parent.attrs.kind === 'fn') return;
+				for (const segment of segmentTextColoring(node.text)) {
+					if (segment.category != null) {
+						list.push(Decoration.inline(pos + segment.start, pos + segment.end, {
+							class: novelTextColorClass(segment.category),
+						}));
+					}
+				}
+			});
+		}
 		state.doc.descendants((node, pos) => {
 			if (node.attrs.kind !== 'fn') return;
 			const end = pos + node.nodeSize;

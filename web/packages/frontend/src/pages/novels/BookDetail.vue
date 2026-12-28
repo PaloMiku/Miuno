@@ -33,29 +33,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<h1>{{ book.title }}</h1>
 					<div :class="$style.meta">
 						<NovelAuthor class="_link" :username="book.username"/>
-						<span v-if="book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
+						<span v-if="book.draft || book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
 					</div>
 					<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
 					<p v-else :class="$style.noDescription">{{ t.noDescription }}</p>
 				</div>
 				<div v-if="hasSide" :class="$style.side">
 					<div :class="$style.actions">
-						<MkButton full v-if="earliestPublished" primary type="routerLink" :to="'/novels/' + earliestPublished.id">
+						<MkButton v-if="earliestPublished" full primary type="routerLink" :to="'/novels/' + earliestPublished.id">
 							<i class="ti ti-player-play"></i> {{ t.readFromStart }}
 						</MkButton>
-						<MkButton full v-if="isOwner" :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
+						<MkButton v-if="isOwner" full :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
 							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
 						</MkButton>
-						<MkButton full v-if="isOwner" type="routerLink" :to="bookPath(book.id) + '/edit'">
+						<MkButton v-if="isOwner" full type="routerLink" :to="bookPath(book.id) + '/edit'">
 							<i class="ti ti-pencil"></i> {{ t.editBook }}
 						</MkButton>
-						<MkButton full v-if="$i" :wait="shelfBusy" @click="toggleShelf">
+						<MkButton v-if="isOwner" full @click="showVolumeManager = !showVolumeManager">
+							<i class="ti ti-stack-2"></i> {{ t.volumeManager }}
+						</MkButton>
+						<MkButton v-if="isOwner" full :wait="bookStatusBusy" @click="toggleBookDraft">
+							<i :class="book.draft ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
+							{{ book.draft ? t.publish : t.unpublish }}
+						</MkButton>
+						<MkButton v-if="$i" full :wait="shelfBusy" @click="toggleShelf">
 							<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
 							{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
 						</MkButton>
 						<MkButton
-							full
 							v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
+							full
 							type="routerLink"
 							:to="'/novels/' + book.latestChapterId"
 						>
@@ -63,6 +70,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkButton>
 					</div>
 				</div>
+			</section>
+
+			<section v-if="isOwner && showVolumeManager" class="_panel" :class="$style.volumePanel">
+				<header :class="$style.volumePanelHeader">
+					<strong><i class="ti ti-stack-2"></i> {{ t.volumeManager }}</strong>
+					<MkButton small primary :wait="volumeBusy" @click="createVolume">
+						<i class="ti ti-plus"></i> {{ t.addVolume }}
+					</MkButton>
+				</header>
+				<div v-if="volumes.length" :class="$style.volumeRows">
+					<div v-for="volume in volumes" :key="volume.id" :class="$style.volumeRow">
+						<span :class="$style.volumeRowTitle">{{ volume.title }}</span>
+						<div :class="$style.volumeRowActions">
+							<MkButton small :disabled="volumeBusy" @click="renameVolume(volume)">
+								<i class="ti ti-pencil"></i> {{ t.renameVolume }}
+							</MkButton>
+							<MkButton small danger :disabled="volumeBusy" @click="deleteVolume(volume)">
+								<i class="ti ti-trash"></i> {{ t.deleteVolume }}
+							</MkButton>
+						</div>
+					</div>
+				</div>
+				<div v-else :class="$style.volumeEmpty">{{ t.volumeEmpty }}</div>
 			</section>
 
 			<section class="_panel" :class="$style.catalog">
@@ -73,8 +103,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<MkRadios v-if="book.chapterCount > 1" v-model="order" :options="orderOptions"/>
 				</header>
-				<div v-if="chapters.length" :class="$style.chapters">
-					<div v-for="chapter in displayedChapters" :key="chapter.id" :class="$style.chapter">
+				<div v-if="chapters.length || (isOwner && volumes.length)" :class="$style.chapters">
+					<section v-for="group in displayedGroups" :key="group.volumeId ?? 'ungrouped'" :class="$style.volumeGroup">
+						<header v-if="group.volume || volumes.length" :class="$style.volumeHeader">
+							<strong>{{ group.volume?.title ?? t.noVolume }}</strong>
+							<small>{{ group.chapters.length }}</small>
+						</header>
+						<div v-for="chapter in group.chapters" :key="chapter.id" :class="$style.chapter">
 						<MkA :to="'/novels/' + chapter.id" :class="$style.chapterMain">
 							<span :class="$style.chapterText">
 								<span :class="$style.chapterTitle">
@@ -87,11 +122,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</small>
 							</span>
 						</MkA>
-						<MkA v-if="isOwner" :to="'/novels/' + chapter.id + '/edit'" :class="$style.edit">
-							<i class="ti ti-pencil"></i>
-							<span>{{ t.editChapter }}</span>
-						</MkA>
-					</div>
+						<div v-if="isOwner" :class="$style.chapterActions">
+							<button
+								type="button"
+								:class="$style.chapterToggle"
+								:disabled="chapterStatusBusyId != null"
+								@click="toggleChapterDraft(chapter)"
+							>
+								<i :class="chapter.draft ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
+								<span>{{ chapter.draft ? t.publishChapter : t.unpublish }}</span>
+							</button>
+							<MkA :to="'/novels/' + chapter.id + '/edit'" :class="$style.edit">
+								<i class="ti ti-pencil"></i>
+								<span>{{ t.editChapter }}</span>
+							</MkA>
+						</div>
+						</div>
+						<div v-if="!group.chapters.length" :class="$style.groupEmpty">{{ t.catalogEmpty }}</div>
+					</section>
 				</div>
 				<MkLoading v-else-if="loadingChapters"/>
 				<MkResult v-else-if="failedChapters" type="error" :text="t.loadError">
@@ -134,21 +182,31 @@ import NovelAuthor from './NovelAuthor.vue';
 import {
 	BOOK_PAGE_SIZE,
 	bookPath,
+	createBookVolume,
+	deleteBookVolume,
 	fetchBook,
 	fetchBookChapters,
+	fetchBookVolumes,
+	fetchChapter,
+	updateBookVolume,
 } from './books.js';
-import type { BookChapter, BookDetail } from './books.js';
+import type { BookChapter, BookDetail, BookVolume } from './books.js';
 
 const props = defineProps<{ bookId: string }>();
 const t = i18n.ts._novels;
 const book = ref<BookDetail | null>(null);
 const chapters = ref<BookChapter[]>([]);
+const volumes = ref<BookVolume[]>([]);
+const showVolumeManager = ref(false);
+const volumeBusy = ref(false);
 const loading = ref(false);
 const failed = ref(false);
 const loadingChapters = ref(false);
 const failedChapters = ref(false);
 const moreChapters = ref(false);
 const shelfBusy = ref(false);
+const bookStatusBusy = ref(false);
+const chapterStatusBusyId = ref<string | null>(null);
 const coverFailed = ref(false);
 const order = ref<'newest' | 'oldest'>('newest');
 
@@ -167,6 +225,25 @@ const orderOptions = computed<MkRadiosOption[]>(() => [
 	{ value: 'oldest', label: t.oldestFirst },
 ]);
 const displayedChapters = computed(() => order.value === 'oldest' ? [...chapters.value].reverse() : chapters.value);
+const displayedGroups = computed(() => {
+	if (volumes.value.length === 0) {
+		return [{ volumeId: null, volume: null, chapters: displayedChapters.value }];
+	}
+	const ordered = displayedChapters.value;
+	const knownIds = new Set(volumes.value.map(volume => volume.id));
+	const groups: { volumeId: string | null; volume: BookVolume | null; chapters: BookChapter[] }[] = [];
+	for (const volume of volumes.value) {
+		const items = ordered.filter(chapter => chapter.volumeId === volume.id);
+		if (items.length || isOwner.value) {
+			groups.push({ volumeId: volume.id, volume, chapters: items });
+		}
+	}
+	const ungrouped = ordered.filter(chapter => chapter.volumeId == null || !knownIds.has(chapter.volumeId));
+	if (ungrouped.length || isOwner.value) {
+		groups.push({ volumeId: null, volume: null, chapters: ungrouped });
+	}
+	return groups;
+});
 const earliestPublished = computed(() => {
 	if (loadingChapters.value || failedChapters.value || moreChapters.value) return null;
 	for (let i = chapters.value.length - 1; i >= 0; i--) {
@@ -189,6 +266,10 @@ async function loadBook(): Promise<void> {
 		const loaded = await fetchBook(props.bookId, current.signal);
 		if (run !== bookGeneration || current.signal.aborted) return;
 		book.value = loaded;
+		const loadedVolumes = await fetchBookVolumes(props.bookId, current.signal).catch(() => []);
+		if (run !== bookGeneration || current.signal.aborted) return;
+		volumes.value = loadedVolumes;
+		if (!isOwner.value) showVolumeManager.value = false;
 	} catch {
 		if (run !== bookGeneration || current.signal.aborted) return;
 		failed.value = true;
@@ -233,6 +314,8 @@ function resetChapters(): void {
 
 function reset(): void {
 	book.value = null;
+	volumes.value = [];
+	showVolumeManager.value = false;
 	void loadBook();
 	resetChapters();
 }
@@ -240,6 +323,126 @@ function reset(): void {
 function refresh(): void {
 	void loadBook();
 	resetChapters();
+}
+
+async function reloadVolumes(): Promise<void> {
+	try {
+		volumes.value = await fetchBookVolumes(props.bookId);
+	} catch {
+		// Keep the last shown volumes when refreshing fails.
+	}
+}
+
+async function createVolume(): Promise<void> {
+	if (!isOwner.value || volumeBusy.value) return;
+	const { canceled, result } = await os.inputText({
+		title: t.volumeTitle,
+		placeholder: t.volumeNamePlaceholder,
+		default: '',
+		maxLength: 150,
+	});
+	const title = result?.trim() ?? '';
+	if (canceled || title === '') return;
+	volumeBusy.value = true;
+	try {
+		await createBookVolume(props.bookId, title);
+		await reloadVolumes();
+	} catch {
+		os.alert({ type: 'error', text: t.volumeSaveError });
+	} finally {
+		volumeBusy.value = false;
+	}
+}
+
+async function renameVolume(volume: BookVolume): Promise<void> {
+	if (!isOwner.value || volumeBusy.value) return;
+	const { canceled, result } = await os.inputText({
+		title: t.volumeTitle,
+		placeholder: t.volumeNamePlaceholder,
+		default: volume.title,
+		maxLength: 150,
+	});
+	const title = result?.trim() ?? '';
+	if (canceled || title === '' || title === volume.title) return;
+	volumeBusy.value = true;
+	try {
+		await updateBookVolume(volume.id, title);
+		await reloadVolumes();
+	} catch {
+		os.alert({ type: 'error', text: t.volumeSaveError });
+	} finally {
+		volumeBusy.value = false;
+	}
+}
+
+async function deleteVolume(volume: BookVolume): Promise<void> {
+	if (!isOwner.value || volumeBusy.value) return;
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.tsx._novels.deleteVolumeConfirm({ title: volume.title }),
+	});
+	if (canceled) return;
+	volumeBusy.value = true;
+	try {
+		await deleteBookVolume(volume.id);
+		await reloadVolumes();
+	} catch {
+		os.alert({ type: 'error', text: t.volumeSaveError });
+	} finally {
+		volumeBusy.value = false;
+	}
+}
+
+async function toggleBookDraft(): Promise<void> {
+	const current = book.value;
+	if (current == null || !isOwner.value || bookStatusBusy.value) return;
+	const target = !current.draft;
+	if (target) {
+		const { canceled } = await os.confirm({ type: 'warning', text: t.unpublishConfirm });
+		if (canceled || book.value?.id !== current.id) return;
+	}
+	bookStatusBusy.value = true;
+	try {
+		await miunoApi('miuno/books/update', {
+			bookId: current.id,
+			title: current.title,
+			description: current.description,
+			draft: target,
+		});
+		if (book.value?.id === current.id) {
+			book.value = { ...book.value, draft: target };
+		}
+	} catch {
+		os.alert({ type: 'error', text: t.saveError });
+	} finally {
+		bookStatusBusy.value = false;
+	}
+}
+
+async function toggleChapterDraft(chapter: BookChapter): Promise<void> {
+	if (chapterStatusBusyId.value != null) return;
+	const target = !chapter.draft;
+	if (target) {
+		const { canceled } = await os.confirm({ type: 'warning', text: t.unpublishConfirm });
+		if (canceled || !chapters.value.some(item => item.id === chapter.id)) return;
+	}
+	chapterStatusBusyId.value = chapter.id;
+	try {
+		const latest = await fetchChapter(chapter.id);
+		await miunoApi('miuno/novels/update', {
+			id: chapter.id,
+			title: latest.chapter.title,
+			series: latest.chapter.series,
+			body: latest.chapter.body,
+			volumeId: latest.chapter.volumeId ?? null,
+			draft: target,
+		});
+		refresh();
+	} catch {
+		os.alert({ type: 'error', text: t.saveError });
+	} finally {
+		chapterStatusBusyId.value = null;
+	}
 }
 
 async function toggleShelf(): Promise<void> {
@@ -288,6 +491,93 @@ definePage(() => ({
 
 <style lang="scss" module>
 @use './catalog';
+
+.volumePanel {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px 20px;
+}
+
+.volumePanelHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+
+	strong {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+}
+
+.volumeRows {
+	display: flex;
+	flex-direction: column;
+}
+
+.volumeRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 10px 0;
+
+	& + & {
+		border-top: solid 0.5px var(--MI_THEME-divider);
+	}
+}
+
+.volumeRowTitle {
+	flex: 1;
+	min-width: 120px;
+	overflow-wrap: anywhere;
+}
+
+.volumeRowActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.volumeEmpty {
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.6);
+	font-size: 0.9em;
+}
+
+.volumeGroup {
+	& + & {
+		border-top: solid 0.5px var(--MI_THEME-divider);
+	}
+}
+
+.volumeHeader {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 20px;
+	background: var(--MI_THEME-bg);
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.82);
+	font-size: 0.9em;
+
+	strong {
+		overflow-wrap: anywhere;
+	}
+
+	small {
+		color: color(from var(--MI_THEME-fg) srgb r g b / 0.58);
+	}
+}
+
+.groupEmpty {
+	padding: 14px 20px;
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.58);
+	font-size: 0.86em;
+}
 
 .backLink {
 	display: inline-flex;

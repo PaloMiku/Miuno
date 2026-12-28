@@ -21,9 +21,10 @@ import (
 )
 
 var (
-	ErrMissing     = errors.New("novel not found")
-	ErrBookMissing = errors.New("novel book not found")
-	ErrInvalid     = errors.New("invalid novel")
+	ErrMissing       = errors.New("novel not found")
+	ErrBookMissing   = errors.New("novel book not found")
+	ErrVolumeMissing = errors.New("novel volume not found")
+	ErrInvalid       = errors.New("invalid novel")
 )
 
 type Service struct {
@@ -53,6 +54,8 @@ func (s *Service) Show(ctx context.Context, id, viewer string) (sqlc.NovelShowRo
 type Manuscript struct {
 	Title, Series, Body string
 	Draft               bool
+	VolumeID            string
+	VolumeSet           bool
 }
 
 func (s *Service) Save(ctx context.Context, author, id string, m Manuscript) (string, error) {
@@ -62,13 +65,36 @@ func (s *Service) Save(ctx context.Context, author, id string, m Manuscript) (st
 	}
 
 	if id != "" {
+		var volumeID *string
+		if m.VolumeSet && m.VolumeID != "" {
+			chapter, err := s.queries.NovelChapterContext(ctx, sqlc.NovelChapterContextParams{
+				ChapterID: id,
+				Viewer:    author,
+			})
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", ErrMissing
+			}
+			if err != nil {
+				return "", fmt.Errorf("novel: check chapter for volume: %w", err)
+			}
+			if chapter.AuthorID != author {
+				return "", ErrMissing
+			}
+			if err := s.checkVolume(ctx, m.VolumeID, chapter.BookID, author); err != nil {
+				return "", err
+			}
+			value := m.VolumeID
+			volumeID = &value
+		}
 		count, err := s.queries.NovelUpdate(ctx, sqlc.NovelUpdateParams{
-			ID:       id,
-			AuthorID: author,
-			Title:    m.Title,
-			Series:   m.Series,
-			Body:     m.Body,
-			Draft:    m.Draft,
+			ID:        id,
+			AuthorID:  author,
+			Title:     m.Title,
+			Series:    m.Series,
+			Body:      m.Body,
+			Draft:     m.Draft,
+			VolumeSet: m.VolumeSet,
+			VolumeID:  volumeID,
 		})
 		if err == nil && count == 0 {
 			return "", ErrMissing
@@ -76,6 +102,9 @@ func (s *Service) Save(ctx context.Context, author, id string, m Manuscript) (st
 		return id, err
 	}
 
+	if m.VolumeSet && m.VolumeID != "" {
+		return "", ErrInvalid
+	}
 	novelID := mid.AID(time.Now())
 	err = db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
 		q := sqlc.New(tx)
@@ -105,6 +134,20 @@ func (s *Service) Delete(ctx context.Context, id, author string) error {
 		return ErrMissing
 	}
 	return err
+}
+
+func (s *Service) checkVolume(ctx context.Context, volumeID, bookID, author string) error {
+	volume, err := s.queries.NovelVolumeGet(ctx, volumeID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrVolumeMissing
+	}
+	if err != nil {
+		return fmt.Errorf("novel: read volume: %w", err)
+	}
+	if volume.BookID != bookID || volume.AuthorID != author {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func validateManuscript(m Manuscript) (Manuscript, error) {

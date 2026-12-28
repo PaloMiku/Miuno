@@ -76,7 +76,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="$style.meta">
 							<NovelAuthor :username="entry.book.username" :class="$style.author"/>
 							<MkA :to="bookPath(entry.book.id)" :class="$style.chapterCount">{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</MkA>
-							<span v-if="mode === 'mine' && entry.book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
+							<span v-if="mode === 'mine' && (entry.book.draft || entry.book.hasDrafts)" :class="$style.badge">{{ i18n.ts.draft }}</span>
 							<span v-if="entry.book.latestChapterId">
 								{{ t.latestChapter }} · {{ entry.book.latestChapterTitle }}
 							</span>

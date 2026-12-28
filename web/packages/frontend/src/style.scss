@@ -877,3 +877,28 @@ html[data-color-scheme=dark] ._woodenFrame {
 	0% { filter: hue-rotate(0deg) contrast(150%) saturate(150%); }
 	100% { filter: hue-rotate(360deg) contrast(150%) saturate(150%); }
 }
+
+:root {
+	--miuno-novel-color-quoted: #0f766e;
+	--miuno-novel-color-bracketed: #7c3aed;
+	--miuno-novel-color-punctuation: #64748b;
+	--miuno-novel-color-symbol: #db2777;
+	--miuno-novel-color-number: #c2410c;
+	--miuno-novel-color-latin: #2563eb;
+}
+
+html[data-color-scheme=dark] {
+	--miuno-novel-color-quoted: #5eead4;
+	--miuno-novel-color-bracketed: #c4b5fd;
+	--miuno-novel-color-punctuation: #94a3b8;
+	--miuno-novel-color-symbol: #f472b6;
+	--miuno-novel-color-number: #fdba74;
+	--miuno-novel-color-latin: #93c5fd;
+}
+
+.miuno-novel-color-quoted { color: var(--miuno-novel-color-quoted); }
+.miuno-novel-color-bracketed { color: var(--miuno-novel-color-bracketed); }
+.miuno-novel-color-punctuation { color: var(--miuno-novel-color-punctuation); }
+.miuno-novel-color-symbol { color: var(--miuno-novel-color-symbol); }
+.miuno-novel-color-number { color: var(--miuno-novel-color-number); }
+.miuno-novel-color-latin { color: var(--miuno-novel-color-latin); }

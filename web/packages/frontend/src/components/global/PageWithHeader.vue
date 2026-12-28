@@ -8,10 +8,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkStickyContainer>
 		<template #header>
 			<MkPageHeader v-if="prefer.s.showPageTabBarBottom && (props.tabs?.length ?? 0) > 0" v-bind="pageHeaderPropsWithoutTabs">
-				<template v-if="$slots.leading" #leading><slot name="leading"/></template>
+				<template v-if="$slots.leading" #leading><slot name="leading"></slot></template>
 			</MkPageHeader>
 			<MkPageHeader v-else v-model:tab="tab" v-bind="pageHeaderProps">
-				<template v-if="$slots.leading" #leading><slot name="leading"/></template>
+				<template v-if="$slots.leading" #leading><slot name="leading"></slot></template>
 			</MkPageHeader>
 		</template>
 		<div :class="$style.body">

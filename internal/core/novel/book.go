@@ -26,6 +26,7 @@ type BookSummary struct {
 	Title                string
 	Description          string
 	CoverURL             *string
+	Draft                bool
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -44,6 +45,7 @@ type ChapterSummary struct {
 	Series   string
 	AuthorID string
 	Draft    bool
+	VolumeID *string
 	Username string
 	Excerpt  string
 	Length   int32
@@ -63,6 +65,7 @@ type ChapterContext struct {
 	ID              string
 	AuthorID        string
 	BookID          string
+	VolumeID        *string
 	Title           string
 	Series          string
 	Body            string
@@ -92,6 +95,8 @@ type BookManuscript struct {
 	Description  string
 	CoverFileID  *string
 	CoverFileSet bool
+	Draft        bool
+	DraftSet     bool
 }
 
 func (s *Service) ListBooks(ctx context.Context, author, before string) ([]BookSummary, error) {
@@ -119,6 +124,7 @@ func (s *Service) ListBooks(ctx context.Context, author, before string) ([]BookS
 			Title:                row.Title,
 			Description:          row.Description,
 			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
+			Draft:                row.Draft,
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            false,
 			LatestChapterID:      row.LatestChapterID,
@@ -154,6 +160,7 @@ func (s *Service) ListMyBooks(ctx context.Context, owner, before string) ([]Book
 			Title:                row.Title,
 			Description:          row.Description,
 			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
+			Draft:                row.Draft,
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            row.HasDrafts,
 			LatestChapterID:      row.LatestChapterID,
@@ -187,6 +194,7 @@ func (s *Service) ShowBook(ctx context.Context, bookID, viewer string) (BookDeta
 			Title:                row.Title,
 			Description:          row.Description,
 			CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
+			Draft:                row.Draft,
 			ChapterCount:         row.ChapterCount,
 			HasDrafts:            row.HasDrafts,
 			LatestChapterID:      row.LatestChapterID,
@@ -216,6 +224,7 @@ func (s *Service) CreateBook(ctx context.Context, author string, m BookManuscrip
 		Title:       m.Title,
 		Description: m.Description,
 		CoverFileID: coverFileID,
+		Draft:       m.Draft && m.DraftSet,
 	}); err != nil {
 		return "", fmt.Errorf("novel: create book: %w", err)
 	}
@@ -241,6 +250,8 @@ func (s *Service) UpdateBook(ctx context.Context, author, bookID string, m BookM
 		Description:    m.Description,
 		CoverFileGiven: m.CoverFileSet,
 		CoverFileID:    coverFileID,
+		DraftGiven:     m.DraftSet,
+		Draft:          m.Draft,
 	})
 	if err != nil {
 		return "", fmt.Errorf("novel: update book: %w", err)
@@ -358,6 +369,7 @@ func (s *Service) ListBookChapters(ctx context.Context, bookID, viewer, before s
 			Series:   row.Series,
 			AuthorID: row.AuthorID,
 			Draft:    row.Draft,
+			VolumeID: row.VolumeID,
 			Username: row.Username,
 			Excerpt:  row.Excerpt,
 			Length:   row.Length,
@@ -366,16 +378,24 @@ func (s *Service) ListBookChapters(ctx context.Context, bookID, viewer, before s
 	return out, nil
 }
 
-func (s *Service) CreateBookChapter(ctx context.Context, author, bookID, title, body string, draft bool) (string, error) {
+func (s *Service) CreateBookChapter(ctx context.Context, author, bookID, volumeID, title, body string, draft bool) (string, error) {
 	m, err := validateManuscript(Manuscript{Title: title, Body: body, Draft: draft})
 	if err != nil {
 		return "", err
+	}
+	var volume *string
+	if volumeID != "" {
+		if err := s.checkVolume(ctx, volumeID, bookID, author); err != nil {
+			return "", err
+		}
+		volume = &volumeID
 	}
 	id := mid.AID(time.Now())
 	count, err := s.queries.NovelBookChapterCreate(ctx, sqlc.NovelBookChapterCreateParams{
 		ID:       id,
 		AuthorID: author,
 		BookID:   bookID,
+		VolumeID: volume,
 		Title:    m.Title,
 		Body:     m.Body,
 		Draft:    m.Draft,
@@ -405,6 +425,7 @@ func (s *Service) ChapterContext(ctx context.Context, chapterID, viewer string) 
 		ID:              row.ID,
 		AuthorID:        row.AuthorID,
 		BookID:          row.BookID,
+		VolumeID:        row.VolumeID,
 		Title:           row.Title,
 		Series:          row.Series,
 		Body:            row.Body,
@@ -478,6 +499,7 @@ func (s *Service) Shelf(ctx context.Context, owner, before string) ([]ShelfItem,
 				Title:                row.Title,
 				Description:          row.Description,
 				CoverURL:             coverURL(coverFiles, row.CoverFileID, row.AuthorID),
+				Draft:                row.Draft,
 				ChapterCount:         row.ChapterCount,
 				HasDrafts:            row.HasDrafts,
 				LatestChapterID:      row.LatestChapterID,

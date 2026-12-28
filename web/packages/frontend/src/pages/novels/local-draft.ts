@@ -12,6 +12,7 @@ export type NovelDraftBase = {
 	series: string;
 	body: string;
 	published: boolean;
+	volumeId?: string | null;
 };
 
 export type NovelLocalDraft = {
@@ -22,6 +23,7 @@ export type NovelLocalDraft = {
 	series: string;
 	body: string;
 	base: NovelDraftBase | null;
+	volumeId?: string | null;
 	updatedAt: number;
 };
 
@@ -41,7 +43,8 @@ function isNovelDraftBase(value: unknown): value is NovelDraftBase {
 		&& typeof value.title === 'string'
 		&& typeof value.series === 'string'
 		&& typeof value.body === 'string'
-		&& typeof value.published === 'boolean';
+		&& typeof value.published === 'boolean'
+		&& (value.volumeId === undefined || value.volumeId === null || typeof value.volumeId === 'string');
 }
 
 function isNovelLocalDraft(value: unknown): value is NovelLocalDraft {
@@ -53,6 +56,7 @@ function isNovelLocalDraft(value: unknown): value is NovelLocalDraft {
 		&& typeof value.series === 'string'
 		&& typeof value.body === 'string'
 		&& (value.base === null || isNovelDraftBase(value.base))
+		&& (value.volumeId === undefined || value.volumeId === null || typeof value.volumeId === 'string')
 		&& typeof value.updatedAt === 'number';
 }
 
@@ -79,7 +83,7 @@ export function readNovelLocalDraft(accountId: string, novelId: string | null, n
 export function writeNovelLocalDraft(
 	accountId: string,
 	novelId: string | null,
-	draft: Pick<NovelLocalDraft, 'title' | 'series' | 'body' | 'base'>,
+	draft: Pick<NovelLocalDraft, 'title' | 'series' | 'body' | 'base'> & { volumeId?: string | null },
 	newDraftScope: string | null = null,
 ): boolean {
 	const value: NovelLocalDraft = {
@@ -90,6 +94,7 @@ export function writeNovelLocalDraft(
 		series: draft.series,
 		body: draft.body,
 		base: draft.base,
+		volumeId: draft.volumeId ?? null,
 		updatedAt: Date.now(),
 	};
 	return miLocalStorage.setItem(getStorageKey(accountId, novelId, newDraftScope), JSON.stringify(value));

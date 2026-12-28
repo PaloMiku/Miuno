@@ -22,8 +22,12 @@ func registerBooks(r *api.Registry) {
 	chapterSummary := api.Object(map[string]api.Schema{
 		"id": api.String(), "title": api.String(), "series": api.String(),
 		"authorId": api.String(), "username": api.String(), "draft": api.Boolean(),
-		"excerpt": api.String(), "length": api.Integer(),
-	}, "id", "title", "series", "authorId", "username", "draft", "excerpt", "length")
+		"volumeId": api.String().WithNullable(),
+		"excerpt":  api.String(), "length": api.Integer(),
+	}, "id", "title", "series", "authorId", "username", "draft", "volumeId", "excerpt", "length")
+	volume := api.Object(map[string]api.Schema{
+		"id": api.String(), "bookId": api.String(), "title": api.String(), "chapterCount": api.Integer(),
+	}, "id", "bookId", "title", "chapterCount")
 	chapterLink := api.Object(map[string]api.Schema{
 		"id": api.String(), "title": api.String(), "draft": api.Boolean(),
 	}, "id", "title", "draft").WithNullable()
@@ -32,7 +36,8 @@ func registerBooks(r *api.Registry) {
 			"id": api.String(), "title": api.String(), "body": api.String(),
 			"draft": api.Boolean(), "authorId": api.String(),
 			"username": api.String(), "series": api.String(),
-		}, "id", "title", "body", "draft", "authorId", "username", "series"),
+			"volumeId": api.String().WithNullable(),
+		}, "id", "title", "body", "draft", "authorId", "username", "series", "volumeId"),
 		"book": api.Object(map[string]api.Schema{
 			"id": api.String(), "authorId": api.String(),
 			"username": api.String(), "title": api.String(), "description": api.String(),
@@ -50,6 +55,22 @@ func registerBooks(r *api.Registry) {
 			"chapterId": api.String(), "chapterTitle": api.String(), "position": api.Integer(),
 		}, "chapterId", "chapterTitle", "position").WithNullable(),
 	}, "id", "book", "progress")
+	comment := api.Object(map[string]api.Schema{
+		"id": api.String(), "userId": api.String(), "username": api.String(),
+		"bookId": api.String(), "chapterId": api.String().WithNullable(),
+		"kind": api.String(), "paragraphIndex": api.Integer().WithNullable(),
+		"rating": api.Integer().WithNullable(), "body": api.String(),
+		"createdAt": api.String().WithFormat("date-time"), "canDelete": api.Boolean(),
+	}, "id", "userId", "username", "bookId", "chapterId", "kind", "paragraphIndex", "rating", "body", "createdAt", "canDelete")
+	paragraphCount := api.Object(map[string]api.Schema{
+		"paragraphIndex": api.Integer(), "commentCount": api.Integer(),
+	}, "paragraphIndex", "commentCount")
+	reviewPage := api.Object(map[string]api.Schema{
+		"reviews": api.ArrayOf(comment),
+		"summary": api.Object(map[string]api.Schema{
+			"reviewCount": api.Integer(), "ratingAverage": api.Number(),
+		}, "reviewCount", "ratingAverage"),
+	}, "reviews", "summary")
 	saved := api.JSON(api.Object(map[string]api.Schema{"id": api.String()}, "id"))
 
 	for _, op := range []struct {
@@ -66,10 +87,22 @@ func registerBooks(r *api.Registry) {
 		{"chapters", http.MethodGet, "/books/{bookId}/chapters", "List the chapters of a book.", false, api.JSON(api.ArrayOf(chapterSummary)), bookChapters},
 		{"chapters/create", http.MethodPost, "/books/{bookId}/chapters", "Add a chapter to my book.", true, saved, bookChapterCreate},
 		{"chapter", http.MethodGet, "/chapters/{chapterId}", "Read a chapter with its book and neighbors.", false, api.JSON(chapterContext), bookChapter},
+		{"volumes", http.MethodGet, "/books/{bookId}/volumes", "List the volumes of a book.", false, api.JSON(api.ArrayOf(volume)), bookVolumes},
+		{"volumes/create", http.MethodPost, "/books/{bookId}/volumes", "Add a volume to my book.", true, saved, bookVolumeCreate},
+		{"volumes/update", http.MethodPatch, "/books/volumes/{volumeId}", "Rename my volume.", true, saved, bookVolumeUpdate},
+		{"volumes/delete", http.MethodDelete, "/books/volumes/{volumeId}", "Delete my volume; its chapters become ungrouped.", true, api.NoBody(), bookVolumeDelete},
 		{"shelf", http.MethodGet, "/me/bookshelf", "List my bookshelf.", true, api.JSON(api.ArrayOf(shelfItem)), bookShelf},
 		{"shelf/add", http.MethodPut, "/me/bookshelf/{bookId}", "Add a book to my bookshelf.", true, api.NoBody(), bookShelfAdd},
 		{"shelf/remove", http.MethodDelete, "/me/bookshelf/{bookId}", "Remove a book from my bookshelf.", true, api.NoBody(), bookShelfRemove},
 		{"progress/save", http.MethodPut, "/me/reading/{chapterId}", "Save my reading position in a chapter.", true, api.NoBody(), bookProgressSave},
+		{"comments", http.MethodGet, "/books/{bookId}/comments", "List book comments.", false, api.JSON(api.ArrayOf(comment)), bookComments},
+		{"comments/create", http.MethodPost, "/books/{bookId}/comments", "Comment on a book.", true, saved, bookCommentCreate},
+		{"comments/delete", http.MethodDelete, "/books/comments/{commentId}", "Delete my comment or a comment on my book.", true, api.NoBody(), bookCommentDelete},
+		{"paragraphs", http.MethodGet, "/chapters/{chapterId}/paragraphs", "List paragraph comment counts for a chapter.", false, api.JSON(api.ArrayOf(paragraphCount)), bookParagraphCounts},
+		{"paragraphs/comments", http.MethodGet, "/chapters/{chapterId}/paragraphs/comments", "List comments on a paragraph.", false, api.JSON(api.ArrayOf(comment)), bookParagraphComments},
+		{"paragraphs/comments/create", http.MethodPost, "/chapters/{chapterId}/paragraphs/comments", "Comment on a paragraph.", true, saved, bookParagraphCommentCreate},
+		{"reviews", http.MethodGet, "/chapters/{chapterId}/reviews", "List chapter reviews and rating summary.", false, api.JSON(reviewPage), bookReviews},
+		{"reviews/save", http.MethodPost, "/chapters/{chapterId}/reviews", "Rate and review a chapter.", true, saved, bookReviewSave},
 	} {
 		spec := api.Spec{
 			Name:   "miuno/books/" + op.name,
@@ -91,6 +124,7 @@ func bookSummaryProperties() map[string]api.Schema {
 		"id": api.String(), "authorId": api.String(), "username": api.String(),
 		"title": api.String(), "description": api.String(), "chapterCount": api.Integer(),
 		"coverUrl":  api.String().WithNullable(),
+		"draft":     api.Boolean(),
 		"hasDrafts": api.Boolean(), "latestChapterId": api.String(),
 		"latestChapterTitle": api.String(), "latestChapterExcerpt": api.String(),
 	}
@@ -99,7 +133,7 @@ func bookSummaryProperties() map[string]api.Schema {
 func bookSummarySchema() api.Schema {
 	return api.Object(bookSummaryProperties(),
 		"id", "authorId", "username", "title", "description", "chapterCount",
-		"coverUrl", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt")
+		"coverUrl", "draft", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt")
 }
 
 func bookDetailSchema() api.Schema {
@@ -107,7 +141,7 @@ func bookDetailSchema() api.Schema {
 	props["inBookshelf"] = api.Boolean()
 	return api.Object(props,
 		"id", "authorId", "username", "title", "description", "chapterCount",
-		"coverUrl", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt",
+		"coverUrl", "draft", "hasDrafts", "latestChapterId", "latestChapterTitle", "latestChapterExcerpt",
 		"inBookshelf")
 }
 
@@ -191,11 +225,22 @@ func saveBook(ctx context.Context, req *api.Request, bookID string) (any, error)
 		return nil, err
 	}
 	_, coverFileSet := req.Params["coverFileId"]
+	var draft bool
+	var draftSet bool
+	if raw, present := req.Params["draft"]; present {
+		value, ok := raw.(bool)
+		if !ok {
+			return nil, apierr.NewInvalidParam()
+		}
+		draft, draftSet = value, true
+	}
 	manuscript := novel.BookManuscript{
 		Title:        title,
 		Description:  description,
 		CoverFileID:  coverFileID,
 		CoverFileSet: coverFileSet,
+		Draft:        draft,
+		DraftSet:     draftSet,
 	}
 	var (
 		saved   string
@@ -243,7 +288,11 @@ func bookChapterCreate(ctx context.Context, req *api.Request) (any, error) {
 	if !titleOK || !bodyOK || !draftOK {
 		return nil, apierr.NewInvalidParam()
 	}
-	saved, err := req.Deps.Novels.CreateBookChapter(ctx, req.User.ID, bookID, title, body, draft)
+	volumeID, err := optionalIDParam(req.Params, "volumeId")
+	if err != nil {
+		return nil, err
+	}
+	saved, err := req.Deps.Novels.CreateBookChapter(ctx, req.User.ID, bookID, stringOrEmpty(volumeID), title, body, draft)
 	if err != nil {
 		return nil, novelError(err)
 	}
@@ -278,6 +327,7 @@ func bookChapter(ctx context.Context, req *api.Request) (any, error) {
 			"id": chapter.ID, "title": chapter.Title, "body": chapter.Body,
 			"draft": chapter.Draft, "authorId": chapter.AuthorID,
 			"username": chapter.Username, "series": chapter.Series,
+			"volumeId": chapter.VolumeID,
 		},
 		"book": map[string]any{
 			"id": chapter.BookID, "authorId": chapter.AuthorID,
@@ -356,6 +406,183 @@ func bookProgressSave(ctx context.Context, req *api.Request) (any, error) {
 	return nil, nil
 }
 
+func bookComments(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	beforeID, err := idParam(req.Params, "untilId")
+	if err != nil {
+		return nil, err
+	}
+	items, err := req.Deps.Novels.ListBookComments(ctx, bookID, bookViewer(req), stringOrEmpty(beforeID))
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return commentMaps(items), nil
+}
+
+func bookCommentCreate(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	body, ok := req.Params["body"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	saved, err := req.Deps.Novels.CreateBookComment(ctx, req.User.ID, bookID, body)
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]string{"id": saved}, nil
+}
+
+func bookCommentDelete(ctx context.Context, req *api.Request) (any, error) {
+	commentID, err := requiredIDParam(req.Params, "commentId")
+	if err != nil {
+		return nil, err
+	}
+	if err := req.Deps.Novels.DeleteComment(ctx, req.User.ID, commentID); err != nil {
+		return nil, novelError(err)
+	}
+	return nil, nil
+}
+
+func bookParagraphCounts(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	items, err := req.Deps.Novels.ParagraphCommentCounts(ctx, chapterID, bookViewer(req))
+	if err != nil {
+		return nil, novelError(err)
+	}
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		out = append(out, map[string]any{
+			"paragraphIndex": item.ParagraphIndex,
+			"commentCount":   item.CommentCount,
+		})
+	}
+	return out, nil
+}
+
+func integerParam(req *api.Request, name string) (int32, error) {
+	raw, present := req.Params[name]
+	value, ok := raw.(float64)
+	if !present || !ok || value != math.Trunc(value) || value < 0 || value > 100000 {
+		return 0, apierr.NewInvalidParam()
+	}
+	return int32(value), nil
+}
+
+func bookParagraphComments(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	paragraphIndex, err := integerParam(req, "paragraphIndex")
+	if err != nil {
+		return nil, err
+	}
+	beforeID, err := idParam(req.Params, "untilId")
+	if err != nil {
+		return nil, err
+	}
+	items, err := req.Deps.Novels.ListParagraphComments(ctx, chapterID, bookViewer(req), paragraphIndex, stringOrEmpty(beforeID))
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return commentMaps(items), nil
+}
+
+func bookParagraphCommentCreate(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	paragraphIndex, err := integerParam(req, "paragraphIndex")
+	if err != nil {
+		return nil, err
+	}
+	body, ok := req.Params["body"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	saved, err := req.Deps.Novels.CreateParagraphComment(ctx, req.User.ID, chapterID, paragraphIndex, body)
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]string{"id": saved}, nil
+}
+
+func bookReviews(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	beforeID, err := idParam(req.Params, "untilId")
+	if err != nil {
+		return nil, err
+	}
+	page, err := req.Deps.Novels.ListReviews(ctx, chapterID, bookViewer(req), stringOrEmpty(beforeID))
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]any{
+		"reviews": commentMaps(page.Items),
+		"summary": map[string]any{
+			"reviewCount":   page.ReviewCount,
+			"ratingAverage": page.RatingAverage,
+		},
+	}, nil
+}
+
+func bookReviewSave(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	ratingValue, err := integerParam(req, "rating")
+	if err != nil || ratingValue < 1 || ratingValue > 5 {
+		return nil, apierr.NewInvalidParam()
+	}
+	body := ""
+	if raw, present := req.Params["body"]; present {
+		value, ok := raw.(string)
+		if !ok {
+			return nil, apierr.NewInvalidParam()
+		}
+		body = value
+	}
+	saved, err := req.Deps.Novels.SaveReview(ctx, req.User.ID, chapterID, int16(ratingValue), body)
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]string{"id": saved}, nil
+}
+
+func commentMaps(items []novel.Comment) []map[string]any {
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		out = append(out, map[string]any{
+			"id":             item.ID,
+			"userId":         item.UserID,
+			"username":       item.Username,
+			"bookId":         item.BookID,
+			"chapterId":      item.ChapterID,
+			"kind":           item.Kind,
+			"paragraphIndex": item.ParagraphIndex,
+			"rating":         item.Rating,
+			"body":           item.Body,
+			"createdAt":      item.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+			"canDelete":      item.CanDelete,
+		})
+	}
+	return out
+}
+
 func bookSummaryMap(book novel.BookSummary) map[string]any {
 	return map[string]any{
 		"id":                   book.ID,
@@ -364,6 +591,7 @@ func bookSummaryMap(book novel.BookSummary) map[string]any {
 		"title":                book.Title,
 		"description":          book.Description,
 		"coverUrl":             book.CoverURL,
+		"draft":                book.Draft,
 		"chapterCount":         book.ChapterCount,
 		"hasDrafts":            book.HasDrafts,
 		"latestChapterId":      book.LatestChapterID,
@@ -380,9 +608,73 @@ func chapterSummaryMap(chapter novel.ChapterSummary) map[string]any {
 		"authorId": chapter.AuthorID,
 		"username": chapter.Username,
 		"draft":    chapter.Draft,
+		"volumeId": chapter.VolumeID,
 		"excerpt":  chapter.Excerpt,
 		"length":   chapter.Length,
 	}
+}
+
+func bookVolumes(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := req.Deps.Novels.ListVolumes(ctx, bookID, bookViewer(req))
+	if err != nil {
+		return nil, novelError(err)
+	}
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, map[string]any{
+			"id":           row.ID,
+			"bookId":       row.BookID,
+			"title":        row.Title,
+			"chapterCount": row.ChapterCount,
+		})
+	}
+	return out, nil
+}
+
+func bookVolumeCreate(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	title, ok := req.Params["title"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	saved, err := req.Deps.Novels.CreateVolume(ctx, req.User.ID, bookID, title)
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]string{"id": saved}, nil
+}
+
+func bookVolumeUpdate(ctx context.Context, req *api.Request) (any, error) {
+	volumeID, err := requiredIDParam(req.Params, "volumeId")
+	if err != nil {
+		return nil, err
+	}
+	title, ok := req.Params["title"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	if err := req.Deps.Novels.UpdateVolume(ctx, req.User.ID, volumeID, title); err != nil {
+		return nil, novelError(err)
+	}
+	return map[string]string{"id": volumeID}, nil
+}
+
+func bookVolumeDelete(ctx context.Context, req *api.Request) (any, error) {
+	volumeID, err := requiredIDParam(req.Params, "volumeId")
+	if err != nil {
+		return nil, err
+	}
+	if err := req.Deps.Novels.DeleteVolume(ctx, req.User.ID, volumeID); err != nil {
+		return nil, novelError(err)
+	}
+	return nil, nil
 }
 
 func stringOrEmpty(value *string) string {

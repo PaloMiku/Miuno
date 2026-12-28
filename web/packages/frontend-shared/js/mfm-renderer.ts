@@ -8,6 +8,7 @@ import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { host } from './config.js';
 import { MfmMath } from './math.js';
+import { novelTextColorClass, segmentTextColoring } from './novel-text-coloring.js';
 import type { Component, VNode, SetupContext } from 'vue';
 
 function safeParseFloat(str: unknown): number | null {
@@ -36,6 +37,7 @@ export type MfmBaseProps = {
 	rootScale?: number;
 	nyaize?: boolean | 'respect';
 	parsedNodes?: mfm.MfmNode[] | null;
+	textColoring?: boolean;
 };
 
 /** `supports` で有効にした場合のみ参照される props */
@@ -128,7 +130,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 		 * @param scale How times large the text is
 		 * @param disableNyaize Whether nyaize is disabled or not
 		 */
-		const genEl = (ast: mfm.MfmNode[], scale: number, disableNyaize = false) => ast.map((token): VNode | string | (VNode | string)[] => {
+		const genEl = (ast: mfm.MfmNode[], scale: number, disableNyaize = false, colorText = true) => ast.map((token): VNode | string | (VNode | string)[] => {
 			switch (token.type) {
 				case 'text': {
 					let text = token.props.text.replace(/(\r\n|\n|\r)/g, '\n');
@@ -138,11 +140,20 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 
 					if (!props.plain) {
 						const res: (VNode | string)[] = [];
-						for (const t of text.split('\n')) {
-							res.push(h('br'));
-							res.push(t);
+						for (const [lineIndex, line] of text.split('\n').entries()) {
+							if (lineIndex > 0) res.push(h('br'));
+							if (props.textColoring && colorText) {
+								for (const segment of segmentTextColoring(line)) {
+									if (segment.category != null) {
+										res.push(h('span', { class: novelTextColorClass(segment.category) }, segment.text));
+									} else {
+										res.push(segment.text);
+									}
+								}
+							} else {
+								res.push(line);
+							}
 						}
-						res.shift();
 						return res;
 					} else {
 						return [text.replace(/\n/g, ' ')];
@@ -389,7 +400,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 					} else {
 						return h('span', {
 							style: 'display: inline-block; ' + style,
-						}, genEl(token.children, childScale));
+						}, genEl(token.children, childScale, disableNyaize, token.props.name === 'fg' ? false : colorText));
 					}
 				}
 

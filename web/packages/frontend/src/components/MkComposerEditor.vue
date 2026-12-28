@@ -14,7 +14,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button type="button" class="_button" :disabled="locked" @mousedown.prevent @click="panel = { kind: 'effects', wrap: layers[0] }"><i class="ti ti-plus"></i>{{ t.outer }}</button>
 	</div>
 	<div @keydown="!visual && keydown($event)" @keyup="emit('keyup', $event)" @paste.capture="paste" @compositionstart="startComposition" @compositionupdate="emit('compositionupdate', $event)" @compositionend="finishComposition">
-		<textarea v-if="!visual" ref="source" :class="$style.input" :value="text" :placeholder="placeholder" :readonly="locked" :aria-invalid="invalid || undefined" data-testid="post-form-text" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
+		<div v-if="!visual" :class="$style.sourceWrap">
+			<div v-if="textColoring" ref="sourceMirror" :class="$style.sourceMirror" aria-hidden="true"><span v-for="segment in coloredSegments" :key="segment.start" :class="segment.category ? novelTextColorClass(segment.category) : undefined">{{ segment.text }}</span><span aria-hidden="true">&#8203;</span></div>
+			<textarea ref="source" :class="[$style.input, textColoring && $style.sourceColored]" :value="text" :placeholder="placeholder" :readonly="locked" :aria-invalid="invalid || undefined" data-testid="post-form-text" @scroll="syncSourceScroll" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
+		</div>
 		<div v-else ref="host" :class="[$style.input, !text && $style.empty]" :data-placeholder="placeholder" @beforeinput.capture="beforeInput"></div>
 	</div>
 	<MkComposerPanel v-if="panel" :kind="panel.kind" :part="panel.part" :content="selected(panel.part ?? panel.wrap)" @cancel="dismiss" @apply="applyPanel"/>
@@ -27,13 +30,14 @@ import type { TextRange } from '@/composer/text.js';
 import type { Part } from '@/composer/mfm-source.js';
 import type { mountVisualEditor } from '@/composer/visual-editor.js';
 import { ancestors, body, readParts } from '@/composer/mfm-source.js';
+import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { i18n } from '@/i18n.js';
 
 const MkComposerPanel = defineAsyncComponent(() => import('./MkComposerPanel.vue'));
 type Mode = 'visual' | 'source';
-const props = withDefaults(defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean; longform?: boolean; invalid?: boolean }>(), { longform: false, invalid: false });
+const props = withDefaults(defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean; longform?: boolean; invalid?: boolean; textColoring?: boolean }>(), { longform: false, invalid: false, textColoring: false });
 const emit = defineEmits<{
 	'update:modelValue': [value: string];
 	'update:preview': [value: boolean];
@@ -47,6 +51,7 @@ const t = i18n.ts._composerEditor;
 const visual = computed(() => props.mode === 'visual');
 const expanded = ref(false);
 const source = useTemplateRef('source');
+const sourceMirror = useTemplateRef('sourceMirror');
 const host = useTemplateRef('host');
 const root = useTemplateRef('root');
 const context = getCurrentInstance()!.appContext;
@@ -57,6 +62,7 @@ let justComposed = false;
 let needsFocus = false;
 const text = ref(props.modelValue);
 const parts = computed(() => readParts(text.value));
+const coloredSegments = computed(() => segmentTextColoring(text.value));
 const caret = (n: number) => ({ start: n, end: n });
 const range = shallowRef<TextRange>(caret(text.value.length));
 const path = computed(() => ancestors(parts.value, range.value));
@@ -141,6 +147,10 @@ function replaceRange(r: TextRange, value: string, after = caret(r.start + value
 
 function insertText(value: string) {
 	applyPending(value);
+}
+
+function syncSourceScroll() {
+	if (sourceMirror.value && source.value) sourceMirror.value.style.transform = `translateY(${-source.value.scrollTop}px)`;
 }
 
 function sourceSelection() {
@@ -332,7 +342,7 @@ async function connect() {
 		if (!el || el !== host.value) return;
 		editor = mount(el, context, {
 			read: () => ({ text: text.value, parts: parts.value }),
-			select, keydown, editingPanel: () => !!panel.value, change: (value, r) => change(value, r, true), locked: () => props.locked,
+			select, keydown, editingPanel: () => !!panel.value, change: (value, r) => change(value, r, true), locked: () => props.locked, textColoring: () => props.textColoring,
 			enter: () => insertText(path.value.at(-1)?.kind === 'quote' ? '\n> ' : '\n'),
 		});
 		const { view } = editor;
@@ -378,6 +388,10 @@ watch(() => props.invalid, value => {
 	else editor.view.dom.removeAttribute('aria-invalid');
 });
 watch(() => props.locked, () => editor?.view.updateState(editor.view.state));
+watch(() => props.textColoring, () => {
+	editor?.view.updateState(editor.view.state);
+	void nextTick(syncSourceScroll);
+});
 onMounted(connect);
 onBeforeUnmount(disconnect);
 defineExpose({ focus, getText: () => text.value, getSelection: () => range.value, setSelection, insertText, replaceRange,
@@ -450,6 +464,41 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	.tools button { min-width: 36px; }
 }
 
+.sourceWrap {
+	position: relative;
+	overflow: hidden;
+}
+
+.sourceMirror {
+	position: absolute;
+	inset: 0 0 auto 0;
+	box-sizing: border-box;
+	padding: 12px var(--pad);
+	color: var(--MI_THEME-fg);
+	font: inherit;
+	font-size: 110%;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	pointer-events: none;
+}
+
+.sourceColored {
+	position: relative;
+	color: transparent !important;
+	-webkit-text-fill-color: transparent;
+	caret-color: var(--MI_THEME-accent);
+
+	&::selection {
+		background: color-mix(in srgb, var(--MI_THEME-accent) 25%, transparent);
+	}
+
+	&::placeholder {
+		color: var(--MI_THEME-fg);
+		-webkit-text-fill-color: var(--MI_THEME-fg);
+		opacity: .55;
+	}
+}
+
 .input {
 	display: block;
 	box-sizing: border-box;
@@ -509,7 +558,8 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	position: relative;
 
 	.bar,
-	.input {
+	.input,
+	.sourceMirror {
 		--pad: 8px;
 	}
 

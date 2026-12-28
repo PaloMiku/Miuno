@@ -23,6 +23,15 @@
 	min-width: 0;
 }
 
+.headerControls {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-width: 0;
+}
+
 .modeSwitch {
 	display: inline-flex;
 	flex-shrink: 0;
@@ -59,6 +68,10 @@
 		outline: 2px solid var(--MI_THEME-focus);
 		outline-offset: 1px;
 	}
+}
+
+.textColorButton {
+	background: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
 }
 
 .modeActive {

@@ -39,6 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ t.description }}</template>
 				<template #caption>{{ descriptionLength.toLocaleString() }} / 2,000 {{ t.characters }}</template>
 			</MkTextarea>
+			<MkSwitch v-model="draft" :disabled="busy">{{ t.draft }}</MkSwitch>
 			<div class="_buttons">
 				<MkButton primary :disabled="invalid || busy" :wait="busy" @click="save">
 					<i class="ti ti-device-floppy"></i> {{ props.bookId ? i18n.ts.save : t.createBook }}
@@ -56,6 +57,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkResult from '@/components/global/MkResult.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -70,6 +72,7 @@ const router = useRouter();
 const t = i18n.ts._novels;
 const title = ref('');
 const description = ref('');
+const draft = ref(false);
 const loading = ref(false);
 const failed = ref(false);
 const denied = ref(false);
@@ -136,6 +139,7 @@ async function load(): Promise<void> {
 	ready.value = false;
 	title.value = '';
 	description.value = '';
+	draft.value = false;
 	resetCover();
 
 	if (props.bookId == null) {
@@ -155,6 +159,7 @@ async function load(): Promise<void> {
 		}
 		title.value = book.title;
 		description.value = book.description;
+		draft.value = book.draft;
 		coverUrl.value = book.coverUrl;
 		ready.value = true;
 	} catch {
@@ -168,9 +173,10 @@ async function save(): Promise<void> {
 	if (invalid.value || busy.value || !ready.value) return;
 	busy.value = true;
 	try {
-		const data: { title: string; description: string; coverFileId?: string | null } = {
+		const data: { title: string; description: string; draft: boolean; coverFileId?: string | null } = {
 			title: title.value,
 			description: description.value,
+			draft: draft.value,
 		};
 		if (coverDirty.value) data.coverFileId = coverFileId.value;
 		const saved = props.bookId == null

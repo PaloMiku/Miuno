@@ -679,3 +679,15 @@ export const ROUTE_DEF = [{
 	path: '/:(*)',
 	component: page(() => import('@/pages/not-found.vue')),
 }] as const satisfies RouteDef[];
+	}, {
+		path: '/novels',
+		name: 'novels',
+		component: page(() => import('@/pages/admin/novels.vue')),
+	}, {
+		path: '/novels/books/:bookId',
+		name: 'novelBook',
+		component: page(() => import('@/pages/admin/novel-book.vue')),
+	}, {
+		path: '/novels/chapters/:chapterId',
+		name: 'novelChapter',
+		component: page(() => import('@/pages/admin/novel-chapter.vue')),

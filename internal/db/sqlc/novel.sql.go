@@ -7,25 +7,536 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const novelAdminBookChapters = `-- name: NovelAdminBookChapters :many
+SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
+       left(n.body, 120) AS excerpt, char_length(n.body) AS length
+FROM novel n
+JOIN "user" u ON u.id = n.author_id
+WHERE n.book_id = $1::varchar
+  AND ($2::varchar = '' OR n.id < $2)
+ORDER BY n.id DESC
+LIMIT 20
+`
+
+type NovelAdminBookChaptersParams struct {
+	BookID   string
+	BeforeID string
+}
+
+type NovelAdminBookChaptersRow struct {
+	ID       string
+	Title    string
+	Series   string
+	AuthorID string
+	Draft    bool
+	VolumeID *string
+	Username string
+	Excerpt  string
+	Length   int32
+}
+
+// NovelAdminBookChapters
+//
+//	SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
+//	       left(n.body, 120) AS excerpt, char_length(n.body) AS length
+//	FROM novel n
+//	JOIN "user" u ON u.id = n.author_id
+//	WHERE n.book_id = $1::varchar
+//	  AND ($2::varchar = '' OR n.id < $2)
+//	ORDER BY n.id DESC
+//	LIMIT 20
+func (q *Queries) NovelAdminBookChapters(ctx context.Context, arg NovelAdminBookChaptersParams) ([]NovelAdminBookChaptersRow, error) {
+	rows, err := q.db.Query(ctx, novelAdminBookChapters, arg.BookID, arg.BeforeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelAdminBookChaptersRow{}
+	for rows.Next() {
+		var i NovelAdminBookChaptersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Series,
+			&i.AuthorID,
+			&i.Draft,
+			&i.VolumeID,
+			&i.Username,
+			&i.Excerpt,
+			&i.Length,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelAdminBookDelete = `-- name: NovelAdminBookDelete :execrows
+DELETE FROM novel_book WHERE id = $1::varchar
+`
+
+// NovelAdminBookDelete
+//
+//	DELETE FROM novel_book WHERE id = $1::varchar
+func (q *Queries) NovelAdminBookDelete(ctx context.Context, bookID string) (int64, error) {
+	result, err := q.db.Exec(ctx, novelAdminBookDelete, bookID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelAdminBookList = `-- name: NovelAdminBookList :many
+SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+FROM novel_book b
+JOIN "user" u ON u.id = b.author_id
+JOIN LATERAL (
+    SELECT count(*)::int AS chapter_count,
+           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+    FROM novel n
+    WHERE n.book_id = b.id
+) stat ON TRUE
+LEFT JOIN LATERAL (
+    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+    FROM novel n
+    WHERE n.book_id = b.id
+    ORDER BY n.id DESC
+    LIMIT 1
+) latest ON TRUE
+WHERE (
+      $1::varchar = ''
+      OR b.id ILIKE $1::varchar
+      OR b.title ILIKE $1::varchar
+      OR b.description ILIKE $1::varchar
+      OR u.username ILIKE $1::varchar
+      OR EXISTS (
+          SELECT 1 FROM novel n
+          WHERE n.book_id = b.id
+            AND (n.title ILIKE $1::varchar OR n.body ILIKE $1::varchar)
+      )
+  )
+  AND (
+      $2::varchar = ''
+      OR ($2::varchar = 'published' AND NOT b.draft AND stat.published_count > 0)
+      OR (
+          $2::varchar = 'draft'
+          AND stat.chapter_count > 0
+          AND (b.draft OR stat.published_count = 0)
+      )
+      OR ($2::varchar = 'empty' AND stat.chapter_count = 0)
+  )
+  AND ($3::varchar = '' OR b.author_id = $3)
+  AND ($4::varchar = '' OR b.id < $4)
+ORDER BY b.id DESC
+LIMIT 20
+`
+
+type NovelAdminBookListParams struct {
+	Search   string
+	Status   string
+	AuthorID string
+	BeforeID string
+}
+
+type NovelAdminBookListRow struct {
+	ID                   string
+	AuthorID             string
+	Username             string
+	AuthorSuspended      bool
+	AuthorDeleted        bool
+	Title                string
+	Description          string
+	CoverFileID          *string
+	Draft                bool
+	ChapterCount         int32
+	PublishedCount       int32
+	DraftCount           int32
+	TotalLength          int32
+	LatestChapterID      string
+	LatestChapterTitle   string
+	LatestChapterExcerpt string
+}
+
+// NovelAdminBookList
+//
+//	SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+//	       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+//	       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+//	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+//	       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+//	       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+//	FROM novel_book b
+//	JOIN "user" u ON u.id = b.author_id
+//	JOIN LATERAL (
+//	    SELECT count(*)::int AS chapter_count,
+//	           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+//	           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+//	           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+//	    FROM novel n
+//	    WHERE n.book_id = b.id
+//	) stat ON TRUE
+//	LEFT JOIN LATERAL (
+//	    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+//	    FROM novel n
+//	    WHERE n.book_id = b.id
+//	    ORDER BY n.id DESC
+//	    LIMIT 1
+//	) latest ON TRUE
+//	WHERE (
+//	      $1::varchar = ''
+//	      OR b.id ILIKE $1::varchar
+//	      OR b.title ILIKE $1::varchar
+//	      OR b.description ILIKE $1::varchar
+//	      OR u.username ILIKE $1::varchar
+//	      OR EXISTS (
+//	          SELECT 1 FROM novel n
+//	          WHERE n.book_id = b.id
+//	            AND (n.title ILIKE $1::varchar OR n.body ILIKE $1::varchar)
+//	      )
+//	  )
+//	  AND (
+//	      $2::varchar = ''
+//	      OR ($2::varchar = 'published' AND NOT b.draft AND stat.published_count > 0)
+//	      OR (
+//	          $2::varchar = 'draft'
+//	          AND stat.chapter_count > 0
+//	          AND (b.draft OR stat.published_count = 0)
+//	      )
+//	      OR ($2::varchar = 'empty' AND stat.chapter_count = 0)
+//	  )
+//	  AND ($3::varchar = '' OR b.author_id = $3)
+//	  AND ($4::varchar = '' OR b.id < $4)
+//	ORDER BY b.id DESC
+//	LIMIT 20
+func (q *Queries) NovelAdminBookList(ctx context.Context, arg NovelAdminBookListParams) ([]NovelAdminBookListRow, error) {
+	rows, err := q.db.Query(ctx, novelAdminBookList,
+		arg.Search,
+		arg.Status,
+		arg.AuthorID,
+		arg.BeforeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelAdminBookListRow{}
+	for rows.Next() {
+		var i NovelAdminBookListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Username,
+			&i.AuthorSuspended,
+			&i.AuthorDeleted,
+			&i.Title,
+			&i.Description,
+			&i.CoverFileID,
+			&i.Draft,
+			&i.ChapterCount,
+			&i.PublishedCount,
+			&i.DraftCount,
+			&i.TotalLength,
+			&i.LatestChapterID,
+			&i.LatestChapterTitle,
+			&i.LatestChapterExcerpt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelAdminBookShow = `-- name: NovelAdminBookShow :one
+SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+FROM novel_book b
+JOIN "user" u ON u.id = b.author_id
+JOIN LATERAL (
+    SELECT count(*)::int AS chapter_count,
+           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+    FROM novel n
+    WHERE n.book_id = b.id
+) stat ON TRUE
+LEFT JOIN LATERAL (
+    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+    FROM novel n
+    WHERE n.book_id = b.id
+    ORDER BY n.id DESC
+    LIMIT 1
+) latest ON TRUE
+WHERE b.id = $1::varchar
+`
+
+type NovelAdminBookShowRow struct {
+	ID                   string
+	AuthorID             string
+	Username             string
+	AuthorSuspended      bool
+	AuthorDeleted        bool
+	Title                string
+	Description          string
+	CoverFileID          *string
+	Draft                bool
+	ChapterCount         int32
+	PublishedCount       int32
+	DraftCount           int32
+	TotalLength          int32
+	LatestChapterID      string
+	LatestChapterTitle   string
+	LatestChapterExcerpt string
+}
+
+// NovelAdminBookShow
+//
+//	SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+//	       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+//	       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+//	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+//	       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+//	       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+//	FROM novel_book b
+//	JOIN "user" u ON u.id = b.author_id
+//	JOIN LATERAL (
+//	    SELECT count(*)::int AS chapter_count,
+//	           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+//	           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+//	           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+//	    FROM novel n
+//	    WHERE n.book_id = b.id
+//	) stat ON TRUE
+//	LEFT JOIN LATERAL (
+//	    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+//	    FROM novel n
+//	    WHERE n.book_id = b.id
+//	    ORDER BY n.id DESC
+//	    LIMIT 1
+//	) latest ON TRUE
+//	WHERE b.id = $1::varchar
+func (q *Queries) NovelAdminBookShow(ctx context.Context, bookID string) (NovelAdminBookShowRow, error) {
+	row := q.db.QueryRow(ctx, novelAdminBookShow, bookID)
+	var i NovelAdminBookShowRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.Username,
+		&i.AuthorSuspended,
+		&i.AuthorDeleted,
+		&i.Title,
+		&i.Description,
+		&i.CoverFileID,
+		&i.Draft,
+		&i.ChapterCount,
+		&i.PublishedCount,
+		&i.DraftCount,
+		&i.TotalLength,
+		&i.LatestChapterID,
+		&i.LatestChapterTitle,
+		&i.LatestChapterExcerpt,
+	)
+	return i, err
+}
+
+const novelAdminBookUpdate = `-- name: NovelAdminBookUpdate :execrows
+UPDATE novel_book
+SET title = $1::varchar,
+    description = $2::varchar,
+    draft = $3::boolean
+WHERE id = $4::varchar
+`
+
+type NovelAdminBookUpdateParams struct {
+	Title       string
+	Description string
+	Draft       bool
+	BookID      string
+}
+
+// NovelAdminBookUpdate
+//
+//	UPDATE novel_book
+//	SET title = $1::varchar,
+//	    description = $2::varchar,
+//	    draft = $3::boolean
+//	WHERE id = $4::varchar
+func (q *Queries) NovelAdminBookUpdate(ctx context.Context, arg NovelAdminBookUpdateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelAdminBookUpdate,
+		arg.Title,
+		arg.Description,
+		arg.Draft,
+		arg.BookID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelAdminChapterDelete = `-- name: NovelAdminChapterDelete :execrows
+DELETE FROM novel WHERE id = $1::varchar
+`
+
+// NovelAdminChapterDelete
+//
+//	DELETE FROM novel WHERE id = $1::varchar
+func (q *Queries) NovelAdminChapterDelete(ctx context.Context, chapterID string) (int64, error) {
+	result, err := q.db.Exec(ctx, novelAdminChapterDelete, chapterID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelAdminChapterShow = `-- name: NovelAdminChapterShow :one
+SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
+       b.title AS book_title, b.description AS book_description,
+       u.username, u."isSuspended" AS author_suspended, u."isDeleted" AS author_deleted
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" u ON u.id = n.author_id
+WHERE n.id = $1::varchar
+`
+
+type NovelAdminChapterShowRow struct {
+	ID              string
+	AuthorID        string
+	BookID          string
+	VolumeID        *string
+	Title           string
+	Series          string
+	Body            string
+	Draft           bool
+	BookTitle       string
+	BookDescription string
+	Username        string
+	AuthorSuspended bool
+	AuthorDeleted   bool
+}
+
+// NovelAdminChapterShow
+//
+//	SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
+//	       b.title AS book_title, b.description AS book_description,
+//	       u.username, u."isSuspended" AS author_suspended, u."isDeleted" AS author_deleted
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" u ON u.id = n.author_id
+//	WHERE n.id = $1::varchar
+func (q *Queries) NovelAdminChapterShow(ctx context.Context, chapterID string) (NovelAdminChapterShowRow, error) {
+	row := q.db.QueryRow(ctx, novelAdminChapterShow, chapterID)
+	var i NovelAdminChapterShowRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.BookID,
+		&i.VolumeID,
+		&i.Title,
+		&i.Series,
+		&i.Body,
+		&i.Draft,
+		&i.BookTitle,
+		&i.BookDescription,
+		&i.Username,
+		&i.AuthorSuspended,
+		&i.AuthorDeleted,
+	)
+	return i, err
+}
+
+const novelAdminChapterUpdate = `-- name: NovelAdminChapterUpdate :execrows
+UPDATE novel
+SET title = $1::varchar,
+    series = $2::varchar,
+    body = $3::text,
+    draft = $4::boolean,
+    volume_id = CASE
+        WHEN $5::boolean THEN $6::varchar
+        ELSE volume_id
+    END
+WHERE id = $7::varchar
+`
+
+type NovelAdminChapterUpdateParams struct {
+	Title     string
+	Series    string
+	Body      string
+	Draft     bool
+	VolumeSet bool
+	VolumeID  *string
+	ChapterID string
+}
+
+// NovelAdminChapterUpdate
+//
+//	UPDATE novel
+//	SET title = $1::varchar,
+//	    series = $2::varchar,
+//	    body = $3::text,
+//	    draft = $4::boolean,
+//	    volume_id = CASE
+//	        WHEN $5::boolean THEN $6::varchar
+//	        ELSE volume_id
+//	    END
+//	WHERE id = $7::varchar
+func (q *Queries) NovelAdminChapterUpdate(ctx context.Context, arg NovelAdminChapterUpdateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelAdminChapterUpdate,
+		arg.Title,
+		arg.Series,
+		arg.Body,
+		arg.Draft,
+		arg.VolumeSet,
+		arg.VolumeID,
+		arg.ChapterID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const novelBookChapterCreate = `-- name: NovelBookChapterCreate :execrows
-INSERT INTO novel (id, author_id, book_id, title, series, body, draft)
+INSERT INTO novel (id, author_id, book_id, volume_id, title, series, body, draft)
 SELECT $1::varchar,
        $2::varchar,
        b.id,
        $3::varchar,
+       $4::varchar,
        left(b.title, 100)::varchar,
-       $4::text,
-       $5::boolean
+       $5::text,
+       $6::boolean
 FROM novel_book b
-WHERE b.id = $6::varchar
+WHERE b.id = $7::varchar
   AND b.author_id = $2::varchar
 `
 
 type NovelBookChapterCreateParams struct {
 	ID       string
 	AuthorID string
+	VolumeID *string
 	Title    string
 	Body     string
 	Draft    bool
@@ -34,21 +545,23 @@ type NovelBookChapterCreateParams struct {
 
 // NovelBookChapterCreate
 //
-//	INSERT INTO novel (id, author_id, book_id, title, series, body, draft)
+//	INSERT INTO novel (id, author_id, book_id, volume_id, title, series, body, draft)
 //	SELECT $1::varchar,
 //	       $2::varchar,
 //	       b.id,
 //	       $3::varchar,
+//	       $4::varchar,
 //	       left(b.title, 100)::varchar,
-//	       $4::text,
-//	       $5::boolean
+//	       $5::text,
+//	       $6::boolean
 //	FROM novel_book b
-//	WHERE b.id = $6::varchar
+//	WHERE b.id = $7::varchar
 //	  AND b.author_id = $2::varchar
 func (q *Queries) NovelBookChapterCreate(ctx context.Context, arg NovelBookChapterCreateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, novelBookChapterCreate,
 		arg.ID,
 		arg.AuthorID,
+		arg.VolumeID,
 		arg.Title,
 		arg.Body,
 		arg.Draft,
@@ -61,7 +574,7 @@ func (q *Queries) NovelBookChapterCreate(ctx context.Context, arg NovelBookChapt
 }
 
 const novelBookChapters = `-- name: NovelBookChapters :many
-SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
+SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
        left(n.body, 120) AS excerpt, char_length(n.body) AS length
 FROM novel n
 JOIN novel_book b ON b.id = n.book_id
@@ -70,9 +583,12 @@ WHERE n.book_id = $1::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
   AND (
       b.author_id = $2::varchar
-      OR EXISTS (
-          SELECT 1 FROM novel pub
-          WHERE pub.book_id = b.id AND NOT pub.draft
+      OR (
+          NOT b.draft
+          AND EXISTS (
+              SELECT 1 FROM novel pub
+              WHERE pub.book_id = b.id AND NOT pub.draft
+          )
       )
   )
   AND (NOT n.draft OR b.author_id = $2::varchar)
@@ -93,6 +609,7 @@ type NovelBookChaptersRow struct {
 	Series   string
 	AuthorID string
 	Draft    bool
+	VolumeID *string
 	Username string
 	Excerpt  string
 	Length   int32
@@ -100,7 +617,7 @@ type NovelBookChaptersRow struct {
 
 // NovelBookChapters
 //
-//	SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
+//	SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
 //	       left(n.body, 120) AS excerpt, char_length(n.body) AS length
 //	FROM novel n
 //	JOIN novel_book b ON b.id = n.book_id
@@ -109,9 +626,12 @@ type NovelBookChaptersRow struct {
 //	  AND NOT u."isDeleted" AND NOT u."isSuspended"
 //	  AND (
 //	      b.author_id = $2::varchar
-//	      OR EXISTS (
-//	          SELECT 1 FROM novel pub
-//	          WHERE pub.book_id = b.id AND NOT pub.draft
+//	      OR (
+//	          NOT b.draft
+//	          AND EXISTS (
+//	              SELECT 1 FROM novel pub
+//	              WHERE pub.book_id = b.id AND NOT pub.draft
+//	          )
 //	      )
 //	  )
 //	  AND (NOT n.draft OR b.author_id = $2::varchar)
@@ -133,6 +653,7 @@ func (q *Queries) NovelBookChapters(ctx context.Context, arg NovelBookChaptersPa
 			&i.Series,
 			&i.AuthorID,
 			&i.Draft,
+			&i.VolumeID,
 			&i.Username,
 			&i.Excerpt,
 			&i.Length,
@@ -148,13 +669,14 @@ func (q *Queries) NovelBookChapters(ctx context.Context, arg NovelBookChaptersPa
 }
 
 const novelBookCreate = `-- name: NovelBookCreate :exec
-INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
+INSERT INTO novel_book (id, author_id, title, description, cover_file_id, draft)
 VALUES (
     $1::varchar,
     $2::varchar,
     $3::varchar,
     $4::varchar,
-    $5::varchar
+    $5::varchar,
+    $6::boolean
 )
 `
 
@@ -164,17 +686,19 @@ type NovelBookCreateParams struct {
 	Title       string
 	Description string
 	CoverFileID *string
+	Draft       bool
 }
 
 // NovelBookCreate
 //
-//	INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
+//	INSERT INTO novel_book (id, author_id, title, description, cover_file_id, draft)
 //	VALUES (
 //	    $1::varchar,
 //	    $2::varchar,
 //	    $3::varchar,
 //	    $4::varchar,
-//	    $5::varchar
+//	    $5::varchar,
+//	    $6::boolean
 //	)
 func (q *Queries) NovelBookCreate(ctx context.Context, arg NovelBookCreateParams) error {
 	_, err := q.db.Exec(ctx, novelBookCreate,
@@ -183,6 +707,7 @@ func (q *Queries) NovelBookCreate(ctx context.Context, arg NovelBookCreateParams
 		arg.Title,
 		arg.Description,
 		arg.CoverFileID,
+		arg.Draft,
 	)
 	return err
 }
@@ -219,7 +744,7 @@ func (q *Queries) NovelBookIDForSeries(ctx context.Context, arg NovelBookIDForSe
 }
 
 const novelBookListMine = `-- name: NovelBookListMine :many
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -259,6 +784,7 @@ type NovelBookListMineRow struct {
 	Title                string
 	Description          string
 	CoverFileID          *string
+	Draft                bool
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -268,7 +794,7 @@ type NovelBookListMineRow struct {
 
 // NovelBookListMine
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -310,6 +836,7 @@ func (q *Queries) NovelBookListMine(ctx context.Context, arg NovelBookListMinePa
 			&i.Title,
 			&i.Description,
 			&i.CoverFileID,
+			&i.Draft,
 			&i.ChapterCount,
 			&i.HasDrafts,
 			&i.LatestChapterID,
@@ -327,7 +854,7 @@ func (q *Queries) NovelBookListMine(ctx context.Context, arg NovelBookListMinePa
 }
 
 const novelBookListPublic = `-- name: NovelBookListPublic :many
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
        COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -349,6 +876,7 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) latest ON TRUE
 WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT b.draft
   AND stat.chapter_count > 0
   AND ($1::varchar = '' OR b.author_id = $1)
   AND ($2::varchar = '' OR b.id < $2)
@@ -368,6 +896,7 @@ type NovelBookListPublicRow struct {
 	Title                string
 	Description          string
 	CoverFileID          *string
+	Draft                bool
 	ChapterCount         int32
 	LatestChapterID      string
 	LatestChapterTitle   string
@@ -376,7 +905,7 @@ type NovelBookListPublicRow struct {
 
 // NovelBookListPublic
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
 //	       stat.chapter_count,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
 //	       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -398,6 +927,7 @@ type NovelBookListPublicRow struct {
 //	    LIMIT 1
 //	) latest ON TRUE
 //	WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT b.draft
 //	  AND stat.chapter_count > 0
 //	  AND ($1::varchar = '' OR b.author_id = $1)
 //	  AND ($2::varchar = '' OR b.id < $2)
@@ -419,6 +949,7 @@ func (q *Queries) NovelBookListPublic(ctx context.Context, arg NovelBookListPubl
 			&i.Title,
 			&i.Description,
 			&i.CoverFileID,
+			&i.Draft,
 			&i.ChapterCount,
 			&i.LatestChapterID,
 			&i.LatestChapterTitle,
@@ -435,7 +966,7 @@ func (q *Queries) NovelBookListPublic(ctx context.Context, arg NovelBookListPubl
 }
 
 const novelBookShow = `-- name: NovelBookShow :one
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -466,7 +997,7 @@ LEFT JOIN LATERAL (
 ) latest ON TRUE
 WHERE b.id = $2::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (b.author_id = $1::varchar OR stat.chapter_count > 0)
+  AND (b.author_id = $1::varchar OR (NOT b.draft AND stat.chapter_count > 0))
 `
 
 type NovelBookShowParams struct {
@@ -481,6 +1012,7 @@ type NovelBookShowRow struct {
 	Title                string
 	Description          string
 	CoverFileID          *string
+	Draft                bool
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -491,7 +1023,7 @@ type NovelBookShowRow struct {
 
 // NovelBookShow
 //
-//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+//	SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -522,7 +1054,7 @@ type NovelBookShowRow struct {
 //	) latest ON TRUE
 //	WHERE b.id = $2::varchar
 //	  AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND (b.author_id = $1::varchar OR stat.chapter_count > 0)
+//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND stat.chapter_count > 0))
 func (q *Queries) NovelBookShow(ctx context.Context, arg NovelBookShowParams) (NovelBookShowRow, error) {
 	row := q.db.QueryRow(ctx, novelBookShow, arg.Viewer, arg.BookID)
 	var i NovelBookShowRow
@@ -533,6 +1065,7 @@ func (q *Queries) NovelBookShow(ctx context.Context, arg NovelBookShowParams) (N
 		&i.Title,
 		&i.Description,
 		&i.CoverFileID,
+		&i.Draft,
 		&i.ChapterCount,
 		&i.HasDrafts,
 		&i.LatestChapterID,
@@ -550,9 +1083,13 @@ SET title = $1::varchar,
     cover_file_id = CASE
         WHEN $3::boolean THEN $4::varchar
         ELSE cover_file_id
+    END,
+    draft = CASE
+        WHEN $5::boolean THEN $6::boolean
+        ELSE draft
     END
-WHERE id = $5::varchar
-  AND author_id = $6::varchar
+WHERE id = $7::varchar
+  AND author_id = $8::varchar
 `
 
 type NovelBookUpdateParams struct {
@@ -560,6 +1097,8 @@ type NovelBookUpdateParams struct {
 	Description    string
 	CoverFileGiven bool
 	CoverFileID    *string
+	DraftGiven     bool
+	Draft          bool
 	ID             string
 	AuthorID       string
 }
@@ -572,15 +1111,21 @@ type NovelBookUpdateParams struct {
 //	    cover_file_id = CASE
 //	        WHEN $3::boolean THEN $4::varchar
 //	        ELSE cover_file_id
+//	    END,
+//	    draft = CASE
+//	        WHEN $5::boolean THEN $6::boolean
+//	        ELSE draft
 //	    END
-//	WHERE id = $5::varchar
-//	  AND author_id = $6::varchar
+//	WHERE id = $7::varchar
+//	  AND author_id = $8::varchar
 func (q *Queries) NovelBookUpdate(ctx context.Context, arg NovelBookUpdateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, novelBookUpdate,
 		arg.Title,
 		arg.Description,
 		arg.CoverFileGiven,
 		arg.CoverFileID,
+		arg.DraftGiven,
+		arg.Draft,
 		arg.ID,
 		arg.AuthorID,
 	)
@@ -599,9 +1144,12 @@ SELECT EXISTS (
       AND NOT u."isDeleted" AND NOT u."isSuspended"
       AND (
           b.author_id = $2::varchar
-          OR EXISTS (
-              SELECT 1 FROM novel n
-              WHERE n.book_id = b.id AND NOT n.draft
+          OR (
+              NOT b.draft
+              AND EXISTS (
+                  SELECT 1 FROM novel n
+                  WHERE n.book_id = b.id AND NOT n.draft
+              )
           )
       )
 )
@@ -622,9 +1170,12 @@ type NovelBookVisibleParams struct {
 //	      AND NOT u."isDeleted" AND NOT u."isSuspended"
 //	      AND (
 //	          b.author_id = $2::varchar
-//	          OR EXISTS (
-//	              SELECT 1 FROM novel n
-//	              WHERE n.book_id = b.id AND NOT n.draft
+//	          OR (
+//	              NOT b.draft
+//	              AND EXISTS (
+//	                  SELECT 1 FROM novel n
+//	                  WHERE n.book_id = b.id AND NOT n.draft
+//	              )
 //	          )
 //	      )
 //	)
@@ -673,6 +1224,7 @@ SELECT s.id AS shelf_id,
        b.title,
        b.description,
        b.cover_file_id,
+       b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -711,7 +1263,7 @@ LEFT JOIN LATERAL (
 ) progress ON TRUE
 WHERE s.user_id = $1::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (b.author_id = s.user_id OR stat.chapter_count > 0)
+  AND (b.author_id = s.user_id OR (NOT b.draft AND stat.chapter_count > 0))
   AND ($2::varchar = '' OR s.id < $2)
 ORDER BY s.id DESC
 LIMIT 20
@@ -730,6 +1282,7 @@ type NovelBookshelfListRow struct {
 	Title                string
 	Description          string
 	CoverFileID          *string
+	Draft                bool
 	ChapterCount         int32
 	HasDrafts            bool
 	LatestChapterID      string
@@ -749,6 +1302,7 @@ type NovelBookshelfListRow struct {
 //	       b.title,
 //	       b.description,
 //	       b.cover_file_id,
+//	       b.draft,
 //	       stat.chapter_count,
 //	       stat.has_drafts,
 //	       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -787,7 +1341,7 @@ type NovelBookshelfListRow struct {
 //	) progress ON TRUE
 //	WHERE s.user_id = $1::varchar
 //	  AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND (b.author_id = s.user_id OR stat.chapter_count > 0)
+//	  AND (b.author_id = s.user_id OR (NOT b.draft AND stat.chapter_count > 0))
 //	  AND ($2::varchar = '' OR s.id < $2)
 //	ORDER BY s.id DESC
 //	LIMIT 20
@@ -808,6 +1362,7 @@ func (q *Queries) NovelBookshelfList(ctx context.Context, arg NovelBookshelfList
 			&i.Title,
 			&i.Description,
 			&i.CoverFileID,
+			&i.Draft,
 			&i.ChapterCount,
 			&i.HasDrafts,
 			&i.LatestChapterID,
@@ -849,7 +1404,7 @@ func (q *Queries) NovelBookshelfRemove(ctx context.Context, arg NovelBookshelfRe
 }
 
 const novelChapterContext = `-- name: NovelChapterContext :one
-SELECT n.id, n.author_id, n.book_id, n.title, n.series, n.body, n.draft,
+SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
        b.title AS book_title, b.description AS book_description,
        u.username
 FROM novel n
@@ -857,7 +1412,7 @@ JOIN novel_book b ON b.id = n.book_id
 JOIN "user" u ON u.id = n.author_id
 WHERE n.id = $1::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (NOT n.draft OR b.author_id = $2::varchar)
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
 `
 
 type NovelChapterContextParams struct {
@@ -869,6 +1424,7 @@ type NovelChapterContextRow struct {
 	ID              string
 	AuthorID        string
 	BookID          string
+	VolumeID        *string
 	Title           string
 	Series          string
 	Body            string
@@ -880,7 +1436,7 @@ type NovelChapterContextRow struct {
 
 // NovelChapterContext
 //
-//	SELECT n.id, n.author_id, n.book_id, n.title, n.series, n.body, n.draft,
+//	SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
 //	       b.title AS book_title, b.description AS book_description,
 //	       u.username
 //	FROM novel n
@@ -888,7 +1444,7 @@ type NovelChapterContextRow struct {
 //	JOIN "user" u ON u.id = n.author_id
 //	WHERE n.id = $1::varchar
 //	  AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND (NOT n.draft OR b.author_id = $2::varchar)
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
 func (q *Queries) NovelChapterContext(ctx context.Context, arg NovelChapterContextParams) (NovelChapterContextRow, error) {
 	row := q.db.QueryRow(ctx, novelChapterContext, arg.ChapterID, arg.Viewer)
 	var i NovelChapterContextRow
@@ -896,6 +1452,7 @@ func (q *Queries) NovelChapterContext(ctx context.Context, arg NovelChapterConte
 		&i.ID,
 		&i.AuthorID,
 		&i.BookID,
+		&i.VolumeID,
 		&i.Title,
 		&i.Series,
 		&i.Body,
@@ -908,12 +1465,13 @@ func (q *Queries) NovelChapterContext(ctx context.Context, arg NovelChapterConte
 }
 
 const novelChapterNext = `-- name: NovelChapterNext :one
-SELECT id, title, draft
-FROM novel
-WHERE book_id = $1::varchar
-  AND (NOT draft OR author_id = $2::varchar)
-  AND id > $3::varchar
-ORDER BY id ASC
+SELECT n.id, n.title, n.draft
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+WHERE n.book_id = $1::varchar
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+  AND n.id > $3::varchar
+ORDER BY n.id ASC
 LIMIT 1
 `
 
@@ -931,12 +1489,13 @@ type NovelChapterNextRow struct {
 
 // NovelChapterNext
 //
-//	SELECT id, title, draft
-//	FROM novel
-//	WHERE book_id = $1::varchar
-//	  AND (NOT draft OR author_id = $2::varchar)
-//	  AND id > $3::varchar
-//	ORDER BY id ASC
+//	SELECT n.id, n.title, n.draft
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	WHERE n.book_id = $1::varchar
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+//	  AND n.id > $3::varchar
+//	ORDER BY n.id ASC
 //	LIMIT 1
 func (q *Queries) NovelChapterNext(ctx context.Context, arg NovelChapterNextParams) (NovelChapterNextRow, error) {
 	row := q.db.QueryRow(ctx, novelChapterNext, arg.BookID, arg.Viewer, arg.ChapterID)
@@ -946,12 +1505,13 @@ func (q *Queries) NovelChapterNext(ctx context.Context, arg NovelChapterNextPara
 }
 
 const novelChapterPrevious = `-- name: NovelChapterPrevious :one
-SELECT id, title, draft
-FROM novel
-WHERE book_id = $1::varchar
-  AND (NOT draft OR author_id = $2::varchar)
-  AND id < $3::varchar
-ORDER BY id DESC
+SELECT n.id, n.title, n.draft
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+WHERE n.book_id = $1::varchar
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+  AND n.id < $3::varchar
+ORDER BY n.id DESC
 LIMIT 1
 `
 
@@ -969,18 +1529,659 @@ type NovelChapterPreviousRow struct {
 
 // NovelChapterPrevious
 //
-//	SELECT id, title, draft
-//	FROM novel
-//	WHERE book_id = $1::varchar
-//	  AND (NOT draft OR author_id = $2::varchar)
-//	  AND id < $3::varchar
-//	ORDER BY id DESC
+//	SELECT n.id, n.title, n.draft
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	WHERE n.book_id = $1::varchar
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+//	  AND n.id < $3::varchar
+//	ORDER BY n.id DESC
 //	LIMIT 1
 func (q *Queries) NovelChapterPrevious(ctx context.Context, arg NovelChapterPreviousParams) (NovelChapterPreviousRow, error) {
 	row := q.db.QueryRow(ctx, novelChapterPrevious, arg.BookID, arg.Viewer, arg.ChapterID)
 	var i NovelChapterPreviousRow
 	err := row.Scan(&i.ID, &i.Title, &i.Draft)
 	return i, err
+}
+
+const novelCommentBookCreate = `-- name: NovelCommentBookCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, kind, body)
+SELECT $1::varchar, $2::varchar, b.id, 'book', $3::text
+FROM novel_book b
+JOIN "user" author ON author.id = b.author_id
+WHERE b.id = $4::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (
+      b.author_id = $2::varchar
+      OR (
+          NOT b.draft
+          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+      )
+  )
+`
+
+type NovelCommentBookCreateParams struct {
+	ID     string
+	UserID string
+	Body   string
+	BookID string
+}
+
+// NovelCommentBookCreate
+//
+//	INSERT INTO novel_comment (id, user_id, book_id, kind, body)
+//	SELECT $1::varchar, $2::varchar, b.id, 'book', $3::text
+//	FROM novel_book b
+//	JOIN "user" author ON author.id = b.author_id
+//	WHERE b.id = $4::varchar
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (
+//	      b.author_id = $2::varchar
+//	      OR (
+//	          NOT b.draft
+//	          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+//	      )
+//	  )
+func (q *Queries) NovelCommentBookCreate(ctx context.Context, arg NovelCommentBookCreateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelCommentBookCreate,
+		arg.ID,
+		arg.UserID,
+		arg.Body,
+		arg.BookID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelCommentBookList = `-- name: NovelCommentBookList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+WHERE c.book_id = $2::varchar
+  AND c.kind = 'book'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (
+      b.author_id = $1::varchar
+      OR (
+          NOT b.draft
+          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+      )
+  )
+  AND ($3::varchar = '' OR c.id < $3)
+ORDER BY c.id DESC
+LIMIT 30
+`
+
+type NovelCommentBookListParams struct {
+	Viewer   string
+	BookID   string
+	BeforeID string
+}
+
+type NovelCommentBookListRow struct {
+	ID             string
+	UserID         string
+	Username       string
+	BookID         string
+	ChapterID      *string
+	Kind           string
+	ParagraphIndex *int32
+	Rating         *int16
+	Body           string
+	CreatedAt      pgtype.Timestamptz
+	CanDelete      *bool
+}
+
+// NovelCommentBookList
+//
+//	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+//	       c.paragraph_index, c.rating, c.body, c.created_at,
+//	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel_book b ON b.id = c.book_id
+//	JOIN "user" author ON author.id = b.author_id
+//	WHERE c.book_id = $2::varchar
+//	  AND c.kind = 'book'
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (
+//	      b.author_id = $1::varchar
+//	      OR (
+//	          NOT b.draft
+//	          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+//	      )
+//	  )
+//	  AND ($3::varchar = '' OR c.id < $3)
+//	ORDER BY c.id DESC
+//	LIMIT 30
+func (q *Queries) NovelCommentBookList(ctx context.Context, arg NovelCommentBookListParams) ([]NovelCommentBookListRow, error) {
+	rows, err := q.db.Query(ctx, novelCommentBookList, arg.Viewer, arg.BookID, arg.BeforeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelCommentBookListRow{}
+	for rows.Next() {
+		var i NovelCommentBookListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.BookID,
+			&i.ChapterID,
+			&i.Kind,
+			&i.ParagraphIndex,
+			&i.Rating,
+			&i.Body,
+			&i.CreatedAt,
+			&i.CanDelete,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelCommentChapterBody = `-- name: NovelCommentChapterBody :one
+SELECT n.id, n.book_id, n.body
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = $1::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+`
+
+type NovelCommentChapterBodyParams struct {
+	ChapterID string
+	Viewer    string
+}
+
+type NovelCommentChapterBodyRow struct {
+	ID     string
+	BookID string
+	Body   string
+}
+
+// NovelCommentChapterBody
+//
+//	SELECT n.id, n.book_id, n.body
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE n.id = $1::varchar
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+func (q *Queries) NovelCommentChapterBody(ctx context.Context, arg NovelCommentChapterBodyParams) (NovelCommentChapterBodyRow, error) {
+	row := q.db.QueryRow(ctx, novelCommentChapterBody, arg.ChapterID, arg.Viewer)
+	var i NovelCommentChapterBodyRow
+	err := row.Scan(&i.ID, &i.BookID, &i.Body)
+	return i, err
+}
+
+const novelCommentChapterVisible = `-- name: NovelCommentChapterVisible :one
+SELECT EXISTS (
+    SELECT 1
+    FROM novel n
+    JOIN novel_book b ON b.id = n.book_id
+    JOIN "user" author ON author.id = n.author_id
+    WHERE n.id = $1::varchar
+      AND NOT author."isDeleted" AND NOT author."isSuspended"
+      AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+)
+`
+
+type NovelCommentChapterVisibleParams struct {
+	ChapterID string
+	Viewer    string
+}
+
+// NovelCommentChapterVisible
+//
+//	SELECT EXISTS (
+//	    SELECT 1
+//	    FROM novel n
+//	    JOIN novel_book b ON b.id = n.book_id
+//	    JOIN "user" author ON author.id = n.author_id
+//	    WHERE n.id = $1::varchar
+//	      AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	      AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+//	)
+func (q *Queries) NovelCommentChapterVisible(ctx context.Context, arg NovelCommentChapterVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, novelCommentChapterVisible, arg.ChapterID, arg.Viewer)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const novelCommentDelete = `-- name: NovelCommentDelete :execrows
+DELETE FROM novel_comment c
+USING novel_book b
+WHERE c.id = $1::varchar
+  AND b.id = c.book_id
+  AND (c.user_id = $2::varchar OR b.author_id = $2::varchar)
+`
+
+type NovelCommentDeleteParams struct {
+	CommentID string
+	UserID    string
+}
+
+// NovelCommentDelete
+//
+//	DELETE FROM novel_comment c
+//	USING novel_book b
+//	WHERE c.id = $1::varchar
+//	  AND b.id = c.book_id
+//	  AND (c.user_id = $2::varchar OR b.author_id = $2::varchar)
+func (q *Queries) NovelCommentDelete(ctx context.Context, arg NovelCommentDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelCommentDelete, arg.CommentID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelCommentParagraphCounts = `-- name: NovelCommentParagraphCounts :many
+SELECT COALESCE(c.paragraph_index, 0)::int AS paragraph_index,
+       count(*)::int AS comment_count
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = $1::varchar
+  AND c.kind = 'paragraph'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+GROUP BY c.paragraph_index
+ORDER BY c.paragraph_index
+`
+
+type NovelCommentParagraphCountsParams struct {
+	ChapterID string
+	Viewer    string
+}
+
+type NovelCommentParagraphCountsRow struct {
+	ParagraphIndex int32
+	CommentCount   int32
+}
+
+// NovelCommentParagraphCounts
+//
+//	SELECT COALESCE(c.paragraph_index, 0)::int AS paragraph_index,
+//	       count(*)::int AS comment_count
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel n ON n.id = c.chapter_id
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE c.chapter_id = $1::varchar
+//	  AND c.kind = 'paragraph'
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+//	GROUP BY c.paragraph_index
+//	ORDER BY c.paragraph_index
+func (q *Queries) NovelCommentParagraphCounts(ctx context.Context, arg NovelCommentParagraphCountsParams) ([]NovelCommentParagraphCountsRow, error) {
+	rows, err := q.db.Query(ctx, novelCommentParagraphCounts, arg.ChapterID, arg.Viewer)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelCommentParagraphCountsRow{}
+	for rows.Next() {
+		var i NovelCommentParagraphCountsRow
+		if err := rows.Scan(&i.ParagraphIndex, &i.CommentCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelCommentParagraphCreate = `-- name: NovelCommentParagraphCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body)
+SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+       'paragraph', $3::int, $4::text
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = $5::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+`
+
+type NovelCommentParagraphCreateParams struct {
+	ID             string
+	UserID         string
+	ParagraphIndex int32
+	Body           string
+	ChapterID      string
+}
+
+// NovelCommentParagraphCreate
+//
+//	INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body)
+//	SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+//	       'paragraph', $3::int, $4::text
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE n.id = $5::varchar
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+func (q *Queries) NovelCommentParagraphCreate(ctx context.Context, arg NovelCommentParagraphCreateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelCommentParagraphCreate,
+		arg.ID,
+		arg.UserID,
+		arg.ParagraphIndex,
+		arg.Body,
+		arg.ChapterID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelCommentParagraphList = `-- name: NovelCommentParagraphList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = $2::varchar
+  AND c.kind = 'paragraph'
+  AND c.paragraph_index = $3::int
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+  AND ($4::varchar = '' OR c.id < $4)
+ORDER BY c.id DESC
+LIMIT 30
+`
+
+type NovelCommentParagraphListParams struct {
+	Viewer         string
+	ChapterID      string
+	ParagraphIndex int32
+	BeforeID       string
+}
+
+type NovelCommentParagraphListRow struct {
+	ID             string
+	UserID         string
+	Username       string
+	BookID         string
+	ChapterID      *string
+	Kind           string
+	ParagraphIndex *int32
+	Rating         *int16
+	Body           string
+	CreatedAt      pgtype.Timestamptz
+	CanDelete      *bool
+}
+
+// NovelCommentParagraphList
+//
+//	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+//	       c.paragraph_index, c.rating, c.body, c.created_at,
+//	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel n ON n.id = c.chapter_id
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE c.chapter_id = $2::varchar
+//	  AND c.kind = 'paragraph'
+//	  AND c.paragraph_index = $3::int
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+//	  AND ($4::varchar = '' OR c.id < $4)
+//	ORDER BY c.id DESC
+//	LIMIT 30
+func (q *Queries) NovelCommentParagraphList(ctx context.Context, arg NovelCommentParagraphListParams) ([]NovelCommentParagraphListRow, error) {
+	rows, err := q.db.Query(ctx, novelCommentParagraphList,
+		arg.Viewer,
+		arg.ChapterID,
+		arg.ParagraphIndex,
+		arg.BeforeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelCommentParagraphListRow{}
+	for rows.Next() {
+		var i NovelCommentParagraphListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.BookID,
+			&i.ChapterID,
+			&i.Kind,
+			&i.ParagraphIndex,
+			&i.Rating,
+			&i.Body,
+			&i.CreatedAt,
+			&i.CanDelete,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelCommentReviewList = `-- name: NovelCommentReviewList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = $2::varchar
+  AND c.kind = 'review'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+  AND ($3::varchar = '' OR c.id < $3)
+ORDER BY c.id DESC
+LIMIT 30
+`
+
+type NovelCommentReviewListParams struct {
+	Viewer    string
+	ChapterID string
+	BeforeID  string
+}
+
+type NovelCommentReviewListRow struct {
+	ID             string
+	UserID         string
+	Username       string
+	BookID         string
+	ChapterID      *string
+	Kind           string
+	ParagraphIndex *int32
+	Rating         *int16
+	Body           string
+	CreatedAt      pgtype.Timestamptz
+	CanDelete      *bool
+}
+
+// NovelCommentReviewList
+//
+//	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+//	       c.paragraph_index, c.rating, c.body, c.created_at,
+//	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel n ON n.id = c.chapter_id
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE c.chapter_id = $2::varchar
+//	  AND c.kind = 'review'
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+//	  AND ($3::varchar = '' OR c.id < $3)
+//	ORDER BY c.id DESC
+//	LIMIT 30
+func (q *Queries) NovelCommentReviewList(ctx context.Context, arg NovelCommentReviewListParams) ([]NovelCommentReviewListRow, error) {
+	rows, err := q.db.Query(ctx, novelCommentReviewList, arg.Viewer, arg.ChapterID, arg.BeforeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelCommentReviewListRow{}
+	for rows.Next() {
+		var i NovelCommentReviewListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.BookID,
+			&i.ChapterID,
+			&i.Kind,
+			&i.ParagraphIndex,
+			&i.Rating,
+			&i.Body,
+			&i.CreatedAt,
+			&i.CanDelete,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelCommentReviewSummary = `-- name: NovelCommentReviewSummary :one
+SELECT count(*)::int AS review_count,
+       COALESCE(avg(c.rating), 0)::float8 AS rating_average
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = $1::varchar
+  AND c.kind = 'review'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+`
+
+type NovelCommentReviewSummaryParams struct {
+	ChapterID string
+	Viewer    string
+}
+
+type NovelCommentReviewSummaryRow struct {
+	ReviewCount   int32
+	RatingAverage float64
+}
+
+// NovelCommentReviewSummary
+//
+//	SELECT count(*)::int AS review_count,
+//	       COALESCE(avg(c.rating), 0)::float8 AS rating_average
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel n ON n.id = c.chapter_id
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE c.chapter_id = $1::varchar
+//	  AND c.kind = 'review'
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+func (q *Queries) NovelCommentReviewSummary(ctx context.Context, arg NovelCommentReviewSummaryParams) (NovelCommentReviewSummaryRow, error) {
+	row := q.db.QueryRow(ctx, novelCommentReviewSummary, arg.ChapterID, arg.Viewer)
+	var i NovelCommentReviewSummaryRow
+	err := row.Scan(&i.ReviewCount, &i.RatingAverage)
+	return i, err
+}
+
+const novelCommentReviewUpsert = `-- name: NovelCommentReviewUpsert :one
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
+SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+       'review', $3::smallint, $4::text
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = $5::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
+DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
+RETURNING id
+`
+
+type NovelCommentReviewUpsertParams struct {
+	ID        string
+	UserID    string
+	Rating    int16
+	Body      string
+	ChapterID string
+}
+
+// NovelCommentReviewUpsert
+//
+//	INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
+//	SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+//	       'review', $3::smallint, $4::text
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE n.id = $5::varchar
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+//	ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
+//	DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
+//	RETURNING id
+func (q *Queries) NovelCommentReviewUpsert(ctx context.Context, arg NovelCommentReviewUpsertParams) (string, error) {
+	row := q.db.QueryRow(ctx, novelCommentReviewUpsert,
+		arg.ID,
+		arg.UserID,
+		arg.Rating,
+		arg.Body,
+		arg.ChapterID,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const novelCreate = `-- name: NovelCreate :exec
@@ -1040,7 +2241,9 @@ const novelList = `-- name: NovelList :many
 SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
        left(n.body, 120) AS excerpt, char_length(n.body) AS length
 FROM novel n JOIN "user" u ON u.id = n.author_id
+JOIN novel_book b ON b.id = n.book_id
 WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+  AND (NOT b.draft OR n.author_id = $1::varchar)
   AND (NOT n.draft OR n.author_id = $1::varchar)
   AND ($2::varchar = '' OR n.author_id = $2)
   AND ($3::varchar = '' OR n.series = $3)
@@ -1072,7 +2275,9 @@ type NovelListRow struct {
 //	SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
 //	       left(n.body, 120) AS excerpt, char_length(n.body) AS length
 //	FROM novel n JOIN "user" u ON u.id = n.author_id
+//	JOIN novel_book b ON b.id = n.book_id
 //	WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND (NOT b.draft OR n.author_id = $1::varchar)
 //	  AND (NOT n.draft OR n.author_id = $1::varchar)
 //	  AND ($2::varchar = '' OR n.author_id = $2)
 //	  AND ($3::varchar = '' OR n.series = $3)
@@ -1184,9 +2389,10 @@ func (q *Queries) NovelReadingProgressSave(ctx context.Context, arg NovelReading
 }
 
 const novelShow = `-- name: NovelShow :one
-SELECT n.id, n.author_id, n.title, n.series, n.body, n.draft, n.book_id, u.username FROM novel n JOIN "user" u ON u.id = n.author_id
+SELECT n.id, n.author_id, n.title, n.series, n.body, n.draft, n.book_id, n.volume_id, u.username FROM novel n JOIN "user" u ON u.id = n.author_id
+JOIN novel_book b ON b.id = n.book_id
 WHERE n.id = $1 AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (NOT n.draft OR n.author_id = $2::varchar)
+  AND (n.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
 `
 
 type NovelShowParams struct {
@@ -1202,14 +2408,16 @@ type NovelShowRow struct {
 	Body     string
 	Draft    bool
 	BookID   string
+	VolumeID *string
 	Username string
 }
 
 // NovelShow
 //
-//	SELECT n.id, n.author_id, n.title, n.series, n.body, n.draft, n.book_id, u.username FROM novel n JOIN "user" u ON u.id = n.author_id
+//	SELECT n.id, n.author_id, n.title, n.series, n.body, n.draft, n.book_id, n.volume_id, u.username FROM novel n JOIN "user" u ON u.id = n.author_id
+//	JOIN novel_book b ON b.id = n.book_id
 //	WHERE n.id = $1 AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND (NOT n.draft OR n.author_id = $2::varchar)
+//	  AND (n.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
 func (q *Queries) NovelShow(ctx context.Context, arg NovelShowParams) (NovelShowRow, error) {
 	row := q.db.QueryRow(ctx, novelShow, arg.ID, arg.Viewer)
 	var i NovelShowRow
@@ -1221,38 +2429,247 @@ func (q *Queries) NovelShow(ctx context.Context, arg NovelShowParams) (NovelShow
 		&i.Body,
 		&i.Draft,
 		&i.BookID,
+		&i.VolumeID,
 		&i.Username,
 	)
 	return i, err
 }
 
 const novelUpdate = `-- name: NovelUpdate :execrows
-UPDATE novel SET title = $3, series = $4, body = $5, draft = $6
-WHERE id = $1 AND author_id = $2
+UPDATE novel
+SET title = $1::varchar,
+    series = $2::varchar,
+    body = $3::text,
+    draft = $4::boolean,
+    volume_id = CASE
+        WHEN $5::boolean THEN $6::varchar
+        ELSE volume_id
+    END
+WHERE id = $7::varchar
+  AND author_id = $8::varchar
 `
 
 type NovelUpdateParams struct {
-	ID       string
-	AuthorID string
-	Title    string
-	Series   string
-	Body     string
-	Draft    bool
+	Title     string
+	Series    string
+	Body      string
+	Draft     bool
+	VolumeSet bool
+	VolumeID  *string
+	ID        string
+	AuthorID  string
 }
 
 // NovelUpdate
 //
-//	UPDATE novel SET title = $3, series = $4, body = $5, draft = $6
-//	WHERE id = $1 AND author_id = $2
+//	UPDATE novel
+//	SET title = $1::varchar,
+//	    series = $2::varchar,
+//	    body = $3::text,
+//	    draft = $4::boolean,
+//	    volume_id = CASE
+//	        WHEN $5::boolean THEN $6::varchar
+//	        ELSE volume_id
+//	    END
+//	WHERE id = $7::varchar
+//	  AND author_id = $8::varchar
 func (q *Queries) NovelUpdate(ctx context.Context, arg NovelUpdateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, novelUpdate,
-		arg.ID,
-		arg.AuthorID,
 		arg.Title,
 		arg.Series,
 		arg.Body,
 		arg.Draft,
+		arg.VolumeSet,
+		arg.VolumeID,
+		arg.ID,
+		arg.AuthorID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelVolumeCreate = `-- name: NovelVolumeCreate :execrows
+INSERT INTO novel_volume (id, author_id, book_id, title)
+SELECT $1::varchar,
+       $2::varchar,
+       b.id,
+       $3::varchar
+FROM novel_book b
+WHERE b.id = $4::varchar
+  AND b.author_id = $2::varchar
+`
+
+type NovelVolumeCreateParams struct {
+	ID       string
+	AuthorID string
+	Title    string
+	BookID   string
+}
+
+// NovelVolumeCreate
+//
+//	INSERT INTO novel_volume (id, author_id, book_id, title)
+//	SELECT $1::varchar,
+//	       $2::varchar,
+//	       b.id,
+//	       $3::varchar
+//	FROM novel_book b
+//	WHERE b.id = $4::varchar
+//	  AND b.author_id = $2::varchar
+func (q *Queries) NovelVolumeCreate(ctx context.Context, arg NovelVolumeCreateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelVolumeCreate,
+		arg.ID,
+		arg.AuthorID,
+		arg.Title,
+		arg.BookID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelVolumeDelete = `-- name: NovelVolumeDelete :execrows
+DELETE FROM novel_volume
+WHERE id = $1::varchar
+  AND author_id = $2::varchar
+`
+
+type NovelVolumeDeleteParams struct {
+	VolumeID string
+	AuthorID string
+}
+
+// NovelVolumeDelete
+//
+//	DELETE FROM novel_volume
+//	WHERE id = $1::varchar
+//	  AND author_id = $2::varchar
+func (q *Queries) NovelVolumeDelete(ctx context.Context, arg NovelVolumeDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelVolumeDelete, arg.VolumeID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelVolumeGet = `-- name: NovelVolumeGet :one
+SELECT id, book_id, author_id, title
+FROM novel_volume
+WHERE id = $1::varchar
+`
+
+type NovelVolumeGetRow struct {
+	ID       string
+	BookID   string
+	AuthorID string
+	Title    string
+}
+
+// NovelVolumeGet
+//
+//	SELECT id, book_id, author_id, title
+//	FROM novel_volume
+//	WHERE id = $1::varchar
+func (q *Queries) NovelVolumeGet(ctx context.Context, volumeID string) (NovelVolumeGetRow, error) {
+	row := q.db.QueryRow(ctx, novelVolumeGet, volumeID)
+	var i NovelVolumeGetRow
+	err := row.Scan(
+		&i.ID,
+		&i.BookID,
+		&i.AuthorID,
+		&i.Title,
+	)
+	return i, err
+}
+
+const novelVolumeList = `-- name: NovelVolumeList :many
+SELECT v.id, v.book_id, v.author_id, v.title,
+       (
+           SELECT count(*)::int
+           FROM novel n
+           WHERE n.volume_id = v.id
+             AND (NOT n.draft OR v.author_id = $1::varchar)
+       ) AS chapter_count
+FROM novel_volume v
+WHERE v.book_id = $2::varchar
+ORDER BY v.id ASC
+`
+
+type NovelVolumeListParams struct {
+	Viewer string
+	BookID string
+}
+
+type NovelVolumeListRow struct {
+	ID           string
+	BookID       string
+	AuthorID     string
+	Title        string
+	ChapterCount int32
+}
+
+// NovelVolumeList
+//
+//	SELECT v.id, v.book_id, v.author_id, v.title,
+//	       (
+//	           SELECT count(*)::int
+//	           FROM novel n
+//	           WHERE n.volume_id = v.id
+//	             AND (NOT n.draft OR v.author_id = $1::varchar)
+//	       ) AS chapter_count
+//	FROM novel_volume v
+//	WHERE v.book_id = $2::varchar
+//	ORDER BY v.id ASC
+func (q *Queries) NovelVolumeList(ctx context.Context, arg NovelVolumeListParams) ([]NovelVolumeListRow, error) {
+	rows, err := q.db.Query(ctx, novelVolumeList, arg.Viewer, arg.BookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelVolumeListRow{}
+	for rows.Next() {
+		var i NovelVolumeListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BookID,
+			&i.AuthorID,
+			&i.Title,
+			&i.ChapterCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelVolumeUpdate = `-- name: NovelVolumeUpdate :execrows
+UPDATE novel_volume
+SET title = $1::varchar
+WHERE id = $2::varchar
+  AND author_id = $3::varchar
+`
+
+type NovelVolumeUpdateParams struct {
+	Title    string
+	VolumeID string
+	AuthorID string
+}
+
+// NovelVolumeUpdate
+//
+//	UPDATE novel_volume
+//	SET title = $1::varchar
+//	WHERE id = $2::varchar
+//	  AND author_id = $3::varchar
+func (q *Queries) NovelVolumeUpdate(ctx context.Context, arg NovelVolumeUpdateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelVolumeUpdate, arg.Title, arg.VolumeID, arg.AuthorID)
 	if err != nil {
 		return 0, err
 	}

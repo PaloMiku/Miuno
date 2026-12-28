@@ -5,7 +5,9 @@
 SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
        left(n.body, 120) AS excerpt, char_length(n.body) AS length
 FROM novel n JOIN "user" u ON u.id = n.author_id
+JOIN novel_book b ON b.id = n.book_id
 WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+  AND (NOT b.draft OR n.author_id = sqlc.arg(owner)::varchar)
   AND (NOT n.draft OR n.author_id = sqlc.arg(owner)::varchar)
   AND (sqlc.arg(author)::varchar = '' OR n.author_id = sqlc.arg(author))
   AND (sqlc.arg(series_name)::varchar = '' OR n.series = sqlc.arg(series_name))
@@ -14,16 +16,26 @@ ORDER BY n.id DESC LIMIT 20;
 
 -- name: NovelShow :one
 SELECT n.*, u.username FROM novel n JOIN "user" u ON u.id = n.author_id
+JOIN novel_book b ON b.id = n.book_id
 WHERE n.id = $1 AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (NOT n.draft OR n.author_id = sqlc.arg(viewer)::varchar);
+  AND (n.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
 
 -- name: NovelCreate :exec
 INSERT INTO novel (id, author_id, book_id, title, series, body, draft)
 VALUES ($1,$2,$3,$4,$5,$6,$7);
 
 -- name: NovelUpdate :execrows
-UPDATE novel SET title = $3, series = $4, body = $5, draft = $6
-WHERE id = $1 AND author_id = $2;
+UPDATE novel
+SET title = sqlc.arg(title)::varchar,
+    series = sqlc.arg(series)::varchar,
+    body = sqlc.arg(body)::text,
+    draft = sqlc.arg(draft)::boolean,
+    volume_id = CASE
+        WHEN sqlc.arg(volume_set)::boolean THEN sqlc.narg(volume_id)::varchar
+        ELSE volume_id
+    END
+WHERE id = sqlc.arg(id)::varchar
+  AND author_id = sqlc.arg(author_id)::varchar;
 
 -- name: NovelDelete :execrows
 DELETE FROM novel WHERE id = $1 AND author_id = $2;
@@ -38,13 +50,14 @@ ORDER BY n.id ASC
 LIMIT 1;
 
 -- name: NovelBookCreate :exec
-INSERT INTO novel_book (id, author_id, title, description, cover_file_id)
+INSERT INTO novel_book (id, author_id, title, description, cover_file_id, draft)
 VALUES (
     sqlc.arg(id)::varchar,
     sqlc.arg(author_id)::varchar,
     sqlc.arg(title)::varchar,
     sqlc.arg(description)::varchar,
-    sqlc.narg(cover_file_id)::varchar
+    sqlc.narg(cover_file_id)::varchar,
+    sqlc.arg(draft)::boolean
 );
 
 -- name: NovelBookUpdate :execrows
@@ -54,12 +67,16 @@ SET title = sqlc.arg(title)::varchar,
     cover_file_id = CASE
         WHEN sqlc.arg(cover_file_given)::boolean THEN sqlc.narg(cover_file_id)::varchar
         ELSE cover_file_id
+    END,
+    draft = CASE
+        WHEN sqlc.arg(draft_given)::boolean THEN sqlc.arg(draft)::boolean
+        ELSE draft
     END
 WHERE id = sqlc.arg(id)::varchar
   AND author_id = sqlc.arg(author_id)::varchar;
 
 -- name: NovelBookListPublic :many
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
        COALESCE(latest.title, '')::varchar AS latest_chapter_title,
@@ -81,6 +98,7 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) latest ON TRUE
 WHERE NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT b.draft
   AND stat.chapter_count > 0
   AND (sqlc.arg(author_id)::varchar = '' OR b.author_id = sqlc.arg(author_id))
   AND (sqlc.arg(before_id)::varchar = '' OR b.id < sqlc.arg(before_id))
@@ -88,7 +106,7 @@ ORDER BY b.id DESC
 LIMIT 20;
 
 -- name: NovelBookListMine :many
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -116,7 +134,7 @@ ORDER BY b.id DESC
 LIMIT 20;
 
 -- name: NovelBookShow :one
-SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id,
+SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -147,7 +165,7 @@ LEFT JOIN LATERAL (
 ) latest ON TRUE
 WHERE b.id = sqlc.arg(book_id)::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (b.author_id = sqlc.arg(viewer)::varchar OR stat.chapter_count > 0);
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND stat.chapter_count > 0));
 
 -- name: NovelBookVisible :one
 SELECT EXISTS (
@@ -158,15 +176,18 @@ SELECT EXISTS (
       AND NOT u."isDeleted" AND NOT u."isSuspended"
       AND (
           b.author_id = sqlc.arg(viewer)::varchar
-          OR EXISTS (
-              SELECT 1 FROM novel n
-              WHERE n.book_id = b.id AND NOT n.draft
+          OR (
+              NOT b.draft
+              AND EXISTS (
+                  SELECT 1 FROM novel n
+                  WHERE n.book_id = b.id AND NOT n.draft
+              )
           )
       )
 );
 
 -- name: NovelBookChapters :many
-SELECT n.id, n.title, n.series, n.author_id, n.draft, u.username,
+SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
        left(n.body, 120) AS excerpt, char_length(n.body) AS length
 FROM novel n
 JOIN novel_book b ON b.id = n.book_id
@@ -175,9 +196,12 @@ WHERE n.book_id = sqlc.arg(book_id)::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
   AND (
       b.author_id = sqlc.arg(viewer)::varchar
-      OR EXISTS (
-          SELECT 1 FROM novel pub
-          WHERE pub.book_id = b.id AND NOT pub.draft
+      OR (
+          NOT b.draft
+          AND EXISTS (
+              SELECT 1 FROM novel pub
+              WHERE pub.book_id = b.id AND NOT pub.draft
+          )
       )
   )
   AND (NOT n.draft OR b.author_id = sqlc.arg(viewer)::varchar)
@@ -186,10 +210,11 @@ ORDER BY n.id DESC
 LIMIT 20;
 
 -- name: NovelBookChapterCreate :execrows
-INSERT INTO novel (id, author_id, book_id, title, series, body, draft)
+INSERT INTO novel (id, author_id, book_id, volume_id, title, series, body, draft)
 SELECT sqlc.arg(id)::varchar,
        sqlc.arg(author_id)::varchar,
        b.id,
+       sqlc.narg(volume_id)::varchar,
        sqlc.arg(title)::varchar,
        left(b.title, 100)::varchar,
        sqlc.arg(body)::text,
@@ -199,7 +224,7 @@ WHERE b.id = sqlc.arg(book_id)::varchar
   AND b.author_id = sqlc.arg(author_id)::varchar;
 
 -- name: NovelChapterContext :one
-SELECT n.id, n.author_id, n.book_id, n.title, n.series, n.body, n.draft,
+SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
        b.title AS book_title, b.description AS book_description,
        u.username
 FROM novel n
@@ -207,24 +232,26 @@ JOIN novel_book b ON b.id = n.book_id
 JOIN "user" u ON u.id = n.author_id
 WHERE n.id = sqlc.arg(chapter_id)::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (NOT n.draft OR b.author_id = sqlc.arg(viewer)::varchar);
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
 
 -- name: NovelChapterPrevious :one
-SELECT id, title, draft
-FROM novel
-WHERE book_id = sqlc.arg(book_id)::varchar
-  AND (NOT draft OR author_id = sqlc.arg(viewer)::varchar)
-  AND id < sqlc.arg(chapter_id)::varchar
-ORDER BY id DESC
+SELECT n.id, n.title, n.draft
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+WHERE n.book_id = sqlc.arg(book_id)::varchar
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+  AND n.id < sqlc.arg(chapter_id)::varchar
+ORDER BY n.id DESC
 LIMIT 1;
 
 -- name: NovelChapterNext :one
-SELECT id, title, draft
-FROM novel
-WHERE book_id = sqlc.arg(book_id)::varchar
-  AND (NOT draft OR author_id = sqlc.arg(viewer)::varchar)
-  AND id > sqlc.arg(chapter_id)::varchar
-ORDER BY id ASC
+SELECT n.id, n.title, n.draft
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+WHERE n.book_id = sqlc.arg(book_id)::varchar
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+  AND n.id > sqlc.arg(chapter_id)::varchar
+ORDER BY n.id ASC
 LIMIT 1;
 
 -- name: NovelBookshelfList :many
@@ -235,6 +262,7 @@ SELECT s.id AS shelf_id,
        b.title,
        b.description,
        b.cover_file_id,
+       b.draft,
        stat.chapter_count,
        stat.has_drafts,
        COALESCE(latest.id, '')::varchar AS latest_chapter_id,
@@ -273,7 +301,7 @@ LEFT JOIN LATERAL (
 ) progress ON TRUE
 WHERE s.user_id = sqlc.arg(owner)::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND (b.author_id = s.user_id OR stat.chapter_count > 0)
+  AND (b.author_id = s.user_id OR (NOT b.draft AND stat.chapter_count > 0))
   AND (sqlc.arg(before_id)::varchar = '' OR s.id < sqlc.arg(before_id))
 ORDER BY s.id DESC
 LIMIT 20;
@@ -311,3 +339,320 @@ ON CONFLICT (user_id, chapter_id) DO UPDATE
 SET book_id = EXCLUDED.book_id,
     position = EXCLUDED.position,
     updated_at = now();
+
+-- name: NovelAdminBookList :many
+SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+FROM novel_book b
+JOIN "user" u ON u.id = b.author_id
+JOIN LATERAL (
+    SELECT count(*)::int AS chapter_count,
+           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+    FROM novel n
+    WHERE n.book_id = b.id
+) stat ON TRUE
+LEFT JOIN LATERAL (
+    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+    FROM novel n
+    WHERE n.book_id = b.id
+    ORDER BY n.id DESC
+    LIMIT 1
+) latest ON TRUE
+WHERE (
+      sqlc.arg(search)::varchar = ''
+      OR b.id ILIKE sqlc.arg(search)::varchar
+      OR b.title ILIKE sqlc.arg(search)::varchar
+      OR b.description ILIKE sqlc.arg(search)::varchar
+      OR u.username ILIKE sqlc.arg(search)::varchar
+      OR EXISTS (
+          SELECT 1 FROM novel n
+          WHERE n.book_id = b.id
+            AND (n.title ILIKE sqlc.arg(search)::varchar OR n.body ILIKE sqlc.arg(search)::varchar)
+      )
+  )
+  AND (
+      sqlc.arg(status)::varchar = ''
+      OR (sqlc.arg(status)::varchar = 'published' AND NOT b.draft AND stat.published_count > 0)
+      OR (
+          sqlc.arg(status)::varchar = 'draft'
+          AND stat.chapter_count > 0
+          AND (b.draft OR stat.published_count = 0)
+      )
+      OR (sqlc.arg(status)::varchar = 'empty' AND stat.chapter_count = 0)
+  )
+  AND (sqlc.arg(author_id)::varchar = '' OR b.author_id = sqlc.arg(author_id))
+  AND (sqlc.arg(before_id)::varchar = '' OR b.id < sqlc.arg(before_id))
+ORDER BY b.id DESC
+LIMIT 20;
+
+-- name: NovelAdminBookShow :one
+SELECT b.id, b.author_id, u.username, u."isSuspended" AS author_suspended,
+       u."isDeleted" AS author_deleted, b.title, b.description, b.cover_file_id, b.draft,
+       stat.chapter_count, stat.published_count, stat.draft_count, stat.total_length,
+       COALESCE(latest.id, '')::varchar AS latest_chapter_id,
+       COALESCE(latest.title, '')::varchar AS latest_chapter_title,
+       COALESCE(latest.excerpt, '')::varchar AS latest_chapter_excerpt
+FROM novel_book b
+JOIN "user" u ON u.id = b.author_id
+JOIN LATERAL (
+    SELECT count(*)::int AS chapter_count,
+           count(*) FILTER (WHERE NOT n.draft)::int AS published_count,
+           count(*) FILTER (WHERE n.draft)::int AS draft_count,
+           COALESCE(sum(char_length(n.body)), 0)::int AS total_length
+    FROM novel n
+    WHERE n.book_id = b.id
+) stat ON TRUE
+LEFT JOIN LATERAL (
+    SELECT n.id, n.title, left(n.body, 120) AS excerpt
+    FROM novel n
+    WHERE n.book_id = b.id
+    ORDER BY n.id DESC
+    LIMIT 1
+) latest ON TRUE
+WHERE b.id = sqlc.arg(book_id)::varchar;
+
+-- name: NovelAdminBookChapters :many
+SELECT n.id, n.title, n.series, n.author_id, n.draft, n.volume_id, u.username,
+       left(n.body, 120) AS excerpt, char_length(n.body) AS length
+FROM novel n
+JOIN "user" u ON u.id = n.author_id
+WHERE n.book_id = sqlc.arg(book_id)::varchar
+  AND (sqlc.arg(before_id)::varchar = '' OR n.id < sqlc.arg(before_id))
+ORDER BY n.id DESC
+LIMIT 20;
+
+-- name: NovelAdminChapterShow :one
+SELECT n.id, n.author_id, n.book_id, n.volume_id, n.title, n.series, n.body, n.draft,
+       b.title AS book_title, b.description AS book_description,
+       u.username, u."isSuspended" AS author_suspended, u."isDeleted" AS author_deleted
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" u ON u.id = n.author_id
+WHERE n.id = sqlc.arg(chapter_id)::varchar;
+
+-- name: NovelAdminBookUpdate :execrows
+UPDATE novel_book
+SET title = sqlc.arg(title)::varchar,
+    description = sqlc.arg(description)::varchar,
+    draft = sqlc.arg(draft)::boolean
+WHERE id = sqlc.arg(book_id)::varchar;
+
+-- name: NovelAdminBookDelete :execrows
+DELETE FROM novel_book WHERE id = sqlc.arg(book_id)::varchar;
+
+-- name: NovelAdminChapterUpdate :execrows
+UPDATE novel
+SET title = sqlc.arg(title)::varchar,
+    series = sqlc.arg(series)::varchar,
+    body = sqlc.arg(body)::text,
+    draft = sqlc.arg(draft)::boolean,
+    volume_id = CASE
+        WHEN sqlc.arg(volume_set)::boolean THEN sqlc.narg(volume_id)::varchar
+        ELSE volume_id
+    END
+WHERE id = sqlc.arg(chapter_id)::varchar;
+
+-- name: NovelAdminChapterDelete :execrows
+DELETE FROM novel WHERE id = sqlc.arg(chapter_id)::varchar;
+
+-- name: NovelVolumeList :many
+SELECT v.id, v.book_id, v.author_id, v.title,
+       (
+           SELECT count(*)::int
+           FROM novel n
+           WHERE n.volume_id = v.id
+             AND (NOT n.draft OR v.author_id = sqlc.arg(viewer)::varchar)
+       ) AS chapter_count
+FROM novel_volume v
+WHERE v.book_id = sqlc.arg(book_id)::varchar
+ORDER BY v.id ASC;
+
+-- name: NovelVolumeGet :one
+SELECT id, book_id, author_id, title
+FROM novel_volume
+WHERE id = sqlc.arg(volume_id)::varchar;
+
+-- name: NovelVolumeCreate :execrows
+INSERT INTO novel_volume (id, author_id, book_id, title)
+SELECT sqlc.arg(id)::varchar,
+       sqlc.arg(author_id)::varchar,
+       b.id,
+       sqlc.arg(title)::varchar
+FROM novel_book b
+WHERE b.id = sqlc.arg(book_id)::varchar
+  AND b.author_id = sqlc.arg(author_id)::varchar;
+
+-- name: NovelVolumeUpdate :execrows
+UPDATE novel_volume
+SET title = sqlc.arg(title)::varchar
+WHERE id = sqlc.arg(volume_id)::varchar
+  AND author_id = sqlc.arg(author_id)::varchar;
+
+-- name: NovelVolumeDelete :execrows
+DELETE FROM novel_volume
+WHERE id = sqlc.arg(volume_id)::varchar
+  AND author_id = sqlc.arg(author_id)::varchar;
+
+
+-- name: NovelCommentBookList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+WHERE c.book_id = sqlc.arg(book_id)::varchar
+  AND c.kind = 'book'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (
+      b.author_id = sqlc.arg(viewer)::varchar
+      OR (
+          NOT b.draft
+          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+      )
+  )
+  AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+ORDER BY c.id DESC
+LIMIT 30;
+
+-- name: NovelCommentBookCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, kind, body)
+SELECT sqlc.arg(id)::varchar, sqlc.arg(user_id)::varchar, b.id, 'book', sqlc.arg(body)::text
+FROM novel_book b
+JOIN "user" author ON author.id = b.author_id
+WHERE b.id = sqlc.arg(book_id)::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (
+      b.author_id = sqlc.arg(user_id)::varchar
+      OR (
+          NOT b.draft
+          AND EXISTS (SELECT 1 FROM novel n WHERE n.book_id = b.id AND NOT n.draft)
+      )
+  );
+
+-- name: NovelCommentChapterVisible :one
+SELECT EXISTS (
+    SELECT 1
+    FROM novel n
+    JOIN novel_book b ON b.id = n.book_id
+    JOIN "user" author ON author.id = n.author_id
+    WHERE n.id = sqlc.arg(chapter_id)::varchar
+      AND NOT author."isDeleted" AND NOT author."isSuspended"
+      AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+);
+
+-- name: NovelCommentChapterBody :one
+SELECT n.id, n.book_id, n.body
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = sqlc.arg(chapter_id)::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
+
+-- name: NovelCommentReviewList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
+  AND c.kind = 'review'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+  AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+ORDER BY c.id DESC
+LIMIT 30;
+
+-- name: NovelCommentReviewSummary :one
+SELECT count(*)::int AS review_count,
+       COALESCE(avg(c.rating), 0)::float8 AS rating_average
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
+  AND c.kind = 'review'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
+
+-- name: NovelCommentReviewUpsert :one
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
+SELECT sqlc.arg(id)::varchar, sqlc.arg(user_id)::varchar, n.book_id, n.id,
+       'review', sqlc.arg(rating)::smallint, sqlc.arg(body)::text
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = sqlc.arg(chapter_id)::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND NOT n.draft))
+ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
+DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
+RETURNING id;
+
+-- name: NovelCommentParagraphList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.rating, c.body, c.created_at,
+       (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
+  AND c.kind = 'paragraph'
+  AND c.paragraph_index = sqlc.arg(paragraph_index)::int
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+  AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+ORDER BY c.id DESC
+LIMIT 30;
+
+-- name: NovelCommentParagraphCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body)
+SELECT sqlc.arg(id)::varchar, sqlc.arg(user_id)::varchar, n.book_id, n.id,
+       'paragraph', sqlc.arg(paragraph_index)::int, sqlc.arg(body)::text
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = sqlc.arg(chapter_id)::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND NOT n.draft));
+
+-- name: NovelCommentParagraphCounts :many
+SELECT COALESCE(c.paragraph_index, 0)::int AS paragraph_index,
+       count(*)::int AS comment_count
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
+  AND c.kind = 'paragraph'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
+GROUP BY c.paragraph_index
+ORDER BY c.paragraph_index;
+
+-- name: NovelCommentDelete :execrows
+DELETE FROM novel_comment c
+USING novel_book b
+WHERE c.id = sqlc.arg(comment_id)::varchar
+  AND b.id = c.book_id
+  AND (c.user_id = sqlc.arg(user_id)::varchar OR b.author_id = sqlc.arg(user_id)::varchar);

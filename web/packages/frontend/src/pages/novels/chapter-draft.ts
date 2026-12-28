@@ -13,6 +13,7 @@ export type NewChapterLocalDraft = {
 	bookId: string;
 	title: string;
 	body: string;
+	volumeId: string | null;
 	updatedAt: number;
 };
 
@@ -30,6 +31,7 @@ function isNewChapterLocalDraft(value: unknown): value is NewChapterLocalDraft {
 		&& typeof draft.bookId === 'string'
 		&& typeof draft.title === 'string'
 		&& typeof draft.body === 'string'
+		&& (draft.volumeId === null || draft.volumeId === undefined || typeof draft.volumeId === 'string')
 		&& typeof draft.updatedAt === 'number';
 }
 
@@ -40,7 +42,7 @@ export function readNewChapterLocalDraft(accountId: string, bookId: string): New
 	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (isNewChapterLocalDraft(parsed) && parsed.accountId === accountId && parsed.bookId === bookId) {
-			return parsed;
+			return { ...parsed, volumeId: typeof parsed.volumeId === 'string' ? parsed.volumeId : null };
 		}
 	} catch (error) {
 		console.error('[novels] failed to parse new chapter draft', error);
@@ -49,13 +51,14 @@ export function readNewChapterLocalDraft(accountId: string, bookId: string): New
 	return null;
 }
 
-export function writeNewChapterLocalDraft(accountId: string, bookId: string, title: string, body: string): boolean {
+export function writeNewChapterLocalDraft(accountId: string, bookId: string, title: string, body: string, volumeId: string | null = null): boolean {
 	const value: NewChapterLocalDraft = {
 		version: NEW_CHAPTER_DRAFT_VERSION,
 		accountId,
 		bookId,
 		title,
 		body,
+		volumeId,
 		updatedAt: Date.now(),
 	};
 	return miLocalStorage.setItem(draftKey(accountId, bookId), JSON.stringify(value));

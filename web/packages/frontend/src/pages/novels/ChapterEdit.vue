@@ -21,6 +21,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
 			</div>
 
+			<div v-if="volumeOptions.length > 1" :class="$style.volumeField">
+				<MkSelect v-model="selectedVolume" :items="volumeOptions">
+					<template #label>{{ t.selectVolume }}</template>
+				</MkSelect>
+			</div>
+
 			<ManuscriptEditor
 				:key="editorKey"
 				v-model:title="title"
@@ -78,13 +84,14 @@ import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkResult from '@/components/global/MkResult.vue';
+import MkSelect from '@/components/MkSelect.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
-import { bookPath, fetchBook } from './books.js';
-import type { BookDetail } from './books.js';
+import { bookPath, fetchBook, fetchBookVolumes } from './books.js';
+import type { BookDetail, BookVolume } from './books.js';
 import {
 	readNewChapterLocalDraft,
 	removeNewChapterLocalDraft,
@@ -97,6 +104,8 @@ const t = i18n.ts._novels;
 const book = ref<BookDetail | null>(null);
 const title = ref('');
 const body = ref('');
+const volumeId = ref<string | null>(null);
+const volumes = ref<BookVolume[]>([]);
 const loading = ref(false);
 const failed = ref(false);
 const denied = ref(false);
@@ -118,9 +127,19 @@ const titleLength = computed(() => Array.from(title.value).length);
 const bodyLength = computed(() => Array.from(body.value).length);
 const invalid = computed(() => !title.value.trim() || titleLength.value > 150 || bodyLength.value > 50000);
 const editorKey = computed(() => `${$i?.id ?? ''}:${props.bookId}`);
+const volumeOptions = computed(() => [
+	{ label: t.noVolume, value: '' },
+	...volumes.value.map(volume => ({ label: volume.title, value: volume.id })),
+]);
+const selectedVolume = computed({
+	get: () => volumeId.value ?? '',
+	set: (value: string) => {
+		volumeId.value = value === '' ? null : value;
+	},
+});
 
 function contentSignature(): string {
-	return JSON.stringify([title.value, body.value]);
+	return JSON.stringify([title.value, body.value, volumeId.value]);
 }
 
 function syncObservedContent(): void {
@@ -145,7 +164,7 @@ function persistLocalDraft(): boolean {
 		localDraftUnavailable.value = false;
 		return true;
 	}
-	const saved = writeNewChapterLocalDraft(activeAccountId, activeBookId, title.value, body.value);
+	const saved = writeNewChapterLocalDraft(activeAccountId, activeBookId, title.value, body.value, volumeId.value);
 	if (saved) {
 		hasWrittenLocalDraft = true;
 		userModified = false;
@@ -174,6 +193,8 @@ async function initialize(): Promise<void> {
 	book.value = null;
 	title.value = '';
 	body.value = '';
+	volumeId.value = null;
+	volumes.value = [];
 	activeAccountId = null;
 	activeBookId = null;
 	hasWrittenLocalDraft = false;
@@ -192,11 +213,14 @@ async function initialize(): Promise<void> {
 		book.value = loaded;
 		activeAccountId = $i.id;
 		activeBookId = loaded.id;
+		volumes.value = await fetchBookVolumes(loaded.id, current.signal).catch(() => []);
+		if (run !== generation || current.signal.aborted) return;
 
 		const local = readNewChapterLocalDraft(activeAccountId, activeBookId);
 		if (local != null && (local.title !== '' || local.body !== '')) {
 			title.value = local.title;
 			body.value = local.body;
+			volumeId.value = local.volumeId != null && volumes.value.some(volume => volume.id === local.volumeId) ? local.volumeId : null;
 			hasWrittenLocalDraft = true;
 			restoredLocalDraft.value = true;
 		}
@@ -223,6 +247,7 @@ async function save(draft: boolean): Promise<void> {
 			bookId,
 			title: title.value,
 			body: body.value,
+			volumeId: volumeId.value,
 			draft,
 		});
 		if (run !== generation) return;
@@ -254,7 +279,7 @@ function saveDraft(): void {
 	void save(true);
 }
 
-watch([title, body], () => {
+watch([title, body, volumeId], () => {
 	const signature = contentSignature();
 	if (signature === lastObservedContent) return;
 	lastObservedContent = signature;
@@ -296,6 +321,10 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
+.volumeField {
+	max-width: 320px;
+}
+
 .back {
 	display: inline-flex;
 	align-items: flex-start;

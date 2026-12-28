@@ -115,6 +115,8 @@ export const permissions = [
 	'read:admin:announcements',
 	'write:admin:avatar-decorations',
 	'read:admin:avatar-decorations',
+	'write:admin:novels',
+	'read:admin:novels',
 	'write:admin:federation',
 	'write:admin:account',
 	'read:admin:account',
@@ -192,6 +194,10 @@ export const moderationLogTypes = [
 	'deleteGalleryPost',
 	'deleteChatRoom',
 	'updateProxyAccountDescription',
+	'updateNovelBook',
+	'deleteNovelBook',
+	'updateNovelChapter',
+	'deleteNovelChapter',
 ] as const;
 
 export const rolePolicies = [
@@ -539,5 +545,28 @@ export type ModerationLogPayloads = {
 	updateProxyAccountDescription: {
 		before: string | null;
 		after: string | null;
-	}
+	};
+	updateNovelBook: {
+		bookId: string;
+		authorId: string;
+		title: string;
+	};
+	deleteNovelBook: {
+		bookId: string;
+		authorId: string;
+		title: string;
+	};
+	updateNovelChapter: {
+		chapterId: string;
+		bookId: string;
+		authorId: string;
+		title: string;
+		draft: boolean;
+	};
+	deleteNovelChapter: {
+		chapterId: string;
+		bookId: string;
+		authorId: string;
+		title: string;
+	};
 };

@@ -3786,7 +3786,8 @@ CREATE TABLE public.novel (
     series character varying(100) DEFAULT ''::character varying NOT NULL,
     body text NOT NULL,
     draft boolean NOT NULL,
-    book_id character varying(32) CONSTRAINT novel_book_id_not_null1 NOT NULL
+    book_id character varying(32) CONSTRAINT novel_book_id_not_null1 NOT NULL,
+    volume_id character varying(32)
 );
 
 
@@ -3799,7 +3800,8 @@ CREATE TABLE public.novel_book (
     author_id character varying(32) NOT NULL,
     title character varying(150) NOT NULL,
     description character varying(2000) DEFAULT ''::character varying NOT NULL,
-    cover_file_id character varying(32)
+    cover_file_id character varying(32),
+    draft boolean DEFAULT false NOT NULL
 );
 
 
@@ -3815,6 +3817,28 @@ CREATE TABLE public.novel_bookshelf (
 
 
 --
+-- Name: novel_comment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_comment (
+    id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    chapter_id character varying(32),
+    kind character varying(16) NOT NULL,
+    paragraph_index integer,
+    rating smallint,
+    body text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT novel_comment_body_check CHECK ((char_length(body) <= 2000)),
+    CONSTRAINT novel_comment_kind_check CHECK (((kind)::text = ANY ((ARRAY['book'::character varying, 'paragraph'::character varying, 'review'::character varying])::text[]))),
+    CONSTRAINT novel_comment_paragraph_check CHECK (((paragraph_index IS NULL) OR (paragraph_index >= 0))),
+    CONSTRAINT novel_comment_rating_check CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5)))),
+    CONSTRAINT novel_comment_target_check CHECK (((((kind)::text = 'book'::text) AND (chapter_id IS NULL) AND (paragraph_index IS NULL) AND (rating IS NULL)) OR (((kind)::text = 'paragraph'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NOT NULL) AND (rating IS NULL)) OR (((kind)::text = 'review'::text) AND (chapter_id IS NOT NULL) AND (paragraph_index IS NULL) AND (rating IS NOT NULL))))
+);
+
+
+--
 -- Name: novel_reading_progress; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3825,6 +3849,18 @@ CREATE TABLE public.novel_reading_progress (
     "position" integer DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT novel_reading_progress_position_check CHECK ((("position" >= 0) AND ("position" <= 10000)))
+);
+
+
+--
+-- Name: novel_volume; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_volume (
+    id character varying(32) NOT NULL,
+    author_id character varying(32) NOT NULL,
+    book_id character varying(32) NOT NULL,
+    title character varying(150) NOT NULL
 );
 
 
@@ -6626,6 +6662,14 @@ ALTER TABLE ONLY public.novel_bookshelf
 
 
 --
+-- Name: novel_comment novel_comment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: novel novel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6639,6 +6683,14 @@ ALTER TABLE ONLY public.novel
 
 ALTER TABLE ONLY public.novel_reading_progress
     ADD CONSTRAINT novel_reading_progress_pkey PRIMARY KEY (user_id, chapter_id);
+
+
+--
+-- Name: novel_volume novel_volume_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_pkey PRIMARY KEY (id);
 
 
 --
@@ -8861,6 +8913,41 @@ CREATE INDEX novel_bookshelf_user_idx ON public.novel_bookshelf USING btree (use
 
 
 --
+-- Name: novel_comment_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_book_idx ON public.novel_comment USING btree (book_id, id DESC) WHERE ((kind)::text = 'book'::text);
+
+
+--
+-- Name: novel_comment_paragraph_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_paragraph_idx ON public.novel_comment USING btree (chapter_id, paragraph_index, id) WHERE ((kind)::text = 'paragraph'::text);
+
+
+--
+-- Name: novel_comment_review_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_review_idx ON public.novel_comment USING btree (chapter_id, id DESC) WHERE ((kind)::text = 'review'::text);
+
+
+--
+-- Name: novel_comment_review_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX novel_comment_review_user_idx ON public.novel_comment USING btree (user_id, chapter_id) WHERE ((kind)::text = 'review'::text);
+
+
+--
+-- Name: novel_comment_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_comment_user_idx ON public.novel_comment USING btree (user_id, id DESC);
+
+
+--
 -- Name: novel_public_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8872,6 +8959,27 @@ CREATE INDEX novel_public_idx ON public.novel USING btree (id) WHERE (NOT draft)
 --
 
 CREATE INDEX novel_reading_progress_book_idx ON public.novel_reading_progress USING btree (user_id, book_id, updated_at DESC);
+
+
+--
+-- Name: novel_volume_author_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_author_idx ON public.novel_volume USING btree (author_id, id);
+
+
+--
+-- Name: novel_volume_book_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_book_idx ON public.novel_volume USING btree (book_id, id);
+
+
+--
+-- Name: novel_volume_chapter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_chapter_idx ON public.novel USING btree (volume_id, id);
 
 
 --
@@ -10152,6 +10260,30 @@ ALTER TABLE ONLY public.novel_bookshelf
 
 
 --
+-- Name: novel_comment novel_comment_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_chapter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_chapter_id_fkey FOREIGN KEY (chapter_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_comment novel_comment_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comment
+    ADD CONSTRAINT novel_comment_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
 -- Name: novel_reading_progress novel_reading_progress_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10173,6 +10305,30 @@ ALTER TABLE ONLY public.novel_reading_progress
 
 ALTER TABLE ONLY public.novel_reading_progress
     ADD CONSTRAINT novel_reading_progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_volume novel_volume_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_author_id_fkey FOREIGN KEY (author_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_volume novel_volume_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_volume
+    ADD CONSTRAINT novel_volume_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel novel_volume_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel
+    ADD CONSTRAINT novel_volume_id_fkey FOREIGN KEY (volume_id) REFERENCES public.novel_volume(id) ON DELETE SET NULL;
 
 
 --

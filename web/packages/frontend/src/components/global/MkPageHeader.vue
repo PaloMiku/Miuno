@@ -48,7 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</template>
 		<div v-if="compact || hasActions || hasShellPanelToggle" :class="$style.buttons">
 			<template v-for="action in actions">
-				<MkA v-if="action.to" :to="action.to" v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @touchstart="preventDrag"><i :class="action.icon"></i></MkA>
+				<MkA v-if="action.to" v-tooltip.noDelay="action.text" :to="action.to" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @touchstart="preventDrag"><i :class="action.icon"></i></MkA>
 				<button v-else v-tooltip.noDelay="action.text" :aria-label="action.text" class="_button" :class="[$style.button, { [$style.highlighted]: action.highlighted }]" @click.stop="action.handler?.($event)" @touchstart="preventDrag"><i :class="action.icon"></i></button>
 			</template>
 			<button v-if="hasShellPanelToggle && !mobile" v-tooltip.noDelay="i18n.ts.widgets" class="_button" :class="[$style.button, { [$style.highlighted]: shellPanelExpanded }]" :aria-label="i18n.ts.widgets" :aria-expanded="shellPanelExpanded" @click.stop="shellPanel?.toggle()"><i class="ti ti-layout-sidebar-right-expand"></i></button>

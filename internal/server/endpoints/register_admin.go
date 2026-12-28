@@ -27,4 +27,5 @@ func registerAdmin(r *api.Registry) {
 	registerAdminFederation(r)
 	registerAdminReports(r)
 	registerAdminSystem(r)
+	registerAdminNovels(r)
 }

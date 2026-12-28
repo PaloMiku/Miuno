@@ -5,7 +5,8 @@
 
 import { miLocalStorage } from '@/local-storage.js';
 
-export type ReaderFont = 'serif' | 'sans' | 'kai' | 'rounded';
+export type ReaderDefaultFont = 'builtin' | 'serif' | 'sans' | 'mono';
+export type ReaderCjkFont = 'builtin' | 'serif' | 'sans' | 'kai' | 'rounded';
 export type ReaderTextAlign = 'start' | 'justify';
 
 export type ReaderPreferences = {
@@ -14,9 +15,15 @@ export type ReaderPreferences = {
 	letterSpacing: number;
 	paragraphSpacing: number;
 	width: number;
-	fontFamily: ReaderFont;
+	defaultFont: ReaderDefaultFont;
+	cjkFont: ReaderCjkFont;
 	textAlign: ReaderTextAlign;
 	paragraphIndent: boolean;
+	bold: boolean;
+	italic: boolean;
+	underline: boolean;
+	textShadow: boolean;
+	textColoring: boolean;
 };
 
 type ReaderPreferencesKey = `miux:novels:reader:v1`;
@@ -26,7 +33,8 @@ const READER_PREFERENCES_KEY = 'miux:novels:reader:v1' as ReaderPreferencesKey;
 const MIN_POSITION = 0;
 const MAX_POSITION = 10000;
 
-const READER_FONTS: readonly ReaderFont[] = ['serif', 'sans', 'kai', 'rounded'];
+const READER_DEFAULT_FONTS: readonly ReaderDefaultFont[] = ['builtin', 'serif', 'sans', 'mono'];
+const READER_CJK_FONTS: readonly ReaderCjkFont[] = ['builtin', 'serif', 'sans', 'kai', 'rounded'];
 const READER_TEXT_ALIGNS: readonly ReaderTextAlign[] = ['start', 'justify'];
 
 export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
@@ -35,14 +43,24 @@ export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
 	letterSpacing: 0.01,
 	paragraphSpacing: 0.8,
 	width: 780,
-	fontFamily: 'serif',
+	defaultFont: 'builtin',
+	cjkFont: 'serif',
 	textAlign: 'start',
 	paragraphIndent: false,
+	bold: false,
+	italic: false,
+	underline: false,
+	textShadow: false,
+	textColoring: false,
 };
 
 function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
 	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
 	return Math.min(max, Math.max(min, value));
+}
+
+function readBoolean(value: unknown, fallback: boolean): boolean {
+	return typeof value === 'boolean' ? value : fallback;
 }
 
 function pickOption<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -65,9 +83,15 @@ export function readReaderPreferences(): ReaderPreferences {
 			letterSpacing: Math.round(clampNumber(value.letterSpacing, DEFAULT_READER_PREFERENCES.letterSpacing, 0, 0.15) * 100) / 100,
 			paragraphSpacing: Math.round(clampNumber(value.paragraphSpacing, DEFAULT_READER_PREFERENCES.paragraphSpacing, 0, 1.5) * 10) / 10,
 			width: Math.round(clampNumber(value.width, DEFAULT_READER_PREFERENCES.width, 560, 1100) / 20) * 20,
-			fontFamily: pickOption(value.fontFamily, READER_FONTS, DEFAULT_READER_PREFERENCES.fontFamily),
+			defaultFont: pickOption(value.defaultFont, READER_DEFAULT_FONTS, DEFAULT_READER_PREFERENCES.defaultFont),
+			cjkFont: pickOption(value.cjkFont ?? value.fontFamily, READER_CJK_FONTS, DEFAULT_READER_PREFERENCES.cjkFont),
 			textAlign: pickOption(value.textAlign, READER_TEXT_ALIGNS, DEFAULT_READER_PREFERENCES.textAlign),
-			paragraphIndent: typeof value.paragraphIndent === 'boolean' ? value.paragraphIndent : DEFAULT_READER_PREFERENCES.paragraphIndent,
+			paragraphIndent: readBoolean(value.paragraphIndent, DEFAULT_READER_PREFERENCES.paragraphIndent),
+			bold: readBoolean(value.bold, DEFAULT_READER_PREFERENCES.bold),
+			italic: readBoolean(value.italic, DEFAULT_READER_PREFERENCES.italic),
+			underline: readBoolean(value.underline, DEFAULT_READER_PREFERENCES.underline),
+			textShadow: readBoolean(value.textShadow, DEFAULT_READER_PREFERENCES.textShadow),
+			textColoring: readBoolean(value.textColoring, DEFAULT_READER_PREFERENCES.textColoring),
 		};
 	} catch (error) {
 		console.error('[novels] failed to parse reader preferences', error);
@@ -82,9 +106,15 @@ export function writeReaderPreferences(preferences: ReaderPreferences): void {
 		letterSpacing: preferences.letterSpacing,
 		paragraphSpacing: preferences.paragraphSpacing,
 		width: preferences.width,
-		fontFamily: preferences.fontFamily,
+		defaultFont: preferences.defaultFont,
+		cjkFont: preferences.cjkFont,
 		textAlign: preferences.textAlign,
 		paragraphIndent: preferences.paragraphIndent,
+		bold: preferences.bold,
+		italic: preferences.italic,
+		underline: preferences.underline,
+		textShadow: preferences.textShadow,
+		textColoring: preferences.textColoring,
 	}));
 }
 

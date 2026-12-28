@@ -9,33 +9,45 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.leading">
 			<slot name="back"></slot>
 		</div>
-		<div :class="$style.modeSwitch" role="group" :aria-label="editLabel">
+		<div :class="$style.headerControls">
+			<div :class="$style.modeSwitch" role="group" :aria-label="editLabel">
+				<button
+					type="button"
+					:class="[$style.modeButton, { [$style.modeActive]: mode === 'visual' }]"
+					:aria-pressed="mode === 'visual'"
+					@click="setMode('visual')"
+				>
+					<i class="ti ti-pencil"></i>
+					{{ i18n.ts._composerEditor.visual }}
+				</button>
+				<button
+					type="button"
+					:class="[$style.modeButton, { [$style.modeActive]: mode === 'source' }]"
+					:aria-pressed="mode === 'source'"
+					@click="setMode('source')"
+				>
+					<i class="ti ti-code"></i>
+					{{ i18n.ts._composerEditor.source }}
+				</button>
+				<button
+					type="button"
+					:class="[$style.modeButton, { [$style.modeActive]: mode === 'preview' }]"
+					:aria-pressed="mode === 'preview'"
+					@click="setMode('preview')"
+				>
+					<i class="ti ti-eye"></i>
+					{{ previewLabel }}
+				</button>
+			</div>
 			<button
 				type="button"
-				:class="[$style.modeButton, { [$style.modeActive]: mode === 'visual' }]"
-				:aria-pressed="mode === 'visual'"
-				@click="setMode('visual')"
+				:class="[$style.modeButton, $style.textColorButton, { [$style.modeActive]: reader.textColoring }]"
+				:aria-pressed="reader.textColoring"
+				:title="t.readerTextColoring"
+				@click="toggleTextColoring"
 			>
-				<i class="ti ti-pencil"></i>
-				{{ i18n.ts._composerEditor.visual }}
-			</button>
-			<button
-				type="button"
-				:class="[$style.modeButton, { [$style.modeActive]: mode === 'source' }]"
-				:aria-pressed="mode === 'source'"
-				@click="setMode('source')"
-			>
-				<i class="ti ti-code"></i>
-				{{ i18n.ts._composerEditor.source }}
-			</button>
-			<button
-				type="button"
-				:class="[$style.modeButton, { [$style.modeActive]: mode === 'preview' }]"
-				:aria-pressed="mode === 'preview'"
-				@click="setMode('preview')"
-			>
-				<i class="ti ti-eye"></i>
-				{{ previewLabel }}
+				<i class="ti ti-palette"></i>
+				{{ t.readerTextColoring }}
 			</button>
 		</div>
 	</header>
@@ -98,6 +110,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:placeholder="bodyLabel"
 					:locked="disabled"
 					:invalid="bodyInvalid"
+					:textColoring="reader.textColoring"
 					longform
 				/>
 			</div>
@@ -118,7 +131,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</h1>
 				<div v-if="author" :class="$style.previewByline">@{{ author }}</div>
 				<div :class="[$style.previewBody, { [$style.placeholder]: bodyEmpty }]">
-					<MkMfm v-if="!bodyEmpty" :text="body"/>
+					<MkMfm v-if="!bodyEmpty" :text="body" :textColoring="reader.textColoring"/>
 					<template v-else>{{ bodyLabel }}</template>
 				</div>
 			</article>
@@ -135,7 +148,7 @@ import MkMfm from '@/components/global/MkMfm.js';
 import { getScrollContainer } from '@@/js/scroll.js';
 import { i18n } from '@/i18n.js';
 import { genId } from '@/utility/id.js';
-import { readReaderPreferences } from './reader.js';
+import { readReaderPreferences, writeReaderPreferences } from './reader.js';
 
 type EditMode = 'visual' | 'source';
 type EditorMode = EditMode | 'preview';
@@ -175,6 +188,7 @@ const emit = defineEmits<{
 	(ev: 'update:series', value: string): void;
 }>();
 
+const t = i18n.ts._novels;
 const mode = ref<EditorMode>('visual');
 const composerMode = ref<EditMode>('visual');
 const reader = reactive(readReaderPreferences());
@@ -216,6 +230,11 @@ const seriesOver = computed(() => seriesLength.value > props.seriesLimit);
 
 function refreshReaderPreferences(): void {
 	Object.assign(reader, readReaderPreferences());
+}
+
+function toggleTextColoring(): void {
+	reader.textColoring = !reader.textColoring;
+	writeReaderPreferences(reader);
 }
 
 function rememberFocus(event: FocusEvent): void {

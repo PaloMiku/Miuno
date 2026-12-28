@@ -122,6 +122,36 @@
 	}
 }
 
+.chapterActions {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.chapterToggle {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	align-self: stretch;
+	padding: 0 12px;
+	border: 0;
+	background: transparent;
+	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
+	font: inherit;
+	font-size: 0.84em;
+	cursor: pointer;
+
+	&:hover:not(:disabled) {
+		color: var(--MI_THEME-accent);
+		background: var(--MI_THEME-panelHighlight);
+	}
+
+	&:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+}
+
 .errorRow {
 	display: flex;
 	align-items: center;
@@ -143,8 +173,9 @@
 		padding: 14px 16px;
 	}
 
-	.edit {
-		padding: 14px 12px;
+	.edit,
+	.chapterToggle {
+		padding: 14px 10px;
 
 		span {
 			display: none;

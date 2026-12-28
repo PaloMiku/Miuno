@@ -42,6 +42,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					'deleteFlash',
 					'deleteGalleryPost',
 					'deleteChatRoom',
+					'deleteNovelBook',
+					'deleteNovelChapter',
 				].includes(log.type)
 			}"
 		>{{ i18n.ts._moderationLogTypes[log.type] }}</b>
@@ -84,6 +86,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-else-if="log.type === 'deleteFlash'">: @{{ log.info.flashUserUsername }}</span>
 		<span v-else-if="log.type === 'deleteGalleryPost'">: @{{ log.info.postUserUsername }}</span>
 		<span v-else-if="log.type === 'deleteChatRoom'">: @{{ log.info.room.name }}</span>
+		<span v-else-if="log.type === 'updateNovelBook'">: {{ log.info.title }}</span>
+		<span v-else-if="log.type === 'deleteNovelBook'">: {{ log.info.title }}</span>
+		<span v-else-if="log.type === 'updateNovelChapter'">: {{ log.info.title }}</span>
+		<span v-else-if="log.type === 'deleteNovelChapter'">: {{ log.info.title }}</span>
 	</template>
 	<template #icon>
 		<i v-if="log.type === 'updateServerSettings'" class="ti ti-settings"></i>
@@ -129,6 +135,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-else-if="log.type === 'deleteFlash'" class="ti ti-trash"></i>
 		<i v-else-if="log.type === 'deleteGalleryPost'" class="ti ti-trash"></i>
 		<i v-else-if="log.type === 'deleteChatRoom'" class="ti ti-trash"></i>
+		<i v-else-if="log.type === 'updateNovelBook'" class="ti ti-pencil"></i>
+		<i v-else-if="log.type === 'deleteNovelBook'" class="ti ti-trash"></i>
+		<i v-else-if="log.type === 'updateNovelChapter'" class="ti ti-pencil"></i>
+		<i v-else-if="log.type === 'deleteNovelChapter'" class="ti ti-trash"></i>
 	</template>
 	<template #suffix>
 		<MkTime :time="log.createdAt"/>
@@ -220,6 +230,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.diff">
 				<CodeDiff :context="5" :hideHeader="true" :oldString="log.info.before ?? ''" :newString="log.info.after ?? ''" maxHeight="300px"/>
 			</div>
+		</template>
+		<template v-else-if="log.type === 'updateNovelBook'">
+			<div>{{ i18n.ts._novels.adminBookDetail }}: <MkA :to="`/admin/novels/books/${log.info.bookId}`" class="_link">{{ log.info.title }}</MkA></div>
+			<div>{{ i18n.ts._novels.adminAuthorId }}: {{ log.info.authorId }}</div>
+		</template>
+		<template v-else-if="log.type === 'deleteNovelBook'">
+			<div>{{ i18n.ts._novels.adminBookDetail }}: {{ log.info.title }}</div>
+			<div>{{ i18n.ts._novels.adminAuthorId }}: {{ log.info.authorId }}</div>
+		</template>
+		<template v-else-if="log.type === 'updateNovelChapter'">
+			<div>{{ i18n.ts._novels.adminChapterDetail }}: <MkA :to="`/admin/novels/chapters/${log.info.chapterId}`" class="_link">{{ log.info.title }}</MkA></div>
+			<div>{{ i18n.ts._novels.adminBookDetail }}: <MkA :to="`/admin/novels/books/${log.info.bookId}`" class="_link">{{ log.info.bookId }}</MkA></div>
+			<div>{{ i18n.ts._novels.adminAuthorId }}: {{ log.info.authorId }}</div>
+			<div v-if="log.info.draft">{{ i18n.ts.draft }}</div>
+		</template>
+		<template v-else-if="log.type === 'deleteNovelChapter'">
+			<div>{{ i18n.ts._novels.adminChapterDetail }}: {{ log.info.title }}</div>
+			<div>{{ i18n.ts._novels.adminBookDetail }}: {{ log.info.bookId }}</div>
+			<div>{{ i18n.ts._novels.adminAuthorId }}: {{ log.info.authorId }}</div>
 		</template>
 
 		<details>

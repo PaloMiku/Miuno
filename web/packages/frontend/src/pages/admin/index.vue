@@ -178,6 +178,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/ads',
 		active: currentPage.value?.route.name === 'ads',
 	}, {
+		icon: 'ti ti-book',
+		text: i18n.ts._novels.adminTitle,
+		to: '/admin/novels',
+		active: ['novels', 'novelBook', 'novelChapter'].includes(currentPage.value?.route.name ?? ''),
+	}, {
 		icon: 'ti ti-exclamation-circle',
 		text: i18n.ts.abuseReports,
 		to: '/admin/abuses',
