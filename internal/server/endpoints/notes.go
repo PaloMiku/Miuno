@@ -321,8 +321,11 @@ func fileList(params api.Params, names ...string) ([]string, bool, error) {
 		if !ok {
 			return nil, false, apierr.NewInvalidParam()
 		}
-		// The upstream backend wants at least one file and at most sixteen,
-		// and it wants every file to be named only once.
+		// The upstream backend wants at least one file and at most sixteen
+		// entries. A file named more than once is one file: the drive returns
+		// the existing file when the same contents are uploaded again, and
+		// clients that keep the old attachment and the uploaded one then send
+		// the identifier twice.
 		if len(items) < 1 || len(items) > 16 {
 			return nil, false, apierr.NewInvalidParam()
 		}
@@ -335,7 +338,7 @@ func fileList(params api.Params, names ...string) ([]string, bool, error) {
 				return nil, false, apierr.NewInvalidParam()
 			}
 			if seen[id] {
-				return nil, false, apierr.NewInvalidParam()
+				continue
 			}
 			seen[id] = true
 			ids = append(ids, id)

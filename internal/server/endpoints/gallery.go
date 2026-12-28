@@ -490,8 +490,10 @@ func galleryDescriptionParam(params api.Params) (*string, error) {
 
 // galleryFileIDsParam reads the files of a post.
 //
-// The upstream schema asks for one to thirty-two identifiers and refuses a
-// list that names the same file twice.
+// The upstream schema asks for one to thirty-two entries. A file named more
+// than once is one file: the drive returns the existing file when the same
+// contents are uploaded again, and clients that keep the old attachment and
+// the uploaded one then send the identifier twice.
 func galleryFileIDsParam(params api.Params) ([]string, error) {
 	ids, ok := stringArrayParam(params, "fileIds")
 	if !ok {
@@ -501,14 +503,19 @@ func galleryFileIDsParam(params api.Params) ([]string, error) {
 		return nil, apierr.NewInvalidParam()
 	}
 
+	out := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if !idPattern.MatchString(id) || seen[id] {
+		if !idPattern.MatchString(id) {
 			return nil, apierr.NewInvalidParam()
 		}
+		if seen[id] {
+			continue
+		}
 		seen[id] = true
+		out = append(out, id)
 	}
-	return ids, nil
+	return out, nil
 }
 
 // gallerySensitiveParam reads the sensitivity of a post.

@@ -402,7 +402,7 @@ func readDraftOptions(ctx context.Context, req *api.Request, create bool) (draft
 
 	// fileIds
 	if values, present := stringArrayParam(req.Params, "fileIds"); present {
-		ids, err := draftIDs(values)
+		ids, err := draftFileIDs(values)
 		if err != nil {
 			return out, err
 		}
@@ -567,6 +567,27 @@ func draftIDs(values []string) ([]string, error) {
 		}
 		if seen[value] {
 			return nil, apierr.NewInvalidParam()
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	return out, nil
+}
+
+// draftFileIDs reads a list of the identifiers of the files of a draft.
+//
+// A file named more than once is one file: the drive returns the existing
+// file when the same contents are uploaded again, and clients that keep the
+// old attachment and the uploaded one then send the identifier twice.
+func draftFileIDs(values []string) ([]string, error) {
+	out := make([]string, 0, len(values))
+	seen := map[string]bool{}
+	for _, value := range values {
+		if !idPattern.MatchString(value) {
+			return nil, apierr.NewInvalidParam()
+		}
+		if seen[value] {
+			continue
 		}
 		seen[value] = true
 		out = append(out, value)

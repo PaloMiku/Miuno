@@ -62,7 +62,11 @@ function chooseFile(evt: MouseEvent) {
 		anchorElement: evt.currentTarget ?? evt.target,
 		multiple: true,
 	}).then(selected => {
-		files.value = files.value.concat(selected);
+		const merged = [...files.value];
+		for (const file of selected) {
+			if (!merged.some(f => f.id === file.id)) merged.push(file);
+		}
+		files.value = merged;
 	});
 }
 
