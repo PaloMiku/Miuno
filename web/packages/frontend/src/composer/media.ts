@@ -9,8 +9,22 @@ export type ComposerMediaState = {
 	files: Misskey.entities.DriveFile[];
 };
 
+function uniqueMediaFiles(files: Misskey.entities.DriveFile[]): Misskey.entities.DriveFile[] {
+	const seen = new Set<Misskey.entities.DriveFile['id']>();
+	return files.filter(file => {
+		if (seen.has(file.id)) return false;
+		seen.add(file.id);
+		return true;
+	});
+}
+
 export function addMediaFiles(state: ComposerMediaState, files: Misskey.entities.DriveFile[]): void {
-	state.files.push(...files);
+	const existing = new Set(state.files.map(file => file.id));
+	for (const file of files) {
+		if (existing.has(file.id)) continue;
+		existing.add(file.id);
+		state.files.push(file);
+	}
 }
 
 export function completeMediaUpload(
@@ -24,7 +38,7 @@ export function completeMediaUpload(
 }
 
 export function replaceMediaFiles(state: ComposerMediaState, files: Misskey.entities.DriveFile[]): void {
-	state.files = [...files];
+	state.files = uniqueMediaFiles(files);
 }
 
 export function detachMediaFile(state: ComposerMediaState, id: Misskey.entities.DriveFile['id']): void {

@@ -189,7 +189,10 @@ func notesRevisions(ctx context.Context, req *api.Request) (any, error) {
 
 // editFileList reads the files of the edit endpoint.
 //
-// The endpoint accepts an empty list, which clears the files of the note.
+// The endpoint accepts an empty list, which clears the files of the note. A
+// file named more than once is one file: the drive returns the existing file
+// when the same contents are uploaded again, and clients that keep the old
+// attachment and the uploaded one then send the identifier twice.
 func editFileList(params api.Params, names ...string) ([]string, bool, error) {
 	for _, name := range names {
 		raw, present := params[name]
@@ -213,7 +216,7 @@ func editFileList(params api.Params, names ...string) ([]string, bool, error) {
 				return nil, false, apierr.NewInvalidParam()
 			}
 			if seen[id] {
-				return nil, false, apierr.NewInvalidParam()
+				continue
 			}
 			seen[id] = true
 			ids = append(ids, id)
