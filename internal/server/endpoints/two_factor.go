@@ -7,6 +7,7 @@ package endpoints
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,12 +15,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	qrcode "github.com/skip2/go-qrcode"
 
 	"github.com/PaloMiku/miuno/internal/core/user"
 	"github.com/PaloMiku/miuno/internal/core/webauthn"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/passwd"
-	"github.com/PaloMiku/miuno/internal/qr"
 	"github.com/PaloMiku/miuno/internal/server/api"
 	"github.com/PaloMiku/miuno/internal/server/apierr"
 	"github.com/PaloMiku/miuno/internal/stream"
@@ -100,15 +101,12 @@ func i2FARegister(ctx context.Context, req *api.Request) (any, error) {
 
 	address := user.TOTPURL(secret, me.Username, req.Deps.Config.Host)
 
-	code, err := qr.Encode(address)
+	raw, err := qrcode.Encode(address, qrcode.Medium, 256)
 	if err != nil {
 		return nil, err
 	}
 
-	image, err := code.DataURL(qr.Options{})
-	if err != nil {
-		return nil, err
-	}
+	image := "data:image/png;base64," + base64.StdEncoding.EncodeToString(raw)
 
 	return map[string]any{
 		"qr":     image,

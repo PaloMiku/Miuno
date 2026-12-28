@@ -12,6 +12,9 @@ package imagesize
 // around from the list of the pieces of the data of the EXIF of it.
 const exifTagOrientation = 0x0112
 
+// tiffTypeShort is the kind of a piece of the EXIF that holds a number of sixteen bits.
+const tiffTypeShort = 3
+
 // The name of the data of the EXIF at the beginning of a segment of a picture
 // of the JPEG.
 const exifSignature = "Exif\x00\x00"

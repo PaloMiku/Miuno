@@ -19,6 +19,11 @@ import (
 	"image"
 	"io"
 
+	"github.com/gen2brain/avif"
+	"github.com/sergeymakinen/go-bmp"
+	"github.com/sergeymakinen/go-ico"
+	"golang.org/x/image/tiff"
+
 	_ "image/gif"  // the decoder of the size of a GIF
 	_ "image/jpeg" // the decoder of the size of a JPEG
 	_ "image/png"  // the decoder of the size of a PNG
@@ -63,24 +68,36 @@ const (
 func Of(mime string, head []byte, archive io.ReaderAt, size int64) (Size, bool) {
 	switch mime {
 	case "image/png", "image/apng", "image/gif", "image/webp":
-		return sizeOfPicture(head)
+		return sizeOfPicture(bytes.NewReader(head))
 	case "image/jpeg":
 		return sizeOfJPEG(head)
 	case "image/svg+xml":
 		return sizeOfSVG(head)
 	case "image/bmp":
-		return sizeOfBMP(head)
+		return sizeOfConfig(bmp.DecodeConfig(pictureReader(head, archive, size)))
 	case "image/x-icon":
-		return sizeOfICO(head)
+		return sizeOfConfig(ico.DecodeConfig(pictureReader(head, archive, size)))
 	case "image/vnd.adobe.photoshop":
 		return sizeOfPSD(head)
 	case "image/tiff":
-		return sizeOfTIFF(head, archive, size)
+		return sizeOfConfig(tiff.DecodeConfig(pictureReader(head, archive, size)))
 	case "image/avif", "image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence":
-		return sizeOfAVIF(head, archive, size)
+		return sizeOfConfig(avif.DecodeConfig(pictureReader(head, archive, size)))
 	}
 
 	return Size{}, false
+}
+
+// pictureReader returns a reader over the whole picture.
+//
+// The archive holds the whole of the file when the caller has one, and the
+// head holds enough of it otherwise.
+func pictureReader(head []byte, archive io.ReaderAt, size int64) io.Reader {
+	if archive != nil && size > 0 {
+		return io.NewSectionReader(archive, 0, size)
+	}
+
+	return bytes.NewReader(head)
 }
 
 // sizeOfPicture returns the size of a picture that the standard library of Go
@@ -88,8 +105,12 @@ func Of(mime string, head []byte, archive io.ReaderAt, size int64) (Size, bool) 
 //
 // The rules are the ones of the library of the sizes of the pictures of the
 // upstream backend, which reads the size of the picture from the head of it.
-func sizeOfPicture(head []byte) (Size, bool) {
-	config, _, err := image.DecodeConfig(bytes.NewReader(head))
+func sizeOfPicture(reader io.Reader) (Size, bool) {
+	config, _, err := image.DecodeConfig(reader)
+	return sizeOfConfig(config, err)
+}
+
+func sizeOfConfig(config image.Config, err error) (Size, bool) {
 	if err != nil {
 		return Size{}, false
 	}
