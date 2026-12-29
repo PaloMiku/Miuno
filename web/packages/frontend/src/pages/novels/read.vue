@@ -193,6 +193,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 													</button>
 												</p>
 											</template>
+											<figure
+												v-for="(image, index) in chapterImages(item)"
+												:key="'image-' + index"
+												:class="$style.chapterImage"
+											>
+												<img
+													:src="image.src"
+													:alt="image.alt"
+													loading="lazy"
+													decoding="async"
+												/>
+											</figure>
 										</div>
 									</article>
 								</section>
@@ -376,6 +388,11 @@ let resizeObserver: ResizeObserver | null = null;
 function chapterParagraphs(item: ReaderChapter): string[] {
 	const paragraphs = item.book == null ? item.chapter.paragraphs : item.chapter.body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '');
 	return paragraphs.map(paragraph => convertChineseText(paragraph, reader.chineseConversion));
+}
+
+function chapterImages(item: ReaderChapter) {
+	if (item.book != null) return [];
+	return item.chapter.images ?? [];
 }
 
 function countsFor(chapterId: string, index: number): number {
@@ -1649,6 +1666,18 @@ definePage(() => {
 
 	> p:last-child {
 		margin-bottom: 0;
+	}
+
+	> figure {
+		margin: 0 0 var(--novel-paragraph-gap, 0.8em);
+	}
+
+	.chapterImage img {
+		display: block;
+		max-width: 100%;
+		height: auto;
+		margin: 0 auto;
+		border-radius: 4px;
 	}
 
 	:global(pre),

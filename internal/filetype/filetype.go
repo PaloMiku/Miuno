@@ -12,12 +12,16 @@
 package filetype
 
 import (
+	"bytes"
 	"io"
 	"mime"
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
 )
+
+// umdMagic is the signature of a text UMD e-book.
+var umdMagic = []byte{0x89, 0x9b, 0x9a, 0xde}
 
 // Kind is the kind of the contents of a file.
 type Kind struct {
@@ -35,6 +39,9 @@ type Kind struct {
 func Detect(head []byte, _ io.ReaderAt, _ int64) (Kind, bool) {
 	if len(head) == 0 {
 		return Kind{}, false
+	}
+	if bytes.HasPrefix(head, umdMagic) {
+		return Kind{Mime: "application/x-umd", Ext: "umd"}, true
 	}
 
 	found := mimetype.Detect(head)

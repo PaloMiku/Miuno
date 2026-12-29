@@ -14,7 +14,8 @@ declare module 'foliate-js/view.js' {
 
 	export interface FoliateSection {
 		id?: string;
-		createDocument(): Promise<Document>;
+		createDocument?(): Promise<Document>;
+		load?(): Promise<string> | string;
 	}
 
 	export interface FoliateBook {

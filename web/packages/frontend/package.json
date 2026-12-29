@@ -70,6 +70,7 @@
 		"modern-screenshot": "4.7.0",
 		"opencc-js": "1.4.2",
 		"pako": "2.1.0",
+		"pdfjs-dist": "6.5.438",
 		"prismjs": "1.30.0",
 		"prosemirror-model": "1.26.0",
 		"prosemirror-state": "1.4.4",
