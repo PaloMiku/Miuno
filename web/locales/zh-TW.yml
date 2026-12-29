@@ -4366,6 +4366,9 @@ _lantern:
   help: "消除燈籠並保持盤面清爽，挑戰更高分數。"
   result: "挑戰結果"
   entranceReward: "遊玩可解鎖頭像框"
+  ranking: "全站排行榜"
+  noRanking: "暫無上榜記錄"
+  saveFailed: "成績儲存失敗，點擊重試"
 _oauth:
   finishTitle: "第三方帳號"
   processing: "正在完成登入..."

@@ -6,7 +6,7 @@
  * The description it reads is the one the server publishes at /api/miuno/v1/openapi.json.
  */
 
-// 545 operations, 80 components.
+// 546 operations, 80 components.
 
 /** The base path of the Miuno v1 API. */
 export const MIUNO_API_BASE = "/api/miuno/v1";
@@ -428,6 +428,7 @@ export type OperationName =
   | "miuno/emoji/import-zip"
   | "miuno/i/update-status"
   | "miuno/lantern/finish"
+  | "miuno/lantern/ranking"
   | "miuno/lantern/start"
   | "miuno/market/download"
   | "miuno/market/favorite"
@@ -975,6 +976,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "miuno/emoji/import-zip": { method: "POST", path: "/admin/emojis/imports", pathParams: [], queryParams: [], bodyParams: ["fileId"], multipart: false },
   "miuno/i/update-status": { method: "PATCH", path: "/me/status", pathParams: [], queryParams: [], bodyParams: ["emoji", "expiresAt", "presence", "text"], multipart: false },
   "miuno/lantern/finish": { method: "POST", path: "/me/lantern/finish", pathParams: [], queryParams: [], bodyParams: ["moves", "ticket"], multipart: false },
+  "miuno/lantern/ranking": { method: "GET", path: "/lantern/ranking", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "miuno/lantern/start": { method: "POST", path: "/me/lantern/start", pathParams: [], queryParams: [], bodyParams: ["mode"], multipart: false },
   "miuno/market/download": { method: "POST", path: "/market/items/{itemId}/downloads", pathParams: ["itemId"], queryParams: [], bodyParams: [], multipart: false },
   "miuno/market/favorite": { method: "PUT", path: "/market/items/{itemId}/favorite", pathParams: ["itemId"], queryParams: [], bodyParams: ["on"], multipart: false },
@@ -1523,6 +1525,7 @@ export interface OperationInputs {
   "miuno/emoji/import-zip": { "fileId": string; };
   "miuno/i/update-status": { "emoji"?: string; "expiresAt"?: string; "presence"?: string; "text"?: string; };
   "miuno/lantern/finish": { "moves": string; "ticket": string; };
+  "miuno/lantern/ranking": Record<string, never>;
   "miuno/lantern/start": { "mode": "daily" | "normal"; };
   "miuno/market/download": { "itemId": string; };
   "miuno/market/favorite": { "itemId": string; "on"?: boolean; };
@@ -2071,6 +2074,7 @@ export interface OperationOutputs {
   "miuno/emoji/import-zip": { "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; };
   "miuno/i/update-status": { "cleared"?: boolean; "status"?: UserStatus; };
   "miuno/lantern/finish": { "owned": boolean; };
+  "miuno/lantern/ranking": Array<{ "best": number; "user"?: UserLite; "username": string; }>;
   "miuno/lantern/start": { "cells": Array<number>; "day": string; "owned": boolean; "seed": number; "shapes": Array<string>; "ticket": string; };
   "miuno/market/download": { "body": string; "css": string; "sha256": string; };
   "miuno/market/favorite": { "count": number; "on": boolean; };
@@ -3278,8 +3282,10 @@ export interface MiunoOperations {
   emojiImportZip(input: OperationInputs["miuno/emoji/import-zip"]): Promise<{ "errors": Array<{ "fileName": string; "name": string; "reason": string; }>; "failed": number; "imported": number; "replaced": number; "skipped": number; "total": number; "warnings": Array<{ "fileName": string; "name": string; "reason": string; }>; }>;
   /** Write the emoji, the name, the expiry and the presence of the status of the caller. */
   iUpdateStatus(input?: OperationInputs["miuno/i/update-status"]): Promise<{ "cleared"?: boolean; "status"?: UserStatus; }>;
-  /** Verify a finished round and unlock the 2027 lantern avatar frame. */
+  /** Verify a finished round, save its score and unlock the 2027 lantern avatar frame. */
   lanternFinish(input: OperationInputs["miuno/lantern/finish"]): Promise<{ "owned": boolean; }>;
+  /** Top twenty lantern players by best score. */
+  lanternRanking(): Promise<Array<{ "best": number; "user"?: UserLite; "username": string; }>>;
   /** Issue a round with its initial board, deterministic piece sequence and reward ticket. */
   lanternStart(input: OperationInputs["miuno/lantern/start"]): Promise<{ "cells": Array<number>; "day": string; "owned": boolean; "seed": number; "shapes": Array<string>; "ticket": string; }>;
   /** Read the text of a resource of the market and count the download. */
@@ -4204,6 +4210,7 @@ export class MiunoClient {
     emojiImportZip: (input) => this.request("miuno/emoji/import-zip", input),
     iUpdateStatus: (input) => this.request("miuno/i/update-status", input),
     lanternFinish: (input) => this.request("miuno/lantern/finish", input),
+    lanternRanking: () => this.request("miuno/lantern/ranking"),
     lanternStart: (input) => this.request("miuno/lantern/start", input),
     marketDownload: (input) => this.request("miuno/market/download", input),
     marketFavorite: (input) => this.request("miuno/market/favorite", input),

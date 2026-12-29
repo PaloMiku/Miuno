@@ -35,19 +35,38 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="$i && (!game || game.finished)" :class="$style.reward" aria-live="polite">
 			<MkAvatar :user="$i" :decorations="[{ url: '/client-assets/lantern/frame.svg', angle: 0, flipH: false, offsetX: 0, offsetY: 0 }]" forceShowDecoration style="width: 52px; height: 52px; flex: none;"/>
 			<span v-if="!game">{{ t.reward }}</span>
-			<span v-else-if="game.owned">{{ t.unlocked }} · <MkA class="_link" to="/settings/avatar-decoration">{{ t.equip }}</MkA></span>
+			<span v-else-if="game.claimed && game.owned">{{ t.unlocked }} · <MkA class="_link" to="/settings/avatar-decoration">{{ t.equip }}</MkA></span>
 			<span v-else-if="game.claiming">{{ i18n.ts.loading }}</span>
-			<button v-else class="_button _link" @click="claim(game)">{{ t.claimFailed }}</button>
+			<button v-else class="_button _link" @click="claim(game)">{{ game.owned ? t.saveFailed : t.claimFailed }}</button>
 		</div>
+		<section class="_panel" :class="$style.ranks">
+			<div :class="$style.heading">
+				<i class="ti ti-trophy"></i>
+				<b>{{ t.ranking }}</b>
+				<button class="_button" :aria-label="i18n.ts.reload" @click="refresh"><i class="ti ti-refresh"></i></button>
+			</div>
+			<MkButton v-if="rankFailed" @click="refresh">{{ i18n.ts.retry }}</MkButton>
+			<MkLoading v-else-if="!ranking"/>
+			<div v-else-if="!ranking.length" :class="$style.empty">{{ t.noRanking }}</div>
+			<div v-for="(entry, i) in ranking" :key="entry.username" :class="[$style.record, entry.user?.id != null && entry.user.id === $i?.id && $style.mine]">
+				<b :class="$style.place">{{ i + 1 }}</b>
+				<MkAvatar v-if="entry.user" :link="true" :class="$style.avatar" :user="entry.user"/>
+				<MkUserName v-if="entry.user" :user="entry.user" :nowrap="true"/>
+				<span v-else>@{{ entry.username }}</span>
+				<b :class="$style.score">{{ entry.best.toLocaleString() }}</b>
+			</div>
+		</section>
 	</div>
 </PageWithHeader>
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import Board from './board.vue';
 import { round } from './game.js';
 import type { Mode, Round } from './game.js';
+import type { OperationOutputs } from '../../../../../../sdk/typescript/src/miuno.js';
+import MkButton from '@/components/MkButton.vue';
 import { $i } from '@/i.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { miunoApi } from '@/utility/misskey-api.js';
@@ -63,7 +82,10 @@ const best = ref(0);
 const record = ref(false);
 const saved = ref(true);
 const busy = ref(false);
+const ranking = ref<OperationOutputs['miuno/lantern/ranking']>();
+const rankFailed = ref(false);
 let key: `lantern:${string}`;
+let rankRequest = 0;
 
 function beforeUnload(event: BeforeUnloadEvent) {
 	if (game.value && !game.value.finished) event.preventDefault();
@@ -105,14 +127,29 @@ async function start(mode: Mode) {
 	}
 }
 
+async function refresh() {
+	const id = ++rankRequest;
+	try {
+		const result = await miunoApi('miuno/lantern/ranking', {});
+		if (id === rankRequest) {
+			ranking.value = result;
+			rankFailed.value = false;
+		}
+	} catch {
+		if (id === rankRequest) rankFailed.value = true;
+	}
+}
+
 async function claim(current: Round) {
-	if (current.owned || current.claiming) return;
+	if (current.claiming || current.claimed) return false;
 	current.claiming = true;
 	try {
 		const { owned } = await miunoApi('miuno/lantern/finish', { ticket: current.ticket, moves: current.moves });
 		current.owned = owned;
+		current.claimed = true;
+		return true;
 	} catch {
-		current.owned = false;
+		return false;
 	} finally {
 		current.claiming = false;
 	}
@@ -120,13 +157,20 @@ async function claim(current: Round) {
 
 function finish() {
 	if (!game.value) return;
-	void claim(game.value);
+	const current = game.value;
+	void claim(current).then(ok => {
+		if (ok) void refresh();
+	});
 	const score = game.value.score;
 	best.value = Math.max(best.value, Number(miLocalStorage.getItem(key)) || 0);
 	record.value = score > best.value;
 	best.value = Math.max(best.value, score);
 	saved.value = miLocalStorage.setItem(key, String(best.value));
 }
+
+onMounted(() => {
+	void refresh();
+});
 
 definePage(() => ({ title: t.title, icon: 'ti ti-lamp' }));
 </script>
@@ -147,6 +191,50 @@ definePage(() => ({ title: t.title, icon: 'ti ti-lamp' }));
 	padding: 20px;
 	font-size: 14px;
 	text-align: start;
+}
+.ranks {
+	max-width: 560px;
+	margin: 8px auto 0;
+	padding: 16px;
+	border-radius: 18px;
+	text-align: start;
+	font-variant-numeric: tabular-nums;
+}
+.heading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+	> i { color: #d04c37; font-size: 1.4em; }
+	button { margin-left: auto; padding: 7px; }
+}
+.record {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 6px;
+	border-radius: 12px;
+	font-size: 0.92em;
+	&:nth-child(2) .place { background: #ffdc75; color: #74430b; }
+	&:nth-child(3) .place { background: #d7deea; color: #43546b; }
+	&:nth-child(4) .place { background: #fac5a2; color: #773818; }
+}
+.avatar { width: 24px; height: 24px; flex: none; }
+.score { margin-left: auto; white-space: nowrap; }
+.place {
+	display: grid;
+	place-items: center;
+	flex: 0 0 26px;
+	height: 26px;
+	border-radius: 50%;
+}
+.mine { background: color-mix(in srgb, #d04c37 14%, transparent); }
+.empty {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	padding: 14px 0;
+	font-size: 0.9em;
 }
 .top {
 	display: flex;

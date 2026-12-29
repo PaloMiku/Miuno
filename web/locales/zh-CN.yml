@@ -4367,6 +4367,9 @@ _lantern:
   help: "消除灯笼并保持盘面清爽，挑战更高分数。"
   result: "挑战结果"
   entranceReward: "游玩可解锁头像框"
+  ranking: "全站排行榜"
+  noRanking: "暂无上榜记录"
+  saveFailed: "成绩保存失败，点击重试"
 _oauth:
   finishTitle: "第三方账号"
   processing: "正在完成登录..."

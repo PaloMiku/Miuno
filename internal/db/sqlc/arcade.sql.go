@@ -9,6 +9,32 @@ import (
 	"context"
 )
 
+const arcadeBest = `-- name: ArcadeBest :one
+UPDATE arcade_game SET
+    best = CASE WHEN best = 0 THEN $3::integer ELSE greatest(best, $3::integer) END
+WHERE "userId" = $1 AND game = $2
+RETURNING best
+`
+
+type ArcadeBestParams struct {
+	UserID string
+	Game   string
+	Result int32
+}
+
+// ArcadeBest
+//
+//	UPDATE arcade_game SET
+//	    best = CASE WHEN best = 0 THEN $3::integer ELSE greatest(best, $3::integer) END
+//	WHERE "userId" = $1 AND game = $2
+//	RETURNING best
+func (q *Queries) ArcadeBest(ctx context.Context, arg ArcadeBestParams) (int32, error) {
+	row := q.db.QueryRow(ctx, arcadeBest, arg.UserID, arg.Game, arg.Result)
+	var best int32
+	err := row.Scan(&best)
+	return best, err
+}
+
 const arcadeLoad = `-- name: ArcadeLoad :one
 SELECT "userId", game, revision, board, best FROM arcade_game WHERE "userId" = $1 AND game = $2
 `
@@ -147,4 +173,41 @@ func (q *Queries) ArcadeStart(ctx context.Context, arg ArcadeStartParams) (Arcad
 	var i ArcadeStartRow
 	err := row.Scan(&i.Revision, &i.Best)
 	return i, err
+}
+
+const lanternRanking = `-- name: LanternRanking :many
+SELECT a."userId", a.best, u.username FROM arcade_game a JOIN "user" u ON u.id = a."userId"
+WHERE a.game = 'lantern2027' AND a.best > 1 AND NOT u."isSuspended" AND NOT u."isDeleted"
+ORDER BY a.best DESC, a."userId" LIMIT 20
+`
+
+type LanternRankingRow struct {
+	UserID   string
+	Best     int32
+	Username string
+}
+
+// LanternRanking
+//
+//	SELECT a."userId", a.best, u.username FROM arcade_game a JOIN "user" u ON u.id = a."userId"
+//	WHERE a.game = 'lantern2027' AND a.best > 1 AND NOT u."isSuspended" AND NOT u."isDeleted"
+//	ORDER BY a.best DESC, a."userId" LIMIT 20
+func (q *Queries) LanternRanking(ctx context.Context) ([]LanternRankingRow, error) {
+	rows, err := q.db.Query(ctx, lanternRanking)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LanternRankingRow{}
+	for rows.Next() {
+		var i LanternRankingRow
+		if err := rows.Scan(&i.UserID, &i.Best, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -36,7 +36,7 @@ export function round(mode: Mode, data: { day: string; shapes: string[]; cells: 
 		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 		return { ...shapes[Math.floor(seed * shapes.length / 4294967296)], color: i + 1 };
 	});
-	return { ...data, moves: '', claiming: false, hand: deal(), deal, mode, score: 0, combo: 0, peak: 0, total: 0, finished: false };
+	return { ...data, moves: '', claiming: false, claimed: false, hand: deal(), deal, mode, score: 0, combo: 0, peak: 0, total: 0, finished: false };
 }
 
 export type Round = ReturnType<typeof round>;
@@ -46,7 +46,7 @@ export function move(game: Round, slot: number, x: number, y: number) {
 	if (!piece || game.finished) return null;
 	const result = preview(game.cells, piece, x, y);
 	if (!result) return null;
-	if (!game.owned) game.moves += (slot * 64 + y * 8 + x).toString(16).padStart(2, '0');
+	game.moves += (slot * 64 + y * 8 + x).toString(16).padStart(2, '0');
 	const { indices, cleared, count } = result;
 	for (const i of indices) game.cells[i] = piece.color;
 	for (const i of cleared) game.cells[i] = 0;

@@ -16898,6 +16898,18 @@ export interface Locale extends ILocale {
          * プレイでアバターフレームを解放
          */
         "entranceReward": string;
+        /**
+         * 全体ランキング
+         */
+        "ranking": string;
+        /**
+         * まだ記録がありません
+         */
+        "noRanking": string;
+        /**
+         * スコアを保存できませんでした。タップして再試行
+         */
+        "saveFailed": string;
     };
     "_oauth": {
         /**

@@ -20,3 +20,14 @@ RETURNING revision, best;
 SELECT a."userId", a.best, u.username FROM arcade_game a JOIN "user" u ON u.id = a."userId"
 WHERE a.game = $1 AND a.best <> 0 AND NOT u."isSuspended" AND NOT u."isDeleted"
 ORDER BY a.best DESC, a."userId" LIMIT 10;
+
+-- name: ArcadeBest :one
+UPDATE arcade_game SET
+    best = CASE WHEN best = 0 THEN sqlc.arg(result)::integer ELSE greatest(best, sqlc.arg(result)::integer) END
+WHERE "userId" = $1 AND game = $2
+RETURNING best;
+
+-- name: LanternRanking :many
+SELECT a."userId", a.best, u.username FROM arcade_game a JOIN "user" u ON u.id = a."userId"
+WHERE a.game = 'lantern2027' AND a.best > 1 AND NOT u."isSuspended" AND NOT u."isDeleted"
+ORDER BY a.best DESC, a."userId" LIMIT 20;

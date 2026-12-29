@@ -4367,6 +4367,9 @@ _lantern:
   help: "Match lanterns and keep the board clear to earn a high score."
   result: "Result"
   entranceReward: "Play to unlock the avatar frame"
+  ranking: "Global ranking"
+  noRanking: "No scores yet"
+  saveFailed: "Could not save the score. Tap to retry."
 _oauth:
   finishTitle: "External sign in"
   processing: "Completing sign in..."

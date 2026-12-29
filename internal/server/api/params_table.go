@@ -857,6 +857,7 @@ var EndpointParams = map[string][]Param{
 	"miuno/arcade/ranking": {
 		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory", "tower"}},
 	},
+	"miuno/lantern/ranking": {},
 	"miuno/lantern/start": {
 		{Name: "mode", Type: "String", Required: true, Enum: []string{"normal", "daily"}},
 	},

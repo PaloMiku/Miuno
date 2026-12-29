@@ -4481,6 +4481,9 @@ _lantern:
   help: "ランタンを消して盤面を整理し、ハイスコアを目指そう。"
   result: "結果"
   entranceReward: "プレイでアバターフレームを解放"
+  ranking: "全体ランキング"
+  noRanking: "まだ記録がありません"
+  saveFailed: "スコアを保存できませんでした。タップして再試行"
 _oauth:
   finishTitle: "外部サービスとの連携"
   processing: "ログインを完了しています..."

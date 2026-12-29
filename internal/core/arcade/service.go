@@ -115,6 +115,18 @@ type Entry struct {
 	Best     int    `json:"best"`
 }
 
+func (s *Service) LanternRanking(ctx context.Context) ([]Entry, error) {
+	rows, err := s.queries.LanternRanking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]Entry, 0, len(rows))
+	for _, row := range rows {
+		entries = append(entries, Entry{UserID: row.UserID, Username: row.Username, Best: magnitude(row.Best)})
+	}
+	return entries, nil
+}
+
 func (s *Service) Ranking(ctx context.Context, game string) ([]Entry, error) {
 	rows, err := s.queries.ArcadeRanking(ctx, game)
 	if err != nil {

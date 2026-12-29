@@ -24,13 +24,14 @@ const LanternFrame = "lantern2027"
 const LanternFramePath = "/client-assets/lantern/frame.svg"
 
 // A row is shared by both modes. Its private key lets concurrent tabs finish
-// independently. Once earned, only the completion flag (best=1) is needed.
+// independently. Best holds the highest recorded score once a round is
+// finished; legacy rows with best=1 only record ownership.
 func HasLanternFrame(ctx context.Context, q *sqlc.Queries, userID string) (bool, error) {
 	row, err := q.ArcadeLoad(ctx, sqlc.ArcadeLoadParams{UserID: userID, Game: LanternFrame})
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
-	return row.Best == 1, err
+	return row.Best != 0, err
 }
 
 type LanternRound struct {
@@ -124,10 +125,8 @@ func (s *Service) StartLantern(ctx context.Context, userID, mode string, now tim
 	}
 	r := lanternRound(binary.BigEndian.Uint32(data[1:]), data[0] == 1)
 	r.Day = day
-	r.Owned = row.Best == 1
-	if !r.Owned {
-		r.Ticket = hex.EncodeToString(data[:]) + hex.EncodeToString(lanternMAC(row.Board, data[:]))
-	}
+	r.Owned = row.Best != 0
+	r.Ticket = hex.EncodeToString(data[:]) + hex.EncodeToString(lanternMAC(row.Board, data[:]))
 	return r, nil
 }
 
@@ -139,9 +138,6 @@ func (s *Service) FinishLantern(ctx context.Context, userID, ticket, moves strin
 	if err != nil {
 		return err
 	}
-	if row.Best == 1 {
-		return nil
-	}
 	data, err := hex.DecodeString(ticket)
 	if err != nil || len(data) != 37 || !hmac.Equal(data[5:], lanternMAC(row.Board, data[:5])) {
 		return ErrInvalid
@@ -151,28 +147,20 @@ func (s *Service) FinishLantern(ctx context.Context, userID, ticket, moves strin
 		return ErrInvalid
 	}
 	r := lanternRound(binary.BigEndian.Uint32(data[1:5]), data[0] == 1)
-	if !r.complete(steps) {
+	score, ok := r.complete(steps)
+	if !ok {
 		return ErrInvalid
 	}
-	_, err = s.queries.ArcadeMove(ctx, sqlc.ArcadeMoveParams{UserID: userID, Game: LanternFrame, Revision: row.Revision, Board: []byte("{}"), Result: 1})
-	if errors.Is(err, sql.ErrNoRows) {
-		owned, loadErr := HasLanternFrame(ctx, s.queries, userID)
-		if loadErr != nil {
-			return loadErr
-		}
-		if owned {
-			return nil
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("grant lantern frame: %w", err)
+	if _, err = s.queries.ArcadeBest(ctx, sqlc.ArcadeBestParams{UserID: userID, Game: LanternFrame, Result: int32(score)}); err != nil {
+		return fmt.Errorf("save lantern score: %w", err)
 	}
 	return nil
 }
 
 // Each move is one byte: slot*64 + top-left cell. Rebuild every hand,
 // remove full rows and columns together, then check all remaining placements.
-func (r *LanternRound) complete(steps []byte) bool {
+// The score formula matches the browser game.
+func (r *LanternRound) complete(steps []byte) (int, bool) {
 	var hand [3]string
 	deal := func() {
 		for i := range hand {
@@ -180,11 +168,13 @@ func (r *LanternRound) complete(steps []byte) bool {
 		}
 	}
 	deal()
+	score, combo := 0, 0
 	for n, b := range steps {
 		slot := int(b) / 64
 		if slot >= len(hand) || hand[slot] == "" || !r.fit(hand[slot], int(b)%64, true) {
-			return false
+			return 0, false
 		}
+		placed := strings.Count(hand[slot], "1")
 		hand[slot] = ""
 		var rows, cols [8]int
 		for i, c := range r.Cells {
@@ -193,11 +183,27 @@ func (r *LanternRound) complete(steps []byte) bool {
 				cols[i%8]++
 			}
 		}
-		for i := range r.Cells {
-			if rows[i/8] == 8 || cols[i%8] == 8 {
-				r.Cells[i] = 0
+		cleared, count := 0, 0
+		for i := 0; i < 8; i++ {
+			if rows[i] == 8 {
+				count++
+			}
+			if cols[i] == 8 {
+				count++
 			}
 		}
+		for i, c := range r.Cells {
+			if c != 0 && (rows[i/8] == 8 || cols[i%8] == 8) {
+				r.Cells[i] = 0
+				cleared++
+			}
+		}
+		if count > 0 {
+			combo++
+		} else {
+			combo = 0
+		}
+		score += placed*5 + cleared*10 + count*(count-1)*20 + min(200, max(0, combo-1)*20)
 		if n%3 == 2 {
 			deal()
 		}
@@ -208,11 +214,11 @@ func (r *LanternRound) complete(steps []byte) bool {
 		}
 		for i := range r.Cells {
 			if r.fit(pattern, i, false) {
-				return false
+				return 0, false
 			}
 		}
 	}
-	return true
+	return score, true
 }
 
 func (r *LanternRound) fit(pattern string, at int, place bool) bool {

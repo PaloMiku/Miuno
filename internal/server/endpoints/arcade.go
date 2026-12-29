@@ -47,7 +47,7 @@ func registerArcade(r *api.Registry) {
 		Tags:              []string{"arcade"},
 		RequireCredential: true,
 		AppPermission:     "write:account",
-		Description:       "Verify a finished round and unlock the 2027 lantern avatar frame.",
+		Description:       "Verify a finished round, save its score and unlock the 2027 lantern avatar frame.",
 		Response:          api.JSON(api.Object(map[string]api.Schema{"owned": api.Boolean()}, "owned")),
 		Handler: func(ctx context.Context, req *api.Request) (any, error) {
 			me, err := requireUser(ctx, req)
@@ -64,6 +64,41 @@ func registerArcade(r *api.Registry) {
 				return nil, err
 			}
 			return map[string]bool{"owned": true}, nil
+		},
+	})
+
+	r.Register(api.Spec{
+		Name:        "miuno/lantern/ranking",
+		Tags:        []string{"arcade"},
+		AllowGet:    true,
+		Description: "Top twenty lantern players by best score.",
+		Response: api.JSON(api.ArrayOf(api.Object(map[string]api.Schema{
+			"username": api.String(),
+			"user":     api.Ref("UserLite"),
+			"best":     api.Integer(),
+		}, "username", "best"))),
+		Handler: func(ctx context.Context, req *api.Request) (any, error) {
+			entries, err := req.Deps.Arcade.LanternRanking(ctx)
+			if err != nil {
+				return nil, err
+			}
+			ids := make([]string, len(entries))
+			for i, entry := range entries {
+				ids[i] = entry.UserID
+			}
+			users, err := packRankingUsers(ctx, req, ids)
+			if err != nil {
+				return nil, err
+			}
+			type record struct {
+				arcade.Entry
+				User any `json:"user,omitempty"`
+			}
+			result := make([]record, len(entries))
+			for i, entry := range entries {
+				result[i] = record{Entry: entry, User: users[entry.UserID]}
+			}
+			return result, nil
 		},
 	})
 
