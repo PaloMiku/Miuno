@@ -68,12 +68,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:is="prefer.s.animation ? TransitionGroup : 'div'"
 	tag="div"
 	:class="[$style.notifications, {
-		[$style.notificationsPosition_leftTop]: prefer.s.notificationPosition === 'leftTop',
-		[$style.notificationsPosition_leftBottom]: prefer.s.notificationPosition === 'leftBottom',
-		[$style.notificationsPosition_rightTop]: prefer.s.notificationPosition === 'rightTop',
-		[$style.notificationsPosition_rightBottom]: prefer.s.notificationPosition === 'rightBottom',
-		[$style.notificationsStackAxis_vertical]: prefer.s.notificationStackAxis === 'vertical',
-		[$style.notificationsStackAxis_horizontal]: prefer.s.notificationStackAxis === 'horizontal',
+		[$style.notificationsPosition_leftTop]: prefer.r.notificationPosition.value === 'leftTop',
+		[$style.notificationsPosition_leftBottom]: prefer.r.notificationPosition.value === 'leftBottom',
+		[$style.notificationsPosition_rightTop]: prefer.r.notificationPosition.value === 'rightTop',
+		[$style.notificationsPosition_rightBottom]: prefer.r.notificationPosition.value === 'rightBottom',
+		[$style.notificationsStackAxis_vertical]: prefer.r.notificationStackAxis.value === 'vertical',
+		[$style.notificationsStackAxis_horizontal]: prefer.r.notificationStackAxis.value === 'horizontal',
 	}]"
 	:moveClass="$style.transition_notification_move"
 	:enterActiveClass="$style.transition_notification_enterActive"

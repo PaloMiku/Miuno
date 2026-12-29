@@ -515,5 +515,9 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 		padding: 24px;
 		font-size: 0.85em;
 	}
+
+	.head {
+		margin-right: 12px;
+	}
 }
 </style>

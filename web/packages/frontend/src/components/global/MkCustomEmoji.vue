@@ -4,9 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<template v-if="!shouldHide">
 <img
-	v-if="shouldMute"
+	v-if="!shouldHide && shouldMute"
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
 	src="/client-assets/unknown.png"
 	:title="alt"
@@ -15,16 +14,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@click="onClick"
 />
 <img
-	v-else-if="errored && fallbackToImage"
+	v-else-if="!shouldHide && errored && fallbackToImage"
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
 	src="/client-assets/dummy.png"
 	:title="alt"
 	draggable="false"
 	style="-webkit-user-drag: none;"
 />
-<span v-else-if="errored">:{{ customEmojiName }}:</span>
+<span v-else-if="!shouldHide && errored">:{{ customEmojiName }}:</span>
 <img
-	v-else
+	v-else-if="!shouldHide"
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
 	:src="url"
 	:alt="alt"
@@ -35,7 +34,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@load="errored = false"
 	@click="onClick"
 />
-</template>
 </template>
 
 <script lang="ts" setup>

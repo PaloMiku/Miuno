@@ -108,9 +108,13 @@ defineProps<{
 }
 
 .description {
+	box-sizing: border-box;
+	height: calc(3 * 1.5em + 32px);
 	padding: 16px;
 	font-size: 0.8em;
+	line-height: 1.5;
 	border-top: solid 0.5px var(--MI_THEME-divider);
+	overflow: hidden;
 }
 
 .mfm {

@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.users">
 			<div v-for="u in users" :key="u.id" :class="$style.user">
 				<MkAvatar :class="$style.avatar" :user="u"/>
-				<MkUserName :user="u" :nowrap="true"/>
+				<span :class="$style.userName"><MkUserName :user="u" :nowrap="true"/></span>
 			</div>
 			<div v-if="count > 10" :class="$style.more">+{{ count - 10 }}</div>
 		</div>
@@ -52,9 +52,11 @@ function getReactionName(reaction: string): string {
 <style lang="scss" module>
 .root {
 	display: flex;
+	align-items: flex-start;
 }
 
 .reaction {
+	flex-shrink: 0;
 	max-width: 100px;
 	padding-right: 10px;
 	text-align: center;
@@ -72,11 +74,12 @@ function getReactionName(reaction: string): string {
 
 .reactionName {
 	font-size: 1em;
+	overflow-wrap: anywhere;
 }
 
 .users {
 	flex: 1;
-	min-width: 0;
+	min-width: 130px;
 	margin: -4px 14px 0 10px;
 	font-size: 0.95em;
 	text-align: left;
@@ -84,17 +87,25 @@ function getReactionName(reaction: string): string {
 
 .user {
 	display: flex;
+	align-items: center;
+	gap: 4px;
 	line-height: 24px;
 	padding-top: 4px;
 	white-space: nowrap;
-	overflow: visible;
+	overflow: hidden;
+}
+
+.userName {
+	min-width: 0;
+	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .avatar {
+	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
-	margin-right: 3px;
 }
 
 .more {
