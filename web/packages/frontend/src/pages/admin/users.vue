@@ -8,9 +8,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="_spacer" style="--MI_SPACER-w: 900px;">
 		<div class="_gaps">
 			<div :class="$style.inputs">
-				<MkButton style="margin-left: auto" @click="resetQuery">{{ i18n.ts.reset }}</MkButton>
-			</div>
-			<div :class="$style.inputs">
 				<MkSelect v-model="sort" :items="sortDef" style="flex: 1;">
 					<template #label>{{ i18n.ts.sort }}</template>
 				</MkSelect>
@@ -30,6 +27,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #prefix>@</template>
 					<template #label>{{ i18n.ts.host }}</template>
 				</MkInput>
+				<MkButton inline transparent style="margin-left: auto" @click="resetQuery">
+					<i class="ti ti-refresh"></i> {{ i18n.ts.reset }}
+				</MkButton>
 			</div>
 
 			<MkPagination v-slot="{items}" :paginator="paginator">
