@@ -26,15 +26,19 @@ const props = defineProps<{
 	file: entities.DriveFile;
 	edits?: DriveBookEdits;
 	inspect: (file: entities.DriveFile, signal: AbortSignal) => ReturnType<typeof inspectDriveBook>;
+	progressRevision?: number;
 }>();
 const emit = defineEmits<{ inspected: [info: Awaited<ReturnType<typeof inspectDriveBook>>] }>();
 const t = i18n.ts._novels;
 const card = ref<HTMLElement>();
 const progress = ref(readDriveProgress(props.file.id, $i?.id ?? null));
 
-onActivated(() => {
+function loadProgress(): void {
 	progress.value = readDriveProgress(props.file.id, $i?.id ?? null);
-});
+}
+
+onActivated(loadProgress);
+watch(() => props.progressRevision, loadProgress);
 
 const controller = new AbortController();
 let observer: IntersectionObserver | undefined;

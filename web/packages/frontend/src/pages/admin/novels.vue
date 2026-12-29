@@ -180,7 +180,7 @@ definePage(() => ({
 	display: grid;
 	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
 	gap: 12px;
-	align-items: end;
+	align-items: start;
 }
 
 .filterActions {

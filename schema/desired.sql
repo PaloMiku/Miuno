@@ -4554,10 +4554,12 @@ CREATE TABLE public.novel_volume (
     id character varying(32) PRIMARY KEY,
     author_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
     book_id character varying(32) NOT NULL REFERENCES public.novel_book(id) ON DELETE CASCADE,
-    title character varying(150) NOT NULL
+    title character varying(150) NOT NULL,
+    position integer DEFAULT 1 NOT NULL
 );
 CREATE INDEX novel_volume_book_idx ON public.novel_volume (book_id, id);
 CREATE INDEX novel_volume_author_idx ON public.novel_volume (author_id, id);
+CREATE INDEX novel_volume_book_position_idx ON public.novel_volume (book_id, position, id);
 
 CREATE TABLE public.novel (
     id character varying(32) PRIMARY KEY,
@@ -4567,11 +4569,15 @@ CREATE TABLE public.novel (
     title character varying(150) NOT NULL,
     series character varying(100) DEFAULT '' NOT NULL,
     body text NOT NULL,
-    draft boolean NOT NULL
+    afterword text DEFAULT '' NOT NULL,
+    draft boolean NOT NULL,
+    position integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 CREATE INDEX novel_author_idx ON public.novel (author_id, id);
 CREATE INDEX novel_public_idx ON public.novel (id) WHERE NOT draft;
 CREATE INDEX novel_book_chapter_idx ON public.novel (book_id, id);
+CREATE INDEX novel_book_position_idx ON public.novel (book_id, position, id);
 CREATE INDEX novel_volume_chapter_idx ON public.novel (volume_id, id);
 
 CREATE TABLE public.novel_bookshelf (
@@ -4624,3 +4630,12 @@ CREATE TABLE public.novel_comment_like (
     PRIMARY KEY (comment_id, user_id)
 );
 CREATE INDEX novel_comment_like_user_idx ON public.novel_comment_like (user_id);
+
+CREATE TABLE public.novel_afterword_reaction (
+    novel_id character varying(32) NOT NULL REFERENCES public.novel(id) ON DELETE CASCADE,
+    user_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
+    reaction character varying(128) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY (novel_id, user_id)
+);
+CREATE INDEX novel_afterword_reaction_novel_idx ON public.novel_afterword_reaction (novel_id);

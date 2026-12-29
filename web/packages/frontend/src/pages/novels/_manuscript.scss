@@ -18,6 +18,21 @@
 	min-width: 0;
 }
 
+.volumeField {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	flex: 1 1 220px;
+	min-width: 0;
+	max-width: 320px;
+	margin-inline-end: auto;
+
+	> span {
+		font-size: 0.85em;
+	}
+}
+
 .headerControls {
 	display: flex;
 	align-items: center;
@@ -225,6 +240,55 @@
 	min-width: 0;
 }
 
+.afterwordField {
+	margin-top: 28px;
+	padding-top: 18px;
+	border-top: 1px solid var(--MI_THEME-divider);
+}
+
+.afterwordLabel {
+	display: block;
+	margin-bottom: 8px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 68%, transparent);
+	font-size: 0.82em;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+
+.afterwordInput {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 108px;
+	padding: 12px 14px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 10px;
+	outline: none;
+	color: var(--MI_THEME-fg);
+	background: color-mix(in srgb, var(--MI_THEME-fg) 3%, transparent);
+	font: inherit;
+	line-height: 1.7;
+	resize: vertical;
+	caret-color: var(--MI_THEME-accent);
+
+	&::placeholder {
+		color: color-mix(in srgb, var(--MI_THEME-fg) 44%, transparent);
+	}
+
+	&:focus {
+		border-color: var(--MI_THEME-accent);
+	}
+
+	&.invalid {
+		border-color: var(--MI_THEME-error);
+	}
+
+	&:disabled {
+		opacity: 0.62;
+		cursor: not-allowed;
+	}
+}
+
 .previewPane {
 	min-height: clamp(340px, calc(100dvh - 380px), 680px);
 }
@@ -286,6 +350,32 @@
 		max-width: 100%;
 		overflow-x: auto;
 	}
+}
+
+.previewAfterword {
+	margin: 2em 0 0;
+	padding: 0.9em 1.1em;
+	border-left: 3px solid var(--MI_THEME-accent);
+	border-radius: 0 8px 8px 0;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 80%, transparent);
+	background: color-mix(in srgb, var(--MI_THEME-fg) 4%, transparent);
+
+	p {
+		margin: 0 0 0.8em;
+	}
+
+	p:last-child {
+		margin-bottom: 0;
+	}
+}
+
+.previewAfterwordLabel {
+	margin-bottom: 0.6em;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 56%, transparent);
+	font-family: var(--MI-font-family);
+	font-size: 0.78em;
+	font-weight: 600;
+	letter-spacing: 0.08em;
 }
 
 .placeholder {

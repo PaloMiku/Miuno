@@ -85,15 +85,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</button>
 			</div>
 			<div :class="$style.composerField">
-				<textarea
+				<MkComposerEditor
 					ref="inputEl"
 					v-model="draft.body"
-					:class="$style.textarea"
-					rows="1"
-					maxlength="2000"
-					:disabled="draft.saving"
+					:class="$style.editor"
+					:preview="false"
+					mode="visual"
+					compact
 					:placeholder="t.commentPlaceholder"
-				></textarea>
+					:locked="draft.saving"
+					:maxLength="2000"
+				/>
 				<MkButton
 					type="submit"
 					primary rounded iconOnly
@@ -127,6 +129,7 @@ import type { NovelComment } from './books.js';
 import MkA from '@/components/global/MkA.vue';
 import MkLoading from '@/components/global/MkLoading.vue';
 import MkButton from '@/components/MkButton.vue';
+import MkComposerEditor from '@/components/MkComposerEditor.vue';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 
@@ -141,7 +144,7 @@ const t = i18n.ts._novels;
 const hasTarget = computed(() => tab.value !== 'paragraph' || selectedParagraph.value != null);
 const scope = computed(() => tab.value === 'paragraph' ? 'paragraph-' + selectedParagraph.value : tab.value);
 const listEl = useTemplateRef('listEl');
-const inputEl = useTemplateRef('inputEl');
+const inputEl = ref<InstanceType<typeof MkComposerEditor> | null>(null);
 const comments = ref<NovelComment[]>([]);
 const loading = ref(false);
 const loadFailed = ref(false);
@@ -335,11 +338,11 @@ onBeforeUnmount(() => request?.abort());
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 6px;
-	padding: 4px 4px 4px 12px;
-	border: solid 1px var(--MI_THEME-panel);
-	border-radius: 6px;
-	background: var(--MI_THEME-panel);
+	gap: 4px;
+	padding: 3px;
+	border: solid 1px var(--MI_THEME-divider);
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
 	transition: border-color 0.1s ease-out;
 
 	&:hover {
@@ -372,32 +375,10 @@ onBeforeUnmount(() => request?.abort());
 	}
 }
 
-.textarea {
-	box-sizing: border-box;
-	width: 100%;
+.editor {
 	min-width: 0;
-	field-sizing: content;
-	min-height: calc(1lh + 10px);
-	max-height: min(calc(6lh + 10px), 30dvh);
-	padding: 5px 0;
-	resize: none;
-	border: 0;
-	outline: none;
-	background: transparent;
-	color: var(--MI_THEME-fg);
-	font: inherit;
 	font-size: 0.9em;
-	line-height: 1.5;
-	overscroll-behavior: contain;
-
-	&:placeholder-shown {
-		height: calc(1lh + 10px);
-	}
-
-	&::placeholder {
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
+	text-align: start;
 }
 
 .error {

@@ -14,18 +14,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</header>
 		<blockquote :class="$style.quote">{{ quote }}</blockquote>
 		<form v-if="$i" :class="$style.form" @submit.prevent="submit">
-			<textarea
+			<MkComposerEditor
 				ref="input"
 				v-model="body"
-				:class="$style.input"
-				:aria-label="t.writeParagraphComment"
+				:class="$style.editor"
+				:preview="false"
+				mode="visual"
+				compact
 				:placeholder="t.commentPlaceholder"
-				:disabled="saving"
-				maxlength="2000"
-				rows="1"
-				@input="resizeInput"
-				@keydown.esc.stop="cancel"
-			></textarea>
+				:locked="saving"
+				:maxLength="2000"
+				@keydown="onKeydown"
+			/>
 			<MkButton
 				type="submit" primary rounded iconOnly
 				:class="$style.send"
@@ -51,6 +51,7 @@ import { ref, useTemplateRef } from 'vue';
 import { createParagraphComment } from './books.js';
 import MkA from '@/components/global/MkA.vue';
 import MkButton from '@/components/MkButton.vue';
+import MkComposerEditor from '@/components/MkComposerEditor.vue';
 import MkModal from '@/components/MkModal.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -59,16 +60,16 @@ const props = defineProps<{ chapterId: string; index: number; quote: string }>()
 const emit = defineEmits<{ posted: []; closed: [] }>();
 const t = i18n.ts._novels;
 const modal = useTemplateRef('modal');
-const input = useTemplateRef('input');
+const input = ref<InstanceType<typeof MkComposerEditor> | null>(null);
 const body = ref('');
 const saving = ref(false);
 const failed = ref(false);
 
-function resizeInput(): void {
-	const el = input.value;
-	if (!el || window.CSS.supports('field-sizing', 'content')) return;
-	el.style.height = 'auto';
-	el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+function onKeydown(event: KeyboardEvent): void {
+	if (event.key === 'Escape') {
+		event.stopPropagation();
+		cancel();
+	}
 }
 
 function cancel(): void {
@@ -146,30 +147,15 @@ async function submit(): Promise<void> {
 	height: 40px;
 }
 
-.input {
-	box-sizing: border-box;
-	width: 100%;
+.editor {
 	min-width: 0;
-	padding: 8px 10px;
 	border: 1px solid var(--MI_THEME-divider);
 	border-radius: 10px;
 	background: var(--MI_THEME-bg);
-	color: inherit;
-	font: inherit;
-	line-height: 1.4;
-	resize: none;
-	field-sizing: content;
-	min-height: max(40px, 1lh + 18px);
-	max-height: min(calc(6lh + 18px), 40dvh);
-	overflow-y: auto;
-	overscroll-behavior: contain;
+	text-align: start;
 
-	&:placeholder-shown {
-		height: calc(1lh + 18px);
-	}
-
-	&:focus {
-		outline: 1px solid var(--MI_THEME-accent);
+	&:focus-within {
+		border-color: var(--MI_THEME-accent);
 	}
 }
 

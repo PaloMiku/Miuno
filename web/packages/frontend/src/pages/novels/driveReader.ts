@@ -5,7 +5,7 @@
 
 import { downloadDriveBook, fetchReaderEdits } from './driveBookInfo.js';
 import { parseLocalBook } from './localBooks.js';
-import { MAX_POSITION } from './reader.js';
+import { readLocalDriveProgress, saveDriveProgress, syncDriveProgress } from './driveSync.js';
 import type { ReaderAnchor } from './reader.js';
 import type { LocalBook, LocalBookChapter } from './localBooks.js';
 import { i18n } from '@/i18n.js';
@@ -26,34 +26,26 @@ export function driveReadPath(fileId: string, chapterId?: string): string {
 	return `/novels/drive/${fileId}` + (chapterId == null ? '' : '?chapter=' + encodeURIComponent(chapterId));
 }
 
-function progressKey(fileId: string, accountId: string | null): string {
-	return `miux:novels:drive:progress:${accountId ?? 'guest'}:${fileId}`;
-}
-
 export function readDriveProgress(fileId: string, accountId: string | null) {
-	try {
-		const saved = JSON.parse(localStorage.getItem(progressKey(fileId, accountId)) ?? 'null');
-		if (typeof saved?.chapterId !== 'string' && !Number.isInteger(saved?.index)) return null;
-		const { chapterId, chapterTitle, index, position, anchor } = saved;
-		return {
-			chapterId: typeof chapterId === 'string' ? chapterId : '',
-			chapterTitle: typeof chapterTitle === 'string' ? chapterTitle : '',
-			index: Number.isInteger(index) ? index as number : -1,
-			position: Number.isInteger(position) && position >= 0 && position <= MAX_POSITION ? position as number : 0,
-			anchor: anchor && Number.isInteger(anchor.paragraph) && Number.isFinite(anchor.offset) ? anchor as ReaderAnchor : null,
-		};
-	} catch {
-		return null;
-	}
+	const saved = readLocalDriveProgress(fileId, accountId);
+	if (!saved) return null;
+	return {
+		chapterId: saved.chapterId,
+		chapterTitle: saved.chapterTitle,
+		index: saved.index,
+		position: saved.position,
+		anchor: saved.anchor,
+	};
 }
 
 // Reuse the last parsed file while its details or reader are still mounted.
 let recent: { key: string; data: WeakRef<{ book: LocalBook; downloaded: File }> } | undefined;
 
 export async function loadDriveReader(fileId: string, accountId: string | null, signal: AbortSignal) {
-	const [file, edits] = await Promise.all([
+	const [file, edits, syncedProgress] = await Promise.all([
 		misskeyApi('drive/files/show', { fileId }, undefined, signal),
 		fetchReaderEdits(fileId, signal),
+		accountId == null ? Promise.resolve(readLocalDriveProgress(fileId, accountId)) : syncDriveProgress(fileId, accountId, signal),
 	]);
 	const key = JSON.stringify([accountId, fileId, file.md5, file.name, file.type]);
 	let data = recent?.key === key ? recent.data.deref() : undefined;
@@ -75,7 +67,7 @@ export async function loadDriveReader(fileId: string, accountId: string | null, 
 	}
 
 	function restore() {
-		const saved = readDriveProgress(fileId, accountId);
+		const saved = syncedProgress ?? readLocalDriveProgress(fileId, accountId);
 		if (!saved) return null;
 		const index = indices.get(saved.chapterId);
 		if (index != null) return { index, position: saved.position, anchor: saved.anchor };
@@ -92,15 +84,16 @@ export async function loadDriveReader(fileId: string, accountId: string | null, 
 		return chapterAt(indices.get(id) ?? -1);
 	}
 
-	function save(chapterId: string, position: number, anchor: ReaderAnchor | null): void {
-		try {
-			const index = indices.get(chapterId);
-			if (index == null) return;
-			const chapterTitle = chapters[index].title;
-			localStorage.setItem(progressKey(fileId, accountId), JSON.stringify({ chapterId, chapterTitle, index, position, anchor }));
-		} catch {
-			// Storage may be unavailable.
-		}
+	function save(chapterId: string, position: number, anchor: ReaderAnchor | null, force = false): void {
+		const index = indices.get(chapterId);
+		if (index == null) return;
+		saveDriveProgress(fileId, accountId, {
+			chapterId,
+			chapterTitle: chapters[index].title,
+			index,
+			position,
+			anchor,
+		}, force);
 	}
 
 	const progress = restore() ?? { index: 0, position: 0, anchor: null };

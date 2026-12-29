@@ -24,10 +24,12 @@ func registerAdminNovels(r *api.Registry) {
 		"authorId": api.String(), "username": api.String(), "draft": api.Boolean(),
 		"volumeId": api.String().WithNullable(),
 		"excerpt":  api.String(), "length": api.Integer(),
-	}, "id", "title", "series", "authorId", "username", "draft", "volumeId", "excerpt", "length")
+		"position":  api.Integer(),
+		"updatedAt": api.String().WithFormat("date-time"),
+	}, "id", "title", "series", "authorId", "username", "draft", "volumeId", "excerpt", "length", "position", "updatedAt")
 	volume := api.Object(map[string]api.Schema{
-		"id": api.String(), "bookId": api.String(), "title": api.String(), "chapterCount": api.Integer(),
-	}, "id", "bookId", "title", "chapterCount")
+		"id": api.String(), "bookId": api.String(), "title": api.String(), "position": api.Integer(), "chapterCount": api.Integer(),
+	}, "id", "bookId", "title", "position", "chapterCount")
 	chapter := adminNovelChapterSchema()
 	saved := api.JSON(api.Object(map[string]api.Schema{"id": api.String()}, "id"))
 
@@ -353,7 +355,7 @@ func adminNovelBookVolumes(ctx context.Context, req *api.Request) (any, error) {
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, map[string]any{
-			"id": row.ID, "bookId": row.BookID, "title": row.Title, "chapterCount": row.ChapterCount,
+			"id": row.ID, "bookId": row.BookID, "title": row.Title, "position": row.Position, "chapterCount": row.ChapterCount,
 		})
 	}
 	return out, nil

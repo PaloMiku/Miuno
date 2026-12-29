@@ -46,6 +46,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkSelect v-model="reader.pageTurn" :items="pageTurnOptions" large>
 				<template #label>{{ t.readerPageTurn }}</template>
 			</MkSelect>
+			<MkSwitch v-model="reader.infiniteChapters">
+				<template #label>{{ t.readerInfiniteChapters }}</template>
+				<template #caption>{{ t.readerInfiniteChaptersDescription }}</template>
+			</MkSwitch>
 			<MkSwitch v-model="reader.statusBar">
 				<template #label>{{ t.readerStatusBar }}</template>
 			</MkSwitch>

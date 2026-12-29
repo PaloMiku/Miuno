@@ -26,6 +26,7 @@ export type ReaderPreferences = {
 	layout: ReaderLayout;
 	pageTurn: ReaderPageTurn;
 	statusBar: boolean;
+	infiniteChapters: boolean;
 	fontSize: number;
 	lineHeight: number;
 	letterSpacing: number;
@@ -59,6 +60,7 @@ export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
 	layout: 'default',
 	pageTurn: 'vertical-scroll',
 	statusBar: false,
+	infiniteChapters: true,
 	fontSize: 18,
 	lineHeight: 1.9,
 	letterSpacing: 0.01,
@@ -117,6 +119,7 @@ export function readReaderPreferences(): ReaderPreferences {
 			layout: pickOption(value.layout, readerLayouts, DEFAULT_READER_PREFERENCES.layout),
 			pageTurn: pickPageTurn(value.pageTurn),
 			statusBar: readBoolean(value.statusBar, DEFAULT_READER_PREFERENCES.statusBar),
+			infiniteChapters: readBoolean(value.infiniteChapters, DEFAULT_READER_PREFERENCES.infiniteChapters),
 			fontSize: Math.round(clampNumber(value.fontSize, DEFAULT_READER_PREFERENCES.fontSize, 14, 32)),
 			lineHeight: Math.round(clampNumber(value.lineHeight, DEFAULT_READER_PREFERENCES.lineHeight, 1.4, 3) * 10) / 10,
 			letterSpacing: Math.round(clampNumber(value.letterSpacing, DEFAULT_READER_PREFERENCES.letterSpacing, 0, 0.15) * 100) / 100,
@@ -145,6 +148,7 @@ export function writeReaderPreferences(preferences: ReaderPreferences): void {
 		layout: preferences.layout,
 		pageTurn: preferences.pageTurn,
 		statusBar: preferences.statusBar,
+		infiniteChapters: preferences.infiniteChapters,
 		fontSize: preferences.fontSize,
 		lineHeight: preferences.lineHeight,
 		letterSpacing: preferences.letterSpacing,

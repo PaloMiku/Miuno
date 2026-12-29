@@ -14,7 +14,7 @@ export function useReaderPagination(
 	reader: ReaderPreferences,
 	content: Ref<HTMLElement | null>,
 	blocked: () => boolean,
-	extend: (direction: Direction) => Promise<void>,
+	extend: (direction: Direction) => Promise<boolean | void>,
 ) {
 	const isHorizontalPaged = computed(() => reader.pageTurn === 'horizontal-paged');
 	const isVerticalPaged = computed(() => reader.pageTurn === 'vertical-paged');
@@ -47,8 +47,8 @@ export function useReaderPagination(
 			const offset = horizontal ? el.scrollLeft : el.scrollTop;
 			const max = horizontal ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
 			if (delta < 0 ? offset <= 2 : offset >= max - 2) {
-				await extend(delta < 0 ? 'previous' : 'next');
-				if (el !== content.value || reader.pageTurn !== mode || blocked()) return;
+				const navigated = await extend(delta < 0 ? 'previous' : 'next');
+				if (navigated === true || el !== content.value || reader.pageTurn !== mode || blocked()) return;
 			}
 			// Prepending a chapter can shift the viewport by a fractional number of pages.
 			const behavior = prefer.s.animation ? 'smooth' : 'auto';

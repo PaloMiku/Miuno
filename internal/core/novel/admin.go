@@ -164,15 +164,17 @@ func (s *Service) AdminBookChapters(ctx context.Context, bookID, before string) 
 	out := make([]ChapterSummary, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ChapterSummary{
-			ID:       row.ID,
-			Title:    row.Title,
-			Series:   row.Series,
-			AuthorID: row.AuthorID,
-			Draft:    row.Draft,
-			VolumeID: row.VolumeID,
-			Username: row.Username,
-			Excerpt:  row.Excerpt,
-			Length:   row.Length,
+			ID:        row.ID,
+			Title:     row.Title,
+			Series:    row.Series,
+			AuthorID:  row.AuthorID,
+			Draft:     row.Draft,
+			VolumeID:  row.VolumeID,
+			Username:  row.Username,
+			Excerpt:   row.Excerpt,
+			Length:    row.Length,
+			Position:  row.Position,
+			UpdatedAt: row.UpdatedAt.Time,
 		})
 	}
 	return out, nil

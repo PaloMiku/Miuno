@@ -6,6 +6,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <section ref="rootEl" :class="$style.manuscript">
 	<header :class="$style.workspaceHeader">
+		<label v-if="$slots.volume" :class="$style.volumeField">
+			<span>{{ t.selectVolume }}</span>
+			<slot name="volume"></slot>
+		</label>
 		<div :class="$style.headerControls">
 			<div :class="$style.modeSwitch" role="group" :aria-label="editLabel">
 				<button
@@ -130,6 +134,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 					longform
 				/>
 			</div>
+			<div :class="$style.afterwordField">
+				<label :for="afterwordId" :class="$style.afterwordLabel">{{ t.afterword }}</label>
+				<textarea
+					:id="afterwordId"
+					ref="afterwordInput"
+					v-model="afterwordModel"
+					:class="[$style.afterwordInput, { [$style.invalid]: afterwordOver }]"
+					:disabled="disabled"
+					:placeholder="t.afterwordPlaceholder"
+					:aria-invalid="afterwordOver"
+					:aria-describedby="afterwordOver ? afterwordFeedbackId : undefined"
+					rows="4"
+					maxlength="5000"
+				></textarea>
+				<div
+					v-if="afterwordOver"
+					:id="afterwordFeedbackId"
+					:class="$style.fieldFeedback"
+				>
+					{{ afterwordLength.toLocaleString() }} / 5,000 {{ charactersLabel }}
+				</div>
+			</div>
 		</div>
 
 		<div v-if="mode === 'preview'" :class="$style.previewPane" role="region" :aria-label="previewLabel">
@@ -154,6 +180,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<template v-else>{{ bodyLabel }}</template>
 				</div>
+				<blockquote v-if="afterwordPresent" :class="$style.previewAfterword">
+					<div :class="$style.previewAfterwordLabel">{{ t.afterword }}</div>
+					<p v-for="(paragraph, index) in afterwordParagraphs" :key="index">
+						<NovelRichText :text="paragraph" :textColoring="reader.textColoring"/>
+					</p>
+				</blockquote>
 			</article>
 		</div>
 	</div>
@@ -161,7 +193,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onActivated, reactive, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, onActivated, reactive, ref, useTemplateRef, watch } from 'vue';
 import { getScrollContainer } from '@@/js/scroll.js';
 import { markdownToManuscript } from './markdown-import.js';
 import { splitNovelParagraphs } from './rich-text.js';
@@ -175,7 +207,7 @@ import { genId } from '@/utility/id.js';
 
 type EditMode = 'visual' | 'source';
 type EditorMode = EditMode | 'preview';
-type FocusField = 'title' | 'series' | 'composer';
+type FocusField = 'title' | 'series' | 'composer' | 'afterword';
 type ComposerHandle = {
 	focus: () => void;
 	getText: () => string;
@@ -190,6 +222,7 @@ const props = withDefaults(defineProps<{
 	title: string;
 	body: string;
 	series?: string;
+	afterword?: string;
 	titleLabel: string;
 	bodyLabel: string;
 	editLabel: string;
@@ -203,6 +236,7 @@ const props = withDefaults(defineProps<{
 	bodyInvalid?: boolean;
 }>(), {
 	series: '',
+	afterword: '',
 	author: '',
 	seriesLimit: 100,
 	disabled: false,
@@ -213,6 +247,7 @@ const emit = defineEmits<{
 	(ev: 'update:title', value: string): void;
 	(ev: 'update:body', value: string): void;
 	(ev: 'update:series', value: string): void;
+	(ev: 'update:afterword', value: string): void;
 }>();
 
 const t = i18n.ts._novels;
@@ -221,18 +256,23 @@ const composerMode = ref<EditMode>('visual');
 const reader = reactive(readReaderPreferences());
 const titleId = genId();
 const seriesId = genId();
+const afterwordId = genId();
 const titleFeedbackId = genId();
 const seriesFeedbackId = genId();
+const afterwordFeedbackId = genId();
 const rootEl = ref<HTMLElement | null>(null);
 const titleInput = useTemplateRef<HTMLInputElement>('titleInput');
 const seriesInput = useTemplateRef<HTMLInputElement>('seriesInput');
+const afterwordInput = useTemplateRef<HTMLTextAreaElement>('afterwordInput');
 const importInput = useTemplateRef<HTMLInputElement>('importInput');
 const composerHost = useTemplateRef<HTMLElement>('composerHost');
 const composer = useTemplateRef<ComposerHandle>('composer');
 let savedScrollTop = 0;
+let previewScrollTop: number | null = null;
+let savedAfterwordScroll = 0;
 let savedField: FocusField | null = null;
 let savedComposerRange: TextRange | null = null;
-let savedInputSelection: { field: 'title' | 'series'; start: number; end: number } | null = null;
+let savedInputSelection: { field: 'title' | 'series' | 'afterword'; start: number; end: number } | null = null;
 
 const titleModel = computed({
 	get: () => props.title,
@@ -246,16 +286,24 @@ const seriesModel = computed({
 	get: () => props.series,
 	set: (value: string) => emit('update:series', value),
 });
+const afterwordModel = computed({
+	get: () => props.afterword,
+	set: (value: string) => emit('update:afterword', value),
+});
 
 const titleEmpty = computed(() => props.title.trim() === '');
 const bodyEmpty = computed(() => props.body.trim() === '');
 const bodyParagraphs = computed(() => splitNovelParagraphs(props.body));
+const afterwordPresent = computed(() => props.afterword.trim() !== '');
+const afterwordParagraphs = computed(() => splitNovelParagraphs(props.afterword));
 const seriesHasValue = computed(() => props.series !== '');
 const seriesPresent = computed(() => props.series.trim() !== '');
 const titleLength = computed(() => Array.from(props.title).length);
 const seriesLength = computed(() => Array.from(props.series).length);
+const afterwordLength = computed(() => Array.from(props.afterword).length);
 const titleOver = computed(() => titleLength.value > props.titleLimit);
 const seriesOver = computed(() => seriesLength.value > props.seriesLimit);
+const afterwordOver = computed(() => afterwordLength.value > 5000);
 
 function refreshReaderPreferences(): void {
 	Object.assign(reader, readReaderPreferences());
@@ -305,6 +353,7 @@ function rememberFocus(event: FocusEvent): void {
 	if (!(target instanceof HTMLElement)) return;
 	if (target === titleInput.value) savedField = 'title';
 	else if (target === seriesInput.value) savedField = 'series';
+	else if (afterwordInput.value === target) savedField = 'afterword';
 	else if (composerHost.value?.contains(target)) savedField = 'composer';
 }
 
@@ -339,6 +388,13 @@ function captureEditState(): void {
 			start: seriesInput.value.selectionStart ?? 0,
 			end: seriesInput.value.selectionEnd ?? 0,
 		};
+	} else if (savedField === 'afterword' && afterwordInput.value != null) {
+		savedAfterwordScroll = afterwordInput.value.scrollTop;
+		savedInputSelection = {
+			field: 'afterword',
+			start: afterwordInput.value.selectionStart,
+			end: afterwordInput.value.selectionEnd,
+		};
 	}
 }
 
@@ -353,6 +409,12 @@ function restoreEditState(): void {
 			seriesInput.value.focus({ preventScroll: true });
 			if (savedInputSelection?.field === 'series') {
 				seriesInput.value.setSelectionRange(savedInputSelection.start, savedInputSelection.end);
+			}
+		} else if (savedField === 'afterword' && afterwordInput.value != null) {
+			afterwordInput.value.focus({ preventScroll: true });
+			if (savedInputSelection?.field === 'afterword') {
+				afterwordInput.value.setSelectionRange(savedInputSelection.start, savedInputSelection.end);
+				afterwordInput.value.scrollTop = savedAfterwordScroll;
 			}
 		} else {
 			composer.value?.focus();
@@ -371,9 +433,13 @@ function setMode(nextMode: EditorMode): void {
 		captureEditState();
 		refreshReaderPreferences();
 		mode.value = 'preview';
+		void nextTick(() => {
+			if (mode.value === 'preview') restorePageScrollTop(previewScrollTop ?? savedScrollTop);
+		});
 		return;
 	}
 	const leavingPreview = mode.value === 'preview';
+	if (leavingPreview) previewScrollTop = currentPageScrollTop();
 	mode.value = nextMode;
 	composerMode.value = nextMode;
 	if (!leavingPreview) return;
@@ -384,6 +450,10 @@ function setMode(nextMode: EditorMode): void {
 		});
 	});
 }
+
+watch(() => [props.body, props.afterword], () => {
+	previewScrollTop = null;
+});
 
 onActivated(() => {
 	if (mode.value === 'preview') refreshReaderPreferences();

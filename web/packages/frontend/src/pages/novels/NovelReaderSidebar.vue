@@ -32,6 +32,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					@refreshCounts="refreshCounts"
 				/>
 				<div v-else-if="drawer === 'catalog'" :class="$style.catalogBody">
+					<div v-if="catalogChapterCount > 1" :class="$style.catalogToolbar">
+						<MkButton small rounded @click="toggleCatalogOrder">
+							<i class="ti ti-arrows-sort"></i> {{ catalogOrderLabel }}
+						</MkButton>
+					</div>
 					<MkLoading v-if="catalogLoading && catalogChapters.length === 0"/>
 					<MkResult v-else-if="catalogFailed && catalogChapters.length === 0" type="error" :text="t.loadError">
 						<MkButton primary rounded @click="fetchCatalogPage(bookId)">
@@ -134,35 +139,56 @@ const selectedParagraph = defineModel<number | null>('selectedParagraph', { requ
 const catalogChapters = ref<BookChapter[]>([]);
 const catalogVolumes = ref<BookVolume[]>([]);
 const catalogGroupOverrides = ref(new Map<string, boolean>());
-type CatalogChapter = Pick<BookChapter, 'id' | 'title'> & Partial<Pick<BookChapter, 'draft' | 'excerpt' | 'length'>> & { number?: number };
+const catalogOrder = ref<'oldest' | 'newest'>('oldest');
+const catalogOrderLabel = computed(() => catalogOrder.value === 'oldest' ? t.oldestFirst : t.newestFirst);
+const catalogChapterCount = computed(() => props.localChapters?.length ?? catalogChapters.value.length);
+type CatalogChapter = Pick<BookChapter, 'id' | 'title'> & Partial<Pick<BookChapter, 'draft' | 'excerpt' | 'length' | 'position'>> & { number?: number };
 type CatalogGroup = {
+	key?: string;
 	volumeId: string | null;
 	volume: Pick<BookVolume, 'title' | 'chapterCount'> | null;
 	chapters: CatalogChapter[];
 };
 
 const catalogGroups = computed<CatalogGroup[]>(() => {
-	const groups: CatalogGroup[] = [];
+	const oldest: CatalogGroup[] = [];
 	if (props.localChapters) {
-		return groupLocalChapters(props.localChapters, (chapter, index) => ({
+		oldest.push(...groupLocalChapters(props.localChapters, (chapter, index) => ({
 			id: chapter.id, title: chapter.title, number: index + 1,
-		}));
+		})).map((group, index) => ({ ...group, key: `${group.volumeId ?? 'ungrouped'}:${index}` })));
+	} else {
+		// The API pages chapters newest-first for cursor pagination; build the base list in global reading order.
+		const orderedChapters = [...catalogChapters.value].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+		if (catalogVolumes.value.length === 0) {
+			oldest.push({ key: 'ungrouped', volumeId: null, volume: null, chapters: orderedChapters });
+		} else {
+			const volumesById = new Map(catalogVolumes.value.map(volume => [volume.id, volume]));
+			for (const chapter of orderedChapters) {
+				const volumeId = chapter.volumeId != null && volumesById.has(chapter.volumeId) ? chapter.volumeId : null;
+				let group = oldest.at(-1);
+				if (!group || group.volumeId !== volumeId) {
+					group = {
+						key: `${volumeId ?? 'ungrouped'}:${oldest.length}`,
+						volumeId,
+						volume: volumeId ? volumesById.get(volumeId) ?? null : null,
+						chapters: [],
+					};
+					oldest.push(group);
+				}
+				group.chapters.push(chapter);
+			}
+		}
 	}
-	if (catalogVolumes.value.length === 0) {
-		return [{ volumeId: null, volume: null, chapters: catalogChapters.value }];
-	}
-	for (const volume of catalogVolumes.value) {
-		const items = catalogChapters.value.filter(chapter => chapter.volumeId === volume.id);
-		if (items.length) groups.push({ volumeId: volume.id, volume, chapters: items });
-	}
-	const known = new Set(catalogVolumes.value.map(volume => volume.id));
-	const ungrouped = catalogChapters.value.filter(chapter => chapter.volumeId == null || !known.has(chapter.volumeId));
-	if (ungrouped.length) groups.push({ volumeId: null, volume: null, chapters: ungrouped });
-	return groups;
+	if (catalogOrder.value === 'oldest') return oldest;
+	return [...oldest].reverse().map(group => ({ ...group, chapters: [...group.chapters].reverse() }));
 });
 
-function catalogGroupKey(group: { volumeId: string | null }): string {
-	return group.volumeId ?? 'ungrouped';
+function toggleCatalogOrder(): void {
+	catalogOrder.value = catalogOrder.value === 'oldest' ? 'newest' : 'oldest';
+}
+
+function catalogGroupKey(group: { key?: string; volumeId: string | null }): string {
+	return group.key ?? group.volumeId ?? 'ungrouped';
 }
 
 const activeGroupIndex = computed(() => catalogGroups.value.findIndex(group =>
@@ -333,6 +359,12 @@ onBeforeUnmount(() => {
 	padding: 8px 10px 14px;
 	overflow: auto;
 	overscroll-behavior: contain;
+}
+
+.catalogToolbar {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 6px;
 }
 
 .catalogList {

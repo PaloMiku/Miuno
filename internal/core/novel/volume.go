@@ -22,6 +22,7 @@ type Volume struct {
 	BookID       string
 	AuthorID     string
 	Title        string
+	Position     int32
 	ChapterCount int32
 }
 
@@ -50,6 +51,7 @@ func (s *Service) ListVolumes(ctx context.Context, bookID, viewer string) ([]Vol
 			BookID:       row.BookID,
 			AuthorID:     row.AuthorID,
 			Title:        row.Title,
+			Position:     row.Position,
 			ChapterCount: row.ChapterCount,
 		})
 	}
@@ -115,6 +117,7 @@ func (s *Service) AdminVolumes(ctx context.Context, bookID string) ([]Volume, er
 			BookID:       row.BookID,
 			AuthorID:     row.AuthorID,
 			Title:        row.Title,
+			Position:     row.Position,
 			ChapterCount: row.ChapterCount,
 		})
 	}
@@ -185,29 +188,43 @@ func (s *Service) AdminDeleteVolume(ctx context.Context, volumeID string) error 
 	if err != nil {
 		return err
 	}
-	count, err := s.queries.NovelVolumeDelete(ctx, sqlc.NovelVolumeDeleteParams{
-		VolumeID: volumeID,
-		AuthorID: volume.AuthorID,
+	return s.withTx(ctx, func(ctx context.Context, q *sqlc.Queries) error {
+		count, err := q.NovelVolumeDelete(ctx, sqlc.NovelVolumeDeleteParams{
+			VolumeID: volumeID,
+			AuthorID: volume.AuthorID,
+		})
+		if err != nil {
+			return fmt.Errorf("novel: admin delete volume: %w", err)
+		}
+		if count == 0 {
+			return ErrVolumeMissing
+		}
+		return reorderChaptersByVolume(ctx, q, volume.BookID, volume.AuthorID)
 	})
-	if err != nil {
-		return fmt.Errorf("novel: admin delete volume: %w", err)
-	}
-	if count == 0 {
-		return ErrVolumeMissing
-	}
-	return nil
 }
 
 func (s *Service) DeleteVolume(ctx context.Context, author, volumeID string) error {
-	count, err := s.queries.NovelVolumeDelete(ctx, sqlc.NovelVolumeDeleteParams{
-		VolumeID: volumeID,
-		AuthorID: author,
+	return s.withTx(ctx, func(ctx context.Context, q *sqlc.Queries) error {
+		volume, err := q.NovelVolumeGet(ctx, volumeID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrVolumeMissing
+		}
+		if err != nil {
+			return fmt.Errorf("novel: read volume: %w", err)
+		}
+		if volume.AuthorID != author {
+			return ErrVolumeMissing
+		}
+		count, err := q.NovelVolumeDelete(ctx, sqlc.NovelVolumeDeleteParams{
+			VolumeID: volumeID,
+			AuthorID: author,
+		})
+		if err != nil {
+			return fmt.Errorf("novel: delete volume: %w", err)
+		}
+		if count == 0 {
+			return ErrVolumeMissing
+		}
+		return reorderChaptersByVolume(ctx, q, volume.BookID, author)
 	})
-	if err != nil {
-		return fmt.Errorf("novel: delete volume: %w", err)
-	}
-	if count == 0 {
-		return ErrVolumeMissing
-	}
-	return nil
 }

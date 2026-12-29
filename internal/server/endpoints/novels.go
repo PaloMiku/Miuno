@@ -23,8 +23,9 @@ func registerNovels(r *api.Registry) {
 	detail := api.Object(map[string]api.Schema{
 		"id": api.String(), "title": api.String(), "series": api.String(),
 		"authorId": api.String(), "username": api.String(), "draft": api.Boolean(),
-		"body": api.String(), "bookId": api.String(), "volumeId": api.String().WithNullable(),
-	}, "id", "title", "series", "authorId", "username", "draft", "body", "bookId", "volumeId")
+		"body": api.String(), "afterword": api.String(),
+		"bookId": api.String(), "volumeId": api.String().WithNullable(),
+	}, "id", "title", "series", "authorId", "username", "draft", "body", "afterword", "bookId", "volumeId")
 	saved := api.JSON(api.Object(map[string]api.Schema{"id": api.String()}, "id"))
 	for _, op := range []struct {
 		name, method, path, description string
@@ -94,7 +95,7 @@ func novelShow(ctx context.Context, req *api.Request) (any, error) {
 	}
 	return map[string]any{"id": n.ID,
 		"authorId": n.AuthorID, "username": n.Username, "title": n.Title, "series": n.Series, "draft": n.Draft,
-		"body": n.Body, "bookId": n.BookID, "volumeId": n.VolumeID}, nil
+		"body": n.Body, "afterword": n.Afterword, "bookId": n.BookID, "volumeId": n.VolumeID}, nil
 }
 
 func novelCreate(ctx context.Context, req *api.Request) (any, error) {
@@ -122,8 +123,14 @@ func saveNovel(ctx context.Context, req *api.Request, id string) (any, error) {
 		return nil, err
 	}
 	_, volumeSet := req.Params["volumeId"]
+	afterword, afterwordOK := req.Params["afterword"].(string)
+	_, afterwordSet := req.Params["afterword"]
+	if afterwordSet && !afterwordOK {
+		return nil, apierr.NewInvalidParam()
+	}
 	saved, err := req.Deps.Novels.Save(ctx, req.User.ID, id, novel.Manuscript{
 		Title: title, Series: series, Body: body, Draft: draft,
+		Afterword: afterword, AfterwordSet: afterwordSet,
 		VolumeID: stringOrEmpty(volumeID), VolumeSet: volumeSet,
 	})
 	if err != nil {

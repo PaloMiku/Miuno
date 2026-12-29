@@ -38,6 +38,12 @@ func NewService(pool *db.Pool, q *sqlc.Queries, notifications *notification.Serv
 	return &Service{pool: pool, queries: q, notifications: notifications}
 }
 
+func (s *Service) withTx(ctx context.Context, fn func(context.Context, *sqlc.Queries) error) error {
+	return db.Transaction(ctx, s.pool, func(tx pgx.Tx) error {
+		return fn(ctx, sqlc.New(tx))
+	})
+}
+
 func (s *Service) List(ctx context.Context, owner, author, series, before string) ([]sqlc.NovelListRow, error) {
 	if owner != "" {
 		author = owner
@@ -55,6 +61,8 @@ func (s *Service) Show(ctx context.Context, id, viewer string) (sqlc.NovelShowRo
 
 type Manuscript struct {
 	Title, Series, Body string
+	Afterword           string
+	AfterwordSet        bool
 	Draft               bool
 	VolumeID            string
 	VolumeSet           bool
@@ -89,14 +97,16 @@ func (s *Service) Save(ctx context.Context, author, id string, m Manuscript) (st
 			volumeID = &value
 		}
 		count, err := s.queries.NovelUpdate(ctx, sqlc.NovelUpdateParams{
-			ID:        id,
-			AuthorID:  author,
-			Title:     m.Title,
-			Series:    m.Series,
-			Body:      m.Body,
-			Draft:     m.Draft,
-			VolumeSet: m.VolumeSet,
-			VolumeID:  volumeID,
+			ID:           id,
+			AuthorID:     author,
+			Title:        m.Title,
+			Series:       m.Series,
+			Body:         m.Body,
+			Draft:        m.Draft,
+			Afterword:    m.Afterword,
+			AfterwordSet: m.AfterwordSet,
+			VolumeSet:    m.VolumeSet,
+			VolumeID:     volumeID,
 		})
 		if err == nil && count == 0 {
 			return "", ErrMissing
@@ -115,13 +125,14 @@ func (s *Service) Save(ctx context.Context, author, id string, m Manuscript) (st
 			return err
 		}
 		return q.NovelCreate(ctx, sqlc.NovelCreateParams{
-			ID:       novelID,
-			AuthorID: author,
-			BookID:   bookID,
-			Title:    m.Title,
-			Series:   m.Series,
-			Body:     m.Body,
-			Draft:    m.Draft,
+			ID:        novelID,
+			AuthorID:  author,
+			BookID:    bookID,
+			Title:     m.Title,
+			Series:    m.Series,
+			Body:      m.Body,
+			Afterword: m.Afterword,
+			Draft:     m.Draft,
 		})
 	})
 	if err != nil {
@@ -155,9 +166,11 @@ func (s *Service) checkVolume(ctx context.Context, volumeID, bookID, author stri
 func validateManuscript(m Manuscript) (Manuscript, error) {
 	m.Title = strings.TrimSpace(m.Title)
 	m.Series = strings.TrimSpace(m.Series)
+	m.Afterword = strings.TrimSpace(m.Afterword)
 	if !validText(m.Title, 150) || (m.Series != "" && !validText(m.Series, 100)) ||
 		(!m.Draft && strings.TrimSpace(m.Body) == "") ||
-		utf8.RuneCountInString(m.Body) > 50000 || strings.ContainsRune(m.Body, 0) {
+		utf8.RuneCountInString(m.Body) > 50000 || strings.ContainsRune(m.Body, 0) ||
+		utf8.RuneCountInString(m.Afterword) > 5000 || strings.ContainsRune(m.Afterword, 0) {
 		return m, ErrInvalid
 	}
 	return m, nil

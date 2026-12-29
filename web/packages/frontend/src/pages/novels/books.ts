@@ -57,6 +57,26 @@ export function deleteBookVolume(volumeId: string) {
 	return miunoApi('miuno/books/volumes/delete', { volumeId });
 }
 
+export function reorderBookVolumes(bookId: string, items: { id: string; position: number }[]) {
+	return miunoApi('miuno/books/volumes/order', { bookId, items });
+}
+
+export type BookChapterBatchInput = {
+	operation: 'move' | 'publish' | 'draft' | 'delete' | 'rename';
+	chapterIds: string[];
+	volumeId?: string | null;
+	find?: string;
+	replace?: string;
+};
+
+export function batchBookChapters(bookId: string, input: BookChapterBatchInput) {
+	return miunoApi('miuno/books/chapters/batch', { bookId, ...input });
+}
+
+export function reorderBookChapters(bookId: string, items: { id: string; position: number }[]) {
+	return miunoApi('miuno/books/chapters/order', { bookId, items });
+}
+
 export function fetchChapter(chapterId: string, signal?: AbortSignal) {
 	return miunoApi('miuno/books/chapter', { chapterId }, undefined, signal);
 }
@@ -107,4 +127,8 @@ export function replyToComment(commentId: string, body: string) {
 
 export function setCommentLike(commentId: string, liked: boolean) {
 	return miunoApi('miuno/books/comments/like', { commentId, liked });
+}
+
+export function setAfterwordReaction(chapterId: string, reaction: string) {
+	return miunoApi('miuno/books/afterword/reactions', { chapterId, reaction });
 }

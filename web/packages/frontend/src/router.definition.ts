@@ -371,6 +371,7 @@ export const ROUTE_DEF = [{
 	path: '/novels/books/:bookId/chapters/new',
 	component: page(() => import('@/pages/novels/ChapterEdit.vue')),
 	loginRequired: true,
+	query: { volumeId: 'volumeId' },
 }, {
 	path: '/novels/books/:bookId',
 	component: page(() => import('@/pages/novels/BookDetail.vue')),

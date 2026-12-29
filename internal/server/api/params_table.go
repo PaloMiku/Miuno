@@ -1518,6 +1518,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "series", Type: "String", Required: true, MaxLength: 100},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "afterword", Type: "String", MaxLength: 5000},
 		{Name: "draft", Type: "Boolean", Required: true},
 		{Name: "volumeId", Type: "String", Nullable: true},
 	},
@@ -1526,6 +1527,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "series", Type: "String", Required: true, MaxLength: 100},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "afterword", Type: "String", MaxLength: 5000},
 		{Name: "draft", Type: "Boolean", Required: true},
 		{Name: "volumeId", Type: "String", Nullable: true},
 	},
@@ -1565,11 +1567,28 @@ var EndpointParams = map[string][]Param{
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
+		{Name: "afterword", Type: "String", MaxLength: 5000},
 		{Name: "draft", Type: "Boolean", Required: true},
 		{Name: "volumeId", Type: "String", Nullable: true},
 	},
+	"miuno/books/chapters/batch": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "operation", Type: "String", Required: true, Enum: []string{"move", "publish", "draft", "delete", "rename"}},
+		{Name: "chapterIds", Type: "Array", Required: true},
+		{Name: "volumeId", Type: "String", Nullable: true, MaxLength: 32},
+		{Name: "find", Type: "String", MaxLength: 150},
+		{Name: "replace", Type: "String", MaxLength: 150},
+	},
+	"miuno/books/chapters/order": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "items", Type: "Array", Required: true},
+	},
 	"miuno/books/chapter": {
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/afterword/reactions": {
+		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "reaction", Type: "String", Required: true, MaxLength: 128},
 	},
 	"miuno/books/shelf": {
 		{Name: "untilId", Type: "String", MaxLength: 32},
@@ -2740,6 +2759,10 @@ var EndpointParams = map[string][]Param{
 	},
 	"miuno/books/volumes/delete": {
 		{Name: "volumeId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+	},
+	"miuno/books/volumes/order": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "items", Type: "Array", Required: true},
 	},
 	"miuno/books/comments": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},

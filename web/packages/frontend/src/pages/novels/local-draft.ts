@@ -11,6 +11,7 @@ export type NovelDraftBase = {
 	title: string;
 	series: string;
 	body: string;
+	afterword?: string;
 	published: boolean;
 	volumeId?: string | null;
 };
@@ -22,6 +23,7 @@ export type NovelLocalDraft = {
 	title: string;
 	series: string;
 	body: string;
+	afterword?: string;
 	base: NovelDraftBase | null;
 	volumeId?: string | null;
 	updatedAt: number;
@@ -43,6 +45,7 @@ function isNovelDraftBase(value: unknown): value is NovelDraftBase {
 		&& typeof value.title === 'string'
 		&& typeof value.series === 'string'
 		&& typeof value.body === 'string'
+		&& (value.afterword === undefined || typeof value.afterword === 'string')
 		&& typeof value.published === 'boolean'
 		&& (value.volumeId === undefined || value.volumeId === null || typeof value.volumeId === 'string');
 }
@@ -55,6 +58,7 @@ function isNovelLocalDraft(value: unknown): value is NovelLocalDraft {
 		&& typeof value.title === 'string'
 		&& typeof value.series === 'string'
 		&& typeof value.body === 'string'
+		&& (value.afterword === undefined || typeof value.afterword === 'string')
 		&& (value.base === null || isNovelDraftBase(value.base))
 		&& (value.volumeId === undefined || value.volumeId === null || typeof value.volumeId === 'string')
 		&& typeof value.updatedAt === 'number';
@@ -71,7 +75,7 @@ export function readNovelLocalDraft(accountId: string, novelId: string | null, n
 			&& parsed.accountId === accountId
 			&& parsed.novelId === novelId
 		) {
-			return parsed;
+			return { ...parsed, afterword: typeof parsed.afterword === 'string' ? parsed.afterword : '' };
 		}
 	} catch (error) {
 		console.error('[novels] failed to parse local draft', error);
@@ -83,7 +87,7 @@ export function readNovelLocalDraft(accountId: string, novelId: string | null, n
 export function writeNovelLocalDraft(
 	accountId: string,
 	novelId: string | null,
-	draft: Pick<NovelLocalDraft, 'title' | 'series' | 'body' | 'base'> & { volumeId?: string | null },
+	draft: Pick<NovelLocalDraft, 'title' | 'series' | 'body' | 'afterword' | 'base'> & { volumeId?: string | null },
 	newDraftScope: string | null = null,
 ): boolean {
 	const value: NovelLocalDraft = {
@@ -93,6 +97,7 @@ export function writeNovelLocalDraft(
 		title: draft.title,
 		series: draft.series,
 		body: draft.body,
+		afterword: draft.afterword ?? '',
 		base: draft.base,
 		volumeId: draft.volumeId ?? null,
 		updatedAt: Date.now(),

@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="_gaps">
+	<ImportMfmEpub v-if="mode === 'mine' && $i"/>
 	<MkLoading v-if="pending && !hasBooks"/>
 	<MkError v-else-if="failed && !hasBooks" @retry="reset"/>
 	<template v-else>
@@ -64,6 +65,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue';
+import ImportMfmEpub from './ImportMfmEpub.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';

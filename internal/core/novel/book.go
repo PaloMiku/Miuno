@@ -40,15 +40,17 @@ type BookDetail struct {
 }
 
 type ChapterSummary struct {
-	ID       string
-	Title    string
-	Series   string
-	AuthorID string
-	Draft    bool
-	VolumeID *string
-	Username string
-	Excerpt  string
-	Length   int32
+	ID        string
+	Title     string
+	Series    string
+	AuthorID  string
+	Draft     bool
+	VolumeID  *string
+	Username  string
+	Excerpt   string
+	Length    int32
+	Position  int32
+	UpdatedAt time.Time
 }
 
 type ChapterLink struct {
@@ -61,21 +63,34 @@ type ChapterProgress struct {
 	Position int32
 }
 
+type AfterwordReactionCount struct {
+	Reaction string
+	Count    int32
+}
+
+type AfterwordReactionState struct {
+	Reactions  []AfterwordReactionCount
+	MyReaction string
+}
+
 type ChapterContext struct {
-	ID              string
-	AuthorID        string
-	BookID          string
-	VolumeID        *string
-	Title           string
-	Series          string
-	Body            string
-	Draft           bool
-	Username        string
-	BookTitle       string
-	BookDescription string
-	Previous        *ChapterLink
-	Next            *ChapterLink
-	Progress        *ChapterProgress
+	ID                 string
+	AuthorID           string
+	BookID             string
+	VolumeID           *string
+	Title              string
+	Series             string
+	Body               string
+	Afterword          string
+	Draft              bool
+	Username           string
+	BookTitle          string
+	BookDescription    string
+	Previous           *ChapterLink
+	Next               *ChapterLink
+	Progress           *ChapterProgress
+	AfterwordReactions []AfterwordReactionCount
+	AfterwordReaction  string
 }
 
 type ShelfProgress struct {
@@ -378,22 +393,24 @@ func (s *Service) ListBookChapters(ctx context.Context, bookID, viewer, before s
 	out := make([]ChapterSummary, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ChapterSummary{
-			ID:       row.ID,
-			Title:    row.Title,
-			Series:   row.Series,
-			AuthorID: row.AuthorID,
-			Draft:    row.Draft,
-			VolumeID: row.VolumeID,
-			Username: row.Username,
-			Excerpt:  row.Excerpt,
-			Length:   row.Length,
+			ID:        row.ID,
+			Title:     row.Title,
+			Series:    row.Series,
+			AuthorID:  row.AuthorID,
+			Draft:     row.Draft,
+			VolumeID:  row.VolumeID,
+			Username:  row.Username,
+			Excerpt:   row.Excerpt,
+			Length:    row.Length,
+			Position:  row.Position,
+			UpdatedAt: row.UpdatedAt.Time,
 		})
 	}
 	return out, nil
 }
 
-func (s *Service) CreateBookChapter(ctx context.Context, author, bookID, volumeID, title, body string, draft bool) (string, error) {
-	m, err := validateManuscript(Manuscript{Title: title, Body: body, Draft: draft})
+func (s *Service) CreateBookChapter(ctx context.Context, author, bookID, volumeID, title, body, afterword string, draft bool) (string, error) {
+	m, err := validateManuscript(Manuscript{Title: title, Body: body, Afterword: afterword, Draft: draft})
 	if err != nil {
 		return "", err
 	}
@@ -406,13 +423,14 @@ func (s *Service) CreateBookChapter(ctx context.Context, author, bookID, volumeI
 	}
 	id := mid.AID(time.Now())
 	count, err := s.queries.NovelBookChapterCreate(ctx, sqlc.NovelBookChapterCreateParams{
-		ID:       id,
-		AuthorID: author,
-		BookID:   bookID,
-		VolumeID: volume,
-		Title:    m.Title,
-		Body:     m.Body,
-		Draft:    m.Draft,
+		ID:        id,
+		AuthorID:  author,
+		BookID:    bookID,
+		VolumeID:  volume,
+		Title:     m.Title,
+		Body:      m.Body,
+		Afterword: m.Afterword,
+		Draft:     m.Draft,
 	})
 	if err != nil {
 		return "", fmt.Errorf("novel: create book chapter: %w", err)
@@ -443,6 +461,7 @@ func (s *Service) ChapterContext(ctx context.Context, chapterID, viewer string) 
 		Title:           row.Title,
 		Series:          row.Series,
 		Body:            row.Body,
+		Afterword:       row.Afterword,
 		Draft:           row.Draft,
 		Username:        row.Username,
 		BookTitle:       row.BookTitle,
@@ -483,7 +502,74 @@ func (s *Service) ChapterContext(ctx context.Context, chapterID, viewer string) 
 		}
 	}
 
+	state, err := s.afterwordReactionState(ctx, row.ID, viewer)
+	if err != nil {
+		return ChapterContext{}, err
+	}
+	out.AfterwordReactions = state.Reactions
+	out.AfterwordReaction = state.MyReaction
+
 	return out, nil
+}
+
+func (s *Service) SetAfterwordReaction(ctx context.Context, userID, chapterID, reaction string) (AfterwordReactionState, error) {
+	reaction = strings.TrimSpace(reaction)
+	if strings.ContainsRune(reaction, 0) || utf8.RuneCountInString(reaction) > 128 {
+		return AfterwordReactionState{}, ErrInvalid
+	}
+	row, err := s.queries.NovelChapterContext(ctx, sqlc.NovelChapterContextParams{
+		ChapterID: chapterID,
+		Viewer:    userID,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return AfterwordReactionState{}, ErrMissing
+	}
+	if err != nil {
+		return AfterwordReactionState{}, fmt.Errorf("novel: check chapter for afterword reaction: %w", err)
+	}
+	if strings.TrimSpace(row.Afterword) == "" {
+		return AfterwordReactionState{}, ErrInvalid
+	}
+	if reaction == "" {
+		if err := s.queries.NovelAfterwordReactionDelete(ctx, sqlc.NovelAfterwordReactionDeleteParams{
+			ChapterID: chapterID,
+			UserID:    userID,
+		}); err != nil {
+			return AfterwordReactionState{}, fmt.Errorf("novel: delete afterword reaction: %w", err)
+		}
+	} else {
+		if err := s.queries.NovelAfterwordReactionSet(ctx, sqlc.NovelAfterwordReactionSetParams{
+			ChapterID: chapterID,
+			UserID:    userID,
+			Reaction:  reaction,
+		}); err != nil {
+			return AfterwordReactionState{}, fmt.Errorf("novel: set afterword reaction: %w", err)
+		}
+	}
+	return s.afterwordReactionState(ctx, chapterID, userID)
+}
+
+func (s *Service) afterwordReactionState(ctx context.Context, chapterID, userID string) (AfterwordReactionState, error) {
+	rows, err := s.queries.NovelAfterwordReactionList(ctx, chapterID)
+	if err != nil {
+		return AfterwordReactionState{}, fmt.Errorf("novel: list afterword reactions: %w", err)
+	}
+	state := AfterwordReactionState{Reactions: make([]AfterwordReactionCount, 0, len(rows))}
+	for _, row := range rows {
+		state.Reactions = append(state.Reactions, AfterwordReactionCount{Reaction: row.Reaction, Count: row.Count})
+	}
+	if userID != "" {
+		mine, err := s.queries.NovelAfterwordReactionMine(ctx, sqlc.NovelAfterwordReactionMineParams{
+			ChapterID: chapterID,
+			UserID:    userID,
+		})
+		if err == nil {
+			state.MyReaction = mine
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return AfterwordReactionState{}, fmt.Errorf("novel: read afterword reaction: %w", err)
+		}
+	}
+	return state, nil
 }
 
 func (s *Service) Shelf(ctx context.Context, owner, before string) ([]ShelfItem, error) {

@@ -3778,7 +3778,22 @@ CREATE TABLE public.novel (
     body text NOT NULL,
     draft boolean NOT NULL,
     book_id character varying(32) CONSTRAINT novel_book_id_not_null1 NOT NULL,
-    volume_id character varying(32)
+    volume_id character varying(32),
+    afterword text DEFAULT ''::text NOT NULL,
+    "position" integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: novel_afterword_reaction; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_afterword_reaction (
+    novel_id character varying(32) NOT NULL,
+    user_id character varying(32) NOT NULL,
+    reaction character varying(128) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -3859,7 +3874,8 @@ CREATE TABLE public.novel_volume (
     id character varying(32) NOT NULL,
     author_id character varying(32) NOT NULL,
     book_id character varying(32) NOT NULL,
-    title character varying(150) NOT NULL
+    title character varying(150) NOT NULL,
+    "position" integer DEFAULT 1 NOT NULL
 );
 
 
@@ -5919,6 +5935,12 @@ ALTER TABLE ONLY public.user_ip ALTER COLUMN id SET DEFAULT nextval('public.user
 
 
 --
+-- Data for Name: novel_afterword_reaction; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: novel_book; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -7738,6 +7760,14 @@ ALTER TABLE ONLY public.note_edit
 
 ALTER TABLE ONLY public.note_federation_event
     ADD CONSTRAINT note_federation_event_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_afterword_reaction novel_afterword_reaction_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_afterword_reaction
+    ADD CONSTRAINT novel_afterword_reaction_pkey PRIMARY KEY (novel_id, user_id);
 
 
 --
@@ -9981,6 +10011,13 @@ CREATE INDEX note_local_timeline_idx ON public.note USING btree (id DESC) WHERE 
 
 
 --
+-- Name: novel_afterword_reaction_novel_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_afterword_reaction_novel_idx ON public.novel_afterword_reaction USING btree (novel_id);
+
+
+--
 -- Name: novel_author_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9999,6 +10036,13 @@ CREATE INDEX novel_book_author_idx ON public.novel_book USING btree (author_id, 
 --
 
 CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
+
+
+--
+-- Name: novel_book_position_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_book_position_idx ON public.novel USING btree (book_id, "position", id);
 
 
 --
@@ -10083,6 +10127,13 @@ CREATE INDEX novel_volume_author_idx ON public.novel_volume USING btree (author_
 --
 
 CREATE INDEX novel_volume_book_idx ON public.novel_volume USING btree (book_id, id);
+
+
+--
+-- Name: novel_volume_book_position_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX novel_volume_book_position_idx ON public.novel_volume USING btree (book_id, "position", id);
 
 
 --
@@ -11322,6 +11373,22 @@ ALTER TABLE ONLY public.note_edit
 
 
 --
+-- Name: novel_afterword_reaction novel_afterword_reaction_novel_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_afterword_reaction
+    ADD CONSTRAINT novel_afterword_reaction_novel_id_fkey FOREIGN KEY (novel_id) REFERENCES public.novel(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_afterword_reaction novel_afterword_reaction_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_afterword_reaction
+    ADD CONSTRAINT novel_afterword_reaction_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
 -- Name: novel novel_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11513,3 +11580,5 @@ INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0025', 'novel_
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0026', 'novel_discussion');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0027', 'drop_novel_book_rating');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0028', 'bubble_timeline');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0029', 'novel_afterword');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0030', 'novel_order_and_updated_at');

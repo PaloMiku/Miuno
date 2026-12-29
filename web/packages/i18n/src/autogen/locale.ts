@@ -3988,6 +3988,54 @@ export interface Locale extends ILocale {
          */
         "catalog": string;
         /**
+         * MFM 原稿付き EPUB をインポート
+         */
+        "importMfmEpub": string;
+        /**
+         * 「{title}」の全 {n} 章を新しい本の下書きとして取り込みますか？各章の公開設定は維持され、本を公開するまで自分だけが閲覧できます。画像は元のリンクを使用します。表紙は再設定してください。取り込み中はこのページを開いたままにしてください。
+         */
+        "confirmMfmEpub": ParameterizedString<"title" | "n">;
+        /**
+         * 原稿を読み込めません。Miuno から出力した MFM 原稿が揃っている EPUB を選択してください。
+         */
+        "invalidMfmEpub": string;
+        /**
+         * インポートが中断されました。保存済みの内容は新しい本の下書きに残ります。
+         */
+        "partialMfmEpub": string;
+        /**
+         * リクエスト上限に達しました。約 1 分後に自動で再開します。
+         */
+        "waitingMfmEpub": string;
+        /**
+         * ファイルが 256 MiB または原稿が 64 MiB を超えています。
+         */
+        "largeMfmEpub": string;
+        /**
+         * EPUB をエクスポート
+         */
+        "exportEpub": string;
+        /**
+         * MFM 原稿を添付（受け取った人が原文を閲覧できます）
+         */
+        "attachMfm": string;
+        /**
+         * 下書きの章を含める
+         */
+        "includeDraftChapters": string;
+        /**
+         * エクスポートできる章がありません。下書きを含めるか確認してください。
+         */
+        "epubEmpty": string;
+        /**
+         * EPUB のエクスポートに失敗しました。もう一度お試しください。
+         */
+        "epubError": string;
+        /**
+         * 一部の画像を取得できなかったため、残りの内容をエクスポートしました。
+         */
+        "epubMissingImages": string;
+        /**
          * 章を追加
          */
         "addChapter": string;
@@ -4095,6 +4143,10 @@ export interface Locale extends ILocale {
          * ドライブ内のフォルダーを指定して、TXT・EPUB などの書籍ファイルを直接読めます。
          */
         "driveShelfDescription": string;
+        /**
+         * 選択したフォルダーと読書の進捗は、このアカウントの端末間で同期されます。
+         */
+        "driveShelfSyncHint": string;
         /**
          * フォルダーを選択
          */
@@ -4383,6 +4435,14 @@ export interface Locale extends ILocale {
          * ページめくり
          */
         "readerPageTurn": string;
+        /**
+         * 章の無限読み込み
+         */
+        "readerInfiniteChapters": string;
+        /**
+         * オンにすると末尾までスクロールしたときに隣の章を自動で読み込みます
+         */
+        "readerInfiniteChaptersDescription": string;
         /**
          * ステータス表示
          */
@@ -4731,6 +4791,138 @@ export interface Locale extends ILocale {
          * 章数
          */
         "chapterCount": string;
+        /**
+         * 章を管理
+         */
+        "manageChapters": string;
+        /**
+         * 管理を終了
+         */
+        "doneSelecting": string;
+        /**
+         * 章タイトルを検索
+         */
+        "searchChapters": string;
+        /**
+         * 章の状態
+         */
+        "filterStatus": string;
+        /**
+         * すべて
+         */
+        "filterAll": string;
+        /**
+         * 公開済み
+         */
+        "filterPublished": string;
+        /**
+         * 下書き
+         */
+        "filterDraft": string;
+        /**
+         * 分巻
+         */
+        "filterVolume": string;
+        /**
+         * 未分類
+         */
+        "filterUngrouped": string;
+        /**
+         * すべて選択
+         */
+        "selectAll": string;
+        /**
+         * 選択を解除
+         */
+        "clearSelection": string;
+        /**
+         * {n} 章を選択中
+         */
+        "selectedCount": ParameterizedString<"n">;
+        /**
+         * 分巻へ移動
+         */
+        "moveToVolume": string;
+        /**
+         * 一括公開
+         */
+        "batchPublish": string;
+        /**
+         * 下書きにする
+         */
+        "batchDraft": string;
+        /**
+         * 一括リネーム
+         */
+        "batchRename": string;
+        /**
+         * 一括削除
+         */
+        "batchDelete": string;
+        /**
+         * 一括操作に失敗しました。もう一度お試しください。
+         */
+        "batchFailed": string;
+        /**
+         * 選択した {n} 章を公開しますか？
+         */
+        "batchPublishConfirm": ParameterizedString<"n">;
+        /**
+         * 選択した章のうち {n} 章は本文が空のため公開できません。先に内容を追加してください。
+         */
+        "batchPublishEmpty": ParameterizedString<"n">;
+        /**
+         * 選択した {n} 章を下書きにしますか？
+         */
+        "batchDraftConfirm": ParameterizedString<"n">;
+        /**
+         * 選択した {n} 章を削除しますか？この操作は取り消せません。
+         */
+        "batchDeleteConfirm": ParameterizedString<"n">;
+        /**
+         * 検索文字列
+         */
+        "renameFind": string;
+        /**
+         * 置換文字列
+         */
+        "renameReplace": string;
+        /**
+         * 章の順序を変更できませんでした。もう一度お試しください。
+         */
+        "reorderFailed": string;
+        /**
+         * 分巻の順序を変更できませんでした。もう一度お試しください。
+         */
+        "volumeOrderFailed": string;
+        /**
+         * 分巻を上へ移動
+         */
+        "moveVolumeUp": string;
+        /**
+         * 分巻を下へ移動
+         */
+        "moveVolumeDown": string;
+        /**
+         * この分巻に章を追加
+         */
+        "quickAddChapter": string;
+        /**
+         * あとがき
+         */
+        "afterword": string;
+        /**
+         * 章のあとがきを書く（任意）
+         */
+        "afterwordPlaceholder": string;
+        /**
+         * あとがきにリアクション
+         */
+        "afterwordReact": string;
+        /**
+         * あとがきへのリアクションを更新できませんでした。もう一度お試しください。
+         */
+        "afterwordReactionFailed": string;
         /**
          * コメント
          */

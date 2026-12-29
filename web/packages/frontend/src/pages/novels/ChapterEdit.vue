@@ -21,16 +21,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInfo v-if="localDraftUnavailable" warn>{{ t.localDraftUnavailable }}</MkInfo>
 			</div>
 
-			<div v-if="volumeOptions.length > 1" :class="$style.volumeField">
-				<MkSelect v-model="selectedVolume" :items="volumeOptions">
-					<template #label>{{ t.selectVolume }}</template>
-				</MkSelect>
-			</div>
-
 			<ManuscriptEditor
 				:key="editorKey"
 				v-model:title="title"
 				v-model:body="body"
+				v-model:afterword="afterword"
 				:titleLabel="t.chapterTitle"
 				:bodyLabel="t.body"
 				:editLabel="i18n.ts.edit"
@@ -41,6 +36,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:disabled="busy"
 				:bodyInvalid="bodyLength > 50000"
 			>
+				<template v-if="volumeOptions.length > 1" #volume>
+					<MkSelect v-model="selectedVolume" :items="volumeOptions"/>
+				</template>
 				<template #back>
 					<MkA class="_link" :class="$style.back" :to="bookPath(props.bookId)">
 						<i class="ti ti-chevron-left"></i>
@@ -104,12 +102,13 @@ import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
 
-const props = defineProps<{ bookId: string }>();
+const props = defineProps<{ bookId: string; volumeId?: string }>();
 const router = useRouter();
 const t = i18n.ts._novels;
 const book = ref<BookDetail | null>(null);
 const title = ref('');
 const body = ref('');
+const afterword = ref('');
 const volumeId = ref<string | null>(null);
 const volumes = ref<BookVolume[]>([]);
 const loading = ref(false);
@@ -131,7 +130,8 @@ let lastObservedContent = '';
 
 const titleLength = computed(() => Array.from(title.value).length);
 const bodyLength = computed(() => Array.from(body.value).length);
-const invalid = computed(() => !title.value.trim() || titleLength.value > 150 || bodyLength.value > 50000);
+const afterwordLength = computed(() => Array.from(afterword.value).length);
+const invalid = computed(() => !title.value.trim() || titleLength.value > 150 || bodyLength.value > 50000 || afterwordLength.value > 5000);
 const hasMoreActions = computed(() => !invalid.value && !busy.value);
 const editorKey = computed(() => `${$i?.id ?? ''}:${props.bookId}`);
 const volumeOptions = computed(() => [
@@ -146,7 +146,7 @@ const selectedVolume = computed({
 });
 
 function contentSignature(): string {
-	return JSON.stringify([title.value, body.value, volumeId.value]);
+	return JSON.stringify([title.value, body.value, afterword.value, volumeId.value]);
 }
 
 function syncObservedContent(): void {
@@ -162,7 +162,7 @@ function cancelDraftSaveTimer(): void {
 
 function persistLocalDraft(): boolean {
 	if (!ready.value || activeAccountId == null || activeBookId == null) return false;
-	if (title.value === '' && body.value === '') {
+	if (title.value === '' && body.value === '' && afterword.value === '') {
 		if (hasWrittenLocalDraft) {
 			removeNewChapterLocalDraft(activeAccountId, activeBookId);
 			hasWrittenLocalDraft = false;
@@ -171,7 +171,7 @@ function persistLocalDraft(): boolean {
 		localDraftUnavailable.value = false;
 		return true;
 	}
-	const saved = writeNewChapterLocalDraft(activeAccountId, activeBookId, title.value, body.value, volumeId.value);
+	const saved = writeNewChapterLocalDraft(activeAccountId, activeBookId, title.value, body.value, afterword.value, volumeId.value);
 	if (saved) {
 		hasWrittenLocalDraft = true;
 		userModified = false;
@@ -200,6 +200,7 @@ async function initialize(): Promise<void> {
 	book.value = null;
 	title.value = '';
 	body.value = '';
+	afterword.value = '';
 	volumeId.value = null;
 	volumes.value = [];
 	activeAccountId = null;
@@ -224,12 +225,15 @@ async function initialize(): Promise<void> {
 		if (run !== generation || current.signal.aborted) return;
 
 		const local = readNewChapterLocalDraft(activeAccountId, activeBookId);
-		if (local != null && (local.title !== '' || local.body !== '')) {
+		if (local != null && (local.title !== '' || local.body !== '' || (local.afterword ?? '') !== '')) {
 			title.value = local.title;
 			body.value = local.body;
+			afterword.value = local.afterword ?? '';
 			volumeId.value = local.volumeId != null && volumes.value.some(volume => volume.id === local.volumeId) ? local.volumeId : null;
 			hasWrittenLocalDraft = true;
 			restoredLocalDraft.value = true;
+		} else if (props.volumeId != null && volumes.value.some(volume => volume.id === props.volumeId)) {
+			volumeId.value = props.volumeId;
 		}
 		syncObservedContent();
 		ready.value = true;
@@ -254,6 +258,7 @@ async function save(draft: boolean): Promise<void> {
 			bookId,
 			title: title.value,
 			body: body.value,
+			afterword: afterword.value,
 			volumeId: volumeId.value,
 			draft,
 		});
@@ -292,7 +297,7 @@ function openMore(ev: PointerEvent): void {
 	os.popupMenu(menuItems, ev.currentTarget ?? ev.target);
 }
 
-watch([title, body, volumeId], () => {
+watch([title, body, afterword, volumeId], () => {
 	const signature = contentSignature();
 	if (signature === lastObservedContent) return;
 	lastObservedContent = signature;
@@ -334,10 +339,6 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
-.volumeField {
-	max-width: 320px;
-}
-
 .back {
 	display: inline-flex;
 	align-items: flex-start;

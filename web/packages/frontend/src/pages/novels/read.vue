@@ -113,7 +113,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<section
 									v-for="item in chapters"
 									:key="item.chapter.id"
-									v-memo="[item, layoutPreferences, conversionRevision, paragraphCommentCounts[item.chapter.id], $i?.id]"
+									v-memo="[item, layoutPreferences, conversionRevision, paragraphCommentCounts[item.chapter.id], $i?.id, afterwordReactionSignature(item)]"
 									:data-chapter-id="item.chapter.id"
 									:class="[$style.chapter, { [$style.finalChapter]: !item.next }]"
 								>
@@ -206,14 +206,60 @@ SPDX-License-Identifier: AGPL-3.0-only
 												/>
 											</figure>
 										</div>
+										<blockquote
+											v-if="chapterAfterword(item) !== ''"
+											:class="$style.afterword"
+											:data-afterword="item.chapter.id"
+										>
+											<div :class="$style.afterwordLabel">{{ t.afterword }}</div>
+											<p v-for="(paragraph, index) in chapterAfterwordParagraphs(item)" :key="index">
+												<NovelRichText :text="paragraph" :textColoring="reader.textColoring"/>
+											</p>
+											<div :class="$style.afterwordReactions">
+												<button
+													v-for="reaction in chapterAfterwordReactions(item)"
+													:key="reaction.reaction"
+													type="button"
+													class="_button"
+													:class="[$style.afterwordReaction, { [$style.afterwordReactionActive]: chapterAfterwordReaction(item) === reaction.reaction }]"
+													:disabled="!$i"
+													@click.stop="toggleAfterwordReaction(item.chapter.id, reaction.reaction)"
+												>
+													<MkReactionIcon :reaction="reaction.reaction" :noStyle="true"/>
+													<span>{{ reaction.count }}</span>
+												</button>
+												<button
+													type="button"
+													class="_button"
+													:class="[$style.afterwordReaction, $style.afterwordAddReaction]"
+													:disabled="!$i"
+													:aria-label="t.afterwordReact"
+													:title="t.afterwordReact"
+													@click.stop="openAfterwordReactionPicker(item.chapter.id, $event)"
+												>
+													<i class="ti ti-mood-plus" aria-hidden="true"></i>
+												</button>
+											</div>
+										</blockquote>
 									</article>
 								</section>
 							</div>
 
 							<div :class="$style.chapterFooter" aria-live="polite">
-								<MkButton v-if="edgeErrors.next" @click="extend('next')">{{ i18n.ts.retry }}</MkButton>
-								<MkLoading v-else-if="extending.next"/>
-								<span v-else-if="!chapters.at(-1)?.next" :class="$style.end">{{ t.readerEnd }}</span>
+								<nav v-if="!reader.infiniteChapters" :class="$style.chapterNavigation">
+									<MkButton small :disabled="!chapters[0]?.previous" @click="navigateChapter('previous')">
+										<i class="ti ti-chevron-left"></i> {{ t.previousChapter }}
+									</MkButton>
+									<MkButton small :disabled="!chapters.at(-1)?.next" @click="navigateChapter('next')">
+										{{ t.nextChapter }} <i class="ti ti-chevron-right"></i>
+									</MkButton>
+								</nav>
+								<span v-if="!reader.infiniteChapters && !chapters.at(-1)?.next" :class="$style.end">{{ t.readerEnd }}</span>
+								<template v-else-if="reader.infiniteChapters">
+									<MkButton v-if="edgeErrors.next" @click="extend('next')">{{ i18n.ts.retry }}</MkButton>
+									<MkLoading v-else-if="extending.next"/>
+									<span v-else-if="!chapters.at(-1)?.next" :class="$style.end">{{ t.readerEnd }}</span>
+								</template>
 							</div>
 						</div>
 					</div>
@@ -275,9 +321,10 @@ import NovelAuthorPopup from './NovelAuthorPopup.vue';
 import NovelParagraphComposer from './NovelParagraphComposer.vue';
 import NovelReaderSidebar from './NovelReaderSidebar.vue';
 import NovelReaderStatusBar from './NovelReaderStatusBar.vue';
-import { bookPath, fetchChapter, fetchParagraphCommentCounts } from './books.js';
+import { bookPath, fetchChapter, fetchParagraphCommentCounts, setAfterwordReaction } from './books.js';
 import { conversionRevision, convertChineseText } from './chineseConversion.js';
 import { driveDetailPath, driveReadPath, loadDriveReader } from './driveReader.js';
+import { flushDriveProgressSync } from './driveSync.js';
 import { novelBookKey, writeNovelReadProgress } from './series.js';
 import {
 	MAX_POSITION,
@@ -291,6 +338,7 @@ import {
 import { readerFontFamily, readerFontStylesheets, retryFontStylesheet } from './readerFonts.js';
 import { useReaderPagination } from './readerPagination.js';
 import NovelRichText from './NovelRichText.vue';
+import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import type { ChapterContext } from './books.js';
 import type { DriveChapter } from './driveReader.js';
@@ -303,6 +351,7 @@ import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import * as os from '@/os.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
+import { reactionPicker } from '@/utility/reaction-picker.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
@@ -346,7 +395,7 @@ const contentEl = ref<HTMLElement | null>(null);
 const {
 	isHorizontal, isHorizontalPaged, isHorizontalScroll, isVerticalPaged, stride, align,
 	onReaderWheel, onReaderTouchStart, onReaderTouchEnd, cancelTouch, onPagedContentClick, onPageKey,
-} = useReaderPagination(reader, contentEl, () => !pageActive || restoring || drawer.value != null, extend);
+} = useReaderPagination(reader, contentEl, () => !pageActive || restoring || drawer.value != null, handleBoundaryTurn);
 const fontStyle = computed(() => ({ '--novel-reading-font': readerFontFamily(reader) }));
 const fontStylesheets = computed(() => readerFontStylesheets(reader));
 const layoutPreferences = computed(() => ({ ...reader }));
@@ -369,6 +418,7 @@ const bodyStyle = computed(() => ({
 let controller: AbortController | null = null;
 
 let generation = 0;
+let extensionEpoch = 0;
 let activeAccountId: string | null = null;
 let restoring = false;
 let pageActive = true;
@@ -393,6 +443,77 @@ function chapterParagraphs(item: ReaderChapter): string[] {
 function chapterImages(item: ReaderChapter) {
 	if (item.book != null) return [];
 	return item.chapter.images ?? [];
+}
+
+function chapterAfterword(item: ReaderChapter): string {
+	if (item.book == null) return '';
+	const chapter = item.chapter as ChapterContext['chapter'];
+	return chapter.afterword ?? '';
+}
+
+function chapterAfterwordParagraphs(item: ReaderChapter): string[] {
+	const afterword = chapterAfterword(item);
+	if (afterword.trim() === '') return [];
+	return afterword.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '').map(paragraph => convertChineseText(paragraph, reader.chineseConversion));
+}
+
+function chapterAfterwordReactions(item: ReaderChapter): ChapterContext['chapter']['afterwordReactions'] {
+	if (item.book == null) return [];
+	const chapter = item.chapter as ChapterContext['chapter'];
+	return chapter.afterwordReactions ?? [];
+}
+
+function chapterAfterwordReaction(item: ReaderChapter): string | null {
+	if (item.book == null) return null;
+	const chapter = item.chapter as ChapterContext['chapter'];
+	return chapter.afterwordReaction ?? null;
+}
+
+function afterwordReactionSignature(item: ReaderChapter): string {
+	const reactions = chapterAfterwordReactions(item);
+	return (chapterAfterwordReaction(item) ?? '') + '|' + reactions.map(reaction => reaction.reaction + '\u0000' + reaction.count).join('\u0001');
+}
+
+function syncChapterAfterwordReaction(chapterId: string, reactions: ChapterContext['chapter']['afterwordReactions'], myReaction: string | null): void {
+	for (const item of chapters.value) {
+		if (item.book == null || item.chapter.id !== chapterId) continue;
+		const chapter = item.chapter as ChapterContext['chapter'];
+		chapter.afterwordReactions = reactions;
+		chapter.afterwordReaction = myReaction;
+	}
+	if (context.value?.book != null && context.value.chapter.id === chapterId) {
+		const chapter = context.value.chapter as ChapterContext['chapter'];
+		chapter.afterwordReactions = reactions;
+		chapter.afterwordReaction = myReaction;
+	}
+}
+
+async function toggleAfterwordReaction(chapterId: string, reaction: string): Promise<void> {
+	if ($i == null) return;
+	const current = chapters.value.find(item => item.book != null && item.chapter.id === chapterId);
+	const active = current != null && chapterAfterwordReaction(current) === reaction;
+	try {
+		const result = await setAfterwordReaction(chapterId, active ? '' : reaction);
+		syncChapterAfterwordReaction(chapterId, result.reactions, result.myReaction);
+	} catch {
+		os.alert({ type: 'error', text: t.afterwordReactionFailed });
+	}
+}
+
+function openAfterwordReactionPicker(chapterId: string, ev: MouseEvent): void {
+	if ($i == null) return;
+	const anchor = ev.currentTarget;
+	if (!(anchor instanceof HTMLElement)) return;
+	reactionPicker.show(anchor, null, reaction => {
+		void (async () => {
+			try {
+				const result = await setAfterwordReaction(chapterId, reaction);
+				syncChapterAfterwordReaction(chapterId, result.reactions, result.myReaction);
+			} catch {
+				os.alert({ type: 'error', text: t.afterwordReactionFailed });
+			}
+		})();
+	});
 }
 
 function countsFor(chapterId: string, index: number): number {
@@ -927,7 +1048,7 @@ function queueServerSave(chapterId: string, position: number, force = false): vo
 
 function persistPosition(chapterId: string, position: number, force = false): void {
 	if (drive.value) {
-		drive.value.save(chapterId, position, anchor);
+		drive.value.save(chapterId, position, anchor, force);
 		return;
 	}
 	if (anchor && context.value?.chapter.id === chapterId) saveReaderAnchor(activeAccountId, chapterId, position, anchor);
@@ -961,7 +1082,22 @@ function edge(direction: Direction): ReaderChapter | undefined {
 	return direction === 'previous' ? chapters.value[0] : chapters.value.at(-1);
 }
 
+async function handleBoundaryTurn(direction: Direction): Promise<boolean | void> {
+	if (!reader.infiniteChapters) return navigateChapter(direction);
+	await extend(direction);
+}
+
+async function navigateChapter(direction: Direction): Promise<boolean> {
+	const link = edge(direction)?.[direction];
+	if (!link || loading.value) return false;
+	await load(link.id);
+	if (context.value?.chapter.id !== link.id) return false;
+	updateChapterUrl(link.id);
+	return true;
+}
+
 async function extend(direction: Direction): Promise<void> {
+	if (!reader.infiniteChapters) return;
 	const pending = extending[direction];
 	if (pending) return pending;
 	const link = edge(direction)?.[direction];
@@ -978,9 +1114,10 @@ async function extend(direction: Direction): Promise<void> {
 
 async function loadAdjacent(direction: Direction, id: string, request: AbortController): Promise<void> {
 	edgeErrors[direction] = false;
+	const epoch = extensionEpoch;
 	try {
 		const item = await (drive.value ? drive.value.chapterById(id) : fetchChapter(id, request.signal));
-		if (request.signal.aborted || !pageActive || edge(direction)?.[direction]?.id !== id) return;
+		if (epoch !== extensionEpoch || !reader.infiniteChapters || request.signal.aborted || !pageActive || edge(direction)?.[direction]?.id !== id) return;
 		const list = chapters.value;
 		const active = list.findIndex(entry => entry.chapter.id === context.value?.chapter.id);
 		const nodes = sections();
@@ -1041,8 +1178,10 @@ function handleScroll(event?: Event): void {
 	anchor = axis === 'top' ? captureAnchor(nodes[index], start) : null;
 	const position = measurePosition(rects[index], viewport);
 	readingPosition.value = position;
-	if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
-	if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
+	if (reader.infiniteChapters) {
+		if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
+		if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
+	}
 	if (!changed && position === lastObservedPosition && item.chapter.id === lastObservedChapterId) return;
 	lastObservedChapterId = item.chapter.id;
 	lastObservedPosition = position;
@@ -1118,7 +1257,7 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 		if (isHorizontal.value) anchor = null;
 		else if (!drive.value) anchor = readReaderAnchor(activeAccountId, chapterId, position);
 		// A saved paragraph near the end needs the following chapter for scroll space.
-		if (anchor && position === MAX_POSITION && context.value.next) {
+		if (reader.infiniteChapters && anchor && position === MAX_POSITION && context.value.next) {
 			await extend('next');
 			if (run !== generation || !pageActive) return null;
 		}
@@ -1153,6 +1292,7 @@ async function load(localChapterId?: string): Promise<void> {
 		edgeErrors[direction] = false;
 	}
 	const run = ++generation;
+	extensionEpoch++;
 	controller = null;
 	cancelScrollSaveTimer();
 	pendingRestore = null;
@@ -1187,8 +1327,10 @@ async function load(localChapterId?: string): Promise<void> {
 				anchor = source.progress.anchor;
 				savedPosition = source.progress.position;
 			}
-		} else if (props.novelId != null) {
-			loaded = await fetchChapter(props.novelId, current.signal);
+		} else if (props.novelId != null || localChapterId != null) {
+			const chapterId = localChapterId ?? props.novelId;
+			if (chapterId == null) throw new Error('Missing reader source.');
+			loaded = await fetchChapter(chapterId, current.signal);
 			savedPosition = accountId == null ? readGuestChapterPosition(loaded.chapter.id) ?? 0 : loaded.progress?.position ?? 0;
 		} else {
 			throw new Error('Missing reader source.');
@@ -1225,6 +1367,7 @@ async function load(localChapterId?: string): Promise<void> {
 
 function onPageHide(): void {
 	flushProgress();
+	flushDriveProgressSync();
 }
 
 function startPageListeners(): void {
@@ -1246,12 +1389,49 @@ function stopPageListeners(): void {
 	listening = false;
 }
 
-watch(layoutPreferences, () => {
+function collapseLoadedChapters(): void {
+	const current = context.value;
+	if (current == null) return;
+	const item = chapters.value.find(entry => entry.chapter.id === current.chapter.id) ?? current;
+	for (const removed of chapters.value) {
+		if (removed.chapter.id === item.chapter.id) continue;
+		countsControllers.get(removed.chapter.id)?.abort();
+		delete paragraphCommentCounts.value[removed.chapter.id];
+	}
+	extensionEpoch++;
+	for (const direction of ['previous', 'next'] as const) {
+		delete extending[direction];
+		edgeErrors[direction] = false;
+	}
+	chapters.value = [item];
+	context.value = item;
+	if (showSearch.value) runSearch(false);
+}
+
+let previousInfiniteChapters = reader.infiniteChapters;
+watch(layoutPreferences, async () => {
 	writeReaderPreferences(reader);
 	cancelTouch();
+	const toggledInfinite = previousInfiniteChapters !== reader.infiniteChapters;
+	previousInfiniteChapters = reader.infiniteChapters;
 	if (!pageActive || restoring || !context.value) return;
+	if (toggledInfinite && !reader.infiniteChapters) {
+		restoring = true;
+		collapseLoadedChapters();
+		await nextTick();
+		if (!pageActive || !context.value) {
+			restoring = false;
+			return;
+		}
+		restoreLayout(readingPosition.value);
+		observeReader();
+		restoring = false;
+		handleScroll();
+		return;
+	}
 	restoreLayout(readingPosition.value);
 	observeReader();
+	if (toggledInfinite) handleScroll();
 }, { flush: 'post' });
 
 watch([() => props.novelId, () => props.fileId, () => props.driveChapter, () => $i?.id], () => {
@@ -1301,6 +1481,7 @@ onActivated(() => {
 onDeactivated(() => {
 	paragraphComposer.value = null;
 	flushProgress();
+	flushDriveProgressSync();
 	pageActive = false;
 	resizeObserver?.disconnect();
 	stopPageListeners();
@@ -1335,6 +1516,7 @@ onBeforeUnmount(() => {
 	window.removeEventListener('keydown', onGlobalKeydown);
 	stopPageListeners();
 	flushProgress();
+	flushDriveProgressSync();
 	pageActive = false;
 	resizeObserver?.disconnect();
 	cancelScrollSaveTimer();
@@ -1687,6 +1869,85 @@ definePage(() => {
 	}
 }
 
+.afterword {
+	margin: 2em 0 0;
+	padding: 0.9em 1.1em;
+	border-left: 3px solid var(--MI_THEME-accent);
+	border-radius: 0 8px 8px 0;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 82%, transparent);
+	background: color-mix(in srgb, var(--MI_THEME-fg) 4%, transparent);
+	break-inside: avoid-column;
+
+	p {
+		margin: 0 0 0.8em;
+	}
+
+	p:last-child {
+		margin-bottom: 0;
+	}
+}
+
+.afterwordLabel {
+	margin-bottom: 0.6em;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 56%, transparent);
+	font-family: var(--MI-font-family);
+	font-size: 0.78em;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+}
+
+.afterwordReactions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 0.9em;
+}
+
+.afterwordReaction {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	padding: 0 8px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 999px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
+	background: transparent;
+	font: inherit;
+	font-family: var(--MI-font-family);
+	font-size: 0.82em;
+	line-height: 1;
+	transition: color 0.12s ease-out, background 0.12s ease-out, border-color 0.12s ease-out;
+
+	&:hover:not(:disabled) {
+		color: var(--MI_THEME-fg);
+		background: var(--MI_THEME-panelHighlight);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--MI_THEME-focus);
+		outline-offset: 1px;
+	}
+
+	&:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+}
+
+.afterwordReactionActive {
+	border-color: var(--MI_THEME-accent);
+	color: var(--MI_THEME-accent);
+	background: color-mix(in srgb, var(--MI_THEME-accent) 12%, transparent);
+}
+
+.afterwordAddReaction {
+	justify-content: center;
+	min-width: 32px;
+	padding: 0 9px;
+}
+
 .layout_kookit {
 	.body > p {
 		padding-block: 0.5em;
@@ -1904,6 +2165,14 @@ definePage(() => {
 	color: color-mix(in srgb, var(--MI_THEME-fg) 54%, transparent);
 	font-size: 0.85em;
 	text-align: center;
+}
+
+.chapterNavigation {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
 }
 
 .end {

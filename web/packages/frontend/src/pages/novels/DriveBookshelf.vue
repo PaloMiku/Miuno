@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<h2><i class="ti ti-cloud"></i> {{ t.driveShelf }}</h2>
 			<p v-if="folderId && folderName">{{ folderName }}</p>
 			<p v-else>{{ t.driveShelfDescription }}</p>
+			<p v-if="$i">{{ t.driveShelfSyncHint }}</p>
 		</div>
 		<MkButton :primary="!folderId" :wait="pickingFolder" @click="chooseFolder">
 			<i class="ti ti-folder"></i> {{ folderId ? t.driveChangeFolder : t.driveChooseFolder }}
@@ -39,6 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:file="file"
 					:edits="edits?.[file.id]"
 					:inspect="inspect"
+					:progressRevision="progressRevision"
 					@inspected="remember(file.id, $event)"
 				/>
 			</NovelShelfGrid>
@@ -69,6 +71,7 @@ import DriveBookCard from './DriveBookCard.vue';
 import { matchesShelf, useShelfSearchPages } from './shelfSearch.js';
 import { cachedDriveBooks, fetchDriveBookEdits, inspectDriveBook } from './driveBookInfo.js';
 import type { DriveBookEdits } from './driveBookInfo.js';
+import { clearDriveFolder, readLocalDriveFolder, removeLocalDriveFolder, saveDriveFolder, syncAllDriveState } from './driveSync.js';
 import { isSupportedEbookFile } from './localBooks.js';
 
 const props = defineProps<{ query: string }>();
@@ -83,11 +86,11 @@ const loadingMore = ref(false);
 const failed = ref(false);
 const more = ref(false);
 const pickingFolder = ref(false);
+const progressRevision = ref(0);
 
 let generation = 0;
+let syncRequest = 0;
 let cursor: string | undefined;
-
-const storageKey = computed(() => $i?.id ? `miux:novels:drive-folder:${$i.id}` : null);
 type BookFields = { title: string; author: string | null; description: string };
 const metadata = ref(new Map<string, BookFields>());
 
@@ -204,11 +207,18 @@ async function loadFolder(id: string): Promise<void> {
 		const folder = await misskeyApi('drive/folders/show', { folderId: id }, undefined, lifetime.signal);
 		if (run !== generation) return;
 		folderName.value = folder.name;
-	} catch {
+	} catch (error) {
 		if (run !== generation) return;
 		folderId.value = null;
 		loading.value = false;
-		if (storageKey.value != null) localStorage.removeItem(storageKey.value);
+		const accountId = $i?.id;
+		if (accountId) {
+			if (typeof error === 'object' && error != null && (error as { code?: unknown }).code === 'NO_SUCH_FOLDER') {
+				clearDriveFolder(accountId);
+			} else {
+				removeLocalDriveFolder(accountId);
+			}
+		}
 		return;
 	}
 	await fetchFiles(true);
@@ -222,7 +232,8 @@ async function chooseFolder(): Promise<void> {
 		if (canceled || lifetime.signal.aborted) return;
 		const selected = folders.filter((folder): folder is Misskey.entities.DriveFolder => folder != null).at(-1);
 		if (selected == null) return;
-		if (storageKey.value != null) localStorage.setItem(storageKey.value, selected.id);
+		const accountId = $i?.id;
+		if (accountId) saveDriveFolder(accountId, selected.id);
 		await loadFolder(selected.id);
 	} finally {
 		pickingFolder.value = false;
@@ -230,25 +241,57 @@ async function chooseFolder(): Promise<void> {
 }
 
 function loadStoredFolder(): void {
-	const key = storageKey.value;
-	if (key == null) {
+	const accountId = $i?.id;
+	if (!accountId) {
 		folderId.value = null;
 		return;
 	}
-	const stored = localStorage.getItem(key);
-	if (stored != null && stored !== '') {
-		void loadFolder(stored);
+	const stored = readLocalDriveFolder(accountId);
+	if (stored?.folderId) {
+		void loadFolder(stored.folderId);
 	} else {
 		folderId.value = null;
 		files.value = [];
 	}
 }
 
+async function syncDriveState(): Promise<void> {
+	const accountId = $i?.id;
+	if (!accountId) return;
+	const request = ++syncRequest;
+	try {
+		const result = await syncAllDriveState(accountId, lifetime.signal);
+		if (!result.ok || request !== syncRequest || lifetime.signal.aborted || $i?.id !== accountId) return;
+		if (result.progressChanged) progressRevision.value++;
+		const local = readLocalDriveFolder(accountId);
+		if (local && (!result.folder || local.updatedAt > result.folder.updatedAt)) return;
+		const target = result.folder?.folderId ?? null;
+		if (target === folderId.value) return;
+		if (target) {
+			await loadFolder(target);
+		} else {
+			generation++;
+			folderId.value = null;
+			folderName.value = '';
+			files.value = [];
+			loading.value = false;
+			failed.value = false;
+			more.value = false;
+		}
+	} catch {
+		// Keep the local selection while cloud sync is unavailable.
+	}
+}
+
 loadStoredFolder();
 void loadEdits();
+void syncDriveState();
 let initialActivation = true;
 onActivated(() => {
-	if (!initialActivation) void loadEdits();
+	if (!initialActivation) {
+		void loadEdits();
+		void syncDriveState();
+	}
 	initialActivation = false;
 });
 

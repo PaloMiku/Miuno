@@ -24,20 +24,35 @@ func registerBooks(r *api.Registry) {
 		"authorId": api.String(), "username": api.String(), "draft": api.Boolean(),
 		"volumeId": api.String().WithNullable(),
 		"excerpt":  api.String(), "length": api.Integer(),
-	}, "id", "title", "series", "authorId", "username", "draft", "volumeId", "excerpt", "length")
+		"position":  api.Integer(),
+		"updatedAt": api.String().WithFormat("date-time"),
+	}, "id", "title", "series", "authorId", "username", "draft", "volumeId", "excerpt", "length", "position", "updatedAt")
 	volume := api.Object(map[string]api.Schema{
-		"id": api.String(), "bookId": api.String(), "title": api.String(), "chapterCount": api.Integer(),
-	}, "id", "bookId", "title", "chapterCount")
+		"id": api.String(), "bookId": api.String(), "title": api.String(), "position": api.Integer(), "chapterCount": api.Integer(),
+	}, "id", "bookId", "title", "position", "chapterCount")
+	batchResult := api.JSON(api.Object(map[string]api.Schema{
+		"chapters": api.ArrayOf(chapterSummary),
+	}, "chapters"))
 	chapterLink := api.Object(map[string]api.Schema{
 		"id": api.String(), "title": api.String(), "draft": api.Boolean(),
 	}, "id", "title", "draft").WithNullable()
+	afterwordReaction := api.Object(map[string]api.Schema{
+		"reaction": api.String(), "count": api.Integer(),
+	}, "reaction", "count")
+	afterwordReactionState := api.JSON(api.Object(map[string]api.Schema{
+		"reactions":  api.ArrayOf(afterwordReaction),
+		"myReaction": api.String().WithNullable(),
+	}, "reactions", "myReaction"))
 	chapterContext := api.Object(map[string]api.Schema{
 		"chapter": api.Object(map[string]api.Schema{
 			"id": api.String(), "title": api.String(), "body": api.String(),
 			"draft": api.Boolean(), "authorId": api.String(),
 			"username": api.String(), "series": api.String(),
-			"volumeId": api.String().WithNullable(),
-		}, "id", "title", "body", "draft", "authorId", "username", "series", "volumeId"),
+			"volumeId":           api.String().WithNullable(),
+			"afterword":          api.String(),
+			"afterwordReactions": api.ArrayOf(afterwordReaction),
+			"afterwordReaction":  api.String().WithNullable(),
+		}, "id", "title", "body", "draft", "authorId", "username", "series", "volumeId", "afterword", "afterwordReactions", "afterwordReaction"),
 		"book": api.Object(map[string]api.Schema{
 			"id": api.String(), "authorId": api.String(),
 			"username": api.String(), "title": api.String(), "description": api.String(),
@@ -82,11 +97,15 @@ func registerBooks(r *api.Registry) {
 		{"delete", http.MethodDelete, "/books/{bookId}", "Delete my book with its chapters and reading data.", true, api.NoBody(), bookDelete},
 		{"chapters", http.MethodGet, "/books/{bookId}/chapters", "List the chapters of a book.", false, api.JSON(api.ArrayOf(chapterSummary)), bookChapters},
 		{"chapters/create", http.MethodPost, "/books/{bookId}/chapters", "Add a chapter to my book.", true, saved, bookChapterCreate},
+		{"chapters/batch", http.MethodPatch, "/books/{bookId}/chapters/batch", "Apply a bulk operation to chapters of my book.", true, batchResult, bookChapterBatch},
+		{"chapters/order", http.MethodPut, "/books/{bookId}/chapters/order", "Set explicit order positions for chapters of my book.", true, api.NoBody(), bookChapterReorder},
 		{"chapter", http.MethodGet, "/chapters/{chapterId}", "Read a chapter with its book and neighbors.", false, api.JSON(chapterContext), bookChapter},
+		{"afterword/reactions", http.MethodPost, "/chapters/{chapterId}/afterword/reactions", "Set my reaction to a chapter afterword.", true, afterwordReactionState, bookAfterwordReaction},
 		{"volumes", http.MethodGet, "/books/{bookId}/volumes", "List the volumes of a book.", false, api.JSON(api.ArrayOf(volume)), bookVolumes},
 		{"volumes/create", http.MethodPost, "/books/{bookId}/volumes", "Add a volume to my book.", true, saved, bookVolumeCreate},
 		{"volumes/update", http.MethodPatch, "/books/volumes/{volumeId}", "Rename my volume.", true, saved, bookVolumeUpdate},
 		{"volumes/delete", http.MethodDelete, "/books/volumes/{volumeId}", "Delete my volume; its chapters become ungrouped.", true, api.NoBody(), bookVolumeDelete},
+		{"volumes/order", http.MethodPut, "/books/{bookId}/volumes/order", "Set explicit order positions for volumes of my book.", true, api.NoBody(), bookVolumeReorder},
 		{"shelf", http.MethodGet, "/me/bookshelf", "List my bookshelf.", true, api.JSON(api.ArrayOf(shelfItem)), bookShelf},
 		{"shelf/add", http.MethodPut, "/me/bookshelf/{bookId}", "Add a book to my bookshelf.", true, api.NoBody(), bookShelfAdd},
 		{"shelf/remove", http.MethodDelete, "/me/bookshelf/{bookId}", "Remove a book from my bookshelf.", true, api.NoBody(), bookShelfRemove},
@@ -301,11 +320,118 @@ func bookChapterCreate(ctx context.Context, req *api.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	saved, err := req.Deps.Novels.CreateBookChapter(ctx, req.User.ID, bookID, stringOrEmpty(volumeID), title, body, draft)
+	afterword, afterwordOK := req.Params["afterword"].(string)
+	if _, present := req.Params["afterword"]; present && !afterwordOK {
+		return nil, apierr.NewInvalidParam()
+	}
+	saved, err := req.Deps.Novels.CreateBookChapter(ctx, req.User.ID, bookID, stringOrEmpty(volumeID), title, body, afterword, draft)
 	if err != nil {
 		return nil, novelError(err)
 	}
 	return map[string]string{"id": saved}, nil
+}
+
+func bookChapterBatch(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	operation, ok := req.Params["operation"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	chapterIDs, err := requiredStringArrayParam(req.Params, "chapterIds")
+	if err != nil {
+		return nil, err
+	}
+	volumeID, err := optionalIDParam(req.Params, "volumeId")
+	if err != nil {
+		return nil, err
+	}
+	var findText, replaceText string
+	if raw, present := req.Params["find"]; present {
+		value, ok := raw.(string)
+		if !ok {
+			return nil, apierr.NewInvalidParam()
+		}
+		findText = value
+	}
+	if raw, present := req.Params["replace"]; present {
+		value, ok := raw.(string)
+		if !ok {
+			return nil, apierr.NewInvalidParam()
+		}
+		replaceText = value
+	}
+	chapters, err := req.Deps.Novels.BatchChapters(ctx, req.User.ID, bookID, novel.ChapterBatchInput{
+		Operation: operation, ChapterIDs: chapterIDs, VolumeID: volumeID, Find: findText, Replace: replaceText,
+	})
+	if err != nil {
+		return nil, novelError(err)
+	}
+	out := make([]map[string]any, 0, len(chapters))
+	for _, chapter := range chapters {
+		out = append(out, chapterSummaryMap(chapter))
+	}
+	return map[string]any{"chapters": out}, nil
+}
+
+func bookChapterReorder(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	items, err := positionItemsParam(req.Params)
+	if err != nil {
+		return nil, err
+	}
+	if err := req.Deps.Novels.ReorderBookChapters(ctx, req.User.ID, bookID, items); err != nil {
+		return nil, novelError(err)
+	}
+	return nil, nil
+}
+
+func bookVolumeReorder(ctx context.Context, req *api.Request) (any, error) {
+	bookID, err := requiredIDParam(req.Params, "bookId")
+	if err != nil {
+		return nil, err
+	}
+	items, err := positionItemsParam(req.Params)
+	if err != nil {
+		return nil, err
+	}
+	if err := req.Deps.Novels.ReorderVolumes(ctx, req.User.ID, bookID, items); err != nil {
+		return nil, novelError(err)
+	}
+	return nil, nil
+}
+
+func positionItemsParam(params api.Params) ([]novel.PositionItem, error) {
+	raw, present := params["items"]
+	if !present {
+		return nil, apierr.NewInvalidParam()
+	}
+	values, ok := raw.([]any)
+	if !ok || len(values) == 0 {
+		return nil, apierr.NewInvalidParam()
+	}
+	out := make([]novel.PositionItem, 0, len(values))
+	for _, value := range values {
+		object, ok := value.(map[string]any)
+		if !ok {
+			return nil, apierr.NewInvalidParam()
+		}
+		id, ok := object["id"].(string)
+		if !ok || id == "" {
+			return nil, apierr.NewInvalidParam()
+		}
+		position, ok := object["position"].(float64)
+		if !ok || position != float64(int32(position)) || position < 1 || position > 1000000 {
+			return nil, apierr.NewInvalidParam()
+		}
+		out = append(out, novel.PositionItem{ID: id, Position: int32(position)})
+	}
+	return out, nil
 }
 
 func bookChapter(ctx context.Context, req *api.Request) (any, error) {
@@ -331,12 +457,21 @@ func bookChapter(ctx context.Context, req *api.Request) (any, error) {
 	if chapter.Progress != nil {
 		progress = map[string]any{"position": chapter.Progress.Position}
 	}
+	var afterwordReaction any
+	if chapter.AfterwordReaction != "" {
+		afterwordReaction = chapter.AfterwordReaction
+	}
+	reactions := make([]map[string]any, 0, len(chapter.AfterwordReactions))
+	for _, item := range chapter.AfterwordReactions {
+		reactions = append(reactions, map[string]any{"reaction": item.Reaction, "count": item.Count})
+	}
 	return map[string]any{
 		"chapter": map[string]any{
 			"id": chapter.ID, "title": chapter.Title, "body": chapter.Body,
 			"draft": chapter.Draft, "authorId": chapter.AuthorID,
 			"username": chapter.Username, "series": chapter.Series,
-			"volumeId": chapter.VolumeID,
+			"volumeId": chapter.VolumeID, "afterword": chapter.Afterword,
+			"afterwordReactions": reactions, "afterwordReaction": afterwordReaction,
 		},
 		"book": map[string]any{
 			"id": chapter.BookID, "authorId": chapter.AuthorID,
@@ -347,6 +482,34 @@ func bookChapter(ctx context.Context, req *api.Request) (any, error) {
 		"next":     next,
 		"progress": progress,
 	}, nil
+}
+
+func bookAfterwordReaction(ctx context.Context, req *api.Request) (any, error) {
+	chapterID, err := requiredIDParam(req.Params, "chapterId")
+	if err != nil {
+		return nil, err
+	}
+	reaction, ok := req.Params["reaction"].(string)
+	if !ok {
+		return nil, apierr.NewInvalidParam()
+	}
+	state, err := req.Deps.Novels.SetAfterwordReaction(ctx, req.User.ID, chapterID, reaction)
+	if err != nil {
+		return nil, novelError(err)
+	}
+	return afterwordReactionStateMap(state), nil
+}
+
+func afterwordReactionStateMap(state novel.AfterwordReactionState) map[string]any {
+	reactions := make([]map[string]any, 0, len(state.Reactions))
+	for _, item := range state.Reactions {
+		reactions = append(reactions, map[string]any{"reaction": item.Reaction, "count": item.Count})
+	}
+	var mine any
+	if state.MyReaction != "" {
+		mine = state.MyReaction
+	}
+	return map[string]any{"reactions": reactions, "myReaction": mine}
 }
 
 func bookShelf(ctx context.Context, req *api.Request) (any, error) {
@@ -642,15 +805,17 @@ func bookSummaryMap(book novel.BookSummary) map[string]any {
 
 func chapterSummaryMap(chapter novel.ChapterSummary) map[string]any {
 	return map[string]any{
-		"id":       chapter.ID,
-		"title":    chapter.Title,
-		"series":   chapter.Series,
-		"authorId": chapter.AuthorID,
-		"username": chapter.Username,
-		"draft":    chapter.Draft,
-		"volumeId": chapter.VolumeID,
-		"excerpt":  chapter.Excerpt,
-		"length":   chapter.Length,
+		"id":        chapter.ID,
+		"title":     chapter.Title,
+		"series":    chapter.Series,
+		"authorId":  chapter.AuthorID,
+		"username":  chapter.Username,
+		"draft":     chapter.Draft,
+		"volumeId":  chapter.VolumeID,
+		"excerpt":   chapter.Excerpt,
+		"length":    chapter.Length,
+		"position":  chapter.Position,
+		"updatedAt": chapter.UpdatedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
 	}
 }
 
@@ -669,6 +834,7 @@ func bookVolumes(ctx context.Context, req *api.Request) (any, error) {
 			"id":           row.ID,
 			"bookId":       row.BookID,
 			"title":        row.Title,
+			"position":     row.Position,
 			"chapterCount": row.ChapterCount,
 		})
 	}

@@ -33,17 +33,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInfo v-if="otherNewDraftPreserved">{{ t.otherDraftPreserved }}</MkInfo>
 			</div>
 
-			<div v-if="volumeOptions.length > 1" :class="$style.volumeField">
-				<MkSelect v-model="selectedVolume" :items="volumeOptions">
-					<template #label>{{ t.selectVolume }}</template>
-				</MkSelect>
-			</div>
-
 			<ManuscriptEditor
 				:key="editorKey"
 				v-model:title="title"
 				v-model:series="series"
 				v-model:body="body"
+				v-model:afterword="afterword"
 				:titleLabel="t.bookTitle"
 				:seriesLabel="t.series"
 				:bodyLabel="t.body"
@@ -55,7 +50,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:charactersLabel="t.characters"
 				:disabled="formDisabled"
 				:bodyInvalid="length > 50000"
-			/>
+			>
+				<template v-if="volumeOptions.length > 1" #volume>
+					<MkSelect v-model="selectedVolume" :items="volumeOptions"/>
+				</template>
+			</ManuscriptEditor>
 		</template>
 	</div>
 	<template #footer>
@@ -108,9 +107,11 @@ const t = i18n.ts._novels;
 const title = ref('');
 const series = ref('');
 const body = ref('');
+const afterword = ref('');
 const titleLength = computed(() => Array.from(title.value).length);
 const seriesLength = computed(() => Array.from(series.value).length);
 const length = computed(() => Array.from(body.value).length);
+const afterwordLength = computed(() => Array.from(afterword.value).length);
 const published = ref(false);
 const volumeId = ref<string | null>(null);
 const volumes = ref<BookVolume[]>([]);
@@ -120,10 +121,10 @@ const busy = ref(false);
 const ready = ref(false);
 const localDraftUnavailable = ref(false);
 const otherNewDraftPreserved = ref(false);
-const conflict = ref<{ local: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'volumeId'>; server: NovelDraftBase } | null>(null);
+const conflict = ref<{ local: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'afterword' | 'volumeId'>; server: NovelDraftBase } | null>(null);
 const serverBase = ref<NovelDraftBase | null>(null);
 const formDisabled = computed(() => loading.value || failed.value || busy.value || conflict.value != null);
-const invalid = computed(() => formDisabled.value || !title.value.trim() || titleLength.value > 150 || seriesLength.value > 100 || length.value > 50000);
+const invalid = computed(() => formDisabled.value || !title.value.trim() || titleLength.value > 150 || seriesLength.value > 100 || length.value > 50000 || afterwordLength.value > 5000);
 const hasMoreActions = computed(() => !busy.value && (!invalid.value || (props.novelId != null && conflict.value == null)));
 const editorKey = computed(() => `${$i?.id ?? ''}:${props.novelId ?? ''}:${props.initialSeries ?? ''}`);
 const volumeOptions = computed(() => [
@@ -147,8 +148,8 @@ let hasWrittenLocalDraft = false;
 let userModified = false;
 let lastObservedContent = '';
 
-function sameManuscript(a: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'volumeId'>, b: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'volumeId'>): boolean {
-	return a.title === b.title && a.series === b.series && a.body === b.body && (a.volumeId ?? null) === (b.volumeId ?? null);
+function sameManuscript(a: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'afterword' | 'volumeId'>, b: Pick<NovelDraftBase, 'title' | 'series' | 'body' | 'afterword' | 'volumeId'>): boolean {
+	return a.title === b.title && a.series === b.series && a.body === b.body && (a.afterword ?? '') === (b.afterword ?? '') && (a.volumeId ?? null) === (b.volumeId ?? null);
 }
 
 function sameServerBase(a: NovelDraftBase, b: NovelDraftBase): boolean {
@@ -160,7 +161,7 @@ function isOperationBlocked(): boolean {
 }
 
 function contentSignature(): string {
-	return JSON.stringify([title.value, series.value, body.value, volumeId.value]);
+	return JSON.stringify([title.value, series.value, body.value, afterword.value, volumeId.value]);
 }
 
 function syncObservedContent(): void {
@@ -177,10 +178,10 @@ function cancelDraftSaveTimer(): void {
 function persistLocalDraft(): boolean {
 	if (!userModified || activeAccountId == null || activeNovelId === undefined || !ready.value || conflict.value != null || busy.value) return false;
 
-	const content = { title: title.value, series: series.value, body: body.value, volumeId: volumeId.value };
+	const content = { title: title.value, series: series.value, body: body.value, afterword: afterword.value, volumeId: volumeId.value };
 	if (activeNovelId === null) {
 		const barePrefilledSeries = activeNewDraftScope != null && content.series === activeNewDraftScope;
-		if (content.title === '' && content.body === '' && (content.series === '' || barePrefilledSeries)) {
+		if (content.title === '' && content.body === '' && content.afterword === '' && (content.series === '' || barePrefilledSeries)) {
 			if (hasWrittenLocalDraft) {
 				removeNovelLocalDraft(activeAccountId, null, activeNewDraftScope);
 				hasWrittenLocalDraft = false;
@@ -224,6 +225,7 @@ function applyServerContent(server: NovelDraftBase): void {
 	title.value = server.title;
 	series.value = server.series;
 	body.value = server.body;
+	afterword.value = server.afterword ?? '';
 	volumeId.value = server.volumeId ?? null;
 	published.value = server.published;
 	serverBase.value = server;
@@ -236,6 +238,7 @@ function restoreConflictingDraft(): void {
 	title.value = current.local.title;
 	series.value = current.local.series;
 	body.value = current.local.body;
+	afterword.value = current.local.afterword ?? '';
 	volumeId.value = current.local.volumeId != null && volumes.value.some(volume => volume.id === current.local.volumeId) ? current.local.volumeId : null;
 	published.value = current.server.published;
 	serverBase.value = current.server;
@@ -279,6 +282,7 @@ async function initialize(novelId: string | null, initialSeries: string | null):
 	title.value = '';
 	series.value = '';
 	body.value = '';
+	afterword.value = '';
 	volumeId.value = null;
 	volumes.value = [];
 	published.value = false;
@@ -299,6 +303,7 @@ async function initialize(novelId: string | null, initialSeries: string | null):
 			title.value = local.title;
 			series.value = local.series;
 			body.value = local.body;
+			afterword.value = local.afterword ?? '';
 			hasWrittenLocalDraft = true;
 		} else if (activeNewDraftScope != null) {
 			series.value = activeNewDraftScope;
@@ -326,6 +331,7 @@ async function initialize(novelId: string | null, initialSeries: string | null):
 			title: work.title,
 			series: work.series,
 			body: work.body,
+			afterword: work.afterword ?? '',
 			volumeId: work.volumeId != null && volumes.value.some(volume => volume.id === work.volumeId) ? work.volumeId : null,
 			published: !work.draft,
 		};
@@ -339,12 +345,13 @@ async function initialize(novelId: string | null, initialSeries: string | null):
 				title.value = local.title;
 				series.value = local.series;
 				body.value = local.body;
+				afterword.value = local.afterword ?? '';
 				volumeId.value = local.volumeId != null && volumes.value.some(volume => volume.id === local.volumeId) ? local.volumeId : null;
 				hasWrittenLocalDraft = true;
 				syncObservedContent();
 			} else {
 				conflict.value = {
-					local: { title: local.title, series: local.series, body: local.body, volumeId: local.volumeId ?? null },
+					local: { title: local.title, series: local.series, body: local.body, afterword: local.afterword ?? '', volumeId: local.volumeId ?? null },
 					server,
 				};
 				return;
@@ -384,7 +391,7 @@ async function save(draft: boolean) {
 	flushLocalDraft();
 	busy.value = true;
 	try {
-		const data = { title: title.value, body: body.value, series: series.value, volumeId: volumeId.value, draft };
+		const data = { title: title.value, body: body.value, series: series.value, afterword: afterword.value, volumeId: volumeId.value, draft };
 		let work: { id: string };
 		if (novelId != null) {
 			const latest = await miunoApi('miuno/novels/show', { id: novelId });
@@ -393,12 +400,13 @@ async function save(draft: boolean) {
 				title: latest.title,
 				series: latest.series,
 				body: latest.body,
+				afterword: latest.afterword ?? '',
 				volumeId: latest.volumeId ?? null,
 				published: !latest.draft,
 			};
 			if (serverBase.value != null && !sameServerBase(latestBase, serverBase.value)) {
 				conflict.value = {
-					local: { title: title.value, series: series.value, body: body.value, volumeId: volumeId.value },
+					local: { title: title.value, series: series.value, body: body.value, afterword: afterword.value, volumeId: volumeId.value },
 					server: latestBase,
 				};
 				ready.value = false;
@@ -452,7 +460,7 @@ async function remove() {
 	}
 }
 
-watch([title, series, body], () => {
+watch([title, series, body, afterword], () => {
 	const signature = contentSignature();
 	if (signature === lastObservedContent) return;
 	lastObservedContent = signature;
@@ -511,10 +519,6 @@ definePage(() => ({ title: props.novelId ? i18n.ts.edit : t.write, icon: 'ti ti-
 </script>
 
 <style lang="scss" module>
-.volumeField {
-	max-width: 320px;
-}
-
 .backLink {
 	display: inline-flex;
 	flex-shrink: 0;
