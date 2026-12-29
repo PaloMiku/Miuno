@@ -109,32 +109,19 @@
 }
 
 .inputContainer {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
   width: calc(var(--message-list-max-width) - 64px);
   max-width: calc(100% - 32px);
-  margin: auto auto 0;
+  margin: 0 auto;
   padding-bottom: 16px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    transparent 30%,
-    var(--dsw-alias-bg-base) 30%,
-    var(--dsw-alias-bg-base) 100%
-  );
 }
 
 @media not all and (min-width: 768px) {
   .inputContainer {
-    position: relative;
-    bottom: auto;
     flex-shrink: 0;
-    margin: 0 auto;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }

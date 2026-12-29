@@ -3,29 +3,22 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  scrollbar-gutter: stable both-edges;
-  scrollbar-color: var(--scroll-color) transparent;
+  overflow: hidden;
 }
 
 .scroll {
-  display: contents;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: var(--scroll-color) transparent;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
 
 @media not all and (min-width: 768px) {
-  .container {
-    overflow: hidden;
-    scrollbar-gutter: auto;
-  }
-
   .scroll {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scrollbar-color: var(--scroll-color) transparent;
+    scrollbar-gutter: auto;
   }
 }
 
@@ -33,5 +26,5 @@
   width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
   max-width: calc(100% - 40px);
   margin: 0 auto;
-  padding-bottom: 24px;
+  padding-bottom: 36px;
 }

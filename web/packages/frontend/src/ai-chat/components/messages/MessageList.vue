@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="outerRef" :class="styles.container">
+<div :class="styles.container">
 	<div ref="innerRef" :class="styles.scroll">
 		<div ref="contentRef" :class="styles.column">
 			<template v-for="(message, index) in messages" :key="message.id">
@@ -38,7 +38,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { useIsMobile } from '../../app/viewport.js';
 import {
 	buildMessageVersions,
 	getVisibleMessages,
@@ -62,11 +61,9 @@ const props = defineProps<{
 	streaming: boolean
 }>();
 
-const isMobile = useIsMobile();
-const outerRef = ref<HTMLDivElement | null>(null);
 const innerRef = ref<HTMLDivElement | null>(null);
 const contentRef = ref<HTMLDivElement | null>(null);
-const scrollEl = () => (isMobile.value ? innerRef.value : outerRef.value);
+const scrollEl = () => innerRef.value;
 let sticky = true;
 let scrollTop = 0;
 let restoreScroll: { messageId: string; top: number } | null = null;
@@ -109,7 +106,7 @@ onMounted(() => {
 
 // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
 watch(
-	[mounted, isMobile, () => contentRef.value, () => scrollEl()],
+	[mounted, () => contentRef.value, () => scrollEl()],
 	([ready], _previous, onCleanup) => {
 		if (!ready) return;
 		const content = contentRef.value;
@@ -167,9 +164,8 @@ const selectVersion = (messageId: string, anchorTop: number) => {
 	selectMessageVersion(props.session.id, messageId);
 };
 
-// 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
 watch(
-	[mounted, isMobile],
+	[mounted],
 	([ready], _previous, onCleanup) => {
 		if (!ready) return;
 		const el = scrollEl();
