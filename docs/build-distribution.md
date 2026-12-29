@@ -4,7 +4,7 @@ Official Core Binary and Full Bundle builds target **Linux AMD64** and **Linux A
 
 ## Local build
 
-Install the Go version from `go.mod`, the Node version from `web/.node-version`, and pnpm 12.11.2 from `web/package.json`. Install Web dependencies once:
+Install the Go version from `go.mod`, the Node version from `web/.node-version`, and pnpm 12.30.1 from `web/package.json`. Install Web dependencies once:
 
 ```sh
 cd web

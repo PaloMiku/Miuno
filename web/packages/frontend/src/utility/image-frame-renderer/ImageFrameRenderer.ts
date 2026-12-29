@@ -82,7 +82,7 @@ export class ImageFrameRenderer {
 		const ISOSpeedRatings = this.exif == null ? '123' : this.exif.ISOSpeedRatings?.description;
 		const GPSLatitude = this.exif == null ? '123.000000000000123' : this.exif.GPSLatitude?.description;
 		const GPSLongitude = this.exif == null ? '456.000000000000123' : this.exif.GPSLongitude?.description;
-		return text.replaceAll(/\{(\w+)\}/g, (_: string, key: string) => {
+		return text.replaceAll(/\{(\w+)\}/g, (_: string, key: string): string => {
 			let meta_date = DateTimeOriginal ?? '????:??:?? ??:??:??';
 			if (meta_date.includes('T') || meta_date.includes('Z')) { // ISO 8601
 				const parsed = new Date(meta_date);
@@ -117,8 +117,8 @@ export class ImageFrameRenderer {
 				case 'camera_f': return FNumber?.replace('f/', '') ?? '?';
 				case 'camera_s': return ExposureTime ?? '?';
 				case 'camera_iso': return ISOSpeedRatings ?? '?';
-				case 'gps_lat': return GPSLatitude ?? '?';
-				case 'gps_long': return GPSLongitude ?? '?';
+				case 'gps_lat': return String(GPSLatitude ?? '?');
+				case 'gps_long': return String(GPSLongitude ?? '?');
 				default: return '?';
 			}
 		});

@@ -140,7 +140,7 @@ Follow the [startup instructions](#3-start-and-create-an-administrator) to creat
 
 ### Build from source
 
-This branch uses [Go 1.27.5](go.mod), [Node.js 26.15.1](web/.node-version) and [pnpm 12.11.2](web/package.json). Run each step from the repository root and resolve any errors before continuing.
+This branch uses [Go 1.27.5](go.mod), [Node.js 26.15.1](web/.node-version) and [pnpm 12.30.1](web/package.json). Run each step from the repository root and resolve any errors before continuing.
 
 ```sh
 export MIUNO_VERSION="$(bash scripts/version.sh)"

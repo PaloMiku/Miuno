@@ -84,7 +84,8 @@ const cProps = computed(() => {
 onMounted(() => {
 	if (props.autofocus) {
 		nextTick(() => {
-			el.value!.focus();
+			const target = el.value instanceof HTMLElement ? el.value : (el.value as { $el?: unknown } | null)?.$el;
+			if (target instanceof HTMLElement) target.focus();
 		});
 	}
 });

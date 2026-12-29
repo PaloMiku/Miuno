@@ -140,7 +140,7 @@ docker compose logs -f miuno
 
 ### 源码构建
 
-当前分支使用 [Go 1.27.5](go.mod)、[Node.js 26.15.1](web/.node-version) 和 [pnpm 12.11.2](web/package.json)。在仓库根目录逐步执行，任一步失败请先处理错误。
+当前分支使用 [Go 1.27.5](go.mod)、[Node.js 26.15.1](web/.node-version) 和 [pnpm 12.30.1](web/package.json)。在仓库根目录逐步执行，任一步失败请先处理错误。
 
 ```sh
 export MIUNO_VERSION="$(bash scripts/version.sh)"

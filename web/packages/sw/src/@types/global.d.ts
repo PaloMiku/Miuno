@@ -11,3 +11,9 @@ declare const _VERSION_: string;
 declare const _ENV_: string;
 declare const _DEV_: boolean;
 declare const _PERF_PREFIX_: string;
+
+// @types/serviceworker does not include Chromium's notification action/renotify extensions yet.
+interface NotificationOptions {
+	actions?: Array<{ action: string; title: string; icon?: string }>;
+	renotify?: boolean;
+}
