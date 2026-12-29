@@ -37,7 +37,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { getProviderModel } from '../../services/providers/catalog.js';
-import { useSettings } from '../../services/settings.js';
+import {
+	getActiveEditorAiModel,
+	getActiveModel,
+	getActiveNoteAssistantModel,
+	useSettings,
+} from '../../services/settings.js';
 import Modal from '../base/Modal.vue';
 import ModelLogo from '../base/ModelLogo.vue';
 import { IconChevronDownOutline14 } from '../base/icons.js';
@@ -57,16 +62,12 @@ const t = useTranslate();
 const provider = useSettings((state) => state.aiProvider);
 const model = useSettings((state) => {
 	if (props.target === 'editor') {
-		return state.aiProvider === 'openrouter'
-			? state.openrouterEditorAiModel
-			: state.editorAiModel;
+		return getActiveEditorAiModel(state);
 	}
 	if (props.target === 'note') {
-		return state.aiProvider === 'openrouter'
-			? state.openrouterNoteAssistantModel
-			: state.noteAssistantModel;
+		return getActiveNoteAssistantModel(state);
 	}
-	return state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
+	return getActiveModel(state);
 });
 const effort = useSettings((state) => state.effort);
 const current = computed(() =>

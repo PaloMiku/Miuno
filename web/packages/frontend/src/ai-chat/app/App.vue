@@ -61,7 +61,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import './global.css';
 import './theme.css';
 import { useTranslate } from '../i18n/index.js';
-import { useSettings } from '../services/settings.js';
+import { getActiveApiKey, useSettings } from '../services/settings.js';
 import {
 	bindChatPersistence,
 	initChat,
@@ -113,9 +113,7 @@ const streaming = useChatStore((state) =>
 );
 const activeId = useChatStore((state) => state.activeId);
 const provider = useSettings((state) => state.aiProvider);
-const apiKey = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
-);
+const apiKey = useSettings((state) => getActiveApiKey(state));
 const rootRef = ref<HTMLElement | null>(null);
 const setFrame = (el: Element | ComponentPublicInstance | null) => {
 	frameRef.value = el as HTMLDivElement | null;
@@ -129,7 +127,9 @@ usePreventPageScroll(isMobile);
 watch(
 	[apiKey, provider],
 	() => {
-		void refreshBalance(true);
+		if (provider.value !== 'magpie') {
+			void refreshBalance(true);
+		}
 	},
 	{ immediate: true },
 );

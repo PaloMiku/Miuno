@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="styles.actions">
 	<ContextControl/>
-	<template v-if="!apiKey">
+	<template v-if="provider !== 'magpie'">
+		<template v-if="!apiKey">
 		<Tooltip :content="t('addApiKey')" placement="bottom">
 			<button type="button" :class="styles.action" :aria-label="t('addApiKey')" @click="openSettings()">
 				<IconWalletOutline16/>
@@ -38,6 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</Tooltip>
 	</template>
+	</template>
 	<Tooltip
 		:content="temporary ? t('exitTemporaryChat') : t('temporaryChatDescription')"
 		placement="bottom"
@@ -61,7 +63,7 @@ import { computed } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatBalanceMeta, refreshBalance, useBalance } from '../../services/balance.js';
 import { newChat, newTemporaryChat, useChatStore } from '../../services/chat/store.js';
-import { useSettings } from '../../services/settings.js';
+import { getActiveApiKey, useSettings } from '../../services/settings.js';
 import {
 	IconLoadingOutline16,
 	IconWalletOutline16,
@@ -76,9 +78,8 @@ const { openSettings } = useAssistantSettings();
 const temporary = useChatStore(
 	(state) => state.activeId !== null && state.sessionCache[state.activeId]?.temporary === true,
 );
-const apiKey = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
-);
+const provider = useSettings((state) => state.aiProvider);
+const apiKey = useSettings((state) => getActiveApiKey(state));
 const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);

@@ -8,7 +8,7 @@ import type { ProviderId } from './types.js';
 
 const MODELS_DEV_API = 'https://models.dev/api.json';
 
-const PROVIDER_KEYS: Record<ProviderId, string> = {
+const PROVIDER_KEYS: Partial<Record<ProviderId, string>> = {
 	deepseek: 'deepseek',
 	openrouter: 'openrouter',
 };
@@ -44,7 +44,11 @@ const parseCatalog = (data: unknown): ModelsDevCatalog => {
 	}
 	const catalog: ModelsDevCatalog = {};
 	for (const provider of PROVIDER_IDS) {
-		const providerData = data[PROVIDER_KEYS[provider]];
+		const providerKey = PROVIDER_KEYS[provider];
+		if (!providerKey) {
+			continue;
+		}
+		const providerData = data[providerKey];
 		if (!isRecord(providerData) || !isRecord(providerData.models)) {
 			continue;
 		}

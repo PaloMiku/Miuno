@@ -1246,7 +1246,7 @@ export const compressContext = async (sessionId: string): Promise<boolean> => {
 		if (
 			message?.role === 'assistant' &&
 			message.model &&
-			(settings.aiProvider === 'openrouter'
+			(settings.aiProvider !== 'deepseek'
 				? message.model.includes('/')
 				: !message.model.includes('/'))
 		) {

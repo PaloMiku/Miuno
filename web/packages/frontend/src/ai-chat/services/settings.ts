@@ -11,12 +11,17 @@ import {
 } from './providers/catalog.js';
 import type { ChatModel, ProviderId, ThinkingEffort, TtsVoice } from './providers/types.js';
 import type { AISource } from './providers/deepseek/source.js';
+import { DEFAULT_MAGPIE_BASE_URL, normalizeMagpieBaseUrl } from './providers/magpie/models.js';
 
 /** 上下文窗口默认 400K，可在通用设置中自定义 */
 export const DEFAULT_CONTEXT_WINDOW = 400_000;
 
 /** 思考显示：简略默认折叠思考内容并显示用时，详细展开思考过程 */
 export type ThinkingDisplay = 'brief' | 'detailed';
+
+export type RecentModel = { provider: ProviderId; model: ChatModel };
+
+const MAX_RECENT_MODELS = 6;
 
 /** 网页搜索服务：DeepSeek 内置搜索或常见第三方搜索服务 */
 export const WEB_SEARCH_PROVIDERS = ['deepseek', 'tavily', 'brave', 'exa', 'bocha', 'searxng'] as const;
@@ -34,6 +39,9 @@ type Settings = {
 	openrouterModel: ChatModel | null
 	openrouterProvider: string | null
 	openrouterChinaBillingRegion: boolean
+	magpieBaseUrl: string
+	magpieApiKey: string | null
+	magpieModel: ChatModel | null
 	aiSource: AISource
 	miuPosition: number | null
 	showMiu: boolean
@@ -42,6 +50,7 @@ type Settings = {
 	ttsVoice: TtsVoice
 	voiceInputEnabled: boolean
 	effort: ThinkingEffort
+	recentModels: RecentModel[]
 	webSearchEnabled: boolean
 	webSearchProvider: WebSearchProvider
 	webSearchEndpoint: string
@@ -49,9 +58,11 @@ type Settings = {
 	editorAiEnabled: boolean
 	editorAiModel: ChatModel | null
 	openrouterEditorAiModel: ChatModel | null
+	magpieEditorAiModel: ChatModel | null
 	noteAssistantEnabled: boolean
 	noteAssistantModel: ChatModel | null
 	openrouterNoteAssistantModel: ChatModel | null
+	magpieNoteAssistantModel: ChatModel | null
 	safetyCheck: boolean
 };
 
@@ -63,6 +74,11 @@ const KEYS = {
 	openrouterModel: 'openrouter-model',
 	openrouterProvider: 'openrouter-provider',
 	openrouterChinaBillingRegion: 'openrouter-china-billing-region',
+	magpieBaseUrl: 'magpie-base-url',
+	magpieApiKey: 'magpie-api-key',
+	magpieModel: 'magpie-model',
+	magpieEditorAiModel: 'magpie-editor-ai-model',
+	magpieNoteAssistantModel: 'magpie-note-assistant-model',
 	aiSource: 'ai-source',
 	miuPosition: 'miu-position',
 	showMiu: 'show-miu',
@@ -71,6 +87,7 @@ const KEYS = {
 	ttsVoice: 'tts-voice',
 	voiceInputEnabled: 'voice-input-enabled',
 	effort: 'effort',
+	recentModels: 'recent-models',
 	webSearchEnabled: 'web-search-enabled',
 	webSearchProvider: 'web-search-provider',
 	webSearchEndpoint: 'web-search-endpoint',
@@ -137,6 +154,15 @@ const initialOpenRouterModel = (): ChatModel | null => {
 	return saved || null;
 };
 
+/** Magpie 模型 ID 来自本地网关，原样保存用户选择的非空值 */
+const initialMagpieModel = (): ChatModel | null => {
+	const saved = read(KEYS.magpieModel)?.trim();
+	return saved || null;
+};
+
+const initialMagpieBaseUrl = (): string =>
+	normalizeMagpieBaseUrl(read(KEYS.magpieBaseUrl) ?? DEFAULT_MAGPIE_BASE_URL);
+
 /** OpenRouter 上游供应商路由；空值表示自动路由 */
 const initialOpenRouterProvider = (): string | null =>
 	read(KEYS.openrouterProvider)?.trim() || null;
@@ -148,6 +174,43 @@ const initialEffort = (): ThinkingEffort => {
 		return saved;
 	}
 	return 'high';
+};
+
+/** 读取最近使用的模型列表，忽略格式无效的记录 */
+const initialRecentModels = (): RecentModel[] => {
+	const saved = read(KEYS.recentModels);
+	if (!saved) {
+		return [];
+	}
+	try {
+		const parsed: unknown = JSON.parse(saved);
+		if (!Array.isArray(parsed)) {
+			return [];
+		}
+		const seen = new Set<string>();
+		const result: RecentModel[] = [];
+		for (const item of parsed) {
+			if (typeof item !== 'object' || item === null) {
+				continue;
+			}
+			const { provider, model } = item as { provider?: unknown; model?: unknown };
+			if (!isProviderId(provider) || typeof model !== 'string' || !model.trim()) {
+				continue;
+			}
+			const key = `${provider}:${model}`;
+			if (seen.has(key)) {
+				continue;
+			}
+			seen.add(key);
+			result.push({ provider, model });
+			if (result.length >= MAX_RECENT_MODELS) {
+				break;
+			}
+		}
+		return result;
+	} catch {
+		return [];
+	}
 };
 
 /** 未保存过时使用国内版 */
@@ -171,6 +234,8 @@ export const useSettings = createLazyStore<Settings>(() => {
 	const savedDeepseekNoteAssistantModel = read(KEYS.noteAssistantModel)?.trim() || '';
 	const savedOpenrouterNoteAssistant =
 		read(KEYS.openrouterNoteAssistantModel)?.trim() || null;
+	const savedMagpieEditor = read(KEYS.magpieEditorAiModel)?.trim() || null;
+	const savedMagpieNoteAssistant = read(KEYS.magpieNoteAssistantModel)?.trim() || null;
 	return {
 		aiProvider: initialProvider(),
 		apiKey: read(KEYS.apiKey),
@@ -179,6 +244,11 @@ export const useSettings = createLazyStore<Settings>(() => {
 		openrouterModel: initialOpenRouterModel(),
 		openrouterProvider: initialOpenRouterProvider(),
 		openrouterChinaBillingRegion: read(KEYS.openrouterChinaBillingRegion) === 'true',
+		magpieBaseUrl: initialMagpieBaseUrl(),
+		magpieApiKey: read(KEYS.magpieApiKey),
+		magpieModel: initialMagpieModel(),
+		magpieEditorAiModel: savedMagpieEditor,
+		magpieNoteAssistantModel: savedMagpieNoteAssistant,
 		aiSource: initialAISource(),
 		miuPosition: position >= 0 && position <= 100 ? position : null,
 		showMiu: read(KEYS.showMiu) !== 'false',
@@ -187,6 +257,7 @@ export const useSettings = createLazyStore<Settings>(() => {
 		ttsVoice: initialTtsVoice(),
 		voiceInputEnabled: read(KEYS.voiceInputEnabled) !== 'false',
 		effort: initialEffort(),
+		recentModels: initialRecentModels(),
 		webSearchEnabled: read(KEYS.webSearchEnabled) !== 'false',
 		webSearchProvider: webSearchProvider,
 		webSearchEndpoint: read(KEYS.webSearchEndpoint) ?? '',
@@ -205,17 +276,49 @@ export const useSettings = createLazyStore<Settings>(() => {
 	};
 });
 
-export const getActiveApiKey = (state: Settings = useSettings.getState()): string | null =>
-	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey;
+export const getActiveApiKey = (state: Settings = useSettings.getState()): string | null => {
+	switch (state.aiProvider) {
+		case 'openrouter':
+			return state.openrouterApiKey;
+		case 'magpie':
+			return state.magpieApiKey;
+		default:
+			return state.apiKey;
+	}
+};
 
-export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel | null =>
-	state.aiProvider === 'openrouter' ? state.openrouterModel : state.model;
+export const getActiveModel = (state: Settings = useSettings.getState()): ChatModel | null => {
+	switch (state.aiProvider) {
+		case 'openrouter':
+			return state.openrouterModel;
+		case 'magpie':
+			return state.magpieModel;
+		default:
+			return state.model;
+	}
+};
 
-export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel | null =>
-	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel;
+export const getActiveEditorAiModel = (state: Settings = useSettings.getState()): ChatModel | null => {
+	switch (state.aiProvider) {
+		case 'openrouter':
+			return state.openrouterEditorAiModel;
+		case 'magpie':
+			return state.magpieEditorAiModel;
+		default:
+			return state.editorAiModel;
+	}
+};
 
-export const getActiveNoteAssistantModel = (state: Settings = useSettings.getState()): ChatModel | null =>
-	state.aiProvider === 'openrouter' ? state.openrouterNoteAssistantModel : state.noteAssistantModel;
+export const getActiveNoteAssistantModel = (state: Settings = useSettings.getState()): ChatModel | null => {
+	switch (state.aiProvider) {
+		case 'openrouter':
+			return state.openrouterNoteAssistantModel;
+		case 'magpie':
+			return state.magpieNoteAssistantModel;
+		default:
+			return state.noteAssistantModel;
+	}
+};
 
 export const setAIProvider = (aiProvider: ProviderId) => {
 	write(KEYS.aiProvider, aiProvider);
@@ -256,24 +359,52 @@ export const setThinkingDisplay = (thinkingDisplay: ThinkingDisplay) => {
 };
 
 export const setApiKey = (apiKey: string | null) => {
-	if (useSettings.getState().aiProvider === 'openrouter') {
-		write(KEYS.openrouterApiKey, apiKey);
-		useSettings.setState({ openrouterApiKey: apiKey });
-		return;
+	switch (useSettings.getState().aiProvider) {
+		case 'openrouter':
+			write(KEYS.openrouterApiKey, apiKey);
+			useSettings.setState({ openrouterApiKey: apiKey });
+			return;
+		case 'magpie':
+			write(KEYS.magpieApiKey, apiKey);
+			useSettings.setState({ magpieApiKey: apiKey });
+			return;
+		default:
+			write(KEYS.apiKey, apiKey);
+			useSettings.setState({ apiKey });
 	}
-	write(KEYS.apiKey, apiKey);
-	useSettings.setState({ apiKey });
 };
 
 export const setModel = (model: ChatModel) => {
-	if (useSettings.getState().aiProvider === 'openrouter') {
-		write(KEYS.openrouterModel, model);
-		write(KEYS.openrouterProvider, null);
-		useSettings.setState({ openrouterModel: model, openrouterProvider: null });
-		return;
+	switch (useSettings.getState().aiProvider) {
+		case 'openrouter':
+			write(KEYS.openrouterModel, model);
+			write(KEYS.openrouterProvider, null);
+			useSettings.setState({ openrouterModel: model, openrouterProvider: null });
+			return;
+		case 'magpie':
+			write(KEYS.magpieModel, model);
+			useSettings.setState({ magpieModel: model });
+			return;
+		default:
+			write(KEYS.model, model);
+			useSettings.setState({ model });
 	}
-	write(KEYS.model, model);
-	useSettings.setState({ model });
+};
+
+export const setMagpieBaseUrl = (magpieBaseUrl: string) => {
+	const value = normalizeMagpieBaseUrl(magpieBaseUrl);
+	write(KEYS.magpieBaseUrl, value);
+	useSettings.setState({ magpieBaseUrl: value });
+};
+
+export const setMagpieApiKey = (magpieApiKey: string | null) => {
+	write(KEYS.magpieApiKey, magpieApiKey);
+	useSettings.setState({ magpieApiKey });
+};
+
+export const setMagpieModel = (magpieModel: ChatModel) => {
+	write(KEYS.magpieModel, magpieModel);
+	useSettings.setState({ magpieModel });
 };
 
 export const setOpenRouterProvider = (openrouterProvider: string | null) => {
@@ -295,6 +426,16 @@ export const setAISource = (aiSource: AISource) => {
 export const setEffort = (effort: ThinkingEffort) => {
 	write(KEYS.effort, effort);
 	useSettings.setState({ effort });
+};
+
+export const recordRecentModel = (provider: ProviderId, model: ChatModel) => {
+	const current = useSettings.getState().recentModels;
+	const next = [
+		{ provider, model },
+		...current.filter((item) => !(item.provider === provider && item.model === model)),
+	].slice(0, MAX_RECENT_MODELS);
+	write(KEYS.recentModels, JSON.stringify(next));
+	useSettings.setState({ recentModels: next });
 };
 
 export const setWebSearchEnabled = (webSearchEnabled: boolean) => {
@@ -326,13 +467,19 @@ export const setEditorAiEnabled = (editorAiEnabled: boolean) => {
 };
 
 export const setEditorAiModel = (editorAiModel: ChatModel) => {
-	if (useSettings.getState().aiProvider === 'openrouter') {
-		write(KEYS.openrouterEditorAiModel, editorAiModel);
-		useSettings.setState({ openrouterEditorAiModel: editorAiModel });
-		return;
+	switch (useSettings.getState().aiProvider) {
+		case 'openrouter':
+			write(KEYS.openrouterEditorAiModel, editorAiModel);
+			useSettings.setState({ openrouterEditorAiModel: editorAiModel });
+			return;
+		case 'magpie':
+			write(KEYS.magpieEditorAiModel, editorAiModel);
+			useSettings.setState({ magpieEditorAiModel: editorAiModel });
+			return;
+		default:
+			write(KEYS.editorAiModel, editorAiModel);
+			useSettings.setState({ editorAiModel });
 	}
-	write(KEYS.editorAiModel, editorAiModel);
-	useSettings.setState({ editorAiModel });
 };
 
 export const setNoteAssistantEnabled = (noteAssistantEnabled: boolean) => {
@@ -341,13 +488,19 @@ export const setNoteAssistantEnabled = (noteAssistantEnabled: boolean) => {
 };
 
 export const setNoteAssistantModel = (noteAssistantModel: ChatModel) => {
-	if (useSettings.getState().aiProvider === 'openrouter') {
-		write(KEYS.openrouterNoteAssistantModel, noteAssistantModel);
-		useSettings.setState({ openrouterNoteAssistantModel: noteAssistantModel });
-		return;
+	switch (useSettings.getState().aiProvider) {
+		case 'openrouter':
+			write(KEYS.openrouterNoteAssistantModel, noteAssistantModel);
+			useSettings.setState({ openrouterNoteAssistantModel: noteAssistantModel });
+			return;
+		case 'magpie':
+			write(KEYS.magpieNoteAssistantModel, noteAssistantModel);
+			useSettings.setState({ magpieNoteAssistantModel: noteAssistantModel });
+			return;
+		default:
+			write(KEYS.noteAssistantModel, noteAssistantModel);
+			useSettings.setState({ noteAssistantModel });
 	}
-	write(KEYS.noteAssistantModel, noteAssistantModel);
-	useSettings.setState({ noteAssistantModel });
 };
 
 export const setSafetyCheck = (safetyCheck: boolean) => {

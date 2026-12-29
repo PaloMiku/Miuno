@@ -5,6 +5,7 @@
 
 import { deepseekProvider } from './deepseek/index.js';
 import { openrouterProvider } from './openrouter/index.js';
+import { magpieProvider } from './magpie/index.js';
 import { useSettings } from '../settings.js';
 import type { Credential } from '../credential.js';
 import type {
@@ -22,6 +23,7 @@ export type { ProviderId } from './types.js';
 const PROVIDERS: Record<ProviderId, AIProvider> = {
 	deepseek: deepseekProvider,
 	openrouter: openrouterProvider,
+	magpie: magpieProvider,
 };
 
 export type ProviderServerToolSettings = {

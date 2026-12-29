@@ -42,7 +42,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useWidgetPropsManager } from './widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from './widget.js';
 import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
-import type { Balance } from '@/ai-chat/services/providers/types.js';
+import type { Balance, ProviderId } from '@/ai-chat/services/providers/types.js';
 import { useBillingPeriod } from '@/ai-chat/services/providers/deepseek/pricing.js';
 import { setStorageUserId } from '@/ai-chat/services/storage.js';
 import { useTranslate } from '@/ai-chat/i18n/index.js';
@@ -81,7 +81,7 @@ const { widgetProps, configure } = useWidgetPropsManager(name,
 
 const t = useTranslate();
 const period = useBillingPeriod();
-const provider = ref<'deepseek' | 'openrouter'>('deepseek');
+const provider = ref<ProviderId>('deepseek');
 const status = ref<BalanceStatus>('loading');
 const balance = ref<Balance | null>(null);
 const error = ref<BalanceError>(null);
@@ -120,7 +120,7 @@ const applyState = (state: { status: BalanceStatus; balance: Balance | null; err
 	error.value = state.error;
 };
 
-const applySettings = (settings: { aiProvider: 'deepseek' | 'openrouter' }) => {
+const applySettings = (settings: { aiProvider: ProviderId }) => {
 	provider.value = settings.aiProvider;
 };
 

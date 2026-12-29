@@ -14,11 +14,12 @@ export type ProviderModel = {
 	version: string
 };
 
-export const PROVIDER_IDS = ['deepseek', 'openrouter'] as const satisfies readonly ProviderId[];
+export const PROVIDER_IDS = ['deepseek', 'openrouter', 'magpie'] as const satisfies readonly ProviderId[];
 
 export const MODELS_BY_PROVIDER: Record<ProviderId, readonly ProviderModel[]> = {
 	deepseek: DEEPSEEK_MODELS,
 	openrouter: OPENROUTER_MODELS,
+	magpie: [],
 };
 
 export const isProviderId = (value: unknown): value is ProviderId =>

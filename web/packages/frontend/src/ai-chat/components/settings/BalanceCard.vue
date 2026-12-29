@@ -36,14 +36,12 @@ import MkButton from '@/components/MkButton.vue';
 import { useTranslate } from '../../i18n/index.js';
 import { formatBalance, formatBalanceMeta, refreshBalance, useBalance } from '../../services/balance.js';
 import { getTopUpUrl, getUsageUrl } from '../../services/providers/urls.js';
-import { useSettings } from '../../services/settings.js';
+import { getActiveApiKey, useSettings } from '../../services/settings.js';
 import styles from './BalanceCard.module.css';
 
 const t = useTranslate();
 const provider = useSettings((state) => state.aiProvider);
-const apiKey = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
-);
+const apiKey = useSettings((state) => getActiveApiKey(state));
 const status = useBalance((state) => state.status);
 const balance = useBalance((state) => state.balance);
 const error = useBalance((state) => state.error);

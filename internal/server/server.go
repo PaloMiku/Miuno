@@ -576,6 +576,11 @@ func (s *Server) routes() {
 	// the instance, the way the upstream backend serves them.
 	s.mux.HandleFunc("GET /proxy/{path...}", s.serveProxy)
 
+	// The assistant on a local instance reaches the Magpie gateway on the same
+	// machine through this same-origin route when the gateway's CORS policy
+	// does not allow the browser page to call it directly.
+	s.mux.HandleFunc(magpieProxyPrefix+"/", s.serveMagpieProxy)
+
 	// The manifest of the instance is served from the address of the instance,
 	// the way the upstream backend serves it.
 	s.mux.HandleFunc("GET /manifest.json", s.serveManifest)

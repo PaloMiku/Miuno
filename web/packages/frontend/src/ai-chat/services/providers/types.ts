@@ -9,9 +9,9 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ProviderId = 'deepseek' | 'openrouter';
+export type ProviderId = 'deepseek' | 'openrouter' | 'magpie';
 
-/** 模型 ID 由各提供商的模型目录定义，OpenRouter 还支持任意自定义模型 ID。 */
+/** 模型 ID 由各提供商的模型目录定义，OpenRouter 与 Magpie 还支持自定义模型 ID。 */
 export type ChatModel = string;
 
 /**

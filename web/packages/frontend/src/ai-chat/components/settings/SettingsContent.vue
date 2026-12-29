@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="_gaps_m">
-	<BalanceCard/>
+	<BalanceCard v-if="provider !== 'magpie'"/>
 	<div class="_gaps_s">
 		<MkFolder :defaultOpen="true">
 			<template #icon><i class="ti ti-wallet"></i></template>
@@ -25,7 +25,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #caption>
 						{{ provider === 'openrouter'
 							? t('settingsWebSearchProviderDescriptionOpenRouter')
-							: t('settingsWebSearchProviderDescription') }}
+							: provider === 'magpie'
+								? t('settingsWebSearchProviderDescriptionMagpie')
+								: t('settingsWebSearchProviderDescription') }}
 					</template>
 				</MkSelect>
 				<template v-if="webSearchProvider === 'searxng'">
@@ -224,6 +226,9 @@ import {
 } from '../../services/chat/backup.js';
 import { initChat, useChatStore } from '../../services/chat/store.js';
 import {
+	getActiveApiKey,
+	getActiveEditorAiModel,
+	getActiveNoteAssistantModel,
 	setContextWindow,
 	setEditorAiEnabled,
 	setNoteAssistantEnabled,
@@ -257,10 +262,8 @@ const ensureChatLoaded = () => {
 };
 
 const provider = useSettings((state) => state.aiProvider);
-const apiKey = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterApiKey : state.apiKey,
-);
-watch([apiKey, provider], () => { void refreshBalance(true); }, { immediate: true });
+const apiKey = useSettings((state) => getActiveApiKey(state));
+watch([apiKey, provider], () => { if (provider.value !== 'magpie') void refreshBalance(true); }, { immediate: true });
 
 const showMiu = useSettings((state) => state.showMiu);
 const showMiuModel = computed({
@@ -282,18 +285,23 @@ const webSearchProviderModel = computed({
 	},
 });
 const webSearchProviderOptions = computed(() => [
-	{
+	...(provider.value !== 'magpie' ? [{
 		value: 'deepseek',
 		label: provider.value === 'openrouter'
 			? t('settingsWebSearchProviderOpenRouter')
 			: t('settingsWebSearchProviderDeepSeek'),
-	},
+	}] : []),
 	{ value: 'tavily', label: t('settingsWebSearchProviderTavily') },
 	{ value: 'brave', label: t('settingsWebSearchProviderBrave') },
 	{ value: 'exa', label: t('settingsWebSearchProviderExa') },
 	{ value: 'bocha', label: t('settingsWebSearchProviderBocha') },
 	{ value: 'searxng', label: t('settingsWebSearchProviderSearxng') },
 ]);
+watch(provider, (next) => {
+	if (next === 'magpie' && webSearchProvider.value === 'deepseek') {
+		setWebSearchProvider('tavily');
+	}
+});
 const webSearchEndpoint = useSettings((state) => state.webSearchEndpoint);
 const webSearchEndpointModel = computed({
 	get: () => webSearchEndpoint.value,
@@ -305,9 +313,7 @@ const webSearchApiKeyModel = computed({
 	set: (value: string) => setWebSearchApiKey(value === '' ? null : value),
 });
 const editorAiEnabled = useSettings((state) => state.editorAiEnabled);
-const activeEditorAiModel = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterEditorAiModel : state.editorAiModel,
-);
+const activeEditorAiModel = useSettings((state) => getActiveEditorAiModel(state));
 const editorAiSelector = useTemplateRef<InstanceType<typeof ModelSelector>>('editorAiSelector');
 const pendingEditorAiEnable = ref(false);
 const editorAiEnabledModel = computed({
@@ -333,9 +339,7 @@ watch(activeEditorAiModel, (model) => {
 	}
 });
 const noteAssistantEnabled = useSettings((state) => state.noteAssistantEnabled);
-const activeNoteAssistantModel = useSettings((state) =>
-	state.aiProvider === 'openrouter' ? state.openrouterNoteAssistantModel : state.noteAssistantModel,
-);
+const activeNoteAssistantModel = useSettings((state) => getActiveNoteAssistantModel(state));
 const noteAssistantSelector = useTemplateRef<InstanceType<typeof ModelSelector>>('noteAssistantSelector');
 const pendingNoteAssistantEnable = ref(false);
 const noteAssistantEnabledModel = computed({
