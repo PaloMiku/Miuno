@@ -17,9 +17,44 @@ function escapeLinkDestination(url: string): string {
 }
 
 function stripHtmlTags(value: string): string {
-	return value
-		.replace(/<!--[\s\S]*?-->/g, '')
-		.replace(/<\/?[A-Za-z][^>]*>/g, '');
+	let result = '';
+	let i = 0;
+	while (i < value.length) {
+		if (value.startsWith('<!--', i)) {
+			const end = value.indexOf('-->', i + 4);
+			if (end === -1) break;
+			i = end + 3;
+			continue;
+		}
+		if (value[i] === '<') {
+			let j = i + 1;
+			if (value[j] === '/') j++;
+			if (j < value.length && /[A-Za-z]/.test(value[j])) {
+				let quote: string | null = null;
+				while (j < value.length) {
+					const ch = value[j];
+					if (quote != null) {
+						if (ch === quote) quote = null;
+					} else if (ch === '"' || ch === "'") {
+						quote = ch;
+					} else if (ch === '>') {
+						break;
+					}
+					j++;
+				}
+				if (j < value.length) {
+					i = j + 1;
+					continue;
+				}
+			}
+			result += '&lt;';
+			i++;
+			continue;
+		}
+		result += value[i];
+		i++;
+	}
+	return result;
 }
 
 function renderInlineCode(value: string): string {
