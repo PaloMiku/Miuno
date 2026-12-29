@@ -1,10 +1,9 @@
 .item {
-  position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
   box-sizing: border-box;
-  height: 40px;
-  padding: 9px 6px 9px 10px;
+  padding: 8px 6px 8px 10px;
   border-radius: 8px;
   font-size: 14px;
   line-height: 22px;
@@ -31,9 +30,16 @@
   }
 }
 
+.itemMain {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .pinIcon {
   flex-shrink: 0;
-  margin-right: 6px;
+  margin-right: 2px;
   font-size: 13px;
   opacity: 0.6;
 }
@@ -51,6 +57,54 @@
   display: none;
   flex-shrink: 0;
   margin-left: 4px;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 12px;
+}
+
+.date {
+  color: color-mix(in srgb, var(--MI_THEME-fg) 45%, transparent);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+}
+
+.running {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+
+  i {
+    width: 2px;
+    height: 4px;
+    border-radius: 1px;
+    background: var(--MI_THEME-accent);
+    animation: runningBar 0.9s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+}
+
+@keyframes runningBar {
+  0%, 100% {
+    height: 4px;
+    opacity: 0.45;
+  }
+
+  50% {
+    height: 10px;
+    opacity: 1;
+  }
 }
 
 .renameInput {
@@ -75,8 +129,7 @@
 
 @media not all and (min-width: 768px) {
   .item {
-    height: 44px;
-    padding: 11px 6px 11px 12px;
+    padding: 10px 6px 10px 12px;
     border-radius: 8px;
     font-size: 16px;
   }

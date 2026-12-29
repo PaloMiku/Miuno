@@ -6,10 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="rootRef" class="miuno-ai-chat miuno-ai-chat-app">
 	<div :ref="setFrame" :class="styles.frame">
-		<TopBar :title="sessionTitle" :siderCollapsed="siderCollapsed"/>
+		<TopBar :title="sessionTitle"/>
 		<div :class="styles.workspace">
-			<MobileSider v-if="isMobile"/>
-			<Sider v-else-if="!siderCollapsed"/>
 			<main :class="styles.main">
 				<div v-if="saveError" :class="styles.saveError" role="alert">
 					<span>{{ t('sessionSaveFailed') }}</span>
@@ -78,9 +76,6 @@ import Welcome from '../components/session/Welcome.vue';
 import Toast from '../components/base/Toast.vue';
 import Button from '../components/base/Button.vue';
 import { stopReadAloud } from '../services/speech/readAloud.js';
-import { closeMobileSider } from '../components/sider/mobileSiderState.js';
-import MobileSider from '../components/sider/MobileSider.vue';
-import Sider from '../components/sider/Sider.vue';
 import TopBar from '../components/topbar/TopBar.vue';
 import OcrPreviewDialog from '../components/files/OcrPreviewDialog.vue';
 import { refreshBalance } from '../services/balance.js';
@@ -92,9 +87,6 @@ import type { ComponentPublicInstance } from 'vue';
 
 const t = useTranslate();
 const isMobile = useIsMobile();
-// 移动端侧边栏以独立抽屉管理开合状态
-const siderCollapsedSetting = useSettings((state) => state.siderCollapsed);
-const siderCollapsed = computed(() => siderCollapsedSetting.value && !isMobile.value);
 const ready = useChatStore((state) => state.ready);
 const initError = useChatStore((state) => state.initError);
 const saveError = useChatStore((state) =>
@@ -167,11 +159,6 @@ watch(activeId, () => {
 	closeSearchPanel();
 	// 切换会话时停止朗读
 	stopReadAloud();
-	// 移动端选中会话后收起抽屉
-	closeMobileSider();
-});
-watch(isMobile, () => {
-	closeMobileSider();
 });
 
 onMounted(() => {

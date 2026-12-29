@@ -6,8 +6,6 @@
 import type { zh } from './zh.js';
 
 export const zhTW = {
-	expandSiderbarButton: '開啟側邊欄',
-	collapseSiderbarButton: '收合側邊欄',
 	welcomeTagline1: '今天想聊點什麼？',
 	welcomeTagline2: '隨時待命，幫你寫、查、想。',
 	welcomeTagline3: '有想法就說，我來搭把手。',

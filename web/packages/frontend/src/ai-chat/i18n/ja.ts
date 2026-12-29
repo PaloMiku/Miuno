@@ -6,8 +6,6 @@
 import type { zh } from './zh.js';
 
 export const ja = {
-	expandSiderbarButton: 'サイドバーを開く',
-	collapseSiderbarButton: 'サイドバーを閉じる',
 	welcomeTagline1: '今日は何について話しましょうか？',
 	welcomeTagline2: '書くこと、調べること、考えること、お手伝いします。',
 	welcomeTagline3: 'アイデアがあれば気軽に話しかけてください。',

@@ -24,7 +24,7 @@ export type WebSearchProvider = (typeof WEB_SEARCH_PROVIDERS)[number];
 export const isWebSearchProvider = (value: unknown): value is WebSearchProvider =>
 	typeof value === 'string' && (WEB_SEARCH_PROVIDERS as readonly string[]).includes(value);
 
-/** 本机设置，存 localStorage：AI 提供商、API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、帖文列表助手、侧边栏收起状态 */
+/** 本机设置，存 localStorage：AI 提供商、API Key、模型、AI 源、朗读音色、吉祥物显示、上下文窗口、思考强度、网页搜索、内容安全审核、编辑器 AI、帖文列表助手 */
 type Settings = {
 	aiProvider: ProviderId
 	apiKey: string | null
@@ -53,7 +53,6 @@ type Settings = {
 	noteAssistantModel: ChatModel | null
 	openrouterNoteAssistantModel: ChatModel | null
 	safetyCheck: boolean
-	siderCollapsed: boolean
 };
 
 const KEYS = {
@@ -82,7 +81,6 @@ const KEYS = {
 	noteAssistantModel: 'note-assistant-model',
 	openrouterNoteAssistantModel: 'openrouter-note-assistant-model',
 	safetyCheck: 'safety-check',
-	siderCollapsed: 'sider-collapsed',
 } as const;
 
 const read = (key: string) => {
@@ -204,7 +202,6 @@ export const useSettings = createLazyStore<Settings>(() => {
 			: null,
 		openrouterNoteAssistantModel: savedOpenrouterNoteAssistant,
 		safetyCheck: read(KEYS.safetyCheck) === 'true',
-		siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 	};
 });
 
@@ -356,9 +353,4 @@ export const setNoteAssistantModel = (noteAssistantModel: ChatModel) => {
 export const setSafetyCheck = (safetyCheck: boolean) => {
 	write(KEYS.safetyCheck, String(safetyCheck));
 	useSettings.setState({ safetyCheck });
-};
-
-export const setSiderCollapsed = (siderCollapsed: boolean) => {
-	write(KEYS.siderCollapsed, String(siderCollapsed));
-	useSettings.setState({ siderCollapsed });
 };

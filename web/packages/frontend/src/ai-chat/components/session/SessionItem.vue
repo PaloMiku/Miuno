@@ -18,14 +18,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:class="[styles.item, active && styles.active]"
 	@click="onSelect"
 >
-	<i v-if="session.pinned" class="ti ti-pin" :class="styles.pinIcon" aria-hidden="true"></i>
-	<div :class="styles.title">{{ displayTitle }}</div>
-	<div :class="styles.action" @click.stop>
-		<Menu :options="menuOptions">
-			<template #default="{ toggle }">
-				<IconButton :icon="IconEllipsisOutline16" :aria-label="t('more')" @click="toggle"/>
-			</template>
-		</Menu>
+	<div :class="styles.itemMain">
+		<i v-if="session.pinned" class="ti ti-pin" :class="styles.pinIcon" aria-hidden="true"></i>
+		<div :class="styles.title">{{ displayTitle }}</div>
+		<div :class="styles.action" @click.stop>
+			<Menu :options="menuOptions">
+				<template #default="{ toggle }">
+					<IconButton :icon="IconEllipsisOutline16" :aria-label="t('more')" @click="toggle"/>
+				</template>
+			</Menu>
+		</div>
+	</div>
+	<div v-if="running || date" :class="styles.meta">
+		<span v-if="running" :class="styles.running" aria-hidden="true">
+			<i></i><i></i><i></i>
+		</span>
+		<span v-if="date" :class="styles.date">{{ date }}</span>
 	</div>
 </div>
 </template>
@@ -34,17 +42,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import { useTranslate } from '../../i18n/index.js';
 import { IconEditOutline16, IconEllipsisOutline16, IconPinOutline16, IconTrashOutline16 } from '../base/icons.js';
-import { renameSession, selectSession, setSessionPinned } from '../../services/chat/store.js';
 import IconButton from '../base/IconButton.vue';
 import Menu from '../base/Menu.vue';
-import { closeMobileSider } from './mobileSiderState.js';
 import styles from './SessionItem.module.css';
 import type { SessionSummary } from '../../services/chat/types.js';
 
 const props = defineProps<{
 	session: SessionSummary
 	active: boolean
-	onDelete: () => void
+	running?: boolean
+	date?: string
+}>();
+
+const emit = defineEmits<{
+	select: []
+	delete: []
+	rename: [title: string]
+	togglePin: []
 }>();
 
 const t = useTranslate();
@@ -54,13 +68,13 @@ const displayTitle = computed(() => props.session.title || t('untitledChat'));
 const finish = (title: string) => {
 	if (!editing.value) return;
 	editing.value = false;
-	if (title.trim() && title.trim() !== displayTitle.value) {
-		renameSession(props.session.id, title.trim());
+	const trimmed = title.trim();
+	if (trimmed && trimmed !== displayTitle.value) {
+		emit('rename', trimmed);
 	}
 };
 const onSelect = () => {
-	selectSession(props.session.id);
-	closeMobileSider();
+	emit('select');
 };
 const onKeyDown = (event: KeyboardEvent) => {
 	if (event.key === 'Enter' && !event.isComposing) {
@@ -83,7 +97,7 @@ const menuOptions = computed(() => [
 		label: t(props.session.pinned ? 'unpin' : 'pin'),
 		icon: IconPinOutline16,
 		onSelect: () => {
-			setSessionPinned(props.session.id, !props.session.pinned);
+			emit('togglePin');
 		},
 	},
 	{
@@ -91,7 +105,9 @@ const menuOptions = computed(() => [
 		label: t('delete'),
 		icon: IconTrashOutline16,
 		danger: true,
-		onSelect: props.onDelete,
+		onSelect: () => {
+			emit('delete');
+		},
 	},
 ]);
 </script>

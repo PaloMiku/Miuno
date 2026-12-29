@@ -4,8 +4,6 @@
  */
 
 export const zh = {
-	expandSiderbarButton: '打开边栏',
-	collapseSiderbarButton: '收起边栏',
 	welcomeTagline1: '今天想聊点什么？',
 	welcomeTagline2: '随时待命，帮你写、查、想。',
 	welcomeTagline3: '有想法就说，我来搭把手。',

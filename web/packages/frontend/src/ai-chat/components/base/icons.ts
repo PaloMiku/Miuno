@@ -16,9 +16,7 @@ export { default as IconDownloadOutline16 } from './icons/IconDownloadOutline16.
 export { default as IconEditOutline16 } from './icons/IconEditOutline16.vue';
 export { default as IconEllipsisOutline16 } from './icons/IconEllipsisOutline16.vue';
 export { default as IconLinkOutline14 } from './icons/IconLinkOutline14.vue';
-export { default as IconMenuOutline20 } from './icons/IconMenuOutline20.vue';
 export { default as IconNewChatOutline20 } from './icons/IconNewChatOutline20.vue';
-export { default as IconPanelLeftOutline16 } from './icons/IconPanelLeftOutline16.vue';
 export { default as IconPaperclipOutline16 } from './icons/IconPaperclipOutline16.vue';
 export { default as IconPinOutline16 } from './icons/IconPinOutline16.vue';
 export { default as IconRefreshOutline16 } from './icons/IconRefreshOutline16.vue';

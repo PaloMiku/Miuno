@@ -29,7 +29,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</button>
 
 	<div :class="$style.listWrap">
-		<div :class="$style.sectionTitle">{{ t('recentChats') }}</div>
 		<div :class="$style.list">
 			<div v-if="loadFailed || chatError" :class="$style.message">
 				<span>{{ t('sessionListLoadFailed') }}</span>
@@ -38,56 +37,52 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-else-if="!chatReady" :class="$style.message">{{ t('sessionLoading') }}</div>
 			<div v-else-if="sessions.length === 0" :class="$style.message">{{ t('noChats') }}</div>
 			<template v-else>
-				<div
-					v-for="session in sessions"
-					:key="session.id"
-					:class="[$style.item, session.id === activeId && $style.itemActive]"
-					@click="onSelectSession(session.id)"
-				>
-					<div :class="$style.itemMain">
-						<input
-							v-if="editingId === session.id"
-							:class="$style.renameInput"
-							:value="session.title || t('untitledChat')"
-							autofocus
-							@click.stop
-							@focus="onRenameFocus"
-							@blur="finishRename(session.id, ($event.target as HTMLInputElement).value)"
-							@keydown="onRenameKeydown(session.id, $event)"
-						>
-						<span v-else :class="$style.itemTitle">
-							<i v-if="session.pinned" class="ti ti-pin" :class="$style.pinIcon"></i>
-							{{ session.title || t('untitledChat') }}
-						</span>
-						<button
-							type="button"
-							:class="$style.moreButton"
-							:aria-label="t('more')"
-							:title="t('more')"
-							@click.stop="openMenu(session, $event)"
-						>
-							<i class="ti ti-dots"></i>
-						</button>
-					</div>
-					<div :class="$style.itemMeta">
-						<span v-if="runningIds.includes(session.id)" :class="$style.running" aria-hidden="true">
-							<i></i><i></i><i></i>
-						</span>
-						<span v-if="formatDateFn" :class="$style.itemDate">{{ formatDateFn(session.updatedAt) }}</span>
-					</div>
+				<div v-for="group in groups" :key="group.key" :class="$style.group">
+					<div :class="$style.groupHeader">{{ group.label }}</div>
+					<SessionItem
+						v-for="session in group.sessions"
+						:key="session.id"
+						:session="session"
+						:active="session.id === activeId"
+						:running="runningIds.includes(session.id)"
+						:date="formatDateFn ? (formatDateFn(session.updatedAt) ?? undefined) : undefined"
+						@select="onSelectSession(session)"
+						@rename="onRenameSession(session, $event)"
+						@togglePin="onTogglePin(session)"
+						@delete="onDeleteSession(session)"
+					/>
 				</div>
 			</template>
 		</div>
+	</div>
+
+	<div :class="$style.footer">
+		<div :class="$style.footerBrand">
+			<DeepSeekIcon v-if="provider === 'deepseek'" :class="$style.footerIcon"/>
+		</div>
+		<button
+			type="button"
+			:class="$style.footerButton"
+			:aria-label="t('settings')"
+			:title="t('settings')"
+			@click="onOpenSettings"
+		>
+			<i class="ti ti-settings" aria-hidden="true"></i>
+		</button>
 	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { Balance } from '@/ai-chat/services/providers/types.js';
 import type { SessionSummary } from '@/ai-chat/services/chat/types.js';
 import { useTranslate } from '@/ai-chat/i18n/index.js';
 import { setStorageUserId } from '@/ai-chat/services/storage.js';
+import { useIsMobile } from '@/ai-chat/app/viewport.js';
+import DeepSeekIcon from '@/ai-chat/components/base/icons/DeepSeekIcon.vue';
+import SessionItem from '@/ai-chat/components/session/SessionItem.vue';
+import { DI } from '@/di.js';
 import { useRouter } from '@/router.js';
 import { $i } from '@/i.js';
 import * as os from '@/os.js';
@@ -95,10 +90,13 @@ import * as os from '@/os.js';
 type BalanceModule = typeof import('@/ai-chat/services/balance.js');
 type ChatModule = typeof import('@/ai-chat/services/chat/store.js');
 type FormatModule = typeof import('@/ai-chat/utils/format.js');
+type SessionGroupsModule = typeof import('@/ai-chat/services/chat/sessionGroups.js');
 type BalanceStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 const t = useTranslate();
 const router = useRouter();
+const isMobile = useIsMobile();
+const shellPanel = inject(DI.shellPanel, null);
 
 const balanceReady = ref(false);
 const balanceStatus = ref<BalanceStatus>('loading');
@@ -113,8 +111,14 @@ const loadFailed = ref(false);
 const sessions = ref<SessionSummary[]>([]);
 const activeId = ref<string | null>(null);
 const runningIds = ref<string[]>([]);
-const editingId = ref<string | null>(null);
 const formatDateFn = shallowRef<FormatModule['formatDate'] | null>(null);
+const groupSessionsFn = shallowRef<SessionGroupsModule['groupSessions'] | null>(null);
+const now = ref(Date.now());
+const provider = ref<string | null>(null);
+
+const groups = computed(() =>
+	groupSessionsFn.value ? groupSessionsFn.value(sessions.value, now.value, t) : [],
+);
 
 const balanceText = computed(() =>
 	balance.value && formatFns.value ? formatFns.value.formatBalance(balance.value) : '--',
@@ -136,7 +140,9 @@ let balanceModule: BalanceModule | null = null;
 let chatModule: ChatModule | null = null;
 let unsubscribeBalance: (() => void) | null = null;
 let unsubscribeChat: (() => void) | null = null;
+let unsubscribeSettings: (() => void) | null = null;
 let timer: number | undefined;
+let dayTimer: number | undefined;
 
 const REFRESH_INTERVAL = 60_000;
 
@@ -154,6 +160,18 @@ const applyChat = (state: { sessions: SessionSummary[]; ready: boolean; initErro
 	runningIds.value = Object.keys(state.streaming);
 };
 
+const applySettings = (state: { aiProvider: string }) => {
+	provider.value = state.aiProvider;
+};
+
+const refreshDay = () => {
+	window.clearTimeout(dayTimer);
+	const time = Date.now();
+	now.value = time;
+	const midnight = new Date(time).setHours(24, 0, 0, 0);
+	dayTimer = window.setTimeout(refreshDay, midnight - time);
+};
+
 const refresh = async () => {
 	if (!balanceModule || refreshing.value) return;
 	refreshing.value = true;
@@ -166,6 +184,7 @@ const refresh = async () => {
 
 const refreshIfVisible = () => {
 	if (window.document.visibilityState === 'visible') {
+		refreshDay();
 		void balanceModule?.refreshBalance();
 	}
 };
@@ -184,40 +203,39 @@ const navigateToAssistant = () => {
 	}
 };
 
+const closeMobilePanel = () => {
+	if (!isMobile.value || !shellPanel?.expanded.value) return;
+	shellPanel?.toggle();
+};
+
 const onNewChat = () => {
 	if (!chatModule) return;
 	chatModule.newChat();
 	navigateToAssistant();
+	closeMobilePanel();
 };
 
-const onSelectSession = (id: string) => {
-	if (!chatModule || editingId.value === id) return;
-	chatModule.selectSession(id);
+const onSelectSession = (session: SessionSummary) => {
+	if (!chatModule) return;
+	chatModule.selectSession(session.id);
 	navigateToAssistant();
+	closeMobilePanel();
 };
 
-const onRenameFocus = (event: FocusEvent) => {
-	(event.currentTarget as HTMLInputElement).select();
+const onRenameSession = (session: SessionSummary, title: string) => {
+	chatModule?.renameSession(session.id, title);
 };
 
-const finishRename = (id: string, value: string) => {
-	if (editingId.value !== id) return;
-	editingId.value = null;
-	const title = value.trim();
-	const session = sessions.value.find((item) => item.id === id);
-	if (!chatModule || !title || title === (session?.title || t('untitledChat'))) return;
-	chatModule.renameSession(id, title);
+const onTogglePin = (session: SessionSummary) => {
+	chatModule?.setSessionPinned(session.id, session.pinned !== true);
 };
 
-const onRenameKeydown = (id: string, event: KeyboardEvent) => {
-	if (event.key === 'Enter' && !event.isComposing) {
-		finishRename(id, (event.currentTarget as HTMLInputElement).value);
-	} else if (event.key === 'Escape') {
-		editingId.value = null;
-	}
+const onOpenSettings = () => {
+	closeMobilePanel();
+	router.push('/settings/assistant');
 };
 
-const deleteSession = async (session: SessionSummary) => {
+const onDeleteSession = async (session: SessionSummary) => {
 	if (!chatModule) return;
 	const { canceled } = await os.confirm({
 		type: 'warning',
@@ -233,43 +251,18 @@ const deleteSession = async (session: SessionSummary) => {
 	}
 };
 
-const openMenu = (session: SessionSummary, event: MouseEvent) => {
-	const anchor = event.currentTarget;
-	if (!(anchor instanceof HTMLElement)) return;
-	os.popupMenu([{
-		text: t('sessionItemMenuRenameOption'),
-		icon: 'ti ti-pencil',
-		action: () => {
-			editingId.value = session.id;
-		},
-	}, {
-		text: t(session.pinned ? 'unpin' : 'pin'),
-		icon: session.pinned ? 'ti ti-pinned-off' : 'ti ti-pin',
-		action: () => {
-			chatModule?.setSessionPinned(session.id, session.pinned !== true);
-		},
-	}, {
-		type: 'divider',
-	}, {
-		text: t('delete'),
-		icon: 'ti ti-trash',
-		danger: true,
-		action: () => {
-			void deleteSession(session);
-		},
-	}], anchor);
-};
-
 async function init() {
 	const userId = $i?.id;
 	if (!userId || disposed) return;
 	loadFailed.value = false;
 	try {
 		setStorageUserId(userId);
-		const [b, c, f] = await Promise.all([
+		const [b, c, f, s, g] = await Promise.all([
 			import('@/ai-chat/services/balance.js'),
 			import('@/ai-chat/services/chat/store.js'),
 			import('@/ai-chat/utils/format.js'),
+			import('@/ai-chat/services/settings.js'),
+			import('@/ai-chat/services/chat/sessionGroups.js'),
 		]);
 		if (disposed) return;
 		balanceModule = b;
@@ -279,13 +272,17 @@ async function init() {
 			formatBalanceMeta: b.formatBalanceMeta,
 		};
 		formatDateFn.value = f.formatDate;
+		groupSessionsFn.value = g.groupSessions;
 		applyBalance(b.useBalance.getState());
 		applyChat(c.useChatStore.getState());
+		applySettings(s.useSettings.getState());
 		unsubscribeBalance = b.useBalance.subscribe(applyBalance);
 		unsubscribeChat = c.useChatStore.subscribe(applyChat);
+		unsubscribeSettings = s.useSettings.subscribe(applySettings);
 		balanceReady.value = true;
 		void b.refreshBalance();
 		void c.initChat();
+		refreshDay();
 		timer = window.setInterval(refreshIfVisible, REFRESH_INTERVAL);
 		window.addEventListener('focus', refreshIfVisible);
 		window.document.addEventListener('visibilitychange', refreshIfVisible);
@@ -302,7 +299,9 @@ onBeforeUnmount(() => {
 	disposed = true;
 	unsubscribeBalance?.();
 	unsubscribeChat?.();
+	unsubscribeSettings?.();
 	window.clearInterval(timer);
+	window.clearTimeout(dayTimer);
 	window.removeEventListener('focus', refreshIfVisible);
 	window.document.removeEventListener('visibilitychange', refreshIfVisible);
 });
@@ -415,14 +414,7 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 6px;
 	min-height: 0;
-}
-
-.sectionTitle {
-	padding: 0 4px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 55%, transparent);
-	font-size: 0.8em;
 }
 
 .list {
@@ -437,142 +429,19 @@ onBeforeUnmount(() => {
 	scrollbar-color: var(--MI_THEME-scrollbarHandle) transparent;
 }
 
-.item {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	width: 100%;
-	box-sizing: border-box;
-	padding: 8px 10px;
-	border-radius: 8px;
-	color: var(--MI_THEME-fg);
-	cursor: pointer;
-
-	&:hover {
-		background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
-	}
-
-	&:hover .moreButton,
-	&.itemActive .moreButton {
-		opacity: 1;
+.group {
+	& + & {
+		margin-top: 10px;
 	}
 }
 
-.itemActive {
-	background: var(--MI_THEME-panel);
-	box-shadow: inset 0 0 0 0.5px var(--MI_THEME-divider), 0 1px 3px var(--MI_THEME-shadow);
-}
-
-.itemMain {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-}
-
-.itemTitle {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-size: 0.92em;
-	line-height: 1.4;
-}
-
-.pinIcon {
-	flex-shrink: 0;
-	font-size: 0.85em;
-	opacity: 0.6;
-}
-
-.moreButton {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	width: 24px;
-	height: 24px;
-	padding: 0;
-	border: none;
-	border-radius: 6px;
-	background: transparent;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 60%, transparent);
-	font: inherit;
-	cursor: pointer;
-	opacity: 0;
-	transition: opacity 0.15s ease, background 0.15s ease;
-
-	&:hover {
-		background: var(--MI_THEME-panelHighlight);
-		color: var(--MI_THEME-fg);
-	}
-}
-
-.renameInput {
-	display: block;
-	flex: 1;
-	min-width: 0;
-	height: 24px;
-	padding: 0 6px;
-	border: solid 0.5px var(--MI_THEME-accent);
-	border-radius: 6px;
-	background: var(--MI_THEME-panel);
-	color: var(--MI_THEME-fg);
-	font: inherit;
-	font-size: 0.92em;
-	outline: none;
-}
-
-.itemMeta {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 12px;
-}
-
-.itemDate {
-	color: color-mix(in srgb, var(--MI_THEME-fg) 45%, transparent);
-	font-size: 0.75em;
-	font-variant-numeric: tabular-nums;
-}
-
-.running {
-	display: inline-flex;
-	align-items: flex-end;
-	gap: 2px;
-	height: 10px;
-
-	i {
-		width: 2px;
-		height: 4px;
-		border-radius: 1px;
-		background: var(--MI_THEME-accent);
-		animation: runningBar 0.9s ease-in-out infinite;
-
-		&:nth-child(2) {
-			animation-delay: 0.15s;
-		}
-
-		&:nth-child(3) {
-			animation-delay: 0.3s;
-		}
-	}
-}
-
-@keyframes runningBar {
-	0%, 100% {
-		height: 4px;
-		opacity: 0.45;
-	}
-
-	50% {
-		height: 10px;
-		opacity: 1;
-	}
+.groupHeader {
+	padding: 2px 6px 4px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 55%, transparent);
+	font-size: 0.8em;
+	line-height: 18px;
+	font-weight: 500;
+	user-select: none;
 }
 
 .message {
@@ -597,6 +466,73 @@ onBeforeUnmount(() => {
 
 	&:hover {
 		background: var(--MI_THEME-buttonHoverBg);
+	}
+}
+
+.footer {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 2px 2px 0 6px;
+	color: var(--MI_THEME-navFg);
+	font-size: 12px;
+	line-height: 18px;
+	user-select: none;
+}
+
+.footerBrand {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	opacity: 0.72;
+}
+
+.footerIcon {
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+}
+
+.footerButton {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	opacity: 0.72;
+
+	i {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		font-size: 16px;
+		line-height: 1;
+
+		&::before {
+			font-size: 16px;
+		}
+	}
+
+	&:hover {
+		background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
+		opacity: 1;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--MI_THEME-focus);
+		outline-offset: -2px;
 	}
 }
 </style>

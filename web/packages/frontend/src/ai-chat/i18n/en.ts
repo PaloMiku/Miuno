@@ -6,8 +6,6 @@
 import type { zh } from './zh.js';
 
 export const en = {
-	expandSiderbarButton: 'Open sidebar',
-	collapseSiderbarButton: 'Close sidebar',
 	welcomeTagline1: 'What would you like to talk about today?',
 	welcomeTagline2: 'Ready to help you write, search and think.',
 	welcomeTagline3: 'Share an idea and we can build on it.',
