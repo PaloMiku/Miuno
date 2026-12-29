@@ -4352,6 +4352,7 @@ _composerEditor:
   italic: "Italic"
   strike: "Strikethrough"
   image: "Image"
+  emoji: "Emoji"
   inlineCode: "Inline code"
   blockCode: "Code block"
   quote: "Quote"

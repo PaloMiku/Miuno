@@ -4351,6 +4351,7 @@ _composerEditor:
   italic: "斜體"
   strike: "刪除線"
   image: "圖片"
+  emoji: "表情"
   inlineCode: "行內程式碼"
   blockCode: "程式碼區塊"
   quote: "引用"

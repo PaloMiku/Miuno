@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="root" :class="[$style.editor, { [$style.longform]: longform }]">
+<div ref="root" :class="[$style.editor, { [$style.longform]: longform, [$style.compact]: compact }]">
 	<div :class="[$style.bar, $style.tools, expanded && $style.expanded]">
 		<button v-for="(icon, key) in tools" :key="key" type="button" class="_button" :disabled="locked" :title="t[key]" :aria-label="t[key]" :aria-pressed="isActive(key)" @mousedown.prevent @click="command(key, $event.currentTarget)"><i :class="icon"></i></button>
 		<button type="button" class="_button" :class="$style.more" :disabled="locked" :aria-expanded="expanded" :aria-label="t.more" @mousedown.prevent @click="expanded = !expanded"><i class="ti ti-dots"></i></button>
@@ -18,7 +18,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="textColoring" ref="sourceMirror" :class="$style.sourceMirror" aria-hidden="true"><span v-for="segment in coloredSegments" :key="segment.start" :class="segment.category ? novelTextColorClass(segment.category) : undefined">{{ segment.text }}</span><span aria-hidden="true">&#8203;</span></div>
 			<textarea ref="source" :class="[$style.input, textColoring && $style.sourceColored]" :value="text" :placeholder="placeholder" :readonly="locked" :aria-invalid="invalid || undefined" data-testid="post-form-text" @scroll="syncSourceScroll" @input="sourceInput" @select="sourceSelection" @keyup="sourceSelection" @click="sourceSelection" @beforeinput.capture="beforeInput"></textarea>
 		</div>
-		<div v-else ref="host" :class="[$style.input, !text && $style.empty]" :data-placeholder="placeholder" @beforeinput.capture="beforeInput"></div>
+		<div v-else ref="host" :class="[$style.input, !text && $style.empty]" :data-placeholder="placeholder" @load.capture="revealCaret" @beforeinput.capture="beforeInput"></div>
+	</div>
+	<div v-if="maxLength != null" :class="$style.counter" role="status">
+		<template v-if="rejectedLength != null">{{ i18n.tsx._dialog.charactersExceeded({ current: rejectedLength, max: maxLength }) }}</template>
+		<template v-else>{{ textLength }} / {{ maxLength }}</template>
 	</div>
 	<MkComposerPanel v-if="panel" :kind="panel.kind" :part="panel.part" :content="selected(panel.part ?? panel.wrap)" @cancel="dismiss" @apply="applyPanel"/>
 </div>
@@ -26,6 +30,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import getCaretCoordinates from 'textarea-caret';
+import { getScrollContainer, getScrollPosition, getStickyBottom, getStickyTop } from '@@/js/scroll.js';
 import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
 import type { TextRange } from '@/composer/text.js';
 import type { Part } from '@/composer/mfm-source.js';
@@ -35,10 +41,11 @@ import { Autocomplete } from '@/utility/autocomplete.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { i18n } from '@/i18n.js';
 import { selectFile } from '@/utility/drive.js';
+import { emojiPicker } from '@/utility/emoji-picker.js';
 
 const MkComposerPanel = defineAsyncComponent(() => import('./MkComposerPanel.vue'));
 type Mode = 'visual' | 'source';
-const props = withDefaults(defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean; longform?: boolean; invalid?: boolean; textColoring?: boolean }>(), { longform: false, invalid: false, textColoring: false });
+const props = withDefaults(defineProps<{ modelValue: string; preview: boolean; mode: Mode; placeholder: string; locked: boolean; longform?: boolean; invalid?: boolean; textColoring?: boolean; compact?: boolean; maxLength?: number }>(), { longform: false, invalid: false, textColoring: false, compact: false });
 const emit = defineEmits<{
 	'update:modelValue': [value: string];
 	'update:preview': [value: boolean];
@@ -62,6 +69,8 @@ let composing = false;
 let justComposed = false;
 let needsFocus = false;
 const text = ref(props.modelValue);
+const rejectedLength = ref<number | null>(null);
+const textLength = computed(() => Array.from(text.value).length);
 const parts = computed(() => readParts(text.value));
 const coloredSegments = computed(() => segmentTextColoring(text.value));
 const caret = (n: number) => ({ start: n, end: n });
@@ -70,7 +79,7 @@ const path = computed(() => ancestors(parts.value, range.value));
 const layers = computed(() => path.value.filter(p => p.kind === 'fn'));
 const panel = shallowRef<{ kind: 'effects' | 'link' | 'blockCode'; part?: Part; wrap?: Part }>();
 const tools = {
-	bold: 'ti ti-bold', italic: 'ti ti-italic', strike: 'ti ti-strikethrough', image: 'ti ti-photo', effects: 'ti ti-palette', link: 'ti ti-link',
+	bold: 'ti ti-bold', italic: 'ti ti-italic', strike: 'ti ti-strikethrough', image: 'ti ti-photo', emoji: 'ti ti-mood-smile', effects: 'ti ti-palette', link: 'ti ti-link',
 	inlineCode: 'ti ti-code', blockCode: 'ti ti-source-code', quote: 'ti ti-blockquote', center: 'ti ti-align-center',
 };
 type Tool = keyof typeof tools | 'clear' | 'undo' | 'redo';
@@ -78,20 +87,49 @@ const wrappers = {
 	bold: ['**', '**'], italic: ['<i>', '</i>'], strike: ['~~', '~~'], inlineCode: ['`', '`'],
 	quote: ['> ', ''], center: ['<center>', '</center>'],
 };
-type Snapshot = { text: string; range: TextRange };
+type Snapshot = { text: string; range: TextRange; scrollTop?: number };
 const past: Snapshot[] = [];
 const future: Snapshot[] = [];
 const pending = ref(new Set<keyof typeof wrappers>());
 let lastTyped = 0;
 
 function snapshot() {
-	return { text: text.value, range: range.value };
+	return { text: text.value, range: range.value, scrollTop: props.longform ? getScrollPosition(root.value) : undefined };
 }
 
 function focus() {
 	if (editor) editor.view.focus();
 	else if (source.value) source.value.focus();
 	else needsFocus = true;
+}
+
+let revealFrame = 0;
+
+function revealCaret() {
+	if (!props.longform || revealFrame) return;
+	revealFrame = window.requestAnimationFrame(() => {
+		revealFrame = 0;
+		const el = source.value ?? editor?.view.dom;
+		if (!el || window.document.activeElement !== el || composing || !root.value) return;
+		const container = getScrollContainer(root.value);
+		const bounds = container?.getBoundingClientRect();
+		const viewport = window.visualViewport;
+		const top = Math.max(bounds?.top ?? 0, viewport?.offsetTop ?? 0) + getStickyTop(root.value, container)
+			+ (root.value.firstElementChild?.clientHeight ?? 0) + 8;
+		const bottom = Math.min(bounds?.bottom ?? window.innerHeight, viewport ? viewport.offsetTop + viewport.height : window.innerHeight)
+			- getStickyBottom(root.value, container) - 12;
+		let rect;
+		if (source.value) {
+			const point = getCaretCoordinates(source.value, source.value.selectionEnd);
+			const y = source.value.getBoundingClientRect().top + point.top - source.value.scrollTop;
+			rect = { top: y, bottom: y + point.height };
+		} else if (editor) {
+			rect = editor.view.coordsAtPos(editor.view.state.selection.head);
+		}
+		if (!rect || bottom <= top) return;
+		const delta = rect.top < top ? rect.top - top : Math.max(0, rect.bottom - bottom);
+		if (delta) (container ?? window).scrollBy(0, delta);
+	});
 }
 
 function sync() {
@@ -119,6 +157,7 @@ function setSelection(r: TextRange) {
 }
 
 function restore(s: Snapshot) {
+	rejectedLength.value = null;
 	text.value = s.text;
 	range.value = s.range;
 	emit('update:modelValue', s.text);
@@ -127,6 +166,17 @@ function restore(s: Snapshot) {
 
 function change(value: string, r: TextRange, typing = false) {
 	if (composing) return;
+	// Reject the edit as a unit. Truncating the whole document loses the
+	// original suffix and can leave an incomplete image or MFM delimiter.
+	if (props.maxLength != null) {
+		const length = Array.from(value).length;
+		if (length > props.maxLength && length >= textLength.value) {
+			rejectedLength.value = length;
+			sync();
+			return;
+		}
+		rejectedLength.value = null;
+	}
 	if (typing && pending.value.size && value.length > text.value.length && r.start > range.value.start) {
 		applyPending(value.slice(range.value.start, r.start));
 		return;
@@ -139,6 +189,7 @@ function change(value: string, r: TextRange, typing = false) {
 		future.length = 0;
 		restore({ text: value, range: r });
 		if (typing) autocomplete?.onInput();
+		if (window.visualViewport && window.visualViewport.height < window.innerHeight) revealCaret();
 	} else setSelection(r);
 }
 
@@ -176,6 +227,7 @@ function finishComposition(event: CompositionEvent) {
 		composing = false;
 		if (editor) editor.flush();
 		else sourceInput();
+		revealCaret();
 	});
 }
 
@@ -256,27 +308,72 @@ function wrap(open: string, close: string, inner: string, r: TextRange) {
 async function insertImage(anchor: EventTarget | null | undefined) {
 	if (props.locked) return;
 	autocomplete?.close();
+	const r = range.value;
+	const original = text.value;
 	try {
 		const file = await selectFile({ anchorElement: anchor ?? null, multiple: false, label: t.image });
-		if (!file || props.locked) return;
+		if (!file || props.locked || original !== text.value) return;
 		const alt = file.name.replace(/\.[^.]+$/, '').replaceAll('[', ' ').replaceAll(']', ' ').replaceAll('\n', ' ').trim() || t.image;
 		const url = file.url.replaceAll(' ', '%20').replaceAll('(', '%28').replaceAll(')', '%29');
 		const markdown = `![${alt}](${url})`;
-		const r = range.value;
 		const before = text.value.slice(0, r.start);
 		const after = text.value.slice(r.end);
 		const prefix = r.start === 0 || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-		const suffix = r.end === text.value.length || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+		const suffix = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
 		focus();
-		replaceRange(r, prefix + markdown + suffix, caret(r.start + prefix.length + markdown.length));
+		replaceRange(r, prefix + markdown + suffix, caret(r.start + prefix.length + markdown.length + 2));
+		revealCaret();
 	} catch {
 		// canceled or upload failed (the upload helper reports errors)
 	}
 }
 
+function openEmojiPicker(anchor: EventTarget | null | undefined) {
+	if (props.locked || !(anchor instanceof HTMLElement)) return;
+	autocomplete?.close();
+	let pos = range.value.start;
+	let posEnd = range.value.end;
+	emojiPicker.show(anchor, emoji => {
+		if (props.locked) return;
+		replaceRange({ start: pos, end: posEnd }, emoji);
+		pos = range.value.start;
+		posEnd = pos;
+	}, () => {
+		void nextTick(focus);
+	});
+}
+
+// Split only the selected format. Reopen nested markup on both sides
+// when a selection boundary falls inside another formatted run.
+function removeInlineFormat(part: Part, selection: TextRange) {
+	const inner = body(part);
+	const start = Math.max(inner.start, selection.start);
+	const end = Math.min(inner.end, selection.end);
+	if (start >= end) return;
+
+	function splitAt(offset: number) {
+		const nested = ancestors(part.children, caret(offset));
+		return {
+			opening: nested.map(child => child.open).join(''),
+			closing: nested.reverse().map(child => child.close).join(''),
+		};
+	}
+
+	const first = splitAt(start);
+	const last = splitAt(end);
+	const left = start > inner.start ? text.value.slice(part.start, start) + first.closing + part.close : '';
+	const right = end < inner.end ? part.open + last.opening + text.value.slice(end, part.end) : '';
+	const from = part.start + left.length + first.opening.length;
+	replaceRange(part, left + first.opening + text.value.slice(start, end) + last.closing + right, { start: from, end: from + end - start });
+}
+
 function command(key: Tool, anchor?: EventTarget | null) {
 	if (props.locked || composing) return;
 	autocomplete?.close();
+	if (key === 'emoji') {
+		openEmojiPicker(anchor);
+		return;
+	}
 	if (key === 'image') {
 		void insertImage(anchor);
 		return;
@@ -296,6 +393,10 @@ function command(key: Tool, anchor?: EventTarget | null) {
 		lastTyped = 0;
 		pending.value.clear();
 		restore(item);
+		if (item.scrollTop != null) {
+			(getScrollContainer(root.value) ?? window).scrollTo({ top: item.scrollTop, behavior: 'instant' });
+		}
+		revealCaret();
 	} else if (key === 'clear') {
 		pending.value.clear();
 		const target = path.value.find(p => body(p).start === r.start && body(p).end === r.end) ?? (r.start === r.end ? path.value[0] : null) ?? r;
@@ -319,6 +420,8 @@ function command(key: Tool, anchor?: EventTarget | null) {
 		} else {
 			replaceRange(r, part.close + part.open, caret(r.start + part.close.length));
 		}
+	} else if (part && r.start !== r.end && ['bold', 'italic', 'strike', 'inlineCode'].includes(part.kind)) {
+		removeInlineFormat(part, r);
 	} else if (part) {
 		wrap('', '', selected(part), part);
 	} else if (r.start === r.end && visual.value) {
@@ -396,11 +499,13 @@ async function applyMode(next: Mode) {
 	focus();
 	const el = source.value ?? host.value;
 	if (el) el.scrollTop = scrollTop;
+	revealCaret();
 }
 
 watch(() => props.mode, next => { void applyMode(next); });
 watch(() => props.modelValue, value => {
 	if (value === text.value) return;
+	rejectedLength.value = null;
 	past.length = future.length = 0;
 	pending.value.clear();
 	text.value = value;
@@ -418,8 +523,15 @@ watch(() => props.textColoring, () => {
 	editor?.view.updateState(editor.view.state);
 	void nextTick(syncSourceScroll);
 });
-onMounted(connect);
-onBeforeUnmount(disconnect);
+onMounted(() => {
+	if (props.longform) window.visualViewport?.addEventListener('resize', revealCaret);
+	void connect();
+});
+onBeforeUnmount(() => {
+	window.visualViewport?.removeEventListener('resize', revealCaret);
+	window.cancelAnimationFrame(revealFrame);
+	disconnect();
+});
 defineExpose({ focus, getText: () => text.value, getSelection: () => range.value, setSelection, insertText, replaceRange,
 															showEffects: () => command('effects'), element: () => source.value ?? host.value ?? root.value });
 </script>
@@ -490,6 +602,11 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	.tools button { min-width: 36px; }
 }
 
+@container (max-width: 475px) {
+	.compact .bar, .compact .input { --pad: 10px; }
+	.compact .bar button { min-height: 28px; min-width: 28px; }
+}
+
 .sourceWrap {
 	position: relative;
 	overflow: hidden;
@@ -548,8 +665,9 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 		white-space: pre-wrap;
 		outline: none;
 
-		img {
-			display: block;
+		img[data-source] {
+			display: inline-block;
+			vertical-align: bottom;
 			max-width: 100%;
 			height: auto;
 			margin: 8px 0;
@@ -581,6 +699,41 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 	:global(.mfm-active) { outline: 1px solid var(--MI_THEME-accent); border-radius: 3px; }
 }
 
+.counter {
+	padding: 0 var(--pad) 6px;
+	font-size: .78em;
+	text-align: end;
+	opacity: .55;
+}
+
+.compact {
+	--pad: 10px;
+
+	.bar {
+		padding: 2px;
+	}
+
+	.bar button {
+		min-height: 28px;
+		min-width: 28px;
+	}
+
+	.input {
+		padding: 6px 10px;
+		min-height: 40px;
+		font-size: 100%;
+
+		:global(.ProseMirror) {
+			min-height: 24px;
+		}
+	}
+
+	.sourceMirror {
+		padding: 6px 10px;
+		font-size: 100%;
+	}
+}
+
 .empty::before {
 	position: absolute;
 	content: attr(data-placeholder);
@@ -605,14 +758,18 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 		box-shadow: inset 0 -0.5px 0 var(--MI_THEME-divider);
 	}
 
-	.input {
-		field-sizing: content;
-		min-height: clamp(340px, calc(100dvh - 380px), 680px);
-		max-height: none;
+	.input,
+	.sourceMirror {
 		padding: 16px var(--pad);
 		font-size: clamp(1.1rem, 2.8cqi, 1.3rem);
 		line-height: 1.9;
 		letter-spacing: 0.01em;
+	}
+
+	.input {
+		field-sizing: content;
+		min-height: clamp(340px, calc(100dvh - 380px), 680px);
+		max-height: none;
 
 		:global(.ProseMirror) {
 			min-height: clamp(308px, calc(100dvh - 412px), 648px);

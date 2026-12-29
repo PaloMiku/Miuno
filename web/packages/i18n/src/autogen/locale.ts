@@ -16841,6 +16841,10 @@ export interface Locale extends ILocale {
          */
         "image": string;
         /**
+         * 絵文字
+         */
+        "emoji": string;
+        /**
          * インラインコード
          */
         "inlineCode": string;

@@ -118,6 +118,18 @@ function indexDocument(doc: Node) {
 // At that boundary ProseMirror's default Backspace deletes the entire node.
 function deleteAtBoundary(view: EditorView, backward: boolean) {
 	const { selection, doc, tr } = view.state;
+	// Drop one paragraph separator with an isolated image, keeping the
+	// separator between the surrounding paragraphs and any extra blank lines.
+	const startPos = selection.from - (selection.empty && backward ? 1 : 0);
+	if (startPos >= 0 && selection.to - selection.from <= 1 && doc.nodeAt(startPos)?.type.name === 'image') {
+		const endPos = startPos + 1;
+		const before = doc.resolve(startPos).nodeBefore?.text?.endsWith('\n\n');
+		const after = doc.resolve(endPos).nodeAfter?.text?.startsWith('\n\n');
+		const removeAfter = after && (before || startPos === 0);
+		const removeBefore = before && endPos === doc.content.size;
+		view.dispatch(tr.delete(removeBefore ? startPos - 2 : startPos, removeAfter ? endPos + 2 : endPos).scrollIntoView());
+		return true;
+	}
 	if (!selection.empty) return false;
 	let pos = selection.from;
 	let parent = doc.resolve(pos);
@@ -305,6 +317,8 @@ export function mountVisualEditor(host: HTMLElement, context: AppContext, option
 		}
 		tr.setSelection(TextSelection.create(tr.doc, index.position(range.start), index.position(range.end)));
 		view.updateState(view.state.apply(tr));
+		// Source offsets inside an atom or a hidden delimiter have no DOM caret.
+		options.select(rangeOf(view.state));
 	}
 
 	return {

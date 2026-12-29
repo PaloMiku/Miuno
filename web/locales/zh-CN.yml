@@ -4352,6 +4352,7 @@ _composerEditor:
   italic: "斜体"
   strike: "删除线"
   image: "图片"
+  emoji: "表情"
   inlineCode: "行内代码"
   blockCode: "代码块"
   quote: "引用"

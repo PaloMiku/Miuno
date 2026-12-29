@@ -6,6 +6,7 @@
 import * as mfm from 'mfm-js';
 import { MFM_TAGS, MFM_PARAMS } from '@@/js/const.js';
 import type { TextRange } from './text.js';
+import { parseNovelRichText } from '@/pages/novels/rich-text.js';
 
 export type Part = TextRange & {
 	kind: string;
@@ -20,9 +21,25 @@ export function body(part: Part): TextRange {
 	return { start: part.start + part.open.length, end: part.end - part.close.length };
 }
 
+// Leave image markup in the gaps for the visual editor. MFM otherwise
+// consumes the label and URL as a link and leaves the leading ! as text.
+export function readParts(source: string): Part[] {
+	const parts: Part[] = [];
+	let offset = 0;
+	for (const fragment of parseNovelRichText(source)) {
+		if (fragment.type === 'image') {
+			offset += fragment.source.length;
+		} else {
+			parts.push(...readMfm(fragment.value, offset));
+			offset += fragment.value.length;
+		}
+	}
+	return parts;
+}
+
 // Match the parser's tree against the original string. Never serialize the AST
 // back into the post: aliases and whitespace between blocks are significant.
-export function readParts(source: string): Part[] {
+function readMfm(source: string, base: number): Part[] {
 	let pos = 0;
 
 	function take(value: string) {
@@ -87,13 +104,8 @@ export function readParts(source: string): Part[] {
 						const prefix = line.startsWith('> ') ? '> ' : '>';
 						const inner = line.slice(prefix.length);
 						const offset = pos + prefix.length;
-						const nested = inner.startsWith('>') ? [] : readParts(inner);
-
-						function shift(p: Part): Part {
-							return { ...p, start: p.start + offset, end: p.end + offset, children: p.children.map(shift) };
-						}
-
-						result.push({ kind, start: pos, end: pos + line.length, open: prefix, close: '', children: nested.map(shift) });
+						const nested = inner.startsWith('>') ? [] : readMfm(inner, offset);
+						result.push({ kind, start: pos, end: pos + line.length, open: prefix, close: '', children: nested });
 						pos += line.length + 1;
 					}
 					pos--;
@@ -129,7 +141,12 @@ export function readParts(source: string): Part[] {
 		return result;
 	}
 
-	return read(mfm.parse(source));
+	function shift(p: Part): Part {
+		return { ...p, start: p.start + base, end: p.end + base, children: p.children.map(shift) };
+	}
+
+	const parts = read(mfm.parse(source));
+	return base ? parts.map(shift) : parts;
 }
 
 export function ancestors(parts: Part[], range: TextRange): Part[] {

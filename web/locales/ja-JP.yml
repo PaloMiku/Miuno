@@ -4466,6 +4466,7 @@ _composerEditor:
   italic: "斜体"
   strike: "取り消し線"
   image: "画像"
+  emoji: "絵文字"
   inlineCode: "インラインコード"
   blockCode: "コードブロック"
   quote: "引用"
