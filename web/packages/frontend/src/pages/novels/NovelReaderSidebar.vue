@@ -22,11 +22,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</header>
 
 				<NovelCommentsPanel
-					v-if="drawer === 'comments'"
+					v-if="drawer === 'comments' && bookId"
 					:key="chapterId + ':' + ($i?.id ?? 'guest')"
 					v-model:tab="tab"
 					v-model:selectedParagraph="selectedParagraph"
-					:bookId="context.book.id"
+					:bookId="bookId"
 					:focusId="focusId"
 					:chapterId="chapterId"
 					@refreshCounts="refreshCounts"
@@ -34,61 +34,62 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-else-if="drawer === 'catalog'" :class="$style.catalogBody">
 					<MkLoading v-if="catalogLoading && catalogChapters.length === 0"/>
 					<MkResult v-else-if="catalogFailed && catalogChapters.length === 0" type="error" :text="t.loadError">
-						<MkButton primary rounded @click="fetchCatalogPage(context.book.id)">
+						<MkButton primary rounded @click="fetchCatalogPage(bookId)">
 							<i class="ti ti-refresh"></i> {{ i18n.ts.retry }}
 						</MkButton>
 					</MkResult>
 					<div v-else :class="$style.catalogList">
-						<section v-for="group in catalogGroups" :key="catalogGroupKey(group)" :class="$style.catalogGroup">
+						<section v-for="(group, index) in catalogGroups" :key="catalogGroupKey(group)" :class="$style.catalogGroup">
 							<button
 								v-if="group.volume || catalogVolumes.length"
 								type="button"
 								class="_button"
 								:class="$style.catalogGroupTitle"
-								:aria-expanded="!isCatalogGroupCollapsed(catalogGroupKey(group))"
-								@click="toggleCatalogGroup(catalogGroupKey(group))"
+								:aria-expanded="!isCatalogGroupCollapsed(group, index)"
+								@click="toggleCatalogGroup(group, index)"
 							>
 								<span :class="$style.catalogGroupTitleText">
 									<i
 										class="ti ti-chevron-down"
-										:class="[$style.catalogGroupChevron, { [$style.collapsed]: isCatalogGroupCollapsed(catalogGroupKey(group)) }]"
+										:class="[$style.catalogGroupChevron, { [$style.collapsed]: isCatalogGroupCollapsed(group, index) }]"
 									></i>
 									<strong>{{ group.volume ? convertChineseText(group.volume.title, reader.chineseConversion) : t.noVolume }}</strong>
 								</span>
 								<small>{{ group.volume ? group.volume.chapterCount : group.chapters.length }}</small>
 							</button>
-							<template v-if="!isCatalogGroupCollapsed(catalogGroupKey(group))">
-								<MkA
+							<template v-if="!isCatalogGroupCollapsed(group, index)">
+								<component
+									:is="bookId ? MkA : 'button'"
+									v-bind="bookId ? { to: '/novels/' + chapter.id } : { type: 'button' }"
 									v-for="chapter in group.chapters"
 									:key="chapter.id"
-									:to="'/novels/' + chapter.id"
 									class="_button"
-									:class="[$style.catalogItem, { [$style.catalogItemActive]: chapter.id === context.chapter.id }]"
-									:aria-current="chapter.id === context.chapter.id ? 'page' : undefined"
-									@click="closeDrawer"
+									:class="[$style.catalogItem, { [$style.catalogItemActive]: chapter.id === currentId }]"
+									:aria-current="chapter.id === currentId ? 'page' : undefined"
+									@click="selectChapter(chapter.id)"
 								>
 									<span :class="$style.catalogItemTitle">
-										{{ convertChineseText(chapter.title, reader.chineseConversion) }}
+										<span v-if="chapter.number">{{ chapter.number }} · </span>{{ convertChineseText(chapter.title, reader.chineseConversion) }}
 										<small v-if="chapter.draft" :class="$style.catalogBadge">{{ i18n.ts.draft }}</small>
 									</span>
 									<small v-if="chapter.excerpt" :class="$style.catalogExcerpt">{{ convertChineseText(chapter.excerpt, reader.chineseConversion) }}</small>
-									<small :class="$style.catalogMeta">{{ chapter.length.toLocaleString() }} {{ t.characters }}</small>
-								</MkA>
+									<small v-if="chapter.length != null" :class="$style.catalogMeta">{{ chapter.length.toLocaleString() }} {{ t.characters }}</small>
+								</component>
 							</template>
 						</section>
 						<MkLoading v-if="catalogLoading"/>
 						<MkInfo v-else-if="catalogFailed" warn>
 							<div :class="$style.catalogErrorRow">
 								<span>{{ t.loadError }}</span>
-								<MkButton small @click="fetchCatalogPage(context.book.id)">{{ i18n.ts.retry }}</MkButton>
+								<MkButton small @click="fetchCatalogPage(bookId)">{{ i18n.ts.retry }}</MkButton>
 							</div>
 						</MkInfo>
-						<MkButton v-else-if="catalogMore" full @click="fetchCatalogPage(context.book.id)">
+						<MkButton v-else-if="catalogMore" full @click="fetchCatalogPage(bookId)">
 							<i class="ti ti-chevron-down"></i> {{ i18n.ts.loadMore }}
 						</MkButton>
 					</div>
 				</div>
-				<NovelReaderSettings v-else-if="drawer === 'settings'" :reader="reader"/>
+				<NovelReaderSettings v-else-if="drawer === 'settings'" :reader="reader" :comments="bookId != null"/>
 			</aside>
 		</div>
 	</Transition>
@@ -100,38 +101,56 @@ import NovelCommentsPanel from './NovelCommentsPanel.vue';
 import NovelReaderSettings from './NovelReaderSettings.vue';
 import { BOOK_PAGE_SIZE, fetchBookChapters, fetchBookVolumes } from './books.js';
 import { convertChineseText } from './chineseConversion.js';
-import type { BookChapter, BookVolume, ChapterContext } from './books.js';
+import type { BookChapter, BookVolume } from './books.js';
+import { groupLocalChapters } from './localBooks.js';
+import type { LocalBookChapter } from './localBooks.js';
 import type { ReaderPreferences } from './reader.js';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
+import MkA from '@/components/global/MkA.vue';
 import MkResult from '@/components/global/MkResult.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 
 const props = defineProps<{
-	context: ChapterContext;
+	reader: ReaderPreferences;
+	bookId?: string;
+	currentId: string;
+	localChapters?: LocalBookChapter[];
 	chapterId: string;
 	focusId?: string;
 }>();
 const emit = defineEmits<{
 	refreshCounts: [chapterId: string];
+	selectChapter: [id: string];
 }>();
 const t = i18n.ts._novels;
 const drawerTitles = { settings: t.readerSettings, catalog: t.readerContents, comments: t.commentSidebar };
 type ReaderDrawer = keyof typeof drawerTitles;
 const drawer = defineModel<ReaderDrawer | null>('drawer', { required: true });
-const reader = defineModel<ReaderPreferences>('reader', { required: true });
 const tab = defineModel<'chapter' | 'paragraph' | 'book'>('tab', { required: true });
 const selectedParagraph = defineModel<number | null>('selectedParagraph', { required: true });
 const catalogChapters = ref<BookChapter[]>([]);
 const catalogVolumes = ref<BookVolume[]>([]);
 const catalogGroupOverrides = ref(new Map<string, boolean>());
-const catalogGroups = computed(() => {
+type CatalogChapter = Pick<BookChapter, 'id' | 'title'> & Partial<Pick<BookChapter, 'draft' | 'excerpt' | 'length'>> & { number?: number };
+type CatalogGroup = {
+	volumeId: string | null;
+	volume: Pick<BookVolume, 'title' | 'chapterCount'> | null;
+	chapters: CatalogChapter[];
+};
+
+const catalogGroups = computed<CatalogGroup[]>(() => {
+	const groups: CatalogGroup[] = [];
+	if (props.localChapters) {
+		return groupLocalChapters(props.localChapters, (chapter, index) => ({
+			id: chapter.id, title: chapter.title, number: index + 1,
+		}));
+	}
 	if (catalogVolumes.value.length === 0) {
 		return [{ volumeId: null, volume: null, chapters: catalogChapters.value }];
 	}
-	const groups: { volumeId: string | null; volume: BookVolume | null; chapters: BookChapter[] }[] = [];
 	for (const volume of catalogVolumes.value) {
 		const items = catalogChapters.value.filter(chapter => chapter.volumeId === volume.id);
 		if (items.length) groups.push({ volumeId: volume.id, volume, chapters: items });
@@ -146,19 +165,18 @@ function catalogGroupKey(group: { volumeId: string | null }): string {
 	return group.volumeId ?? 'ungrouped';
 }
 
-function isCatalogGroupCollapsed(key: string): boolean {
-	const override = catalogGroupOverrides.value.get(key);
+const activeGroupIndex = computed(() => catalogGroups.value.findIndex(group =>
+	group.chapters.some(chapter => chapter.id === props.currentId)));
+
+function isCatalogGroupCollapsed(group: CatalogGroup, index: number): boolean {
+	const override = catalogGroupOverrides.value.get(catalogGroupKey(group));
 	if (override != null) return override;
-	const groups = catalogGroups.value;
-	const currentIndex = groups.findIndex(group => group.chapters.some(chapter => chapter.id === props.context.chapter.id));
-	const index = groups.findIndex(group => catalogGroupKey(group) === key);
-	return currentIndex >= 0 && index > currentIndex;
+	if (props.localChapters) return group.volume != null && index !== activeGroupIndex.value;
+	return activeGroupIndex.value >= 0 && index > activeGroupIndex.value;
 }
 
-function toggleCatalogGroup(key: string): void {
-	const next = new Map(catalogGroupOverrides.value);
-	next.set(key, !isCatalogGroupCollapsed(key));
-	catalogGroupOverrides.value = next;
+function toggleCatalogGroup(group: CatalogGroup, index: number): void {
+	catalogGroupOverrides.value.set(catalogGroupKey(group), !isCatalogGroupCollapsed(group, index));
 }
 
 const catalogLoading = ref(false);
@@ -173,11 +191,17 @@ function closeDrawer(): void {
 	drawer.value = null;
 }
 
+function selectChapter(id: string): void {
+	closeDrawer();
+	if (props.localChapters) emit('selectChapter', id);
+}
+
 function refreshCounts(): void {
 	emit('refreshCounts', props.chapterId);
 }
 
-async function fetchCatalogPage(bookId: string): Promise<void> {
+async function fetchCatalogPage(bookId?: string): Promise<void> {
+	if (!bookId) return;
 	if (catalogLoading.value && catalogBookId === bookId) return;
 	let isNewBook = false;
 	if (catalogBookId !== bookId) {
@@ -220,10 +244,10 @@ function loadCatalogIfNeeded(bookId: string): void {
 }
 
 watch(drawer, value => {
-	if (value === 'catalog') loadCatalogIfNeeded(props.context.book.id);
+	if (value === 'catalog' && props.bookId) loadCatalogIfNeeded(props.bookId);
 }, { immediate: true, flush: 'sync' });
 
-watch(() => props.context.book.id, bookId => {
+watch(() => props.bookId, bookId => {
 	if (catalogBookId !== '' && catalogBookId !== bookId) {
 		catalogGeneration++;
 		catalogController?.abort();
@@ -237,7 +261,11 @@ watch(() => props.context.book.id, bookId => {
 		catalogLoading.value = false;
 		catalogFailed.value = false;
 	}
-	if (drawer.value === 'catalog') loadCatalogIfNeeded(bookId);
+	if (drawer.value === 'catalog' && bookId) loadCatalogIfNeeded(bookId);
+});
+
+watch(() => props.localChapters, () => {
+	catalogGroupOverrides.value = new Map();
 });
 
 onBeforeUnmount(() => {

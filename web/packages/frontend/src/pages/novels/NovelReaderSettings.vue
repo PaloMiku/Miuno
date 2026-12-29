@@ -46,6 +46,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkSelect v-model="reader.pageTurn" :items="pageTurnOptions" large>
 				<template #label>{{ t.readerPageTurn }}</template>
 			</MkSelect>
+			<MkSwitch v-model="reader.statusBar">
+				<template #label>{{ t.readerStatusBar }}</template>
+			</MkSwitch>
 			<div :class="$style.steppers">
 				<div v-for="item in ranges" :key="item.key" :class="$style.stepperRow">
 					<span :class="$style.stepperLabel">{{ item.label }}</span>
@@ -84,7 +87,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ t.paragraphIndent }}</template>
 				<template #caption>{{ t.paragraphIndentDescription }}</template>
 			</MkSwitch>
-			<MkSelect v-model="reader.badges" :items="badgeOptions" large>
+			<MkSelect v-if="comments" v-model="reader.badges" :items="badgeOptions" large>
 				<template #label>{{ t.readerBadges }}</template>
 			</MkSelect>
 			<MkSelect v-model="reader.chineseConversion" :items="chineseConversionOptions" large>
@@ -115,6 +118,7 @@ import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	reader: ReaderPreferences;
+	comments: boolean;
 }>();
 
 const reader = props.reader;

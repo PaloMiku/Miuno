@@ -375,8 +375,14 @@ export const ROUTE_DEF = [{
 	path: '/novels/books/:bookId',
 	component: page(() => import('@/pages/novels/BookDetail.vue')),
 }, {
+	path: '/novels/drive/:fileId/details',
+	component: page(() => import('@/pages/novels/DriveBookDetail.vue')),
+	loginRequired: true,
+}, {
 	path: '/novels/drive/:fileId',
-	component: page(() => import('@/pages/novels/readDrive.vue')),
+	preserveComponent: true,
+	query: { chapter: 'driveChapter' },
+	component: page(() => import('@/pages/novels/read.vue')),
 	loginRequired: true,
 }, {
 	path: '/novels/:novelId/edit',

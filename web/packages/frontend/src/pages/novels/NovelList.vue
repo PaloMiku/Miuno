@@ -5,88 +5,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="_gaps">
-	<DriveBookshelf v-if="mode === 'shelf'"/>
-	<MkLoading v-if="loading && displayBooks.length === 0"/>
-	<MkError v-else-if="failed && displayBooks.length === 0" @retry="reset"/>
+	<MkLoading v-if="pending && !hasBooks"/>
+	<MkError v-else-if="failed && !hasBooks" @retry="reset"/>
 	<template v-else>
-		<MkInfo v-if="failed && displayBooks.length" warn>
+		<MkInfo v-if="failed && hasBooks" warn>
 			<div :class="$style.errorRow">
 				<span>{{ t.loadError }}</span>
 				<MkButton small @click="loadMore">{{ i18n.ts.retry }}</MkButton>
 			</div>
 		</MkInfo>
-		<div v-if="displayBooks.length" class="_gaps">
-			<article v-for="entry in displayBooks" :key="entry.key" class="_panel" :class="$style.card">
+		<NovelShelfGrid v-if="mode === 'shelf' && filteredShelf.length">
+			<NovelBookCard
+				v-for="item in filteredShelf"
+				:key="item.id"
+				:book="item.book"
+				:to="bookPath(item.book.id)"
+				:progress="item.progress"
+				:resumeTo="item.progress ? '/novels/' + item.progress.chapterId : undefined"
+			/>
+		</NovelShelfGrid>
+		<div v-else-if="mode === 'mine' && books.length" class="_gaps">
+			<article v-for="book in books" :key="book.id" class="_panel" :class="$style.card">
 				<div :class="$style.main">
-					<MkA :to="bookPath(entry.book.id)" :class="$style.listCoverLink">
-						<NovelCover :book="entry.book" size="mini"/>
+					<MkA :to="bookPath(book.id)" :class="$style.listCoverLink">
+						<NovelCover :book="book" size="mini"/>
 					</MkA>
 					<div :class="$style.cardBody">
-						<h2 :title="entry.book.title">
-							<MkA :to="bookPath(entry.book.id)" :class="$style.cardTitle">{{ entry.book.title }}</MkA>
+						<h2 :title="book.title">
+							<MkA :to="bookPath(book.id)" :class="$style.cardTitle">{{ book.title }}</MkA>
 						</h2>
-						<p v-if="entry.book.description" :title="entry.book.description" :class="$style.description">{{ entry.book.description }}</p>
-						<p
-							v-else-if="entry.book.latestChapterExcerpt"
-							:title="entry.book.latestChapterExcerpt"
-							:class="$style.description"
-						>{{ entry.book.latestChapterExcerpt }}</p>
+						<p v-if="book.description || book.latestChapterExcerpt" :title="book.description || book.latestChapterExcerpt" :class="$style.description">{{ book.description || book.latestChapterExcerpt }}</p>
 						<div :class="$style.meta">
-							<NovelAuthor :username="entry.book.username" :class="$style.author"/>
-							<MkA :to="bookPath(entry.book.id)" :class="$style.chapterCount">{{ i18n.tsx._novels.totalChapters({ n: entry.book.chapterCount }) }}</MkA>
-							<span v-if="mode === 'mine' && (entry.book.draft || entry.book.hasDrafts)" :class="$style.badge">{{ i18n.ts.draft }}</span>
-							<span v-if="entry.book.latestChapterId">
-								{{ t.latestChapter }} · {{ entry.book.latestChapterTitle }}
-							</span>
-							<span v-if="entry.shelf?.progress" :class="$style.progress">
-								<i class="ti ti-history"></i>
-								{{ t.lastRead }} · {{ entry.shelf.progress.chapterTitle }} · {{ Math.round(entry.shelf.progress.position / 100) }}%
-							</span>
+							<NovelAuthor :username="book.username" :class="$style.author"/>
+							<MkA :to="bookPath(book.id)" :class="$style.chapterCount">{{ i18n.tsx._novels.totalChapters({ n: book.chapterCount }) }}</MkA>
+							<span v-if="book.draft || book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
+							<span v-if="book.latestChapterId">{{ t.latestChapter }} · {{ book.latestChapterTitle }}</span>
 						</div>
 					</div>
 				</div>
 				<div :class="$style.actions">
-					<template v-if="mode === 'shelf' && entry.shelf">
-						<MkButton
-							v-if="entry.shelf.progress"
-							primary
-							small
-							type="routerLink"
-							:to="'/novels/' + entry.shelf.progress.chapterId"
-						>
-							<i class="ti ti-player-play"></i> {{ t.continueReading }}
-						</MkButton>
-						<MkButton
-							v-else-if="entry.book.latestChapterId"
-							primary
-							small
-							type="routerLink"
-							:to="'/novels/' + entry.book.latestChapterId"
-						>
-							<i class="ti ti-player-play"></i> {{ t.latestChapter }}
-						</MkButton>
-						<MkButton
-							small
-							:wait="removingBookId === entry.book.id"
-							@click="removeFromShelf(entry.book.id)"
-						>
-							<i class="ti ti-books-off"></i> {{ t.removeFromShelf }}
-						</MkButton>
-					</template>
-					<template v-else-if="mode === 'mine'">
-						<MkButton small type="routerLink" :to="bookPath(entry.book.id) + '/edit'">
-							<i class="ti ti-pencil"></i> {{ i18n.ts.edit }}
-						</MkButton>
-						<MkButton primary small type="routerLink" :to="bookPath(entry.book.id) + '/chapters/new'">
-							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
-						</MkButton>
-					</template>
+					<MkButton small type="routerLink" :to="bookPath(book.id) + '/edit'">
+						<i class="ti ti-pencil"></i> {{ i18n.ts.edit }}
+					</MkButton>
+					<MkButton primary small type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
+						<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
+					</MkButton>
 				</div>
 			</article>
 		</div>
-		<MkResult v-else-if="!loading" type="empty" :text="mode === 'shelf' ? t.emptyShelf : t.empty"/>
-		<MkLoading v-if="loading && displayBooks.length"/>
-		<MkButton v-else-if="more" primary :class="$style.more" @click="loadMore">
+		<MkResult v-else type="empty" :text="emptyText"/>
+		<MkLoading v-if="pending && hasBooks"/>
+		<MkButton v-else-if="more && !query" primary :class="$style.more" @click="loadMore">
 			<i class="ti ti-chevron-down"></i> {{ i18n.ts.loadMore }}
 		</MkButton>
 	</template>
@@ -95,17 +64,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue';
-import { miunoApi } from '@/utility/misskey-api.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkResult from '@/components/global/MkResult.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
-import * as os from '@/os.js';
-import DriveBookshelf from './DriveBookshelf.vue';
-import NovelAuthor from './NovelAuthor.vue';
+import { matchesShelf, useShelfSearchPages } from './shelfSearch.js';
 import NovelCover from './NovelCover.vue';
+import NovelShelfGrid from './NovelShelfGrid.vue';
+import NovelAuthor from './NovelAuthor.vue';
+import NovelBookCard from './NovelBookCard.vue';
 import {
 	BOOK_PAGE_SIZE,
 	bookPath,
@@ -116,14 +85,9 @@ import type { BookSummary, BookshelfItem } from './books.js';
 
 type ListMode = 'mine' | 'shelf';
 
-type DisplayBook = {
-	key: string;
-	book: BookSummary;
-	shelf: BookshelfItem | null;
-};
-
 const props = defineProps<{
 	mode: ListMode;
+	query?: string;
 }>();
 
 const t = i18n.ts._novels;
@@ -132,27 +96,19 @@ const shelfItems = ref<BookshelfItem[]>([]);
 const loading = ref(false);
 const failed = ref(false);
 const more = ref(true);
-const removingBookId = ref<string | null>(null);
+const pending = computed(() => !failed.value && (loading.value || (!!props.query && more.value)));
+const emptyText = computed(() => props.query ? t.discoverNoResults : props.mode === 'shelf' ? t.emptyShelf : t.empty);
 
 let controller: AbortController | null = null;
 let generation = 0;
 let cursor: string | undefined;
 let initialActivation = true;
 
-const displayBooks = computed<DisplayBook[]>(() => {
-	if (props.mode === 'shelf') {
-		return shelfItems.value.map(item => ({
-			key: item.id,
-			book: item.book,
-			shelf: item,
-		}));
-	}
-	return books.value.map(book => ({
-		key: book.id,
-		book,
-		shelf: null,
-	}));
+const filteredShelf = computed(() => {
+	const query = props.query;
+	return query ? shelfItems.value.filter(({ book }) => matchesShelf(query, book.title, book.username, book.description)) : shelfItems.value;
 });
+const hasBooks = computed(() => (props.mode === 'shelf' ? filteredShelf.value : books.value).length > 0);
 
 async function loadMore(): Promise<void> {
 	if (loading.value || !more.value) return;
@@ -170,14 +126,14 @@ async function loadMore(): Promise<void> {
 			const known = new Set(shelfItems.value.map(item => item.id));
 			shelfItems.value.push(...batch.filter(item => !known.has(item.id)));
 			cursor = batch.at(-1)?.id ?? cursor;
-			more.value = batch.length === BOOK_PAGE_SIZE;
+			more.value = batch.length === BOOK_PAGE_SIZE && cursor !== untilId;
 		} else {
 			const batch = await fetchMyBooks(untilId, current.signal);
 			if (run !== generation || current.signal.aborted) return;
 			const known = new Set(books.value.map(book => book.id));
 			books.value.push(...batch.filter(book => !known.has(book.id)));
 			cursor = batch.at(-1)?.id ?? cursor;
-			more.value = batch.length === BOOK_PAGE_SIZE;
+			more.value = batch.length === BOOK_PAGE_SIZE && cursor !== untilId;
 		}
 	} catch {
 		if (run === generation && !current.signal.aborted) failed.value = true;
@@ -185,6 +141,8 @@ async function loadMore(): Promise<void> {
 		if (run === generation) loading.value = false;
 	}
 }
+
+useShelfSearchPages(() => !!props.query && more.value && !loading.value && !failed.value, loadMore);
 
 function reset(): void {
 	generation++;
@@ -197,19 +155,6 @@ function reset(): void {
 	loading.value = false;
 	failed.value = false;
 	void loadMore();
-}
-
-async function removeFromShelf(bookId: string): Promise<void> {
-	if (removingBookId.value != null) return;
-	removingBookId.value = bookId;
-	try {
-		await miunoApi('miuno/books/shelf/remove', { bookId });
-		shelfItems.value = shelfItems.value.filter(item => item.book.id !== bookId);
-	} catch {
-		os.alert({ type: 'error', text: t.shelfError });
-	} finally {
-		removingBookId.value = null;
-	}
 }
 
 watch([() => props.mode, () => $i?.id], reset, { immediate: true });
@@ -293,6 +238,24 @@ onBeforeUnmount(() => {
 	line-height: 1.55;
 }
 
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 10px 16px 12px;
+	border-top: solid 0.5px var(--MI_THEME-divider);
+}
+
+@container (max-width: 480px) {
+	.main {
+		padding: 12px;
+	}
+
+	.actions {
+		padding: 8px 12px 10px;
+	}
+}
+
 .author {
 	--novel-author-avatar: 18px;
 
@@ -320,23 +283,6 @@ onBeforeUnmount(() => {
 	background: var(--MI_THEME-accentedBg);
 }
 
-.progress {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-	color: var(--MI_THEME-accent);
-	overflow-wrap: anywhere;
-}
-
-.actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	padding: 10px 16px 12px;
-	border-top: solid 0.5px var(--MI_THEME-divider);
-}
-
 .errorRow {
 	display: flex;
 	align-items: center;
@@ -347,15 +293,5 @@ onBeforeUnmount(() => {
 
 .more {
 	margin: 0 auto;
-}
-
-@container (max-width: 480px) {
-	.main {
-		padding: 12px;
-	}
-
-	.actions {
-		padding: 8px 12px 10px;
-	}
 }
 </style>

@@ -38,7 +38,7 @@ export function isSupportedEbookFile(file: { name: string; type?: string }): boo
 	return file.type != null && SUPPORTED_EBOOK_TYPES.has(file.type);
 }
 
-function stripExtension(name: string): string {
+export function stripExtension(name: string): string {
 	const dot = name.lastIndexOf('.');
 	return (dot > 0 ? name.slice(0, dot) : name).trim() || name.trim();
 }
@@ -140,11 +140,11 @@ function metadataText(value: unknown): string | null {
 		const trimmed = value.trim();
 		return trimmed === '' ? null : trimmed;
 	}
-	if (Array.isArray(value)) {
-		for (const entry of value) {
-			const text = metadataText(entry);
-			if (text != null) return text;
-		}
+	if (Array.isArray(value)) return value.map(metadataText).filter(Boolean).join(', ') || null;
+	if (value != null && typeof value === 'object') {
+		if ('name' in value) return metadataText(value.name);
+		// EPUB can supply a language map in place of a single title or name.
+		return metadataText(Object.values(value).find(item => typeof item === 'string' && item.trim()));
 	}
 	return null;
 }
@@ -354,9 +354,41 @@ function chaptersFromSection(doc: Document, blocks: HTMLElement[], entries: TocC
 	return chapters;
 }
 
-async function parseFoliateBook(file: File, fallbackTitle: string): Promise<LocalBook> {
+function bookInfo(book: import('foliate-js/view.js').FoliateBook, fallbackTitle: string) {
+	const metadata = book.metadata ?? {};
+	return {
+		title: metadataText(metadata.title) ?? fallbackTitle,
+		author: metadataText(metadata.author) ?? metadataText(metadata.creator),
+		description: metadataText(metadata.description) ?? '',
+	};
+}
+
+export async function readBookInfo(file: File) {
 	const { makeBook } = await import('foliate-js/view.js');
 	const book = await makeBook(file);
+	try {
+		const info = bookInfo(book, stripExtension(file.name));
+		if (/<[a-z][^>]*>|&(?:#\d+|\w+);/i.test(info.description)) {
+			// Keep markup from embedded descriptions inert, including external images.
+			const template = window.document.createElement('template');
+			template.innerHTML = info.description;
+			for (const node of template.content.querySelectorAll('script, style')) node.remove();
+			for (const node of template.content.querySelectorAll('p, br, div, li')) node.after('\n');
+			info.description = template.content.textContent?.trim() ?? '';
+		}
+		let cover: Blob | null = null;
+		try {
+			cover = await book.getCover?.() ?? null;
+		} catch {
+			// A missing cover must not hide the book's metadata.
+		}
+		return { ...info, cover };
+	} finally {
+		book.destroy?.();
+	}
+}
+
+async function readChapters(book: import('foliate-js/view.js').FoliateBook): Promise<LocalBookChapter[]> {
 	const tocBySection = collectTocChapters(book);
 	const sections = book.sections ?? [];
 	const chapters: LocalBookChapter[] = [];
@@ -377,12 +409,7 @@ async function parseFoliateBook(file: File, fallbackTitle: string): Promise<Loca
 		throw new Error('The book has no readable chapters.');
 	}
 
-	const metadata = book.metadata ?? {};
-	return {
-		title: metadataText(metadata.title) ?? fallbackTitle,
-		author: metadataText(metadata.author) ?? metadataText(metadata.creator),
-		chapters,
-	};
+	return chapters;
 }
 
 export async function parseLocalBook(file: File): Promise<LocalBook> {
@@ -392,5 +419,29 @@ export async function parseLocalBook(file: File): Promise<LocalBook> {
 		const bytes = new Uint8Array(await file.arrayBuffer());
 		return parseTxt(bytes, fallbackTitle);
 	}
-	return parseFoliateBook(file, fallbackTitle);
+	const { makeBook } = await import('foliate-js/view.js');
+	const book = await makeBook(file);
+	try {
+		return { ...bookInfo(book, fallbackTitle), chapters: await readChapters(book) };
+	} finally {
+		book.destroy?.();
+	}
+}
+
+export function groupLocalChapters<T>(chapters: LocalBookChapter[], summarize: (chapter: LocalBookChapter, index: number) => T) {
+	const groups: { volumeId: string; volume: { title: string; chapterCount: number } | null; chapters: T[] }[] = [];
+	for (const [index, chapter] of chapters.entries()) {
+		let group = groups.at(-1);
+		if (!group || (group.volume?.title ?? null) !== chapter.volume) {
+			group = {
+				volumeId: String(index),
+				volume: chapter.volume ? { title: chapter.volume, chapterCount: 0 } : null,
+				chapters: [],
+			};
+			groups.push(group);
+		}
+		group.chapters.push(summarize(chapter, index));
+		if (group.volume) group.volume.chapterCount++;
+	}
+	return groups;
 }

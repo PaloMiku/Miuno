@@ -4056,9 +4056,29 @@ export interface Locale extends ILocale {
          */
         "shelf": string;
         /**
-         * ドライブ書庫
+         * インスタンスの本棚
+         */
+        "instanceShelf": string;
+        /**
+         * ドライブの本棚
          */
         "driveShelf": string;
+        /**
+         * ファイルの情報に戻す
+         */
+        "restoreBookInfo": string;
+        /**
+         * ファイルから書籍情報を読み取れませんでした
+         */
+        "bookInfoError": string;
+        /**
+         * 変更は現在のアカウントにのみ保存され、元のファイルには反映されません。
+         */
+        "driveBookInfoHint": string;
+        /**
+         * 表紙を設定
+         */
+        "setCover": string;
         /**
          * ドライブ内のフォルダーを指定して、TXT・EPUB などの書籍ファイルを直接読めます。
          */
@@ -4351,6 +4371,10 @@ export interface Locale extends ILocale {
          * ページめくり
          */
         "readerPageTurn": string;
+        /**
+         * ステータス表示
+         */
+        "readerStatusBar": string;
         /**
          * 左右スクロール
          */

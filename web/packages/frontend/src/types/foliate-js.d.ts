@@ -22,6 +22,7 @@ declare module 'foliate-js/view.js' {
 		toc?: FoliateTocItem[];
 		sections?: FoliateSection[];
 		resolveHref?(href: string): { index: number; anchor?: unknown } | null;
+		getCover?(): Promise<Blob | null> | Blob | null;
 		destroy?(): void;
 	}
 

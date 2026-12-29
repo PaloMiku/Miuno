@@ -4,9 +4,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader :actions="headerActions" :titleClick="context ? openChapterInfo : undefined">
+<PageWithHeader :actions="headerActions" :titleClick="siteBook ? openChapterInfo : undefined">
 	<template #leading>
-		<MkA class="_button" :class="$style.backLink" to="/novels" :aria-label="t.name" :title="t.name">
+		<MkA class="_button" :class="$style.backLink" :to="fileId ? driveDetailPath(fileId) : '/novels'" :aria-label="isDrive ? t.catalog : t.name" :title="isDrive ? t.catalog : t.name">
 			<i class="ti ti-chevron-left"></i>
 		</MkA>
 	</template>
@@ -25,10 +25,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.surface">
 		<div
 			class="_spacer"
+			:class="[$style.readerSpacer, { [$style.fixedReader]: isHorizontal || isVerticalPaged }]"
 			:style="{ '--MI_SPACER-w': reader.width + 'px' }"
 		>
 			<MkLoading v-if="loading"/>
-			<MkError v-else-if="failed" @retry="load"/>
+			<MkError v-else-if="failed" @retry="load()"/>
 			<template v-else-if="context">
 				<div :class="$style.readerLayout">
 					<div :class="$style.readerMain">
@@ -96,15 +97,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</button>
 						</div>
 
-						<div class="_gaps">
+						<div class="_gaps" :class="$style.readingArea">
 							<div
-									ref="contentEl"
-									:class="[$style.chapters, { [$style.horizontalPaged]: isHorizontalPaged, [$style.horizontalScroll]: isHorizontalScroll, [$style.verticalPaged]: isVerticalPaged }]"
-									@click="onPagedContentClick"
-									@wheel="onReaderWheel"
-									@touchstart.passive="onReaderTouchStart"
-									@touchend.passive="onReaderTouchEnd"
-								>
+								ref="contentEl"
+								:class="[$style.chapters, { [$style.horizontalPaged]: isHorizontalPaged, [$style.horizontalScroll]: isHorizontalScroll, [$style.verticalPaged]: isVerticalPaged }]"
+								@click="onPagedContentClick"
+								@wheel="onReaderWheel"
+								@touchstart.passive="onReaderTouchStart"
+								@touchend.passive="onReaderTouchEnd"
+								@touchcancel.passive="cancelTouch"
+							>
 								<div v-if="edgeErrors.previous" :class="$style.chapterTop">
 									<MkButton small @click="extend('previous')">{{ i18n.ts.retry }}</MkButton>
 								</div>
@@ -115,7 +117,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									:data-chapter-id="item.chapter.id"
 									:class="[$style.chapter, { [$style.finalChapter]: !item.next }]"
 								>
-									<div v-if="isChapterOwner(item)" :class="$style.ownerActions">
+									<div v-if="item.book && $i?.id === item.chapter.authorId" :class="$style.ownerActions">
 										<MkButton
 											small
 											transparent
@@ -147,7 +149,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										:style="fontStyle"
 									>
 										<header :class="$style.chapterHeader">
-											<div v-if="item.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
+											<div v-if="item.book && item.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
 											<h1>{{ convertChineseText(item.chapter.title, reader.chineseConversion) }}</h1>
 										</header>
 										<div
@@ -166,7 +168,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 											:style="bodyStyle"
 										>
 											<template
-												v-for="(paragraph, index) in chapterParagraphs(item.chapter.body)"
+												v-for="(paragraph, index) in chapterParagraphs(item)"
 												:key="index"
 											>
 												<p
@@ -205,6 +207,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</template>
+			<NovelReaderStatusBar
+				v-if="reader.statusBar && context"
+				:page="statusPage"
+				:pageCount="statusPageCount"
+				:chapter="statusChapterTitle"
+			/>
 		</div>
 	</div>
 
@@ -226,19 +234,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" class="_button" @click="copySelection">
 				<i class="ti ti-copy"></i> {{ i18n.ts.copy }}
 			</button>
-			<button v-if="selectionMenu.chapterId != null && selectionMenu.index != null" type="button" class="_button" @click="composeParagraphComment">
+			<button v-if="siteBook && selectionMenu.chapterId != null && selectionMenu.index != null" type="button" class="_button" @click="composeParagraphComment">
 				<i class="ti ti-pencil"></i> {{ t.writeParagraphComment }}
 			</button>
 		</div>
 		<NovelReaderSidebar
 			v-if="context"
 			v-model:drawer="drawer"
-			v-model:reader="reader"
 			v-model:tab="commentTab"
 			v-model:selectedParagraph="selectedParagraph"
-			:context="context"
+			:reader="reader"
+			:bookId="siteBook?.id"
+			:currentId="context.chapter.id"
+			:localChapters="drive?.book.chapters"
 			:chapterId="commentChapterId"
 			:focusId="focusedComment"
+			@selectChapter="selectDriveChapter"
 			@refreshCounts="refreshParagraphCounts"
 		/>
 	</Teleport>
@@ -246,15 +257,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { getScrollContainer, getStickyTop } from '@@/js/scroll.js';
 import NovelAuthorPopup from './NovelAuthorPopup.vue';
 import NovelParagraphComposer from './NovelParagraphComposer.vue';
 import NovelReaderSidebar from './NovelReaderSidebar.vue';
+import NovelReaderStatusBar from './NovelReaderStatusBar.vue';
 import { bookPath, fetchChapter, fetchParagraphCommentCounts } from './books.js';
 import { conversionRevision, convertChineseText } from './chineseConversion.js';
+import { driveDetailPath, driveReadPath, loadDriveReader } from './driveReader.js';
 import { novelBookKey, writeNovelReadProgress } from './series.js';
 import {
+	MAX_POSITION,
 	readReaderAnchor,
 	saveReaderAnchor,
 	readGuestChapterPosition,
@@ -263,10 +277,13 @@ import {
 	writeReaderPreferences,
 } from './reader.js';
 import { readerFontFamily, readerFontStylesheets, retryFontStylesheet } from './readerFonts.js';
+import { useReaderPagination } from './readerPagination.js';
 import NovelRichText from './NovelRichText.vue';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import type { ChapterContext } from './books.js';
+import type { DriveChapter } from './driveReader.js';
 import type { ReaderAnchor } from './reader.js';
+import type { Direction } from './readerPagination.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import { $i } from '@/i.js';
@@ -278,24 +295,28 @@ import { miunoApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 
-const MAX_POSITION = 10000;
 const SAVE_DEBOUNCE_MS = 600;
 const CHAPTER_BUFFER = 2;
 
 const props = defineProps<{
-	novelId: string;
+	novelId?: string;
+	fileId?: string;
+	driveChapter?: string;
 	discussion?: string;
 	paragraph?: string;
 	comment?: string;
 }>();
 const t = i18n.ts._novels;
 const router = useRouter();
-const context = ref<ChapterContext | null>(null);
+type ReaderChapter = ChapterContext | DriveChapter;
+const drive = shallowRef<Awaited<ReturnType<typeof loadDriveReader>> | null>(null);
+const context = ref<ReaderChapter | null>(null);
+const isDrive = computed(() => props.fileId != null);
+const siteBook = computed(() => context.value?.book);
 const loading = ref(false);
 const failed = ref(false);
-const chapters = ref<ChapterContext[]>([]);
-type Direction = 'previous' | 'next';
-const extending = reactive({ previous: false, next: false });
+const chapters = ref<ReaderChapter[]>([]);
+const extending = reactive<Partial<Record<Direction, Promise<void>>>>({});
 const edgeErrors = reactive({ previous: false, next: false });
 type ReaderDrawer = 'settings' | 'catalog' | 'comments';
 const drawer = ref<ReaderDrawer | null>(null);
@@ -307,28 +328,26 @@ const focusedComment = ref<string>();
 const paragraphComposer = ref<{ chapterId: string; index: number; quote: string } | null>(null);
 const selectionMenu = ref<{ chapterId: string | null; index: number | null; x: number; y: number } | null>(null);
 const paragraphCommentCounts = ref<Record<string, Record<number, number>>>({});
-let jumpToStart: string | null = null;
 const readingPosition = ref(0);
 const reader = reactive(readReaderPreferences());
-const isHorizontalPaged = computed(() => reader.pageTurn === 'horizontal-paged');
-const isHorizontalScroll = computed(() => reader.pageTurn === 'horizontal-scroll');
-const isVerticalPaged = computed(() => reader.pageTurn === 'vertical-paged');
-const isHorizontal = computed(() => isHorizontalPaged.value || isHorizontalScroll.value);
-const horizontalTurning = ref(false);
-const verticalTurning = ref(false);
-let lastPagedWheel = 0;
-let readerTouchStart: { x: number; y: number } | null = null;
+const contentEl = ref<HTMLElement | null>(null);
+const {
+	isHorizontal, isHorizontalPaged, isHorizontalScroll, isVerticalPaged, stride, align,
+	onReaderWheel, onReaderTouchStart, onReaderTouchEnd, cancelTouch, onPagedContentClick, onPageKey,
+} = useReaderPagination(reader, contentEl, () => !pageActive || restoring || drawer.value != null, extend);
 const fontStyle = computed(() => ({ '--novel-reading-font': readerFontFamily(reader) }));
 const fontStylesheets = computed(() => readerFontStylesheets(reader));
 const layoutPreferences = computed(() => ({ ...reader }));
-const contentEl = ref<HTMLElement | null>(null);
+const statusPage = ref(1);
+const statusPageCount = ref(1);
+const statusChapterTitle = computed(() => context.value ? convertChineseText(context.value.chapter.title, reader.chineseConversion) : '');
 const showSearch = ref(false);
 const searchQuery = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchMatchCount = ref(0);
 const searchActiveIndex = ref(0);
 
-const showBadges = computed(() => reader.badges !== 'hidden');
+const showBadges = computed(() => !isDrive.value && reader.badges !== 'hidden');
 const bodyStyle = computed(() => ({
 	fontSize: `${reader.fontSize}px`,
 	lineHeight: String(reader.lineHeight),
@@ -354,9 +373,9 @@ let syncingRouteChapterId: string | null = null;
 let anchor: ReaderAnchor | null = null;
 let resizeObserver: ResizeObserver | null = null;
 
-function chapterParagraphs(body: string): string[] {
-	if (body === '') return [];
-	return body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '').map(paragraph => convertChineseText(paragraph, reader.chineseConversion));
+function chapterParagraphs(item: ReaderChapter): string[] {
+	const paragraphs = item.book == null ? item.chapter.paragraphs : item.chapter.body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '');
+	return paragraphs.map(paragraph => convertChineseText(paragraph, reader.chineseConversion));
 }
 
 function countsFor(chapterId: string, index: number): number {
@@ -365,10 +384,6 @@ function countsFor(chapterId: string, index: number): number {
 
 function chapterLengthOf(item: ChapterContext): number {
 	return Array.from(item.chapter.body).length;
-}
-
-function isChapterOwner(item: ChapterContext): boolean {
-	return $i?.id === item.chapter.authorId;
 }
 
 const searchStatus = computed(() => {
@@ -482,12 +497,20 @@ function updateSearchHighlights(): void {
 function scrollToSearchMatch(index: number, behavior: ScrollBehavior = prefer.s.animation ? 'smooth' : 'auto'): void {
 	const range = searchRanges[index];
 	if (range == null) return;
-	const rect = range.getBoundingClientRect();
-	if (isHorizontal.value && contentEl.value != null) {
-		const container = contentEl.value;
-		const containerRect = container.getBoundingClientRect();
-		const left = container.scrollLeft + rect.left - containerRect.left - container.clientWidth * 0.32;
-		container.scrollTo({ left: Math.max(0, left), behavior });
+	const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
+	const el = contentEl.value;
+	if (el && (isHorizontal.value || isVerticalPaged.value)) {
+		const viewport = el.getBoundingClientRect();
+		const step = stride(el);
+		if (isHorizontal.value) {
+			const offset = el.scrollLeft + rect.left - viewport.left;
+			const left = isHorizontalPaged.value ? Math.floor((offset + 1) / step) * step : offset - el.clientWidth * 0.32;
+			el.scrollTo({ left, behavior });
+		} else {
+			const chapterTop = currentSection()?.getBoundingClientRect().top ?? viewport.top;
+			const page = Math.floor((rect.top - chapterTop + rect.height / 2) / step);
+			el.scrollTo({ top: el.scrollTop + chapterTop - viewport.top + page * step, behavior });
+		}
 		return;
 	}
 	const container = getScrollContainer(contentEl.value);
@@ -570,19 +593,19 @@ watch(searchQuery, () => {
 	runSearch(true);
 });
 
-const tools = computed(() => [
+const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : [
 	{
 		icon: 'ti ti-search',
 		text: t.searchChapter,
 		highlighted: showSearch.value,
 		handler: toggleSearch,
 	},
-	{
+	...(siteBook.value ? [{
 		icon: 'ti ti-message',
 		text: t.comments,
 		highlighted: drawer.value === 'comments',
 		handler: () => toggleDrawer('comments'),
-	},
+	}] : []),
 	{
 		icon: 'ti ti-list',
 		text: t.readerContents,
@@ -597,11 +620,9 @@ const tools = computed(() => [
 	},
 ]);
 
-const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : tools.value);
-
 function openChapterInfo(ev: MouseEvent): void {
 	const current = context.value;
-	if (current == null) return;
+	if (current?.book == null) return;
 	const anchorElement = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
 	const { dispose } = os.popup(NovelAuthorPopup, {
 		book: current.book,
@@ -654,8 +675,7 @@ function refreshParagraphCounts(chapterId = context.value?.chapter.id ?? ''): vo
 }
 
 function onParagraphPosted(): void {
-	const chapterId = paragraphComposer.value?.chapterId ?? context.value?.chapter.id ?? '';
-	if (chapters.value.some(item => item.chapter.id === chapterId)) void loadParagraphCounts(chapterId);
+	refreshParagraphCounts(paragraphComposer.value?.chapterId);
 }
 
 function updateSelectionMenu(): void {
@@ -707,11 +727,11 @@ function openParagraphComments(chapterId: string, index: number): void {
 
 function openDiscussionLink(): void {
 	const target = props.discussion;
-	if (!context.value || (target !== 'book' && target !== 'chapter' && target !== 'paragraph')) return;
+	if (!context.value || !siteBook.value || (target !== 'book' && target !== 'chapter' && target !== 'paragraph')) return;
 	if (target === 'paragraph') {
 		if (!props.paragraph || !/^\d+$/.test(props.paragraph)) return;
 		const index = Number(props.paragraph);
-		if (!Number.isInteger(index) || index < 0 || index >= chapterParagraphs(context.value.chapter.body).length) return;
+		if (!Number.isInteger(index) || index < 0 || index >= chapterParagraphs(context.value).length) return;
 		selectedParagraph.value = index;
 	}
 	commentTab.value = target;
@@ -740,213 +760,14 @@ function toggleDrawer(next: ReaderDrawer): void {
 	if (drawer.value != null) closeSearch();
 }
 
-function clampPosition(value: number): number {
-	return Math.min(MAX_POSITION, Math.max(0, Math.round(value)));
-}
-
-function horizontalLayout(): { container: HTMLElement; gap: number; stride: number } | null {
-	const container = contentEl.value;
-	if (container == null || !isHorizontal.value) return null;
-	const parsedGap = Number.parseFloat(window.getComputedStyle(container).columnGap);
-	const gap = Number.isFinite(parsedGap) ? parsedGap : 0;
-	return { container, gap, stride: Math.max(1, container.clientWidth + gap) };
-}
-
-function horizontalSectionPosition(section: HTMLElement, container: HTMLElement): number {
-	const sectionRect = section.getBoundingClientRect();
-	const containerRect = container.getBoundingClientRect();
-	const distance = sectionRect.width - containerRect.width;
-	if (distance <= 1) return context.value?.next ? 0 : MAX_POSITION;
-	return clampPosition((containerRect.left - sectionRect.left) / distance * MAX_POSITION);
-}
-
 function restoreHorizontalPosition(position: number): void {
-	const layout = horizontalLayout();
-	if (layout == null) return;
+	const el = contentEl.value;
 	const section = currentSection();
-	if (section == null) return;
-	const containerRect = layout.container.getBoundingClientRect();
-	const sectionRect = section.getBoundingClientRect();
-	const sectionOffset = sectionRect.left - containerRect.left + layout.container.scrollLeft;
-	const scrollable = Math.max(0, sectionRect.width - layout.container.clientWidth);
-	const maxScroll = Math.max(0, layout.container.scrollWidth - layout.container.clientWidth);
-	layout.container.scrollLeft = Math.max(0, Math.min(maxScroll, sectionOffset + scrollable * position / MAX_POSITION));
-}
-
-function handleHorizontalScroll(event?: Event): void {
-	const layout = horizontalLayout();
-	if (layout == null || context.value == null) return;
-	const { container } = layout;
-	if (event && event.target !== container) return;
-	if (selectionMenu.value || window.getSelection()?.isCollapsed === false) updateSelectionMenu();
-	const nodes = sections();
-	if (nodes.length === 0) return;
-	const containerRect = container.getBoundingClientRect();
-	const viewportLeft = containerRect.left + 1;
-	let index = nodes.findLastIndex(node => node.getBoundingClientRect().left <= viewportLeft);
-	index = Math.max(0, index);
-	const item = chapters.value[index];
-	if (!item) return;
-	const changed = item.chapter.id !== context.value.chapter.id;
-	if (changed) {
-		flushProgress();
-		context.value = item;
-		updateChapterUrl(item.chapter.id);
-		recordLegacyProgress(item);
-		if (showSearch.value) runSearch(false);
-	}
-	anchor = null;
-	const position = horizontalSectionPosition(nodes[index], container);
-	readingPosition.value = position;
-	if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
-	const visibleRight = containerRect.left + container.clientWidth;
-	const lastVisible = nodes.findLastIndex(node => node.getBoundingClientRect().left < visibleRight);
-	if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
-	if (!changed && position === lastObservedPosition && item.chapter.id === lastObservedChapterId) return;
-	lastObservedChapterId = item.chapter.id;
-	lastObservedPosition = position;
-	cancelScrollSaveTimer();
-	scrollSaveTimer = window.setTimeout(() => {
-		scrollSaveTimer = null;
-		persistPosition(item.chapter.id, position);
-	}, SAVE_DEBOUNCE_MS);
-}
-
-async function turnHorizontalPage(delta: number): Promise<void> {
-	if (!isHorizontalPaged.value || horizontalTurning.value) return;
-	const layout = horizontalLayout();
-	if (layout == null) return;
-	horizontalTurning.value = true;
-	try {
-		if (delta > 0) {
-			const maxScroll = Math.max(0, layout.container.scrollWidth - layout.container.clientWidth);
-			if (layout.container.scrollLeft >= maxScroll - 2 && edge('next')?.next) {
-				await extend('next');
-				await nextTick();
-			}
-		} else if (layout.container.scrollLeft <= 2 && edge('previous')?.previous) {
-			await extend('previous');
-			await nextTick();
-		}
-		const refreshed = horizontalLayout();
-		if (refreshed == null) return;
-		const current = Math.round(refreshed.container.scrollLeft / refreshed.stride);
-		const maxPage = Math.max(0, Math.round((refreshed.container.scrollWidth - refreshed.container.clientWidth) / refreshed.stride));
-		const target = Math.max(0, Math.min(maxPage, current + delta));
-		refreshed.container.scrollTo({ left: target * refreshed.stride, behavior: prefer.s.animation ? 'smooth' : 'auto' });
-	} finally {
-		horizontalTurning.value = false;
-	}
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-	return target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') != null;
-}
-
-async function turnVerticalPage(delta: number): Promise<void> {
-	if (!isVerticalPaged.value || verticalTurning.value) return;
-	const container = contentEl.value;
-	if (container == null) return;
-	verticalTurning.value = true;
-	try {
-		const max = Math.max(0, container.scrollHeight - container.clientHeight);
-		if (delta > 0 && container.scrollTop >= max - 2 && edge('next')?.next) {
-			await extend('next');
-			await nextTick();
-		} else if (delta < 0 && container.scrollTop <= 2 && edge('previous')?.previous) {
-			await extend('previous');
-			await nextTick();
-		}
-		const refreshed = contentEl.value;
-		if (refreshed == null || !isVerticalPaged.value) return;
-		const pageHeight = Math.max(1, refreshed.clientHeight);
-		const currentMax = Math.max(0, refreshed.scrollHeight - pageHeight);
-		const currentPage = Math.round(refreshed.scrollTop / pageHeight);
-		const maxPage = Math.ceil(currentMax / pageHeight);
-		const targetPage = Math.max(0, Math.min(maxPage, currentPage + delta));
-		const top = targetPage >= maxPage ? currentMax : targetPage * pageHeight;
-		refreshed.scrollTo({ top, behavior: prefer.s.animation ? 'smooth' : 'auto' });
-	} finally {
-		verticalTurning.value = false;
-	}
-}
-
-function scrollHorizontalBy(delta: number): void {
-	const container = contentEl.value;
-	if (container == null) return;
-	container.scrollBy({ left: delta * container.clientWidth * 0.8, behavior: prefer.s.animation ? 'smooth' : 'auto' });
-}
-
-function onReaderWheel(event: WheelEvent): void {
-	if (drawer.value != null) return;
-	if (event.ctrlKey || event.metaKey || event.altKey) return;
-	if (isHorizontalPaged.value) {
-		const delta = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-		if (Math.abs(delta) < 8) return;
-		event.preventDefault();
-		const now = performance.now();
-		if (now - lastPagedWheel < 180) return;
-		lastPagedWheel = now;
-		void turnHorizontalPage(delta > 0 ? 1 : -1);
-		return;
-	}
-	if (isVerticalPaged.value) {
-		if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || Math.abs(event.deltaY) < 8) return;
-		event.preventDefault();
-		const now = performance.now();
-		if (now - lastPagedWheel < 180) return;
-		lastPagedWheel = now;
-		void turnVerticalPage(event.deltaY > 0 ? 1 : -1);
-		return;
-	}
-	if (isHorizontalScroll.value) {
-		const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-		if (Math.abs(delta) < 1) return;
-		const container = contentEl.value;
-		if (container == null) return;
-		event.preventDefault();
-		container.scrollLeft += delta;
-	}
-}
-
-function onReaderTouchStart(event: TouchEvent): void {
-	if (drawer.value != null || event.touches.length !== 1) return;
-	readerTouchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-}
-
-function onReaderTouchEnd(event: TouchEvent): void {
-	const start = readerTouchStart;
-	readerTouchStart = null;
-	const touch = event.changedTouches[0];
-	if (start == null || touch == null || drawer.value != null) return;
-	const dx = touch.clientX - start.x;
-	const dy = touch.clientY - start.y;
-	if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
-	if (isVerticalPaged.value && Math.abs(dy) > Math.abs(dx)) {
-		void turnVerticalPage(dy < 0 ? 1 : -1);
-	} else if (isHorizontalPaged.value && Math.abs(dx) > Math.abs(dy)) {
-		void turnHorizontalPage(dx < 0 ? 1 : -1);
-	}
-}
-
-function onPagedContentClick(event: MouseEvent): void {
-	if ((!isHorizontalPaged.value && !isVerticalPaged.value) || drawer.value != null) return;
-	const target = event.target instanceof Element ? event.target : null;
-	if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) return;
-	if (window.getSelection()?.isCollapsed === false) return;
-	const container = contentEl.value;
-	if (container == null) return;
-	const rect = container.getBoundingClientRect();
-	const x = event.clientX - rect.left;
-	const y = event.clientY - rect.top;
-	if (isHorizontalPaged.value) {
-		if (x < rect.width * 0.25) void turnHorizontalPage(-1);
-		else if (x > rect.width * 0.75) void turnHorizontalPage(1);
-	} else if (y < rect.height * 0.25) {
-		void turnVerticalPage(-1);
-	} else if (y > rect.height * 0.75) {
-		void turnVerticalPage(1);
-	}
+	if (!el || !section) return;
+	const rect = section.getBoundingClientRect();
+	const left = rect.left - el.getBoundingClientRect().left + el.scrollLeft;
+	const distance = Math.max(0, rect.width - el.clientWidth);
+	el.scrollLeft = align(el, left + distance * position / MAX_POSITION);
 }
 
 function scrollMetrics(): { container: HTMLElement | null; top: number; height: number; scrollTop: number; max: number } {
@@ -979,23 +800,41 @@ function currentSection(): HTMLElement | undefined {
 }
 
 function readingLine(metrics: ReturnType<typeof scrollMetrics>): number {
+	if (isVerticalPaged.value) return metrics.top;
 	return metrics.top + (contentEl.value ? getStickyTop(contentEl.value, metrics.container) : 0) + 16;
 }
 
-function currentScrollPosition(): number {
-	if (isHorizontal.value) {
-		const container = contentEl.value;
-		const section = currentSection();
-		if (container == null || section == null) return 0;
-		return horizontalSectionPosition(section, container);
+function viewportMetrics() {
+	const el = contentEl.value;
+	if (isHorizontal.value && el) {
+		const start = el.getBoundingClientRect().left;
+		return { container: el, axis: 'left' as const, start, end: start + el.clientWidth, step: stride(el), bottom: false };
 	}
-	const rect = currentSection()?.getBoundingClientRect();
-	if (!rect) return 0;
 	const metrics = scrollMetrics();
-	const line = readingLine(metrics);
-	const distance = rect.height - (metrics.height + metrics.top - line);
-	if (distance <= 1) return !context.value?.next && rect.bottom <= metrics.top + metrics.height ? MAX_POSITION : 0;
-	return clampPosition((line - rect.top) / distance * MAX_POSITION);
+	return {
+		container: metrics.container, axis: 'top' as const, start: readingLine(metrics),
+		end: metrics.top + metrics.height, step: Math.max(1, metrics.height),
+		bottom: metrics.max > 0 && metrics.scrollTop >= metrics.max - 1,
+	};
+}
+
+function measurePosition(rect: DOMRect, viewport: ReturnType<typeof viewportMetrics>): number {
+	const { axis, start, end, step } = viewport;
+	const across = axis === 'left';
+	const size = across ? rect.width : rect.height;
+	const offset = Math.max(0, start - rect[axis]);
+	const distance = size - (end - start);
+	const total = Math.max(1, across ? Math.round(distance / step) + 1 : Math.ceil(size / step));
+	const page = across ? Math.round(offset / step) : Math.floor(offset / step);
+	statusPageCount.value = total;
+	statusPage.value = !context.value?.next && offset >= distance - 1 ? total : Math.min(total, page + 1);
+	if (distance <= 1) return !context.value?.next && offset >= distance - 1 ? MAX_POSITION : 0;
+	return Math.min(MAX_POSITION, Math.round(offset / distance * MAX_POSITION));
+}
+
+function currentScrollPosition(): number {
+	const section = currentSection();
+	return section ? measurePosition(section.getBoundingClientRect(), viewportMetrics()) : 0;
 }
 
 // Locate the first visible paragraph without measuring the entire chapter.
@@ -1070,6 +909,10 @@ function queueServerSave(chapterId: string, position: number, force = false): vo
 }
 
 function persistPosition(chapterId: string, position: number, force = false): void {
+	if (drive.value) {
+		drive.value.save(chapterId, position, anchor);
+		return;
+	}
 	if (anchor && context.value?.chapter.id === chapterId) saveReaderAnchor(activeAccountId, chapterId, position, anchor);
 	if (activeAccountId == null) {
 		writeGuestChapterPosition(chapterId, position);
@@ -1078,18 +921,18 @@ function persistPosition(chapterId: string, position: number, force = false): vo
 	queueServerSave(chapterId, position, force);
 }
 
+function restoreLayout(position: number): void {
+	if (isHorizontal.value) restoreHorizontalPosition(position);
+	else restoreAnchor(position);
+}
+
 function observeReader(): void {
 	resizeObserver?.disconnect();
 	if (!contentEl.value) return;
 	resizeObserver = new ResizeObserver(() => {
 		if (!pageActive || restoring || !context.value) return;
-		if (isHorizontal.value) {
-			restoreHorizontalPosition(readingPosition.value);
-			handleHorizontalScroll();
-		} else {
-			if (anchor) restoreAnchor(readingPosition.value);
-			handleScroll();
-		}
+		restoreLayout(readingPosition.value);
+		handleScroll();
 	});
 	resizeObserver.observe(contentEl.value);
 	const container = getScrollContainer(contentEl.value);
@@ -1097,29 +940,37 @@ function observeReader(): void {
 	handleScroll();
 }
 
-function edge(direction: Direction): ChapterContext | undefined {
+function edge(direction: Direction): ReaderChapter | undefined {
 	return direction === 'previous' ? chapters.value[0] : chapters.value.at(-1);
 }
 
 async function extend(direction: Direction): Promise<void> {
+	const pending = extending[direction];
+	if (pending) return pending;
 	const link = edge(direction)?.[direction];
 	const request = controller;
-	if (!link || !request || extending[direction] || chapters.value.some(item => item.chapter.id === link.id)) return;
-	extending[direction] = true;
+	if (!link || !request || chapters.value.some(item => item.chapter.id === link.id)) return;
+	const task = loadAdjacent(direction, link.id, request);
+	extending[direction] = task;
+	try {
+		await task;
+	} finally {
+		if (extending[direction] === task) delete extending[direction];
+	}
+}
+
+async function loadAdjacent(direction: Direction, id: string, request: AbortController): Promise<void> {
 	edgeErrors[direction] = false;
 	try {
-		const item = await fetchChapter(link.id, request.signal);
-		if (request.signal.aborted || !pageActive || edge(direction)?.[direction]?.id !== link.id) return;
+		const item = await (drive.value ? drive.value.chapterById(id) : fetchChapter(id, request.signal));
+		if (request.signal.aborted || !pageActive || edge(direction)?.[direction]?.id !== id) return;
 		const list = chapters.value;
 		const active = list.findIndex(entry => entry.chapter.id === context.value?.chapter.id);
 		const nodes = sections();
-		const metrics = scrollMetrics();
-		const currentAnchor = isHorizontal.value ? currentSection() : null;
-		const anchorLeft = currentAnchor?.getBoundingClientRect().left ?? 0;
-		// Preserve every visible chapter plus a buffer on either side.
-		const lastVisible = isHorizontal.value && contentEl.value != null
-			? nodes.findLastIndex(node => node.getBoundingClientRect().left < contentEl.value!.getBoundingClientRect().left + contentEl.value!.clientWidth)
-			: nodes.findLastIndex(node => node.getBoundingClientRect().top < metrics.top + metrics.height);
+		const viewport = viewportMetrics();
+		const currentAnchor = nodes.find(node => node.dataset.chapterId === context.value?.chapter.id);
+		const before = currentAnchor?.getBoundingClientRect()[viewport.axis];
+		const lastVisible = nodes.findLastIndex(node => node.getBoundingClientRect()[viewport.axis] < viewport.end);
 		if (direction === 'previous') {
 			if (active >= CHAPTER_BUFFER) return;
 			list.unshift(item);
@@ -1137,49 +988,43 @@ async function extend(direction: Direction): Promise<void> {
 		void loadParagraphCounts(item.chapter.id);
 		await nextTick();
 		if (request.signal.aborted || !pageActive || restoring) return;
-		if (isHorizontal.value) {
-			if (currentAnchor != null && contentEl.value != null) {
-				contentEl.value.scrollLeft += currentAnchor.getBoundingClientRect().left - anchorLeft;
-			}
+		if (viewport.axis === 'left' && !isHorizontal.value) return;
+		if (currentAnchor && before != null && viewport.container && (viewport.axis === 'left' || isVerticalPaged.value)) {
+			const shift = currentAnchor.getBoundingClientRect()[viewport.axis] - before;
+			if (shift) viewport.container.scrollBy(viewport.axis === 'left' ? { left: shift } : { top: shift });
 		} else {
-			restoreAnchor(readingPosition.value);
+			restoreLayout(readingPosition.value);
 		}
 	} catch {
 		if (!request.signal.aborted) edgeErrors[direction] = true;
-	} finally {
-		if (!request.signal.aborted) extending[direction] = false;
 	}
 }
 
 function handleScroll(event?: Event): void {
 	if (!pageActive || restoring || context.value == null) return;
-	if (isHorizontal.value) {
-		handleHorizontalScroll(event);
-		return;
-	}
-	const metrics = scrollMetrics();
-	if (event && event.target !== (metrics.container ?? window.document)) return;
+	const viewport = viewportMetrics();
+	if (event && event.target !== (viewport.container ?? window.document)) return;
 	if (selectionMenu.value || window.getSelection()?.isCollapsed === false) updateSelectionMenu();
 	const nodes = sections();
-	const line = readingLine(metrics);
-	let index = nodes.findLastIndex(node => node.getBoundingClientRect().top <= line + 1);
-	index = Math.max(0, index);
-	if (metrics.max > 0 && metrics.scrollTop >= metrics.max - 1 && !edge('next')?.next) index = nodes.length - 1;
+	const rects = nodes.map(node => node.getBoundingClientRect());
+	const { axis, start, end } = viewport;
+	const index = viewport.bottom && !edge('next')?.next ? nodes.length - 1
+		: Math.max(0, rects.findLastIndex(rect => rect[axis] <= start + 1));
+	const lastVisible = rects.findLastIndex(rect => rect[axis] < end);
 	const item = chapters.value[index];
-	if (!item) return;
+	if (!item || !nodes[index] || nodes[index].dataset.chapterId !== item.chapter.id) return;
 	const changed = item.chapter.id !== context.value.chapter.id;
 	if (changed) {
 		flushProgress();
 		context.value = item;
 		updateChapterUrl(item.chapter.id);
-		recordLegacyProgress(item);
+		recordSiteHistory(item);
 		if (showSearch.value) runSearch(false);
 	}
-	anchor = captureAnchor(nodes[index], line);
-	const position = currentScrollPosition();
+	anchor = axis === 'top' ? captureAnchor(nodes[index], start) : null;
+	const position = measurePosition(rects[index], viewport);
 	readingPosition.value = position;
 	if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
-	const lastVisible = nodes.findLastIndex(node => node.getBoundingClientRect().top < metrics.top + metrics.height);
 	if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
 	if (!changed && position === lastObservedPosition && item.chapter.id === lastObservedChapterId) return;
 	lastObservedChapterId = item.chapter.id;
@@ -1204,8 +1049,8 @@ function flushProgress(): void {
 	persistPosition(chapterId, position);
 }
 
-function recordLegacyProgress(item: ChapterContext): void {
-	if (activeAccountId == null || item.chapter.draft) return;
+function recordSiteHistory(item: ReaderChapter): void {
+	if (item.book == null || activeAccountId == null || item.chapter.draft) return;
 	writeNovelReadProgress(
 		activeAccountId,
 		novelBookKey(item.book.authorId, item.chapter.series, item.chapter.id),
@@ -1214,20 +1059,27 @@ function recordLegacyProgress(item: ChapterContext): void {
 	);
 }
 
-function recordOpenedChapter(item: ChapterContext, position: number): void {
-	recordLegacyProgress(item);
+function recordOpenedChapter(item: ReaderChapter, position: number): void {
+	recordSiteHistory(item);
 	lastObservedChapterId = item.chapter.id;
 	lastObservedPosition = position;
 	persistPosition(item.chapter.id, position, true);
 }
 
 function updateChapterUrl(chapterId: string): void {
-	const path = '/novels/' + encodeURIComponent(chapterId);
-	if (window.location.pathname === path) return;
+	let target: string;
+	if (props.fileId != null) {
+		target = driveReadPath(props.fileId, chapterId) + window.location.hash;
+	} else {
+		if (!siteBook.value) return;
+		const path = '/novels/' + encodeURIComponent(chapterId);
+		const query = new URLSearchParams(window.location.search);
+		for (const key of ['discussion', 'paragraph', 'comment']) query.delete(key);
+		target = path + (query.size ? '?' + query.toString() : '') + window.location.hash;
+	}
+	if (window.location.pathname + window.location.search + window.location.hash === target) return;
 	syncingRouteChapterId = chapterId;
-	const query = new URLSearchParams(window.location.search);
-	for (const key of ['discussion', 'paragraph', 'comment']) query.delete(key);
-	router.replaceByPath(path + (query.size ? '?' + query.toString() : '') + window.location.hash);
+	router.replaceByPath(target);
 }
 
 async function restoreScrollPosition(position: number, chapterId: string, run: number): Promise<number | null> {
@@ -1246,22 +1098,15 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 
 	restoring = true;
 	try {
-		if (isHorizontal.value) {
-			anchor = null;
-			jumpToStart = null;
-			restoreHorizontalPosition(position);
-			await nextTick();
-		} else {
-			anchor = jumpToStart === chapterId ? null : readReaderAnchor(activeAccountId, chapterId, position);
-			jumpToStart = null;
-			// A saved paragraph near the end needs the following chapter for scroll space.
-			if (anchor && position === MAX_POSITION && context.value?.next) {
-				await extend('next');
-				if (run !== generation || !pageActive) return null;
-			}
-			restoreAnchor(position);
-			await nextTick();
+		if (isHorizontal.value) anchor = null;
+		else if (!drive.value) anchor = readReaderAnchor(activeAccountId, chapterId, position);
+		// A saved paragraph near the end needs the following chapter for scroll space.
+		if (anchor && position === MAX_POSITION && context.value.next) {
+			await extend('next');
+			if (run !== generation || !pageActive) return null;
 		}
+		restoreLayout(position);
+		await nextTick();
 	} finally {
 		if (run === generation) restoring = false;
 	}
@@ -1274,14 +1119,20 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 	return actualPosition;
 }
 
-async function load(): Promise<void> {
+async function selectDriveChapter(id: string): Promise<void> {
+	if (!drive.value || id === context.value?.chapter.id) return;
+	await load(id);
+	if (context.value?.chapter.id === id) updateChapterUrl(id);
+}
+
+async function load(localChapterId?: string): Promise<void> {
 	flushProgress();
 	controller?.abort();
 	resizeObserver?.disconnect();
 	chapters.value = [];
 	anchor = null;
 	for (const direction of ['previous', 'next'] as const) {
-		extending[direction] = false;
+		delete extending[direction];
 		edgeErrors[direction] = false;
 	}
 	const run = ++generation;
@@ -1290,6 +1141,8 @@ async function load(): Promise<void> {
 	pendingRestore = null;
 	restoring = true;
 	context.value = null;
+	drawer.value = null;
+	if (localChapterId == null) drive.value = null;
 	closeSearch();
 	loading.value = true;
 	failed.value = false;
@@ -1304,7 +1157,25 @@ async function load(): Promise<void> {
 	const current = new AbortController();
 	controller = current;
 	try {
-		const loaded = await fetchChapter(props.novelId, current.signal);
+		let loaded: ReaderChapter;
+		let savedPosition = 0;
+		if (props.fileId != null) {
+			const source = drive.value ?? await loadDriveReader(props.fileId, accountId, current.signal);
+			if (run !== generation || current.signal.aborted) return;
+			drive.value = source;
+			const requested = localChapterId ?? props.driveChapter;
+			loaded = requested == null ? source.initial : source.chapterById(requested);
+			const restoredIndex = source.book.chapters.findIndex(chapter => chapter.id === loaded.chapter.id);
+			if (restoredIndex >= 0 && source.progress.index === restoredIndex) {
+				anchor = source.progress.anchor;
+				savedPosition = source.progress.position;
+			}
+		} else if (props.novelId != null) {
+			loaded = await fetchChapter(props.novelId, current.signal);
+			savedPosition = accountId == null ? readGuestChapterPosition(loaded.chapter.id) ?? 0 : loaded.progress?.position ?? 0;
+		} else {
+			throw new Error('Missing reader source.');
+		}
 		if (run !== generation || current.signal.aborted) return;
 		chapters.value = [loaded];
 		context.value = loaded;
@@ -1312,10 +1183,6 @@ async function load(): Promise<void> {
 		activeAccountId = accountId;
 		loading.value = false;
 		void loadParagraphCounts(loaded.chapter.id);
-		const previousPosition = accountId == null
-			? readGuestChapterPosition(loaded.chapter.id) ?? 0
-			: loaded.progress?.position ?? 0;
-		const savedPosition = jumpToStart === loaded.chapter.id ? 0 : previousPosition;
 		pendingRestore = {
 			chapterId: loaded.chapter.id,
 			position: savedPosition,
@@ -1362,30 +1229,19 @@ function stopPageListeners(): void {
 	listening = false;
 }
 
-watch(reader, () => {
+watch(layoutPreferences, () => {
 	writeReaderPreferences(reader);
+	cancelTouch();
+	if (!pageActive || restoring || !context.value) return;
+	restoreLayout(readingPosition.value);
+	observeReader();
 }, { flush: 'post' });
 
-watch(() => reader.pageTurn, async () => {
-	if (!pageActive || context.value == null) return;
-	await nextTick();
-	if (!pageActive || context.value == null) return;
-	restoring = true;
-	try {
-		if (isHorizontal.value) {
-			restoreHorizontalPosition(readingPosition.value);
-		} else {
-			restoreAnchor(readingPosition.value);
-		}
-		await nextTick();
-	} finally {
-		restoring = false;
-	}
-	handleScroll();
-});
-
-watch([() => props.novelId, () => $i?.id], () => {
-	if (($i?.id ?? null) === activeAccountId && syncingRouteChapterId != null && props.novelId === syncingRouteChapterId && context.value?.chapter.id === syncingRouteChapterId) {
+watch([() => props.novelId, () => props.fileId, () => props.driveChapter, () => $i?.id], () => {
+	const syncedRoute = props.fileId != null
+		? props.driveChapter === syncingRouteChapterId
+		: props.novelId === syncingRouteChapterId;
+	if (($i?.id ?? null) === activeAccountId && syncingRouteChapterId != null && syncedRoute && context.value?.chapter.id === syncingRouteChapterId) {
 		syncingRouteChapterId = null;
 		return;
 	}
@@ -1396,6 +1252,9 @@ watch([() => props.novelId, () => $i?.id], () => {
 startPageListeners();
 
 onActivated(() => {
+	// A cached drive reader may point to a different chapter than the current bookmark.
+	// Reload before activation so flushProgress cannot overwrite the newer position.
+	if (!pageActive && props.fileId && !loading.value) void load();
 	pageActive = true;
 	startPageListeners();
 	const accountId = $i?.id ?? null;
@@ -1415,11 +1274,7 @@ onActivated(() => {
 		})();
 	} else if (context.value != null && lastObservedChapterId === context.value.chapter.id && lastObservedPosition >= 0) {
 		restoring = true;
-		if (isHorizontal.value) {
-			restoreHorizontalPosition(lastObservedPosition);
-		} else {
-			restoreAnchor(lastObservedPosition);
-		}
+		restoreLayout(lastObservedPosition);
 		readingPosition.value = lastObservedPosition;
 		observeReader();
 		restoring = false;
@@ -1437,36 +1292,7 @@ onDeactivated(() => {
 
 function onGlobalKeydown(ev: KeyboardEvent): void {
 	if (!pageActive || paragraphComposer.value) return;
-	if (context.value != null && drawer.value == null && !isEditableTarget(ev.target) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-		if (isHorizontalPaged.value) {
-			if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') {
-				ev.preventDefault();
-				void turnHorizontalPage(-1);
-				return;
-			}
-			if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') {
-				ev.preventDefault();
-				void turnHorizontalPage(ev.shiftKey ? -1 : 1);
-				return;
-			}
-		} else if (isVerticalPaged.value) {
-			const previous = ev.key === 'ArrowUp' || ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey);
-			const next = ev.key === 'ArrowDown' || ev.key === 'PageDown' || (ev.key === ' ' && !ev.shiftKey);
-			if (previous || next) {
-				ev.preventDefault();
-				void turnVerticalPage(previous ? -1 : 1);
-				return;
-			}
-		} else if (isHorizontalScroll.value) {
-			const previous = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' || ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey);
-			const next = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' || ev.key === 'PageDown' || (ev.key === ' ' && !ev.shiftKey);
-			if (previous || next) {
-				ev.preventDefault();
-				scrollHorizontalBy(previous ? -1 : 1);
-				return;
-			}
-		}
-	}
+	if (onPageKey(ev)) return;
 	if (pageActive && context.value != null && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'f') {
 		ev.preventDefault();
 		openSearch();
@@ -1503,11 +1329,14 @@ onBeforeUnmount(() => {
 });
 
 definePage(() => {
+	if (drive.value) {
+		const { title, author } = drive.value.book;
+		return { title: title || t.name, subtitle: author || undefined };
+	}
 	const current = context.value;
-	if (current == null) return { title: t.name, icon: 'ti ti-book' };
+	if (current == null) return { title: t.name };
 	return {
 		title: convertChineseText(current.chapter.title, reader.chineseConversion),
-		icon: 'ti ti-book',
 	};
 });
 </script>
@@ -1520,9 +1349,45 @@ definePage(() => {
 	overflow-anchor: none;
 }
 
+.readerSpacer {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: calc(100cqh - var(--MI-stickyTop, 0px));
+}
+
+.fixedReader {
+	height: calc(100cqh - var(--MI-stickyTop, 0px));
+	padding-block: 4px;
+
+	.readerLayout,
+	.readerMain,
+	.readingArea {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 0;
+		min-height: 0;
+		gap: 0;
+	}
+
+	.chapterFooter {
+		min-height: 24px;
+		padding: 0;
+	}
+}
+
 .finalChapter {
 	min-height: calc(100dvh - var(--MI-stickyTop, 0px) - 16px);
 	box-sizing: border-box;
+}
+
+.horizontalPaged .finalChapter,
+.horizontalScroll .finalChapter {
+	min-height: 0;
+}
+
+.verticalPaged .finalChapter {
+	min-height: 100%;
 }
 
 .backLink {
@@ -1943,45 +1808,48 @@ definePage(() => {
 }
 
 .horizontalPaged,
-.horizontalScroll {
+.horizontalScroll,
+.verticalPaged {
 	display: block;
-	height: max(300px, calc(100dvh - var(--MI-stickyTop, 0px) - 156px));
+	flex: 1 1 0;
+	min-height: 0;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.horizontalPaged,
+.horizontalScroll {
 	column-count: 1;
 	column-gap: 32px;
 	column-fill: auto;
 	overflow-x: auto;
 	overflow-y: hidden;
-	overscroll-behavior-x: contain;
-	scrollbar-width: none;
-
-	&::-webkit-scrollbar {
-		display: none;
-	}
-
-	> .chapter + .chapter {
-		break-before: column;
-	}
 }
 
 .horizontalPaged {
-	touch-action: pan-y;
+	touch-action: pinch-zoom;
+	overscroll-behavior: none;
 }
 
 .horizontalScroll {
 	touch-action: pan-x;
+	overscroll-behavior-x: contain;
 }
 
 .verticalPaged {
-	display: block;
-	height: max(300px, calc(100dvh - var(--MI-stickyTop, 0px) - 156px));
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior-y: contain;
-	scrollbar-width: none;
 	touch-action: pan-x;
+}
 
-	&::-webkit-scrollbar {
-		display: none;
+.horizontalPaged,
+.horizontalScroll {
+	> .chapter + .chapter {
+		break-before: column;
 	}
 }
 
@@ -2007,33 +1875,6 @@ definePage(() => {
 	color: color-mix(in srgb, var(--MI_THEME-fg) 54%, transparent);
 	font-size: 0.85em;
 	text-align: center;
-}
-
-.chapterNavButton {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 4px 8px;
-	border-radius: 8px;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-
-	&:hover:not(:disabled) {
-		background: var(--MI_THEME-panelHighlight);
-		color: var(--MI_THEME-fg);
-	}
-
-	&:disabled {
-		opacity: 0.35;
-		cursor: default;
-	}
-}
-
-.chapterPosition {
-	font-size: 0.95em;
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
 }
 
 .end {

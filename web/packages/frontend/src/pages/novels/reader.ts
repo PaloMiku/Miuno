@@ -25,6 +25,7 @@ export type ReaderPreferences = {
 	badges: typeof badgeModes[number];
 	layout: ReaderLayout;
 	pageTurn: ReaderPageTurn;
+	statusBar: boolean;
 	fontSize: number;
 	lineHeight: number;
 	letterSpacing: number;
@@ -47,7 +48,7 @@ type GuestProgressKey = `miux:novels:chapter-progress:v1:${string}`;
 
 const READER_PREFERENCES_KEY = 'miux:novels:reader:v1' as ReaderPreferencesKey;
 const MIN_POSITION = 0;
-const MAX_POSITION = 10000;
+export const MAX_POSITION = 10000;
 
 const READER_DEFAULT_FONTS = defaultFonts.map(font => font.value);
 const READER_CJK_FONTS = cjkFonts.map(font => font.value);
@@ -57,6 +58,7 @@ export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
 	badges: 'always',
 	layout: 'default',
 	pageTurn: 'vertical-scroll',
+	statusBar: false,
 	fontSize: 18,
 	lineHeight: 1.9,
 	letterSpacing: 0.01,
@@ -114,6 +116,7 @@ export function readReaderPreferences(): ReaderPreferences {
 			badges: pickOption(value.badges, badgeModes, DEFAULT_READER_PREFERENCES.badges),
 			layout: pickOption(value.layout, readerLayouts, DEFAULT_READER_PREFERENCES.layout),
 			pageTurn: pickPageTurn(value.pageTurn),
+			statusBar: readBoolean(value.statusBar, DEFAULT_READER_PREFERENCES.statusBar),
 			fontSize: Math.round(clampNumber(value.fontSize, DEFAULT_READER_PREFERENCES.fontSize, 14, 32)),
 			lineHeight: Math.round(clampNumber(value.lineHeight, DEFAULT_READER_PREFERENCES.lineHeight, 1.4, 3) * 10) / 10,
 			letterSpacing: Math.round(clampNumber(value.letterSpacing, DEFAULT_READER_PREFERENCES.letterSpacing, 0, 0.15) * 100) / 100,
@@ -141,6 +144,7 @@ export function writeReaderPreferences(preferences: ReaderPreferences): void {
 		badges: preferences.badges,
 		layout: preferences.layout,
 		pageTurn: preferences.pageTurn,
+		statusBar: preferences.statusBar,
 		fontSize: preferences.fontSize,
 		lineHeight: preferences.lineHeight,
 		letterSpacing: preferences.letterSpacing,

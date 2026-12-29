@@ -64,7 +64,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
-import { selectFile } from '@/utility/drive.js';
+import { selectBookCover } from './selectBookCover.js';
 import { bookPath, fetchBook } from './books.js';
 
 const props = defineProps<{ bookId?: string }>();
@@ -100,26 +100,11 @@ function resetCover(url: string | null = null): void {
 async function chooseCover(ev: PointerEvent): Promise<void> {
 	if (busy.value || !ready.value) return;
 	const run = ++coverGeneration;
-	try {
-		const file = await selectFile({
-			anchorElement: ev.currentTarget ?? ev.target,
-			multiple: false,
-		});
-		if (run !== coverGeneration || busy.value || !ready.value || file == null) return;
-		if (file.isSensitive) {
-			os.alert({ type: 'error', text: i18n.ts.cannotUploadBecauseInappropriate });
-			return;
-		}
-		if (!file.type.startsWith('image/')) {
-			os.alert({ type: 'error', text: i18n.ts.cannotUploadBecauseUnallowedFileType });
-			return;
-		}
-		coverUrl.value = file.thumbnailUrl ?? file.url;
-		coverFileId.value = file.id;
-		coverDirty.value = true;
-	} catch {
-		// Selection and upload errors are presented by the shared picker.
-	}
+	const file = await selectBookCover(ev);
+	if (run !== coverGeneration || busy.value || !ready.value || file == null) return;
+	coverUrl.value = file.thumbnailUrl ?? file.url;
+	coverFileId.value = file.id;
+	coverDirty.value = true;
 }
 
 function clearCover(): void {

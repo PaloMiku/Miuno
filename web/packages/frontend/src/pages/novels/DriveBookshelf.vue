@@ -4,79 +4,74 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<section :class="$style.shelf">
-	<header :class="$style.header">
+<section class="_gaps">
+	<header class="_panel" :class="$style.header">
 		<div :class="$style.heading">
 			<h2><i class="ti ti-cloud"></i> {{ t.driveShelf }}</h2>
 			<p v-if="folderId && folderName">{{ folderName }}</p>
 			<p v-else>{{ t.driveShelfDescription }}</p>
 		</div>
-		<MkButton
-			v-if="folderId"
-			:wait="pickingFolder"
-			@click="chooseFolder"
-		>
-			<i class="ti ti-folder"></i> {{ t.driveChangeFolder }}
-		</MkButton>
-		<MkButton
-			v-else
-			primary
-			:wait="pickingFolder"
-			@click="chooseFolder"
-		>
-			<i class="ti ti-folder"></i> {{ t.driveChooseFolder }}
+		<MkButton :primary="!folderId" :wait="pickingFolder" @click="chooseFolder">
+			<i class="ti ti-folder"></i> {{ folderId ? t.driveChangeFolder : t.driveChooseFolder }}
 		</MkButton>
 	</header>
 
 	<template v-if="folderId">
 		<MkLoading v-if="loading && files.length === 0"/>
-		<MkError v-else-if="failed && files.length === 0" @retry="reload"/>
+		<MkError v-else-if="failed && files.length === 0 && !more" @retry="reload"/>
 		<template v-else>
-			<MkInfo v-if="failed && files.length" warn>
+			<MkInfo v-if="failed" warn>
 				<div :class="$style.errorRow">
 					<span>{{ t.loadError }}</span>
 					<MkButton small @click="loadMore">{{ i18n.ts.retry }}</MkButton>
 				</div>
 			</MkInfo>
-			<div v-if="ebookFiles.length" :class="$style.files">
-				<MkA
+			<MkInfo v-if="editsFailed" warn>
+				<div :class="$style.errorRow">
+					<span>{{ t.loadError }}</span>
+					<MkButton small @click="loadEdits">{{ i18n.ts.retry }}</MkButton>
+				</div>
+			</MkInfo>
+			<NovelShelfGrid v-if="ebookFiles.length && $i">
+				<DriveBookCard
 					v-for="file in ebookFiles"
 					:key="file.id"
-					:to="'/novels/drive/' + file.id"
-					class="_panel"
-					:class="$style.file"
-				>
-					<span :class="$style.fileIcon"><i class="ti ti-book"></i></span>
-					<span :class="$style.fileBody">
-						<strong :title="file.name">{{ file.name }}</strong>
-						<small>{{ ebookExtensionLabel(file.name) }} · {{ formatFileSize(file.size) }}</small>
-					</span>
-					<i class="ti ti-chevron-right" :class="$style.fileChevron"></i>
-				</MkA>
-			</div>
-			<p v-else-if="!loading" :class="$style.empty">{{ t.driveFolderEmpty }}</p>
-			<MkLoading v-if="loading && files.length"/>
-			<MkButton v-else-if="more" full @click="loadMore">
+					:file="file"
+					:edits="edits?.[file.id]"
+					:inspect="inspect"
+					@inspected="remember(file.id, $event)"
+				/>
+			</NovelShelfGrid>
+			<MkResult v-else-if="!loading && !more && !(query && (editsFailed || !edits))" type="empty" :text="query ? t.discoverNoResults : t.driveFolderEmpty"/>
+			<MkLoading v-if="loadingMore || (query && ((more && !failed) || (!edits && !editsFailed)))"/>
+			<MkButton v-else-if="more && !query" primary :class="$style.more" @click="loadMore">
 				<i class="ti ti-chevron-down"></i> {{ i18n.ts.loadMore }}
 			</MkButton>
 		</template>
 	</template>
-	<p v-else :class="$style.empty">{{ t.driveNoFolder }}</p>
+	<MkResult v-else type="empty" :text="t.driveNoFolder"/>
 </section>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onActivated, onBeforeUnmount, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { selectDriveFolder } from '@/utility/drive.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
+import MkResult from '@/components/global/MkResult.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
-import { ebookExtensionOf, isSupportedEbookFile } from './localBooks.js';
+import NovelShelfGrid from './NovelShelfGrid.vue';
+import DriveBookCard from './DriveBookCard.vue';
+import { matchesShelf, useShelfSearchPages } from './shelfSearch.js';
+import { cachedDriveBooks, fetchDriveBookEdits, inspectDriveBook } from './driveBookInfo.js';
+import type { DriveBookEdits } from './driveBookInfo.js';
+import { isSupportedEbookFile } from './localBooks.js';
 
+const props = defineProps<{ query: string }>();
 const PAGE_SIZE = 100;
 
 const t = i18n.ts._novels;
@@ -93,17 +88,50 @@ let generation = 0;
 let cursor: string | undefined;
 
 const storageKey = computed(() => $i?.id ? `miux:novels:drive-folder:${$i.id}` : null);
-const ebookFiles = computed(() => files.value.filter(file => isSupportedEbookFile(file)));
+type BookFields = { title: string; author: string | null; description: string };
+const metadata = ref(new Map<string, BookFields>());
 
-function formatFileSize(size: number): string {
-	if (size < 1024) return `${size} B`;
-	if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-	return `${(size / 1024 / 1024).toFixed(1)} MB`;
+function remember(id: string, { title, author, description }: BookFields): void {
+	metadata.value.set(id, { title, author, description });
 }
 
-function ebookExtensionLabel(name: string): string {
-	const extension = ebookExtensionOf(name);
-	return extension === '' ? 'BOOK' : extension.toUpperCase();
+const ebookFiles = computed(() => {
+	if (!props.query) return files.value;
+	return files.value.filter(file => {
+		const original = metadata.value.get(file.id);
+		const custom = edits.value?.[file.id];
+		return matchesShelf(props.query, file.name, custom?.title ?? original?.title, custom?.author ?? original?.author, custom?.description ?? original?.description);
+	});
+});
+
+const edits = ref<Record<string, DriveBookEdits> | null>(null);
+const editsFailed = ref(false);
+let editsRequest = 0;
+const lifetime = new AbortController();
+
+async function loadEdits(): Promise<void> {
+	const request = ++editsRequest;
+	editsFailed.value = false;
+	try {
+		const result = await fetchDriveBookEdits(lifetime.signal);
+		if (request === editsRequest) edits.value = result;
+	} catch {
+		if (request === editsRequest && !lifetime.signal.aborted) editsFailed.value = true;
+	}
+}
+
+// Inspect visible files one at a time to avoid downloading a whole folder at once.
+let queue = Promise.resolve();
+
+function inspect(file: Misskey.entities.DriveFile, signal: AbortSignal) {
+	const accountId = $i?.id;
+	if (!accountId) return Promise.reject(new Error('No active account.'));
+	const task = queue.then(() => {
+		signal.throwIfAborted();
+		return inspectDriveBook(file, accountId, signal);
+	});
+	queue = task.then(() => undefined, () => undefined);
+	return task;
 }
 
 async function fetchFiles(reset: boolean): Promise<void> {
@@ -111,8 +139,10 @@ async function fetchFiles(reset: boolean): Promise<void> {
 	if (reset) {
 		generation++;
 		files.value = [];
+		metadata.value.clear();
 		cursor = undefined;
 		more.value = false;
+		loadingMore.value = false;
 		loading.value = true;
 		failed.value = false;
 	} else {
@@ -127,12 +157,21 @@ async function fetchFiles(reset: boolean): Promise<void> {
 			folderId: targetFolderId,
 			limit: PAGE_SIZE,
 			untilId: reset ? undefined : cursor,
-		});
+		}, undefined, lifetime.signal);
 		if (run !== generation) return;
 		const known = new Set(files.value.map(file => file.id));
-		files.value.push(...batch.filter(file => !known.has(file.id)));
-		cursor = batch.at(-1)?.id;
-		more.value = batch.length === PAGE_SIZE && cursor != null;
+		const added = batch.filter(file => isSupportedEbookFile(file) && !known.has(file.id));
+		if ($i && added.length) {
+			const cached = await cachedDriveBooks(added, $i.id);
+			if (run !== generation) return;
+			cached.forEach((info, index) => {
+				if (info) remember(added[index].id, info);
+			});
+		}
+		files.value.push(...added);
+		const next = batch.at(-1)?.id;
+		more.value = batch.length === PAGE_SIZE && next != null && next !== cursor;
+		cursor = next;
 	} catch {
 		if (run === generation) failed.value = true;
 	} finally {
@@ -147,6 +186,8 @@ function loadMore(): void {
 	void fetchFiles(false);
 }
 
+useShelfSearchPages(() => !!props.query && more.value && !loading.value && !loadingMore.value && !failed.value, loadMore);
+
 function reload(): void {
 	void fetchFiles(true);
 }
@@ -160,7 +201,7 @@ async function loadFolder(id: string): Promise<void> {
 	failed.value = false;
 	more.value = false;
 	try {
-		const folder = await misskeyApi('drive/folders/show', { folderId: id });
+		const folder = await misskeyApi('drive/folders/show', { folderId: id }, undefined, lifetime.signal);
 		if (run !== generation) return;
 		folderName.value = folder.name;
 	} catch {
@@ -178,7 +219,7 @@ async function chooseFolder(): Promise<void> {
 	pickingFolder.value = true;
 	try {
 		const { canceled, folders } = await selectDriveFolder(folderId.value);
-		if (canceled) return;
+		if (canceled || lifetime.signal.aborted) return;
 		const selected = folders.filter((folder): folder is Misskey.entities.DriveFolder => folder != null).at(-1);
 		if (selected == null) return;
 		if (storageKey.value != null) localStorage.setItem(storageKey.value, selected.id);
@@ -203,20 +244,27 @@ function loadStoredFolder(): void {
 	}
 }
 
-watch(() => $i?.id, loadStoredFolder, { immediate: true });
+loadStoredFolder();
+void loadEdits();
+let initialActivation = true;
+onActivated(() => {
+	if (!initialActivation) void loadEdits();
+	initialActivation = false;
+});
+
+onBeforeUnmount(() => {
+	generation++;
+	lifetime.abort();
+});
 </script>
 
 <style lang="scss" module>
-.shelf {
-	display: grid;
-	gap: 12px;
-	min-width: 0;
-	padding: 14px;
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
+.more {
+	margin: 0 auto;
 }
 
 .header {
+	padding: 16px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -244,71 +292,11 @@ watch(() => $i?.id, loadStoredFolder, { immediate: true });
 	min-width: 0;
 }
 
-.files {
-	display: grid;
-	gap: 8px;
-}
-
-.file {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-width: 0;
-	padding: 10px 12px;
-	border-radius: var(--MI-radius);
-	color: inherit;
-
-	&:hover {
-		background: var(--MI_THEME-panelHighlight);
-		text-decoration: none;
-	}
-}
-
-.fileIcon {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 44px;
-	border-radius: 6px;
-	background: var(--MI-softAccentBg);
-	color: var(--MI_THEME-accent);
-	font-size: 1.1em;
-}
-
-.fileBody {
-	display: grid;
-	flex: 1;
-	gap: 2px;
-	min-width: 0;
-
-	strong {
-		overflow: hidden;
-		font-size: 0.95em;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	small {
-		color: color-mix(in srgb, var(--MI_THEME-fg) 56%, transparent);
-		font-size: 0.76em;
-	}
-}
-
-.fileChevron {
-	flex: none;
-	opacity: 0.45;
-}
-
-.empty,
 .errorRow {
 	margin: 0;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
 	font-size: 0.86em;
-	text-align: center;
-}
 
-.errorRow {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
