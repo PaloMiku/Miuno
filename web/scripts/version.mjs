@@ -98,8 +98,8 @@ function dirty(repo) {
 	}
 }
 
-function commitCount(repo) {
-	return git(repo, ['rev-list', '--count', 'HEAD']) || '0';
+function commitCount(repo, range = 'HEAD') {
+	return git(repo, ['rev-list', '--count', range]) || '0';
 }
 
 // nextVersion raises the version of the last release by the kind of the commits
@@ -134,7 +134,7 @@ function nextVersion(base, breaking) {
 function commitKinds(repo, tag) {
 	let breaking = false;
 
-	const subjects = git(repo, ['log', '--first-parent', '--format=%s', `${tag}..HEAD`]);
+	const subjects = git(repo, ['log', '--format=%s', `${tag}..HEAD`]);
 	if (subjects) {
 		for (const subject of subjects.split(/\r?\n/)) {
 			if (/^[A-Za-z]+(\([^\)]*\))?!/.test(subject)) {
@@ -143,7 +143,7 @@ function commitKinds(repo, tag) {
 		}
 	}
 
-	const bodies = git(repo, ['log', '--first-parent', '--format=%b', `${tag}..HEAD`]);
+	const bodies = git(repo, ['log', '--format=%b', `${tag}..HEAD`]);
 	if (/BREAKING[ -]CHANGE/.test(bodies)) {
 		breaking = true;
 	}
@@ -165,20 +165,14 @@ export function computeVersion({ repo = root, env = process.env } = {}) {
 	const hash = commitHash(repo);
 	const suffix = dirty(repo);
 
-	// The client carries the history of the upstream it was forked from, and
-	// the commits of that history are not the commits of the client: the tag
-	// of a release and the count after it are read along the first parent,
-	// which is the line of the client. A `git describe` would count the
-	// commits of the upstream as well, and the upstream subjects decide the
-	// kind of a release.
 	const tag = git(repo, ['describe', '--tags', '--match', 'v[0-9]*', '--abbrev=0']);
-	if (!tag) return `0.0.1-dev.${firstParentCount(repo)}.g${hash}${suffix}`;
+	if (!tag) return `0.0.1-dev.${commitCount(repo)}.g${hash}${suffix}`;
 
 	const match = /^v(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$/.exec(tag);
-	if (!match) return `0.0.1-dev.${firstParentCount(repo)}.g${hash}${suffix}`;
+	if (!match) return `0.0.1-dev.${commitCount(repo)}.g${hash}${suffix}`;
 
 	const [, base, pre = ''] = match;
-	const count = firstParentCount(repo, `${tag}..HEAD`);
+	const count = commitCount(repo, `${tag}..HEAD`);
 
 	// A clean build of the tag is the release itself.
 	if (count === '0' && suffix === '') return `${base}${pre}`;
@@ -191,12 +185,6 @@ export function computeVersion({ repo = root, env = process.env } = {}) {
 	const { breaking } = commitKinds(repo, tag);
 
 	return `${nextVersion(base, breaking)}-dev.${count}.g${hash}${suffix}`;
-}
-
-// firstParentCount answers with the number of the commits of the line of the
-// client, and with the number of all the commits when no range is named.
-function firstParentCount(repo, range = 'HEAD') {
-	return git(repo, ['rev-list', '--count', '--first-parent', range]) || '0';
 }
 
 export const version = computeVersion();
