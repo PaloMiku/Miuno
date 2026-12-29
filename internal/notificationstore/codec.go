@@ -23,6 +23,7 @@ type stored struct {
 	CreatedAt        time.Time                   `json:"createdAt"`
 	Type             string                      `json:"type"`
 	NotifierID       string                      `json:"notifierId,omitempty"`
+	NovelCommentID   string                      `json:"novelCommentId,omitempty"`
 	NoteID           string                      `json:"noteId,omitempty"`
 	TargetNoteID     string                      `json:"targetNoteId,omitempty"`
 	Reaction         string                      `json:"reaction,omitempty"`
@@ -48,6 +49,7 @@ func encode(n sqlc.Notification) ([]byte, error) {
 		CreatedAt:        n.CreatedAt,
 		Type:             n.Type,
 		NotifierID:       n.NotifierID,
+		NovelCommentID:   n.NovelCommentID,
 		NoteID:           n.NoteID,
 		TargetNoteID:     n.TargetNoteID,
 		Reaction:         n.Reaction,
@@ -84,6 +86,7 @@ func decode(raw []byte) (sqlc.Notification, error) {
 		CreatedAt:        in.CreatedAt,
 		Type:             in.Type,
 		NotifierID:       in.NotifierID,
+		NovelCommentID:   in.NovelCommentID,
 		NoteID:           in.NoteID,
 		TargetNoteID:     in.TargetNoteID,
 		Reaction:         in.Reaction,

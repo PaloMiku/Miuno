@@ -3,32 +3,19 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { miunoApi } from '@/utility/misskey-api.js';
 import { miLocalStorage } from '@/local-storage.js';
 
 export const NOVEL_PAGE_SIZE = 20;
-export const NOVEL_NEIGHBOR_PAGE_LIMIT = 5;
 
-export function fetchSeriesPage(authorId: string, series: string, untilId?: string, signal?: AbortSignal) {
-	return miunoApi('miuno/novels/list', { untilId, authorId, series }, undefined, signal);
-}
-
-export type NovelSummary = Awaited<ReturnType<typeof fetchSeriesPage>>[number];
-
-export function fetchNovelDetail(id: string, signal?: AbortSignal) {
-	return miunoApi('miuno/novels/show', { id }, undefined, signal);
-}
-
-export type NovelDetail = Awaited<ReturnType<typeof fetchNovelDetail>>;
-
-export type NovelBook = {
-	key: string;
+export type NovelSummary = {
+	id: string;
+	title: string;
+	series: string;
 	authorId: string;
 	username: string;
-	series: string;
-	chapters: NovelSummary[];
-	latest: NovelSummary;
-	hasDrafts: boolean;
+	draft: boolean;
+	excerpt: string;
+	length: number;
 };
 
 export type NovelReadProgress = {
@@ -55,42 +42,8 @@ export function novelBookKey(authorId: string, series: string, standaloneId?: st
 	return `work:${encodeURIComponent(authorId)}:${encodeURIComponent(standaloneId ?? '')}`;
 }
 
-export function novelBookPath(authorId: string, series: string): string {
-	return `/novels/series/${encodeURIComponent(authorId)}#${encodeURIComponent(series.trim())}`;
-}
-
 export function addNovelChapterPath(series: string): string {
 	return `/novels/new#${encodeURIComponent(series)}`;
-}
-
-export function groupNovelBooks(works: NovelSummary[]): NovelBook[] {
-	const books = new Map<string, NovelBook>();
-	const seen = new Set<string>();
-
-	for (const work of works) {
-		if (seen.has(work.id)) continue;
-		seen.add(work.id);
-
-		const series = work.series.trim();
-		const key = novelBookKey(work.authorId, series, work.id);
-		let book = books.get(key);
-		if (book == null) {
-			book = {
-				key,
-				authorId: work.authorId,
-				username: work.username,
-				series,
-				chapters: [],
-				latest: work,
-				hasDrafts: false,
-			};
-			books.set(key, book);
-		}
-		book.chapters.push(work);
-		if (work.draft) book.hasDrafts = true;
-	}
-
-	return [...books.values()];
 }
 
 function getNovelProgressKey(accountId: string, bookKey: string): NovelProgressStorageKey {
@@ -144,6 +97,6 @@ export function removeNovelReadProgress(accountId: string, bookKey: string): voi
 	miLocalStorage.removeItem(getNovelProgressKey(accountId, bookKey));
 }
 
-export function workMatchesBook(work: Pick<NovelDetail, 'authorId' | 'series'>, authorId: string, series: string): boolean {
+export function workMatchesBook(work: Pick<NovelSummary, 'authorId' | 'series'>, authorId: string, series: string): boolean {
 	return work.authorId === authorId && work.series.trim() === series.trim();
 }

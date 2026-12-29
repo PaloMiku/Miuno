@@ -407,6 +407,8 @@ func registerComponents(r *api.Registry) {
 			"achievementEarned":          notificationReceiveRuleSchema(),
 			"app":                        notificationReceiveRuleSchema(),
 			"chatRoomInvitationReceived": notificationReceiveRuleSchema(),
+			"novelCommentReply":          notificationReceiveRuleSchema(),
+			"novelCommentLike":           notificationReceiveRuleSchema(),
 			"createToken":                notificationReceiveRuleSchema(),
 			"exportCompleted":            notificationReceiveRuleSchema(),
 			"follow":                     notificationReceiveRuleSchema(),
@@ -747,6 +749,13 @@ func registerComponents(r *api.Registry) {
 		"user":       api.Ref("UserLite"),
 		"userId":     api.String().WithFormat("id"),
 	}, "id", "createdAt", "type", "user", "userId", "invitation"), api.Object(map[string]api.Schema{
+		"createdAt": api.String().WithFormat("date-time"),
+		"id":        api.String().WithFormat("id"),
+		"type":      api.String().WithEnum("novelCommentReply", "novelCommentLike"),
+		"user":      api.Ref("UserLite"),
+		"userId":    api.String().WithFormat("id"),
+		"readerUrl": api.String(), "bookTitle": api.String(), "excerpt": api.String(),
+	}, "id", "createdAt", "type", "user", "userId", "readerUrl", "bookTitle", "excerpt"), api.Object(map[string]api.Schema{
 		"createdAt": api.String().WithFormat("date-time"),
 		"id":        api.String().WithFormat("id"),
 		"role":      api.Ref("Role"),

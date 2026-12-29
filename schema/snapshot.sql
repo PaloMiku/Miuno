@@ -3795,18 +3795,6 @@ CREATE TABLE public.novel_book (
 
 
 --
--- Name: novel_book_rating; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.novel_book_rating (
-    book_id character varying(32) NOT NULL,
-    user_id character varying(32) NOT NULL,
-    rating smallint NOT NULL,
-    CONSTRAINT novel_book_rating_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
-);
-
-
---
 -- Name: novel_bookshelf; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4393,8 +4381,8 @@ CREATE TABLE public.updater_task (
     "updatedAt" timestamp with time zone NOT NULL,
     "startedAt" timestamp with time zone,
     "finishedAt" timestamp with time zone,
-    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY ((ARRAY['upgrade'::character varying, 'rollback'::character varying])::text[]))),
-    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'preparing'::character varying, 'backing_up'::character varying, 'downloading'::character varying, 'verifying'::character varying, 'migrating'::character varying, 'switching'::character varying, 'verifying_health'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[])))
+    CONSTRAINT updater_task_kind_check CHECK (((kind)::text = ANY (ARRAY[('upgrade'::character varying)::text, ('rollback'::character varying)::text]))),
+    CONSTRAINT updater_task_state_check CHECK (((state)::text = ANY (ARRAY[('pending'::character varying)::text, ('preparing'::character varying)::text, ('backing_up'::character varying)::text, ('downloading'::character varying)::text, ('verifying'::character varying)::text, ('migrating'::character varying)::text, ('switching'::character varying)::text, ('verifying_health'::character varying)::text, ('succeeded'::character varying)::text, ('failed'::character varying)::text, ('rolled_back'::character varying)::text])))
 );
 
 
@@ -5930,12 +5918,6 @@ ALTER TABLE ONLY public.user_ip ALTER COLUMN id SET DEFAULT nextval('public.user
 
 --
 -- Data for Name: novel_book; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: novel_book_rating; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -7762,14 +7744,6 @@ ALTER TABLE ONLY public.note_federation_event
 
 ALTER TABLE ONLY public.novel_book
     ADD CONSTRAINT novel_book_pkey PRIMARY KEY (id);
-
-
---
--- Name: novel_book_rating novel_book_rating_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_pkey PRIMARY KEY (book_id, user_id);
 
 
 --
@@ -10026,13 +10000,6 @@ CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
 
 
 --
--- Name: novel_book_rating_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX novel_book_rating_user_idx ON public.novel_book_rating USING btree (user_id);
-
-
---
 -- Name: novel_bookshelf_user_book_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10162,7 +10129,7 @@ CREATE INDEX updater_task_created_at_idx ON public.updater_task USING btree ("cr
 -- Name: updater_task_one_active_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]));
+CREATE UNIQUE INDEX updater_task_one_active_idx ON public.updater_task USING btree ((1)) WHERE ((state)::text <> ALL (ARRAY[('succeeded'::character varying)::text, ('failed'::character varying)::text, ('rolled_back'::character varying)::text]));
 
 
 --
@@ -11385,22 +11352,6 @@ ALTER TABLE ONLY public.novel
 
 
 --
--- Name: novel_book_rating novel_book_rating_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
-
-
---
--- Name: novel_book_rating novel_book_rating_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
-
-
---
 -- Name: novel_bookshelf novel_bookshelf_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11558,3 +11509,4 @@ INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0023', 'novel_
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0024', 'novel_comments');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0025', 'novel_volumes');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0026', 'novel_discussion');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0027', 'drop_novel_book_rating');

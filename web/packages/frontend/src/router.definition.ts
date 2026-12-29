@@ -375,12 +375,18 @@ export const ROUTE_DEF = [{
 	path: '/novels/books/:bookId',
 	component: page(() => import('@/pages/novels/BookDetail.vue')),
 }, {
+	path: '/novels/drive/:fileId',
+	component: page(() => import('@/pages/novels/readDrive.vue')),
+	loginRequired: true,
+}, {
 	path: '/novels/:novelId/edit',
 	component: page(() => import('@/pages/novels/edit.vue')),
 	loginRequired: true,
 }, {
 	path: '/novels/:novelId',
 	component: page(() => import('@/pages/novels/read.vue')),
+	preserveComponent: true,
+	query: { discussion: 'discussion', paragraph: 'paragraph', comment: 'comment' },
 }, {
 	path: '/novels',
 	component: page(() => import('@/pages/novels/index.vue')),
@@ -485,6 +491,18 @@ export const ROUTE_DEF = [{
 		path: '/ads',
 		name: 'ads',
 		component: page(() => import('@/pages/admin/ads.vue')),
+	}, {
+		path: '/novels',
+		name: 'novels',
+		component: page(() => import('@/pages/admin/novels.vue')),
+	}, {
+		path: '/novels/books/:bookId',
+		name: 'novelBook',
+		component: page(() => import('@/pages/admin/novel-book.vue')),
+	}, {
+		path: '/novels/chapters/:chapterId',
+		name: 'novelChapter',
+		component: page(() => import('@/pages/admin/novel-chapter.vue')),
 	}, {
 		path: '/roles/:id/edit',
 		name: 'roles',
@@ -645,6 +663,10 @@ export const ROUTE_DEF = [{
 	path: '/games',
 	component: page(() => import('@/pages/games.vue')),
 	loginRequired: false,
+}, {
+	path: '/games/lantern',
+	component: page(() => import('@/pages/lantern/index.vue')),
+	loginRequired: true,
 }, {
 	path: '/games/:game',
 	component: page(() => import('@/pages/arcade.vue')),

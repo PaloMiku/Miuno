@@ -42,8 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</template>
 		<label v-if="kind === 'link'">URL<input v-model="url" type="url" required pattern="https?://.+"/></label>
 		<label v-if="kind === 'blockCode'">{{ i18n.ts.language }}
-			<input v-model="language" list="composer-languages" pattern="[a-zA-Z0-9_+#.\-]*"/>
-			<datalist id="composer-languages"><option v-for="lang in languages" :key="lang">{{ lang }}</option></datalist>
+			<input v-model="language" pattern="[a-zA-Z0-9_+#.\-]*" autocomplete="off"/>
 		</label>
 		<label v-if="kind !== 'effects' || tag !== 'unixtime'">{{ i18n.ts.text }}<textarea v-model="content" required rows="2"></textarea></label>
 		<code>{{ example }}</code>
@@ -76,7 +75,6 @@ const groups = {
 	special: ['ruby', 'unixtime'],
 };
 const styles = ['hidden', 'dotted', 'dashed', 'solid', 'double', 'groove', 'ridge', 'inset', 'outset'];
-const languages = ['js', 'ts', 'vue', 'go', 'python', 'rust', 'json', 'html', 'css', 'sql', 'bash', 'yaml'];
 const tag = ref(props.part?.tag ?? 'tada');
 const group = ref((Object.keys(groups) as (keyof typeof groups)[]).find(k => groups[k].includes(tag.value)) ?? 'animation');
 const label = (name: string) => t[name as keyof typeof t] ?? name;

@@ -12,6 +12,7 @@ export type Keys = (
 	'neverShowLocalOnlyInfo' |
 	'modifiedVersionMustProminentlyOfferInAgplV3Section13Read' |
 	'lastUsed' |
+	`lantern:${string}` |
 	'lang' |
 	'drafts' |
 	'composerMode' |
@@ -27,6 +28,7 @@ export type Keys = (
 	'theme' |
 	'themeId' |
 	'themeSplash' |
+	`themeFrame:${string}` |
 	'customCss' |
 	'chatMessageDrafts' |
 	'scratchpad' |

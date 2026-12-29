@@ -5,7 +5,6 @@ import {
 	DriveFile,
 	DriveFolder,
 	Note,
-	Notification,
 	Signin,
 	User,
 	UserDetailed,
@@ -14,6 +13,7 @@ import {
 } from './autogen/models.js';
 import {
 	AnnouncementCreated,
+	Notification,
 	EmojiAdded, EmojiDeleted,
 	EmojiUpdated,
 	PageEvent,

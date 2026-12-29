@@ -12,6 +12,8 @@ import type { Component, ShallowRef } from 'vue';
 
 interface RouteDefBase {
 	path: string;
+	/** Keep the same page instance when only this route's params change. */
+	preserveComponent?: boolean;
 	query?: Record<string, string>;
 	loginRequired?: boolean;
 	name?: string;

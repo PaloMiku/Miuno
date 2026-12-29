@@ -10,6 +10,8 @@ import {
 	UsersShowRequest,
 } from './autogen/entities.js';
 import {
+	Notification,
+	NovelNotificationType,
 	PartialRolePolicyOverride,
 	SigninFlowRequest,
 	SigninFlowResponse,
@@ -74,9 +76,19 @@ export type SwitchCaseResponseType<E extends keyof Endpoints, P extends Endpoint
 											Endpoints[E]['res']['$switch']['$default'] : Endpoints[E]['res'];
 /* eslint-enable @stylistic/indent */
 
+type NotificationList = {
+	req: Overwrite<Gen['i/notifications']['req'], {
+		includeTypes?: Array<NonNullable<Gen['i/notifications']['req']['includeTypes']>[number] | NovelNotificationType>;
+		excludeTypes?: Array<NonNullable<Gen['i/notifications']['req']['excludeTypes']>[number] | NovelNotificationType>;
+	}>;
+	res: Notification[];
+};
+
 export type Endpoints = Overwrite<
 	Gen,
 	{
+		'i/notifications': NotificationList;
+		'i/notifications-grouped': NotificationList;
 		'users/show': {
 			req: UsersShowRequest;
 			res: {

@@ -376,6 +376,18 @@ func (s *Service) AvatarDecorations(ctx context.Context, me *sqlc.User) ([]any, 
 	}
 
 	out := []any{}
+	if me != nil {
+		frames, err := s.users.UnlockedFrames(ctx, me.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, frame := range frames {
+			out = append(out, map[string]any{
+				"id": frame.ID, "name": frame.Name, "url": s.cfg.URL + frame.Path,
+				"roleIdsThatCanBeUsedThisDecoration": []string{}, "category": frame.Category, "description": frame.Name,
+			})
+		}
+	}
 	for _, row := range rows {
 		allowed := []string{}
 		for _, roleID := range row.RoleIDsThatCanBeUsedThisDecoration {

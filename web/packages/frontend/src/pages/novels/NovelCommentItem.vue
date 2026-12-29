@@ -5,36 +5,50 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <article :class="$style.root">
-	<div :class="$style.article">
-		<MkA :to="'/@' + comment.username" :class="$style.avatarLink" :aria-label="'@' + comment.username">
-			<MkAvatar v-if="user" :class="$style.avatar" :user="user"/>
-			<span v-else :class="$style.avatarFallback">{{ comment.username.slice(0, 1).toUpperCase() }}</span>
-		</MkA>
-		<div :class="$style.main">
-			<header :class="$style.header">
-				<MkA :to="'/@' + comment.username" :class="$style.username">@{{ comment.username }}</MkA>
-				<MkTime :time="comment.createdAt" :class="$style.time"/>
-			</header>
-			<div v-if="comment.kind === 'review' && comment.rating != null" :class="$style.rating" :aria-label="`${comment.rating} / 5`">
-				<span aria-hidden="true">{{ '★'.repeat(comment.rating) }}{{ '☆'.repeat(5 - comment.rating) }}</span>
-				<strong>{{ comment.rating }}.0</strong>
-			</div>
-			<div v-if="comment.body !== ''" :class="$style.body">
-				<MkMfm :text="comment.body"/>
-			</div>
-			<footer v-if="comment.canDelete" :class="$style.footer">
-				<button
-					type="button"
-					class="_button"
-					:class="$style.deleteButton"
-					:disabled="deleting"
-					:aria-label="t.commentDelete"
-					:title="t.commentDelete"
-					@click="remove"
-				>
-					<i class="ti ti-trash"></i>
-				</button>
-			</footer>
+	<MkA :to="'/@' + comment.username" :class="$style.avatarLink" :aria-label="'@' + comment.username">
+		<MkAvatar v-if="user" :class="$style.avatar" :user="user"/>
+		<span v-else :class="$style.avatarFallback">{{ comment.username.slice(0, 1).toUpperCase() }}</span>
+	</MkA>
+	<div :class="$style.main">
+		<header :class="$style.header">
+			<MkA :to="'/@' + comment.username" :class="$style.username">@{{ comment.username }}</MkA>
+			<MkTime :time="comment.createdAt" :class="$style.time"/>
+			<button
+				v-if="comment.canDelete"
+				type="button"
+				class="_button"
+				:class="$style.deleteButton"
+				:disabled="deleting"
+				:aria-label="t.commentDelete"
+				:title="t.commentDelete"
+				@click="remove"
+			>
+				<i class="ti ti-trash"></i>
+			</button>
+		</header>
+		<div :class="$style.body">
+			<span v-if="comment.replyUsername" :class="$style.target">{{ i18n.ts.reply }} <MkA :to="'/@' + comment.replyUsername">@{{ comment.replyUsername }}</MkA> </span>
+			<MkMfm :text="comment.body"/>
+		</div>
+		<div v-if="$i || comment.likeCount" :class="$style.actions">
+			<button
+				v-if="$i"
+				type="button"
+				class="_button"
+				:class="{ [$style.liked]: comment.liked }"
+				:aria-pressed="comment.liked"
+				:aria-label="comment.liked ? i18n.ts.unlike : i18n.ts.like"
+				:title="comment.liked ? i18n.ts.unlike : i18n.ts.like"
+				:disabled="liking"
+				@click="toggleLike"
+			>
+				<i :class="comment.liked ? 'ti ti-heart-filled' : 'ti ti-heart'"></i>
+				<span v-if="comment.likeCount">{{ comment.likeCount }}</span>
+			</button>
+			<span v-else><i class="ti ti-heart"></i> {{ comment.likeCount }}</span>
+			<button v-if="$i" type="button" class="_button" @click="emit('reply', comment)">
+				<i class="ti ti-arrow-back-up"></i> {{ i18n.ts.reply }}
+			</button>
 		</div>
 	</div>
 </article>
@@ -43,7 +57,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref, watch } from 'vue';
 import * as Misskey from 'misskey-js';
-import { deleteNovelComment } from './books.js';
+import { deleteNovelComment, setCommentLike } from './books.js';
+import type { NovelComment } from './books.js';
+import { $i } from '@/i.js';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkA from '@/components/global/MkA.vue';
 import MkMfm from '@/components/global/MkMfm.js';
@@ -51,26 +67,14 @@ import MkTime from '@/components/global/MkTime.vue';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
-export type NovelCommentItemData = {
-	id: string;
-	userId: string;
-	username: string;
-	bookId: string;
-	chapterId: string | null;
-	kind: string;
-	paragraphIndex: number | null;
-	rating: number | null;
-	body: string;
-	createdAt: string;
-	canDelete: boolean;
-};
-
 const props = defineProps<{
-	comment: NovelCommentItemData;
+	comment: NovelComment;
 }>();
 
 const emit = defineEmits<{
 	(ev: 'deleted', id: string): void;
+	(ev: 'reply', comment: NovelComment): void;
+	(ev: 'liked', liked: boolean, count: number): void;
 }>();
 
 const t = i18n.ts._novels;
@@ -98,6 +102,22 @@ watch(() => props.comment.username, async (username) => {
 	if (props.comment.username === username) user.value = loaded;
 }, { immediate: true });
 
+const liking = ref(false);
+
+async function toggleLike(): Promise<void> {
+	if (liking.value) return;
+	liking.value = true;
+	const liked = !props.comment.liked;
+	try {
+		const result = await setCommentLike(props.comment.id, liked);
+		emit('liked', liked, result.likeCount);
+	} catch {
+		window.alert(t.commentLikeFailed);
+	} finally {
+		liking.value = false;
+	}
+}
+
 async function remove(): Promise<void> {
 	if (deleting.value) return;
 	if (!window.confirm(t.commentDeleteConfirm)) return;
@@ -115,18 +135,16 @@ async function remove(): Promise<void> {
 
 <style lang="scss" module>
 .root {
-	min-width: 0;
-	padding: 10px 12px;
-	border: solid 0.5px color-mix(in srgb, var(--MI_THEME-fg) 10%, transparent);
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--MI_THEME-panel, var(--MI_THEME-bg)) 55%, var(--MI_THEME-bg));
-}
-
-.article {
 	display: grid;
 	grid-template-columns: 34px minmax(0, 1fr);
 	gap: 9px;
 	align-items: start;
+	min-width: 0;
+	padding: 14px 0;
+
+	& + & {
+		border-top: 1px solid var(--MI_THEME-divider);
+	}
 }
 
 .avatarLink {
@@ -160,9 +178,8 @@ async function remove(): Promise<void> {
 
 .header {
 	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 2px 8px;
+	align-items: center;
+	gap: 8px;
 	min-width: 0;
 	line-height: 1.4;
 }
@@ -184,24 +201,37 @@ async function remove(): Promise<void> {
 
 .time {
 	flex-shrink: 0;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 48%, transparent);
+	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
 	font-size: 0.7em;
 }
 
-.rating {
+.target {
+	color: var(--MI_THEME-accent);
+	margin-right: 4px;
+}
+
+.actions {
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	gap: 16px;
 	margin-top: 4px;
-	color: #f59e0b;
 	font-size: 0.78em;
-	letter-spacing: 0.04em;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 65%, transparent);
 
-	strong {
-		color: color-mix(in srgb, var(--MI_THEME-fg) 68%, transparent);
-		font-size: 0.88em;
-		font-variant-numeric: tabular-nums;
-		letter-spacing: 0;
+	button {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		min-width: 28px;
+		min-height: 28px;
+
+		&:hover {
+			color: var(--MI_THEME-accent);
+		}
+	}
+
+	.liked {
+		color: var(--MI_THEME-love, #e34d72);
 	}
 }
 
@@ -219,17 +249,13 @@ async function remove(): Promise<void> {
 	}
 }
 
-.footer {
-	display: flex;
-	justify-content: flex-end;
-	margin-top: 4px;
-}
-
 .deleteButton {
 	display: grid;
 	place-items: center;
-	width: 24px;
-	height: 24px;
+	flex-shrink: 0;
+	margin: -4px 0 -4px auto;
+	width: 28px;
+	height: 28px;
 	border-radius: 6px;
 	color: color-mix(in srgb, var(--MI_THEME-fg) 46%, transparent);
 	font-size: 0.76em;

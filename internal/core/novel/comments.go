@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -32,7 +33,10 @@ type Comment struct {
 	ChapterID      *string
 	Kind           string
 	ParagraphIndex *int32
-	Rating         *int16
+	ReplyID        *string
+	ReplyUsername  *string
+	LikeCount      int32
+	Liked          bool
 	Body           string
 	CreatedAt      time.Time
 	CanDelete      bool
@@ -43,26 +47,12 @@ type ParagraphCommentCount struct {
 	CommentCount   int32
 }
 
-type ReviewPage struct {
-	Items         []Comment
-	ReviewCount   int32
-	RatingAverage float64
-}
-
-func commentView(id, userID, username, bookID string, chapterID *string, kind string, paragraphIndex *int32, rating *int16, body string, createdAt time.Time, canDelete *bool) Comment {
-	can := canDelete != nil && *canDelete
+func commentView(row sqlc.NovelCommentBookListRow) Comment {
 	return Comment{
-		ID:             id,
-		UserID:         userID,
-		Username:       username,
-		BookID:         bookID,
-		ChapterID:      chapterID,
-		Kind:           kind,
-		ParagraphIndex: paragraphIndex,
-		Rating:         rating,
-		Body:           body,
-		CreatedAt:      createdAt,
-		CanDelete:      can,
+		ID: row.ID, UserID: row.UserID, Username: row.Username, BookID: row.BookID,
+		ChapterID: row.ChapterID, Kind: row.Kind, ParagraphIndex: row.ParagraphIndex,
+		ReplyID: row.ReplyID, ReplyUsername: row.ReplyUsername, LikeCount: row.LikeCount, Liked: row.Liked,
+		Body: row.Body, CreatedAt: row.CreatedAt.Time, CanDelete: row.CanDelete != nil && *row.CanDelete,
 	}
 }
 
@@ -74,26 +64,19 @@ func validCommentBody(body string) (string, error) {
 	return body, nil
 }
 
-func validReviewBody(body string) (string, error) {
-	body = strings.TrimSpace(body)
-	if utf8.RuneCountInString(body) > 2000 || strings.ContainsRune(body, 0) {
-		return "", ErrInvalid
-	}
-	return body, nil
-}
-
-func (s *Service) ListBookComments(ctx context.Context, bookID, viewer, before string) ([]Comment, error) {
+func (s *Service) ListBookComments(ctx context.Context, bookID, viewer, before, commentID string) ([]Comment, error) {
 	rows, err := s.queries.NovelCommentBookList(ctx, sqlc.NovelCommentBookListParams{
-		Viewer:   viewer,
-		BookID:   bookID,
-		BeforeID: before,
+		Viewer:    viewer,
+		BookID:    bookID,
+		CommentID: commentID,
+		BeforeID:  before,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("novel: list book comments: %w", err)
 	}
 	out := make([]Comment, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, commentView(row.ID, row.UserID, row.Username, row.BookID, row.ChapterID, row.Kind, row.ParagraphIndex, row.Rating, row.Body, row.CreatedAt.Time, row.CanDelete))
+		out = append(out, commentView(row))
 	}
 	return out, nil
 }
@@ -119,11 +102,12 @@ func (s *Service) CreateBookComment(ctx context.Context, userID, bookID, body st
 	return id, nil
 }
 
-func (s *Service) ListParagraphComments(ctx context.Context, chapterID, viewer string, paragraphIndex int32, before string) ([]Comment, error) {
+func (s *Service) ListParagraphComments(ctx context.Context, chapterID, viewer string, paragraphIndex int32, before, commentID string) ([]Comment, error) {
 	rows, err := s.queries.NovelCommentParagraphList(ctx, sqlc.NovelCommentParagraphListParams{
 		Viewer:         viewer,
 		ChapterID:      chapterID,
 		ParagraphIndex: paragraphIndex,
+		CommentID:      commentID,
 		BeforeID:       before,
 	})
 	if err != nil {
@@ -131,7 +115,7 @@ func (s *Service) ListParagraphComments(ctx context.Context, chapterID, viewer s
 	}
 	out := make([]Comment, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, commentView(row.ID, row.UserID, row.Username, row.BookID, row.ChapterID, row.Kind, row.ParagraphIndex, row.Rating, row.Body, row.CreatedAt.Time, row.CanDelete))
+		out = append(out, commentView(sqlc.NovelCommentBookListRow(row)))
 	}
 	return out, nil
 }
@@ -193,45 +177,83 @@ func (s *Service) ParagraphCommentCounts(ctx context.Context, chapterID, viewer 
 	return out, nil
 }
 
-func (s *Service) ListReviews(ctx context.Context, chapterID, viewer, before string) (ReviewPage, error) {
-	summary, err := s.queries.NovelCommentReviewSummary(ctx, sqlc.NovelCommentReviewSummaryParams{ChapterID: chapterID, Viewer: viewer})
+func (s *Service) ListChapterComments(ctx context.Context, chapterID, viewer, before, commentID string) ([]Comment, error) {
+	rows, err := s.queries.NovelCommentChapterList(ctx, sqlc.NovelCommentChapterListParams{
+		Viewer:    viewer,
+		ChapterID: chapterID,
+		CommentID: commentID,
+		BeforeID:  before,
+	})
 	if err != nil {
-		return ReviewPage{}, fmt.Errorf("novel: review summary: %w", err)
+		return nil, fmt.Errorf("novel: list chapter comments: %w", err)
 	}
-	rows, err := s.queries.NovelCommentReviewList(ctx, sqlc.NovelCommentReviewListParams{Viewer: viewer, ChapterID: chapterID, BeforeID: before})
-	if err != nil {
-		return ReviewPage{}, fmt.Errorf("novel: list reviews: %w", err)
-	}
-	items := make([]Comment, 0, len(rows))
+	out := make([]Comment, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, commentView(row.ID, row.UserID, row.Username, row.BookID, row.ChapterID, row.Kind, row.ParagraphIndex, row.Rating, row.Body, row.CreatedAt.Time, row.CanDelete))
+		out = append(out, commentView(sqlc.NovelCommentBookListRow(row)))
 	}
-	return ReviewPage{Items: items, ReviewCount: summary.ReviewCount, RatingAverage: summary.RatingAverage}, nil
+	return out, nil
 }
 
-func (s *Service) SaveReview(ctx context.Context, userID, chapterID string, rating int16, body string) (string, error) {
-	if rating < 1 || rating > 5 {
-		return "", ErrInvalid
-	}
-	body, err := validReviewBody(body)
+func (s *Service) CreateChapterComment(ctx context.Context, userID, chapterID, body string) (string, error) {
+	body, err := validCommentBody(body)
 	if err != nil {
 		return "", err
 	}
 	id := mid.AID(time.Now())
-	saved, err := s.queries.NovelCommentReviewUpsert(ctx, sqlc.NovelCommentReviewUpsertParams{
+	rows, err := s.queries.NovelCommentChapterCreate(ctx, sqlc.NovelCommentChapterCreateParams{
 		ID:        id,
 		UserID:    userID,
-		Rating:    rating,
 		Body:      body,
 		ChapterID: chapterID,
 	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if err != nil {
+		return "", fmt.Errorf("novel: create chapter comment: %w", err)
+	}
+	if rows == 0 {
 		return "", ErrMissing
 	}
+	return id, nil
+}
+
+func (s *Service) ReplyToComment(ctx context.Context, userID, commentID, body string) (string, error) {
+	body, err := validCommentBody(body)
 	if err != nil {
-		return "", fmt.Errorf("novel: save review: %w", err)
+		return "", err
 	}
-	return saved, nil
+	id := mid.AID(time.Now())
+	recipient, err := s.queries.NovelCommentReply(ctx, sqlc.NovelCommentReplyParams{ID: id, UserID: userID, CommentID: commentID, Body: body})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrCommentMissing
+	}
+	if err != nil {
+		return "", fmt.Errorf("novel: reply to comment: %w", err)
+	}
+	s.notifyComment(ctx, recipient, userID, id, "novelCommentReply")
+	return id, nil
+}
+
+func (s *Service) SetCommentLike(ctx context.Context, userID, commentID string, liked bool) (int32, error) {
+	result, err := s.queries.NovelCommentLikeSet(ctx, sqlc.NovelCommentLikeSetParams{CommentID: commentID, UserID: userID, Liked: liked})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrCommentMissing
+	}
+	if err != nil {
+		return 0, fmt.Errorf("novel: set comment like: %w", err)
+	}
+	if result.NewlyLiked {
+		s.notifyComment(ctx, result.Recipient, userID, commentID, "novelCommentLike")
+	}
+	return result.LikeCount, nil
+}
+
+func (s *Service) notifyComment(ctx context.Context, recipient, actor, commentID, kind string) {
+	if recipient == actor {
+		return
+	}
+	// The comment or like has committed. A delivery failure must not invite a duplicate write.
+	if err := s.notifications.Create(ctx, recipient, sqlc.Notification{Type: kind, NotifierID: actor, NovelCommentID: commentID}); err != nil {
+		slog.WarnContext(ctx, "novel: notify comment author", "comment", commentID, "kind", kind, "error", err)
+	}
 }
 
 func (s *Service) DeleteComment(ctx context.Context, userID, commentID string) error {

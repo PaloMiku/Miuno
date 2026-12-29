@@ -3888,11 +3888,11 @@ export interface Locale extends ILocale {
     "postToHashtag": string;
     "_novels": {
         /**
-         * 小説
+         * 書籍
          */
         "name": string;
         /**
-         * 小説を書く
+         * 書籍を書く
          */
         "write": string;
         /**
@@ -3919,6 +3919,14 @@ export interface Locale extends ILocale {
          * 公開を取り下げて非公開の下書きに戻しますか？
          */
         "unpublishConfirm": string;
+        /**
+         * 公開
+         */
+        "publish": string;
+        /**
+         * 下書き
+         */
+        "draft": string;
         /**
          * ローカル下書きを復元
          */
@@ -4020,9 +4028,65 @@ export interface Locale extends ILocale {
          */
         "totalChapters": ParameterizedString<"n">;
         /**
+         * すべての作品
+         */
+        "discoverAllBooks": string;
+        /**
+         * タイトル、作者、あらすじを検索
+         */
+        "discoverSearchPlaceholder": string;
+        /**
+         * 条件に合う作品はありません
+         */
+        "discoverNoResults": string;
+        /**
+         * 検索をクリア
+         */
+        "discoverClearSearch": string;
+        /**
+         * {n} 作品
+         */
+        "discoverBooksCount": ParameterizedString<"n">;
+        /**
+         * 本棚を見る
+         */
+        "discoverOpenShelf": string;
+        /**
          * 本棚
          */
         "shelf": string;
+        /**
+         * ドライブ書庫
+         */
+        "driveShelf": string;
+        /**
+         * ドライブ内のフォルダーを指定して、TXT・EPUB などの書籍ファイルを直接読めます。
+         */
+        "driveShelfDescription": string;
+        /**
+         * フォルダーを選択
+         */
+        "driveChooseFolder": string;
+        /**
+         * フォルダーを変更
+         */
+        "driveChangeFolder": string;
+        /**
+         * ドライブのフォルダーがまだ選択されていません
+         */
+        "driveNoFolder": string;
+        /**
+         * このフォルダーには読める書籍ファイルがありません
+         */
+        "driveFolderEmpty": string;
+        /**
+         * 前の章
+         */
+        "previousChapter": string;
+        /**
+         * 次の章
+         */
+        "nextChapter": string;
         /**
          * 本を作成
          */
@@ -4084,6 +4148,26 @@ export interface Locale extends ILocale {
          */
         "localDraftRestored": string;
         /**
+         * 目次と進捗
+         */
+        "readerContents": string;
+        /**
+         * 段落コメントのバッジ
+         */
+        "readerBadges": string;
+        /**
+         * 常に表示
+         */
+        "readerAlways": string;
+        /**
+         * ホバー、タップ、フォーカス時に表示
+         */
+        "readerInteract": string;
+        /**
+         * 非表示
+         */
+        "readerHidden": string;
+        /**
          * 読書設定
          */
         "readerSettings": string;
@@ -4104,6 +4188,114 @@ export interface Locale extends ILocale {
          */
         "readerFont": string;
         /**
+         * デフォルトフォント
+         */
+        "readerDefaultFont": string;
+        /**
+         * CJK フォント
+         */
+        "readerCjkFont": string;
+        /**
+         * 定番
+         */
+        "readerFontClassic": string;
+        /**
+         * ゆったり
+         */
+        "readerFontRelaxed": string;
+        /**
+         * モダン
+         */
+        "readerFontModern": string;
+        /**
+         * ライトノベル
+         */
+        "readerFontLightNovel": string;
+        /**
+         * 古典文学
+         */
+        "readerFontLiterary": string;
+        /**
+         * 源ノ明朝
+         */
+        "readerFontHanSerif": string;
+        /**
+         * 源ノ角ゴシック
+         */
+        "readerFontHanSans": string;
+        /**
+         * 霞鶩文楷
+         */
+        "readerFontWenKai": string;
+        /**
+         * 朱雀仿宋
+         */
+        "readerFontZhuque": string;
+        /**
+         * 霞鶩新晰黒
+         */
+        "readerFontXiHei": string;
+        /**
+         * 資源丸ゴシック
+         */
+        "readerFontHanRounded": string;
+        /**
+         * 潮騒と星明かり
+         */
+        "readerFontSample": string;
+        /**
+         * 内蔵フォント
+         */
+        "readerFontBuiltin": string;
+        /**
+         * 明朝体
+         */
+        "readerDefaultFontSerif": string;
+        /**
+         * ゴシック体
+         */
+        "readerDefaultFontSans": string;
+        /**
+         * 等幅フォント
+         */
+        "readerDefaultFontMono": string;
+        /**
+         * 太字
+         */
+        "readerFontBold": string;
+        /**
+         * 斜体
+         */
+        "readerFontItalic": string;
+        /**
+         * 下線
+         */
+        "readerFontUnderline": string;
+        /**
+         * 文字の影
+         */
+        "readerFontShadow": string;
+        /**
+         * Markdown を読み込む
+         */
+        "importMarkdown": string;
+        /**
+         * Markdown を読み込むと現在の本文が置き換わります。続けますか？
+         */
+        "importMarkdownConfirm": string;
+        /**
+         * Markdown ファイルを読み込めませんでした。
+         */
+        "importMarkdownError": string;
+        /**
+         * Markdown ファイルが大きすぎます（最大 2 MB）
+         */
+        "importMarkdownTooLarge": string;
+        /**
+         * テキストの色分け
+         */
+        "readerTextColoring": string;
+        /**
          * 明朝体
          */
         "readerFontSerif": string;
@@ -4123,6 +4315,58 @@ export interface Locale extends ILocale {
          * レイアウト
          */
         "readerLayout": string;
+        /**
+         * レイアウトモード
+         */
+        "readerLayoutMode": string;
+        /**
+         * デフォルト
+         */
+        "readerLayoutDefault": string;
+        /**
+         * おすすめレイアウト
+         */
+        "readerLayoutKookit": string;
+        /**
+         * 赫蹏
+         */
+        "readerLayoutHeti": string;
+        /**
+         * 漢字標準格式
+         */
+        "readerLayoutHan": string;
+        /**
+         * 中文ウェブリセットと組版
+         */
+        "readerLayoutTypo": string;
+        /**
+         * Tufte CSS
+         */
+        "readerLayoutTufte": string;
+        /**
+         * Typebase CSS
+         */
+        "readerLayoutTypebase": string;
+        /**
+         * ページめくり
+         */
+        "readerPageTurn": string;
+        /**
+         * 左右スクロール
+         */
+        "readerPageTurnHorizontalScroll": string;
+        /**
+         * 上下スクロール
+         */
+        "readerPageTurnVerticalScroll": string;
+        /**
+         * 左右ページ
+         */
+        "readerPageTurnHorizontalPaged": string;
+        /**
+         * 上下ページ
+         */
+        "readerPageTurnVerticalPaged": string;
         /**
          * 字間
          */
@@ -4156,6 +4400,22 @@ export interface Locale extends ILocale {
          */
         "paragraphIndentDescription": string;
         /**
+         * 中国語の簡繁変換
+         */
+        "readerChineseConversion": string;
+        /**
+         * 変換しない
+         */
+        "readerChineseConversionNone": string;
+        /**
+         * 簡体字中国語
+         */
+        "readerChineseConversionSimplified": string;
+        /**
+         * 繁体字中国語
+         */
+        "readerChineseConversionTraditional": string;
+        /**
          * デフォルトに戻す
          */
         "resetSettings": string;
@@ -4163,6 +4423,378 @@ export interface Locale extends ILocale {
          * 自分の作品だけ編集できます。
          */
         "ownerOnly": string;
+        /**
+         * この章を検索
+         */
+        "searchChapter": string;
+        /**
+         * この章を検索
+         */
+        "searchPlaceholder": string;
+        /**
+         * 最後まで読み終えました
+         */
+        "readerEnd": string;
+        /**
+         * 前のページ
+         */
+        "readerPreviousPage": string;
+        /**
+         * 次のページ
+         */
+        "readerNextPage": string;
+        /**
+         * 一致する結果はありません
+         */
+        "searchNoResults": string;
+        /**
+         * {current} / {total}
+         */
+        "searchResults": ParameterizedString<"current" | "total">;
+        /**
+         * 前の一致
+         */
+        "searchPrevious": string;
+        /**
+         * 次の一致
+         */
+        "searchNext": string;
+        /**
+         * クリア
+         */
+        "searchClear": string;
+        /**
+         * 書籍管理
+         */
+        "adminTitle": string;
+        /**
+         * ユーザーが公開した書籍、章、および審査履歴を管理します
+         */
+        "adminDescription": string;
+        /**
+         * 作品を検索
+         */
+        "adminSearch": string;
+        /**
+         * タイトル、あらすじ、作者、章を検索
+         */
+        "adminSearchPlaceholder": string;
+        /**
+         * 作成状態
+         */
+        "adminStatus": string;
+        /**
+         * すべて
+         */
+        "adminStatusAll": string;
+        /**
+         * 公開済みの章あり
+         */
+        "adminStatusPublished": string;
+        /**
+         * 下書きの章あり
+         */
+        "adminStatusDraft": string;
+        /**
+         * 章なし
+         */
+        "adminStatusEmpty": string;
+        /**
+         * 作者 ID
+         */
+        "adminAuthorFilter": string;
+        /**
+         * 作者 ID
+         */
+        "adminAuthorId": string;
+        /**
+         * 絞り込みを適用
+         */
+        "adminApplyFilters": string;
+        /**
+         * 絞り込みをクリア
+         */
+        "adminClearFilters": string;
+        /**
+         * 条件に合う作品はありません
+         */
+        "adminEmpty": string;
+        /**
+         * 不明な作者
+         */
+        "adminUnknownAuthor": string;
+        /**
+         * 削除された作者
+         */
+        "adminDeletedAuthor": string;
+        /**
+         * 停止された作者
+         */
+        "adminSuspendedAuthor": string;
+        /**
+         * 章
+         */
+        "adminChapterCount": string;
+        /**
+         * 公開済み
+         */
+        "adminPublishedCount": string;
+        /**
+         * 下書き
+         */
+        "adminDraftCount": string;
+        /**
+         * 総文字数
+         */
+        "adminTotalLength": string;
+        /**
+         * 作品を管理
+         */
+        "adminOpenBook": string;
+        /**
+         * 作品詳細
+         */
+        "adminBookDetail": string;
+        /**
+         * 作品情報
+         */
+        "adminBookInfo": string;
+        /**
+         * 作品を保存
+         */
+        "adminSaveBook": string;
+        /**
+         * 保存しました
+         */
+        "adminSaved": string;
+        /**
+         * 作品を削除
+         */
+        "adminDeleteBook": string;
+        /**
+         * 作品「{title}」とすべての章を削除しますか？この操作は取り消せません。
+         */
+        "adminDeleteBookConfirm": ParameterizedString<"title">;
+        /**
+         * 削除しました
+         */
+        "adminDeleted": string;
+        /**
+         * 章を削除
+         */
+        "adminDeleteChapter": string;
+        /**
+         * 章「{title}」を削除しますか？この操作は取り消せません。
+         */
+        "adminDeleteChapterConfirm": ParameterizedString<"title">;
+        /**
+         * 章
+         */
+        "adminChapters": string;
+        /**
+         * この作品にはまだ章がありません
+         */
+        "adminChaptersEmpty": string;
+        /**
+         * 章の詳細
+         */
+        "adminChapterDetail": string;
+        /**
+         * 章の情報
+         */
+        "adminChapterInfo": string;
+        /**
+         * 章を保存
+         */
+        "adminSaveChapter": string;
+        /**
+         * 作品に戻る
+         */
+        "adminBackToBook": string;
+        /**
+         * 作品一覧に戻る
+         */
+        "adminBackToList": string;
+        /**
+         * 下書き
+         */
+        "adminDraft": string;
+        /**
+         * 公開済み
+         */
+        "adminPublished": string;
+        /**
+         * これ以上ありません
+         */
+        "adminNoMore": string;
+        /**
+         * 保存できませんでした。もう一度お試しください。
+         */
+        "adminSaveError": string;
+        /**
+         * 削除できませんでした。もう一度お試しください。
+         */
+        "adminDeleteError": string;
+        /**
+         * 巻名
+         */
+        "volumeTitle": string;
+        /**
+         * 巻の管理
+         */
+        "volumeManager": string;
+        /**
+         * 巻名を入力
+         */
+        "volumeNamePlaceholder": string;
+        /**
+         * 巻を追加
+         */
+        "addVolume": string;
+        /**
+         * 名前を変更
+         */
+        "renameVolume": string;
+        /**
+         * 巻を削除
+         */
+        "deleteVolume": string;
+        /**
+         * 本を削除
+         */
+        "deleteBook": string;
+        /**
+         * 本「{title}」とすべての章を削除しますか？この操作は取り消せません。
+         */
+        "deleteBookConfirm": ParameterizedString<"title">;
+        /**
+         * 本の削除に失敗しました。後でもう一度お試しください。
+         */
+        "deleteBookFailed": string;
+        /**
+         * 巻「{title}」を削除しますか？含まれる章は未分類になります。
+         */
+        "deleteVolumeConfirm": ParameterizedString<"title">;
+        /**
+         * 未分類
+         */
+        "noVolume": string;
+        /**
+         * 所属する巻
+         */
+        "selectVolume": string;
+        /**
+         * 巻の操作に失敗しました。もう一度お試しください。
+         */
+        "volumeSaveError": string;
+        /**
+         * 巻はまだありません
+         */
+        "volumeEmpty": string;
+        /**
+         * 章数
+         */
+        "chapterCount": string;
+        /**
+         * コメント
+         */
+        "comments": string;
+        /**
+         * コメント
+         */
+        "commentSidebar": string;
+        /**
+         * 章のコメント
+         */
+        "commentChapterTab": string;
+        /**
+         * 段落
+         */
+        "commentParagraphTab": string;
+        /**
+         * 作品のコメント
+         */
+        "commentBookTab": string;
+        /**
+         * コメントを書く
+         */
+        "commentPlaceholder": string;
+        /**
+         * コメントを投稿
+         */
+        "commentSubmit": string;
+        /**
+         * いいねの操作に失敗しました。もう一度お試しください。
+         */
+        "commentLikeFailed": string;
+        /**
+         * コメントを読み込めませんでした。もう一度お試しください。
+         */
+        "commentLoadFailed": string;
+        /**
+         * 削除
+         */
+        "commentDelete": string;
+        /**
+         * このコメントを削除しますか？
+         */
+        "commentDeleteConfirm": string;
+        /**
+         * コメントを削除できませんでした。
+         */
+        "commentDeleteFailed": string;
+        /**
+         * コメントを投稿できませんでした。
+         */
+        "commentFailed": string;
+        /**
+         * コメントするにはログインしてください。
+         */
+        "commentLoginRequired": string;
+        /**
+         * まだコメントはありません。
+         */
+        "commentEmpty": string;
+        /**
+         * さらに読み込む
+         */
+        "commentLoadMore": string;
+        /**
+         * コメントを読み込み中
+         */
+        "commentLoading": string;
+        /**
+         * テキストを選択して「段落コメント」を押すと投稿できます。段落末尾の数字をクリックすると、その段落のコメントを表示します。
+         */
+        "commentSelectParagraph": string;
+        /**
+         * 段落コメント
+         */
+        "writeParagraphComment": string;
+        /**
+         * 段落コメント
+         */
+        "paragraphComments": string;
+        /**
+         * 第 {n} 段落
+         */
+        "commentParagraph": ParameterizedString<"n">;
+        /**
+         * コメント
+         */
+        "commentAction": string;
+        /**
+         * ログインして議論に参加しましょう。
+         */
+        "commentLogin": string;
+        /**
+         * 閉じる
+         */
+        "commentClose": string;
+        /**
+         * 再試行
+         */
+        "commentRetry": string;
     };
     /**
      * ギャラリー
@@ -9900,6 +10532,10 @@ export interface Locale extends ILocale {
     };
     "_theme": {
         /**
+         * アバターフレーム
+         */
+        "avatarFrame": string;
+        /**
          * テーマを探す
          */
         "explore": string;
@@ -10779,6 +11415,14 @@ export interface Locale extends ILocale {
          * プッシュ通知の購読を管理する
          */
         "write:push-subscriptions": string;
+        /**
+         * 書籍を操作する
+         */
+        "write:admin:novels": string;
+        /**
+         * 書籍を見る
+         */
+        "read:admin:novels": string;
     };
     "_auth": {
         /**
@@ -12029,6 +12673,14 @@ export interface Locale extends ILocale {
          * 心当たりがない場合は「{text}」を通じてアクセストークンを削除してください。
          */
         "createTokenDescription": ParameterizedString<"text">;
+        /**
+         * {name} があなたの書籍コメントに返信しました
+         */
+        "novelCommentReply": ParameterizedString<"name">;
+        /**
+         * {name} があなたの書籍コメントにいいねしました
+         */
+        "novelCommentLike": ParameterizedString<"name">;
         "_types": {
             /**
              * すべて
@@ -12114,6 +12766,14 @@ export interface Locale extends ILocale {
              * 連携アプリからの通知
              */
             "app": string;
+            /**
+             * 書籍コメントへの返信
+             */
+            "novelCommentReply": string;
+            /**
+             * 書籍コメントへのいいね
+             */
+            "novelCommentLike": string;
         };
         "_actions": {
             /**
@@ -12689,6 +13349,22 @@ export interface Locale extends ILocale {
          * プロキシアカウントの説明を更新
          */
         "updateProxyAccountDescription": string;
+        /**
+         * 書籍作品を更新
+         */
+        "updateNovelBook": string;
+        /**
+         * 書籍作品を削除
+         */
+        "deleteNovelBook": string;
+        /**
+         * 書籍の章を更新
+         */
+        "updateNovelChapter": string;
+        /**
+         * 書籍の章を削除
+         */
+        "deleteNovelChapter": string;
     };
     "_fileViewer": {
         /**
@@ -15921,6 +16597,10 @@ export interface Locale extends ILocale {
          */
         "strike": string;
         /**
+         * 画像
+         */
+        "image": string;
+        /**
          * インラインコード
          */
         "inlineCode": string;
@@ -16113,6 +16793,88 @@ export interface Locale extends ILocale {
          */
         "unixtime": string;
     };
+    "_lantern": {
+        /**
+         * ランタン祭り
+         */
+        "title": string;
+        /**
+         * 新春ランタン祭り
+         */
+        "season": string;
+        /**
+         * スタート
+         */
+        "start": string;
+        /**
+         * デイリーチャレンジ
+         */
+        "daily": string;
+        /**
+         * スコア
+         */
+        "score": string;
+        /**
+         * ベスト
+         */
+        "best": string;
+        /**
+         * 新記録！
+         */
+        "record": string;
+        /**
+         * 最大コンボ
+         */
+        "combo": string;
+        /**
+         * 消去数
+         */
+        "lines": string;
+        /**
+         * ベストスコアは端末に保存されます。
+         */
+        "storage": string;
+        /**
+         * もう一度
+         */
+        "again": string;
+        /**
+         * 戻る
+         */
+        "back": string;
+        /**
+         * ランタンゲームをプレイして新春アバターフレームを解放しよう。
+         */
+        "reward": string;
+        /**
+         * アバターフレームを解放済み
+         */
+        "unlocked": string;
+        /**
+         * 装備する
+         */
+        "equip": string;
+        /**
+         * 報酬を受け取れませんでした
+         */
+        "claimFailed": string;
+        /**
+         * 遊び方
+         */
+        "rules": string;
+        /**
+         * ランタンを消して盤面を整理し、ハイスコアを目指そう。
+         */
+        "help": string;
+        /**
+         * 結果
+         */
+        "result": string;
+        /**
+         * プレイでアバターフレームを解放
+         */
+        "entranceReward": string;
+    };
     "_oauth": {
         /**
          * 外部サービスとの連携
@@ -16192,447 +16954,3 @@ export interface Locale extends ILocale {
         "noProviders": string;
     };
 }
-        /**
-         * 公開する
-         */
-        "publish": string;
-        /**
-         * 下書き
-         */
-        "draft": string;
-        /**
-         * 既定のフォント
-         */
-        "readerDefaultFont": string;
-        /**
-         * CJK フォント
-         */
-        "readerCjkFont": string;
-        /**
-         * 内蔵フォント
-         */
-        "readerFontBuiltin": string;
-        /**
-         * セリフ体
-         */
-        "readerDefaultFontSerif": string;
-        /**
-         * サンセリフ体
-         */
-        "readerDefaultFontSans": string;
-        /**
-         * 等幅フォント
-         */
-        "readerDefaultFontMono": string;
-        /**
-         * 太字
-         */
-        "readerFontBold": string;
-        /**
-         * 斜体
-         */
-        "readerFontItalic": string;
-        /**
-         * 下線
-         */
-        "readerFontUnderline": string;
-        /**
-         * テキストシャドウ
-         */
-        "readerFontShadow": string;
-        /**
-         * テキストカラーリング
-         */
-        "readerTextColoring": string;
-        /**
-         * この章を検索
-         */
-        "searchChapter": string;
-        /**
-         * 章の内容を検索
-         */
-        "searchPlaceholder": string;
-        /**
-         * 一致なし
-         */
-        "searchNoResults": string;
-        /**
-         * {current} / {total}
-         */
-        "searchResults": ParameterizedString<"current" | "total">;
-        /**
-         * 前へ
-         */
-        "searchPrevious": string;
-        /**
-         * 次へ
-         */
-        "searchNext": string;
-        /**
-         * クリア
-         */
-        "searchClear": string;
-        /**
-         * 小説管理
-         */
-        "adminTitle": string;
-        /**
-         * ユーザーが公開した小説、章、モデレーション履歴を管理します
-         */
-        "adminDescription": string;
-        /**
-         * 作品を検索
-         */
-        "adminSearch": string;
-        /**
-         * タイトル、あらすじ、作者、章を検索
-         */
-        "adminSearchPlaceholder": string;
-        /**
-         * 状態
-         */
-        "adminStatus": string;
-        /**
-         * すべて
-         */
-        "adminStatusAll": string;
-        /**
-         * 公開章あり
-         */
-        "adminStatusPublished": string;
-        /**
-         * 下書き章あり
-         */
-        "adminStatusDraft": string;
-        /**
-         * 章なし
-         */
-        "adminStatusEmpty": string;
-        /**
-         * 作者 ID
-         */
-        "adminAuthorFilter": string;
-        /**
-         * 作者 ID
-         */
-        "adminAuthorId": string;
-        /**
-         * 絞り込み
-         */
-        "adminApplyFilters": string;
-        /**
-         * 絞り込みを解除
-         */
-        "adminClearFilters": string;
-        /**
-         * 該当する作品はありません
-         */
-        "adminEmpty": string;
-        /**
-         * 不明な作者
-         */
-        "adminUnknownAuthor": string;
-        /**
-         * 削除済みの作者
-         */
-        "adminDeletedAuthor": string;
-        /**
-         * 停止中の作者
-         */
-        "adminSuspendedAuthor": string;
-        /**
-         * 章
-         */
-        "adminChapterCount": string;
-        /**
-         * 公開
-         */
-        "adminPublishedCount": string;
-        /**
-         * 下書き
-         */
-        "adminDraftCount": string;
-        /**
-         * 総文字数
-         */
-        "adminTotalLength": string;
-        /**
-         * 作品を管理
-         */
-        "adminOpenBook": string;
-        /**
-         * 作品の詳細
-         */
-        "adminBookDetail": string;
-        /**
-         * 作品情報
-         */
-        "adminBookInfo": string;
-        /**
-         * 作品を保存
-         */
-        "adminSaveBook": string;
-        /**
-         * 保存しました
-         */
-        "adminSaved": string;
-        /**
-         * 作品を削除
-         */
-        "adminDeleteBook": string;
-        /**
-         * 作品「{title}」とすべての章を削除しますか？この操作は元に戻せません。
-         */
-        "adminDeleteBookConfirm": ParameterizedString<"title">;
-        /**
-         * 削除しました
-         */
-        "adminDeleted": string;
-        /**
-         * 章を削除
-         */
-        "adminDeleteChapter": string;
-        /**
-         * 章「{title}」を削除しますか？この操作は元に戻せません。
-         */
-        "adminDeleteChapterConfirm": ParameterizedString<"title">;
-        /**
-         * 章一覧
-         */
-        "adminChapters": string;
-        /**
-         * この作品にはまだ章がありません
-         */
-        "adminChaptersEmpty": string;
-        /**
-         * 章の詳細
-         */
-        "adminChapterDetail": string;
-        /**
-         * 章情報
-         */
-        "adminChapterInfo": string;
-        /**
-         * 章を保存
-         */
-        "adminSaveChapter": string;
-        /**
-         * 作品に戻る
-         */
-        "adminBackToBook": string;
-        /**
-         * 作品一覧に戻る
-         */
-        "adminBackToList": string;
-        /**
-         * 下書き
-         */
-        "adminDraft": string;
-        /**
-         * 公開
-         */
-        "adminPublished": string;
-        /**
-         * これ以上ありません
-         */
-        "adminNoMore": string;
-        /**
-         * 保存に失敗しました。もう一度お試しください。
-         */
-        "adminSaveError": string;
-        /**
-         * 削除に失敗しました。もう一度お試しください。
-         */
-        "adminDeleteError": string;
-        /**
-         * 巻名
-         */
-        "volumeTitle": string;
-        /**
-         * 巻管理
-         */
-        "volumeManager": string;
-        /**
-         * 巻名を入力
-         */
-        "volumeNamePlaceholder": string;
-        /**
-         * 巻を追加
-         */
-        "addVolume": string;
-        /**
-         * 名前を変更
-         */
-        "renameVolume": string;
-        /**
-         * 巻を削除
-         */
-        "deleteVolume": string;
-        /**
-         * 巻「{title}」を削除しますか？所属する章は未分類になります。
-         */
-        "deleteVolumeConfirm": ParameterizedString<"title">;
-        /**
-         * 未分類
-         */
-        "noVolume": string;
-        /**
-         * 所属する巻
-         */
-        "selectVolume": string;
-        /**
-         * 巻の更新に失敗しました。もう一度お試しください。
-         */
-        "volumeSaveError": string;
-        /**
-         * 巻はまだありません
-         */
-        "volumeEmpty": string;
-        /**
-         * 章数
-         */
-        "chapterCount": string;
-        /**
-         * コメント
-         */
-        "comments": string;
-        /**
-         * コメント
-         */
-        "commentSidebar": string;
-        /**
-         * 章のレビュー
-         */
-        "commentChapterTab": string;
-        /**
-         * 段落
-         */
-        "commentParagraphTab": string;
-        /**
-         * 作品コメント
-         */
-        "commentBookTab": string;
-        /**
-         * コメントを書く
-         */
-        "commentPlaceholder": string;
-        /**
-         * コメントする
-         */
-        "commentSubmit": string;
-        /**
-         * レビューを保存
-         */
-        "commentSubmitReview": string;
-        /**
-         * レビューを更新
-         */
-        "commentUpdateReview": string;
-        /**
-         * 削除
-         */
-        "commentDelete": string;
-        /**
-         * このコメントを削除しますか？
-         */
-        "commentDeleteConfirm": string;
-        /**
-         * コメントを削除できませんでした。
-         */
-        "commentDeleteFailed": string;
-        /**
-         * コメントを投稿できませんでした。
-         */
-        "commentFailed": string;
-        /**
-         * コメントするにはサインインしてください。
-         */
-        "commentLoginRequired": string;
-        /**
-         * まだコメントはありません。
-         */
-        "commentEmpty": string;
-        /**
-         * もっと見る
-         */
-        "commentLoadMore": string;
-        /**
-         * コメントを読み込み中
-         */
-        "commentLoading": string;
-        /**
-         * {count} 件のレビュー · 平均 {average} / 5
-         */
-        "commentSummary": ParameterizedString<"count" | "average">;
-        /**
-         * まだレビューはありません。
-         */
-        "commentNoReviews": string;
-        /**
-         * 評価
-         */
-        "commentRating": string;
-        /**
-         * {n} / 5
-         */
-        "commentRatingValue": ParameterizedString<"n">;
-        /**
-         * この章の感想を書く（任意）
-         */
-        "commentReviewBodyPlaceholder": string;
-        /**
-         * 1〜5 の評価を選んでください。
-         */
-        "commentRatingRequired": string;
-        /**
-         * レビューを保存できませんでした。
-         */
-        "commentReviewFailed": string;
-        /**
-         * 読書画面で段落を選ぶとコメントを表示します。
-         */
-        "commentSelectParagraph": string;
-        /**
-         * 段落 {n}
-         */
-        "commentParagraph": ParameterizedString<"n">;
-        /**
-         * コメント
-         */
-        "commentAction": string;
-        /**
-         * サインインして議論に参加しましょう。
-         */
-        "commentLogin": string;
-        /**
-         * 閉じる
-         */
-        "commentClose": string;
-        /**
-         * 再試行
-         */
-        "commentRetry": string;
-        /**
-         * 小説を操作する
-         */
-        "write:admin:novels": string;
-        /**
-         * 小説を見る
-         */
-        "read:admin:novels": string;
-        /**
-         * 小説作品を更新
-         */
-        "updateNovelBook": string;
-        /**
-         * 小説作品を削除
-         */
-        "deleteNovelBook": string;
-        /**
-         * 小説の章を更新
-         */
-        "updateNovelChapter": string;
-        /**
-         * 小説の章を削除
-         */
-        "deleteNovelChapter": string;

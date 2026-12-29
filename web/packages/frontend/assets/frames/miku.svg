@@ -1,0 +1,32 @@
+<!-- SPDX-FileCopyrightText: Miuno
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="400" viewBox="-200 -200 400 400">
+  <defs>
+    <linearGradient id="aqua" x2=".18" y2="1">
+      <stop stop-color="#a2fff1"/><stop offset=".4" stop-color="#21e7ce"/>
+      <stop offset="1" stop-color="#047c93"/>
+    </linearGradient>
+    <g id="side" stroke="#203144" stroke-width="4" stroke-linejoin="round">
+      <path d="M-77-71Q-126-90-120-17Q-116 44-137 57Q-98 53-99 3L-80-42Z" fill="url(#aqua)"/>
+      <path d="M-104-54Q-119-45-111 6" fill="none" stroke="#b0fff7"/>
+      <path d="M-84-101L-62-83-84-44-107-60Z" fill="#293247"/>
+      <path d="M-83-90L-72-82-88-54-98-61Z" fill="none" stroke="#ff4281" stroke-width="5"/>
+      <rect x="-115" y="-21" width="26" height="56" rx="9" fill="#2a3147"/>
+      <path d="M-107-11V25" stroke="#fa4786" stroke-width="5"/>
+      <path d="M-98-9V5M-98 10V17" stroke="#59f7de"/>
+    </g>
+  </defs>
+  <g fill="none">
+    <circle r="100" stroke="#17354a" stroke-width="13"/>
+    <circle r="100" stroke="url(#aqua)" stroke-width="8"/>
+    <circle r="96" stroke="#c3fff4" stroke-width="2"/>
+    <path d="M-48-84Q0-109 48-84" stroke="#fff" stroke-width="4" stroke-dasharray="6 6"/>
+  </g>
+  <use xlink:href="#side"/><use xlink:href="#side" transform="scale(-1 1)"/>
+  <path d="M-103 23Q-110 79-56 78" fill="none" stroke="#273248" stroke-width="7"/>
+  <rect x="-77" y="70" width="29" height="15" rx="7" fill="#ff508e" stroke="#252a3e" stroke-width="4"/>
+  <g transform="translate(69 77) rotate(-32)">
+    <rect x="-27" y="-16" width="54" height="32" rx="6" fill="#263048" stroke="#45ffe2" stroke-width="3"/>
+    <path d="M-14-8H-2V8H-14ZM6-4L12-8V9" stroke="#ff6296" stroke-width="5" fill="none"/>
+  </g>
+</svg>

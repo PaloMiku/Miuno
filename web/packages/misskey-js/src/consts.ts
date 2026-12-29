@@ -32,6 +32,8 @@ export const notificationTypes = [
 	'app',
 	'roleAssigned',
 	'chatRoomInvitationReceived',
+	'novelCommentReply',
+	'novelCommentLike',
 	'achievementEarned',
 	'exportCompleted',
 	'test',

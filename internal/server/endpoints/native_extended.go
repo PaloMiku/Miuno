@@ -62,6 +62,8 @@ func registerNativeExtendedRoutes(r *api.Registry) {
 
 		{"miuno/arcade/play", http.MethodPost, "/me/arcade/actions"},
 		{"miuno/arcade/ranking", http.MethodGet, "/arcade/ranking"},
+		{"miuno/lantern/finish", http.MethodPost, "/me/lantern/finish"},
+		{"miuno/lantern/start", http.MethodPost, "/me/lantern/start"},
 		{"bubble-game/ranking", http.MethodGet, "/bubble-game/ranking"},
 		{"bubble-game/register", http.MethodPost, "/bubble-game/scores"},
 

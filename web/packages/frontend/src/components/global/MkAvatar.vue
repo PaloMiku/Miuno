@@ -97,6 +97,8 @@ function onClick(ev: PointerEvent): void {
 }
 
 function getDecorationUrl(decoration: Decoration | DecorationEditorDecoration) {
+	// Bundled decorations are static and can be loaded without the media proxy.
+	if (decoration.url.startsWith('/client-assets/') || decoration.url.startsWith(window.location.origin + '/client-assets/')) return decoration.url;
 	if (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar) return getStaticImageUrl(decoration.url);
 	return decoration.url;
 }

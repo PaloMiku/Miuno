@@ -19,16 +19,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 		<div :class="$style.shelf">
-			<MkA v-for="game in games" :key="game.path" :to="game.path" :class="$style.game" :data-game="game.id">
+			<MkA v-for="game in shelfGames" :key="game.path" :to="game.path" :class="$style.game" :data-game="game.id">
 				<div :class="$style.art">
 					<div :class="$style.cover">
 						<img :src="game.cover" alt="" width="1000" height="500"/>
+					</div>
+					<div v-if="game.id === 'lantern'" :class="$style.frameReward">
+						<img src="/client-assets/lantern/frame.svg" alt=""/>
+						{{ lantern.entranceReward }}
 					</div>
 				</div>
 				<div :class="$style.caption">
 					<div>
 						<strong>{{ game.title }}</strong>
-						<span>{{ game.description }}</span>
+						<span v-if="game.badge" :class="$style.badge">{{ game.badge }}</span>
+						<span :class="$style.description">{{ game.description }}</span>
 					</div>
 				</div>
 			</MkA>
@@ -57,6 +62,7 @@ const games = [
 		cover: '/client-assets/arcade/' + id + '.webp',
 		title: gameTitle(id),
 		description: id === '2048' ? lobby.tiles : lobby[id],
+		badge: '',
 	})),
 	{
 		id: 'bubble',
@@ -64,6 +70,7 @@ const games = [
 		cover: '/client-assets/drop-and-fusion/logo.png',
 		title: i18n.ts.bubbleGame,
 		description: lobby.bubble,
+		badge: '',
 	},
 	{
 		id: 'reversi',
@@ -71,8 +78,19 @@ const games = [
 		cover: '/client-assets/reversi/logo.png',
 		title: i18n.ts._reversi.reversi,
 		description: lobby.reversi,
+		badge: '',
 	},
 ];
+
+const lantern = i18n.ts._lantern;
+const shelfGames = [{
+	id: 'lantern',
+	path: '/games/lantern',
+	cover: '/client-assets/arcade/lantern.webp',
+	title: lantern.title,
+	description: lantern.help,
+	badge: lantern.season,
+}, ...games];
 
 function playRandom() {
 	router.pushByPath(games[Math.floor(Math.random() * games.length)].path);
@@ -147,6 +165,31 @@ definePage(() => ({
 	&:active { transform: translateY(2px); box-shadow: none; }
 }
 
+.frameReward {
+	position: absolute;
+	left: 50%;
+	bottom: 7px;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: #fff7e3e6;
+	color: #932834;
+	font-size: .72em;
+	font-weight: bold;
+	line-height: 1.35;
+	white-space: nowrap;
+
+	img {
+		width: 22px;
+		height: 22px;
+		flex: none;
+		transform: scale(1.35);
+	}
+}
+
 .shelf {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -166,6 +209,42 @@ definePage(() => ({
 	&:focus-visible {
 		outline: 3px solid var(--MI_THEME-accent);
 		outline-offset: 4px;
+	}
+
+	&[data-game="lantern"] {
+		--ink: #ac283a;
+		--paper: #ffe7cc;
+		--pattern: radial-gradient(circle, #fff9dc 1.5px, transparent 2px) 0 0 / 22px 22px,
+			linear-gradient(120deg, #ffd67a88, transparent 52%, #ff8c833d);
+		border-color: #e7a340;
+		box-shadow: 0 3px 12px #d77c2426;
+
+		.caption > div {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0 8px;
+		}
+
+		.caption .badge {
+			width: fit-content;
+			margin-top: 0;
+			padding: 3px 9px;
+			background: var(--ink);
+			color: #fff0b8;
+			border-radius: 12px;
+			font-size: .76em;
+			font-weight: bold;
+			opacity: 1;
+
+			&::before { content: '✦ '; }
+		}
+
+		.caption .description { flex-basis: 100%; }
+	}
+
+	&[data-game="lantern"] ~ .game {
+		grid-column: span 2;
 	}
 
 	&[data-game="2048"] {
@@ -206,6 +285,7 @@ definePage(() => ({
 }
 
 .art {
+	position: relative;
 	display: grid;
 	place-items: center;
 	height: clamp(114px, 17.5cqi, 154px);

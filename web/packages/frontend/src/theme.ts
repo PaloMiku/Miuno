@@ -20,6 +20,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { miunoApi } from '@/utility/misskey-api.js';
 import { syncSwTheme } from '@/utility/initialize-sw.js';
 
 export const illustratedThemes = [
@@ -30,6 +31,24 @@ export const illustratedThemes = [
 	{ theme: newYearLight, art: 'new-year' },
 	{ theme: newYearDark, art: 'new-year' },
 ];
+
+export let themeFrameSync = Promise.resolve();
+
+function unlockThemeFrame(themeId: string) {
+	if (!$i || isSafeMode) return;
+	const family = illustratedThemes.find(entry => entry.theme.id === themeId)?.art;
+	if (family !== 'miuno' && family !== 'miku') return;
+	const key = `themeFrame:${$i.id}:${family}` as const;
+	if (miLocalStorage.getItem(key)) return;
+	themeFrameSync = miunoApi('i/registry/set', {
+		scope: ['client', 'themeFrames'], key: family, value: true,
+	}).then(() => {
+		miLocalStorage.setItem(key, '1');
+	}).catch(error => {
+		// Leave the cache empty so the next activation retries the write.
+		console.warn('Could not sync the theme frame', error);
+	});
+}
 
 type ThemeManagerEvents = {
 	'themeChanging': () => void;
@@ -54,6 +73,7 @@ class ThemeManager extends EventEmitter<ThemeManagerEvents> {
 	get isPreviewMode() { return this.preview != null; }
 
 	public updateTheme(theme: Theme) {
+		unlockThemeFrame(theme.id);
 		this.saved = { theme: deepClone(theme), compiled: compile(theme) };
 		this.clearPreview();
 		miLocalStorage.setItem('theme', JSON.stringify(this.saved.compiled));

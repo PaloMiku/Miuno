@@ -66,9 +66,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-device-floppy"></i>
 				{{ t.publishChapter }}
 			</MkButton>
-			<MkButton :disabled="invalid || busy" :wait="busy" @click="saveDraft">
-				<i class="ti ti-file"></i>
-				{{ t.saveDraft }}
+			<MkButton
+				iconOnly
+				:disabled="!hasMoreActions"
+				:title="i18n.ts.more"
+				:aria-label="i18n.ts.more"
+				@click="openMore"
+			>
+				<i class="ti ti-dots"></i>
 			</MkButton>
 		</ManuscriptFooter>
 	</template>
@@ -77,9 +82,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
-import { miunoApi } from '@/utility/misskey-api.js';
 import ManuscriptFooter from './ManuscriptFooter.vue';
 import ManuscriptEditor from './ManuscriptEditor.vue';
+import { bookPath, fetchBook, fetchBookVolumes } from './books.js';
+import {
+	readNewChapterLocalDraft,
+	removeNewChapterLocalDraft,
+	writeNewChapterLocalDraft,
+} from './chapter-draft.js';
+import type { MenuItem } from '@/types/menu.js';
+import type { BookDetail, BookVolume } from './books.js';
+import { miunoApi } from '@/utility/misskey-api.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';
@@ -90,13 +103,6 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
-import { bookPath, fetchBook, fetchBookVolumes } from './books.js';
-import type { BookDetail, BookVolume } from './books.js';
-import {
-	readNewChapterLocalDraft,
-	removeNewChapterLocalDraft,
-	writeNewChapterLocalDraft,
-} from './chapter-draft.js';
 
 const props = defineProps<{ bookId: string }>();
 const router = useRouter();
@@ -126,6 +132,7 @@ let lastObservedContent = '';
 const titleLength = computed(() => Array.from(title.value).length);
 const bodyLength = computed(() => Array.from(body.value).length);
 const invalid = computed(() => !title.value.trim() || titleLength.value > 150 || bodyLength.value > 50000);
+const hasMoreActions = computed(() => !invalid.value && !busy.value);
 const editorKey = computed(() => `${$i?.id ?? ''}:${props.bookId}`);
 const volumeOptions = computed(() => [
 	{ label: t.noVolume, value: '' },
@@ -275,8 +282,14 @@ function publish(): void {
 	void save(false);
 }
 
-function saveDraft(): void {
-	void save(true);
+function openMore(ev: PointerEvent): void {
+	if (!hasMoreActions.value) return;
+	const menuItems: MenuItem[] = [{
+		text: t.saveDraft,
+		icon: 'ti ti-file',
+		action: () => { void save(true); },
+	}];
+	os.popupMenu(menuItems, ev.currentTarget ?? ev.target);
 }
 
 watch([title, body, volumeId], () => {

@@ -209,10 +209,6 @@ definePage(() => ({
 	display: flex;
 	align-items: center;
 	gap: 14px;
-	padding: 10px 12px;
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--MI_THEME-fg) 3%, transparent);
-	box-shadow: inset 0 0 0 1px var(--MI_THEME-divider);
 }
 
 .coverPreview {
@@ -223,11 +219,9 @@ definePage(() => ({
 	width: 104px;
 	aspect-ratio: 2 / 3;
 	overflow: hidden;
-	border-radius: 5px;
-	background: color-mix(in srgb, var(--MI_THEME-fg) 6%, var(--MI_THEME-panel));
-	box-shadow:
-		0 0 0 1px var(--MI_THEME-divider),
-		0 6px 12px -8px rgb(0 0 0 / 0.38);
+	border: solid 1px var(--MI_THEME-divider);
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--MI_THEME-fg) 4%, var(--MI_THEME-panel));
 }
 
 .coverImage {
@@ -258,7 +252,6 @@ definePage(() => ({
 @media (max-width: 480px) {
 	.coverEditor {
 		gap: 12px;
-		padding: 10px;
 	}
 
 	.coverPreview {

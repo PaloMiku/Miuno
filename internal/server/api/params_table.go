@@ -857,6 +857,13 @@ var EndpointParams = map[string][]Param{
 	"miuno/arcade/ranking": {
 		{Name: "game", Type: "String", Required: true, Enum: []string{"2048", "mines", "memory", "tower"}},
 	},
+	"miuno/lantern/start": {
+		{Name: "mode", Type: "String", Required: true, Enum: []string{"normal", "daily"}},
+	},
+	"miuno/lantern/finish": {
+		{Name: "ticket", Type: "String", Required: true, MinLength: 1, MaxLength: 128},
+		{Name: "moves", Type: "String", Required: true, MinLength: 1, MaxLength: 4096},
+	},
 	"bubble-game/ranking": {
 		{Name: "gameMode", Type: "String", Required: true},
 	},
@@ -1510,6 +1517,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "series", Type: "String", Required: true, MaxLength: 100},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
 		{Name: "draft", Type: "Boolean", Required: true},
+		{Name: "volumeId", Type: "String", Nullable: true},
 	},
 	"miuno/novels/update": {
 		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
@@ -1517,6 +1525,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "series", Type: "String", Required: true, MaxLength: 100},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
 		{Name: "draft", Type: "Boolean", Required: true},
+		{Name: "volumeId", Type: "String", Nullable: true},
 	},
 	"miuno/novels/delete": {
 		{Name: "id", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
@@ -1541,6 +1550,10 @@ var EndpointParams = map[string][]Param{
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "description", Type: "String", Required: true, MaxLength: 2000},
 		{Name: "coverFileId", Type: "String", Nullable: true},
+		{Name: "draft", Type: "Boolean"},
+	},
+	"miuno/books/delete": {
+		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 	},
 	"miuno/books/chapters": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
@@ -1551,6 +1564,7 @@ var EndpointParams = map[string][]Param{
 		{Name: "title", Type: "String", Required: true, MinLength: 1, MaxLength: 150},
 		{Name: "body", Type: "String", Required: true, MaxLength: 50000},
 		{Name: "draft", Type: "Boolean", Required: true},
+		{Name: "volumeId", Type: "String", Nullable: true},
 	},
 	"miuno/books/chapter": {
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
@@ -2715,6 +2729,7 @@ var EndpointParams = map[string][]Param{
 	"miuno/books/comments": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "untilId", Type: "String", MaxLength: 32},
+		{Name: "commentId", Type: "String", MaxLength: 32},
 	},
 	"miuno/books/comments/create": {
 		{Name: "bookId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
@@ -2730,20 +2745,29 @@ var EndpointParams = map[string][]Param{
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "paragraphIndex", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 100000, HasMaximum: true},
 		{Name: "untilId", Type: "String", MaxLength: 32},
+		{Name: "commentId", Type: "String", MaxLength: 32},
 	},
 	"miuno/books/paragraphs/comments/create": {
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "paragraphIndex", Type: "Integer", Required: true, Minimum: 0, HasMinimum: true, Maximum: 100000, HasMaximum: true},
 		{Name: "body", Type: "String", Required: true, MinLength: 1, MaxLength: 2000},
 	},
-	"miuno/books/reviews": {
+	"miuno/books/chapters/comments": {
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
 		{Name: "untilId", Type: "String", MaxLength: 32},
+		{Name: "commentId", Type: "String", MaxLength: 32},
 	},
-	"miuno/books/reviews/save": {
+	"miuno/books/chapters/comments/create": {
 		{Name: "chapterId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
-		{Name: "rating", Type: "Integer", Required: true, Minimum: 1, HasMinimum: true, Maximum: 5, HasMaximum: true},
-		{Name: "body", Type: "String", MaxLength: 2000},
+		{Name: "body", Type: "String", Required: true, MinLength: 1, MaxLength: 2000},
+	},
+	"miuno/books/comments/reply": {
+		{Name: "commentId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "body", Type: "String", Required: true, MinLength: 1, MaxLength: 2000},
+	},
+	"miuno/books/comments/like": {
+		{Name: "commentId", Type: "String", Required: true, MinLength: 1, MaxLength: 32},
+		{Name: "liked", Type: "Boolean", Required: true},
 	},
 	"miuno/admin/novels/books/list": {
 		{Name: "search", Type: "String", MaxLength: 200},

@@ -7,10 +7,7 @@ package notification
 
 import "github.com/PaloMiku/miuno/internal/core/user"
 
-// Types is the kinds of the notifications the upstream backend knows.
-//
-// The list is the one of the upstream types.ts, which the misskey-js library
-// keeps in step with.
+// Types lists the notification kinds supported by Miuno and its client.
 var Types = []string{
 	"note",
 	"follow",
@@ -32,6 +29,8 @@ var Types = []string{
 	"app",
 	"test",
 	"chatRoomInvitationReceived",
+	"novelCommentReply",
+	"novelCommentLike",
 }
 
 // FilterReceiveConfig removes preferences for notification types the

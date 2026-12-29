@@ -85,7 +85,7 @@ func novelShow(ctx context.Context, req *api.Request) (any, error) {
 		return nil, err
 	}
 	viewer := ""
-	if req.User != nil && req.User.AccessTokenID == "" {
+	if req.User != nil {
 		viewer = req.User.ID
 	}
 	n, err := req.Deps.Novels.Show(ctx, id, viewer)

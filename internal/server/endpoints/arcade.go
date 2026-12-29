@@ -19,6 +19,55 @@ import (
 
 func registerArcade(r *api.Registry) {
 	r.Register(api.Spec{
+		Name:              "miuno/lantern/start",
+		Tags:              []string{"arcade"},
+		RequireCredential: true,
+		AppPermission:     "write:account",
+		Description:       "Issue a round with its initial board, deterministic piece sequence and reward ticket.",
+		Response: api.JSON(api.Object(map[string]api.Schema{
+			"day": api.String(), "seed": api.Integer(), "cells": api.ArrayOf(api.Integer()),
+			"shapes": api.ArrayOf(api.String()), "ticket": api.String(), "owned": api.Boolean(),
+		}, "day", "seed", "cells", "shapes", "ticket", "owned")),
+		Handler: func(ctx context.Context, req *api.Request) (any, error) {
+			me, err := requireUser(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+			now := time.Now()
+			mode, _ := req.Params.String("mode")
+			round, err := req.Deps.Arcade.StartLantern(ctx, me.ID, mode, now)
+			if errors.Is(err, arcade.ErrInvalid) {
+				return nil, apierr.NewInvalidParam()
+			}
+			return round, err
+		},
+	})
+	r.Register(api.Spec{
+		Name:              "miuno/lantern/finish",
+		Tags:              []string{"arcade"},
+		RequireCredential: true,
+		AppPermission:     "write:account",
+		Description:       "Verify a finished round and unlock the 2027 lantern avatar frame.",
+		Response:          api.JSON(api.Object(map[string]api.Schema{"owned": api.Boolean()}, "owned")),
+		Handler: func(ctx context.Context, req *api.Request) (any, error) {
+			me, err := requireUser(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+			ticket, _ := req.Params.String("ticket")
+			moves, _ := req.Params.String("moves")
+			err = req.Deps.Arcade.FinishLantern(ctx, me.ID, ticket, moves)
+			if errors.Is(err, arcade.ErrInvalid) {
+				return nil, apierr.NewInvalidParam()
+			}
+			if err != nil {
+				return nil, err
+			}
+			return map[string]bool{"owned": true}, nil
+		},
+	})
+
+	r.Register(api.Spec{
 		Name:              "miuno/arcade/play",
 		Tags:              []string{"arcade"},
 		RequireCredential: true,

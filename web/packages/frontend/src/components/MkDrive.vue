@@ -253,7 +253,7 @@ watch(selectedFiles, () => {
 
 watch([selectedFolders, isRootSelected], () => {
 	emit('changeSelectedFolders', isRootSelected.value ? [null, ...selectedFolders.value] : selectedFolders.value);
-});
+}, { deep: true });
 
 const fetching = ref(true);
 

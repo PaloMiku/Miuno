@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="root" :class="[$style.editor, { [$style.longform]: longform }]">
 	<div :class="[$style.bar, $style.tools, expanded && $style.expanded]">
-		<button v-for="(icon, key) in tools" :key="key" type="button" class="_button" :disabled="locked" :title="t[key]" :aria-label="t[key]" :aria-pressed="isActive(key)" @mousedown.prevent @click="command(key)"><i :class="icon"></i></button>
+		<button v-for="(icon, key) in tools" :key="key" type="button" class="_button" :disabled="locked" :title="t[key]" :aria-label="t[key]" :aria-pressed="isActive(key)" @mousedown.prevent @click="command(key, $event.currentTarget)"><i :class="icon"></i></button>
 		<button type="button" class="_button" :class="$style.more" :disabled="locked" :aria-expanded="expanded" :aria-label="t.more" @mousedown.prevent @click="expanded = !expanded"><i class="ti ti-dots"></i></button>
 	</div>
 	<div v-if="layers.length" :class="[$style.bar, $style.layers]">
@@ -26,14 +26,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
 import type { TextRange } from '@/composer/text.js';
 import type { Part } from '@/composer/mfm-source.js';
 import type { mountVisualEditor } from '@/composer/visual-editor.js';
 import { ancestors, body, readParts } from '@/composer/mfm-source.js';
-import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { i18n } from '@/i18n.js';
+import { selectFile } from '@/utility/drive.js';
 
 const MkComposerPanel = defineAsyncComponent(() => import('./MkComposerPanel.vue'));
 type Mode = 'visual' | 'source';
@@ -69,7 +70,7 @@ const path = computed(() => ancestors(parts.value, range.value));
 const layers = computed(() => path.value.filter(p => p.kind === 'fn'));
 const panel = shallowRef<{ kind: 'effects' | 'link' | 'blockCode'; part?: Part; wrap?: Part }>();
 const tools = {
-	bold: 'ti ti-bold', italic: 'ti ti-italic', strike: 'ti ti-strikethrough', effects: 'ti ti-palette', link: 'ti ti-link',
+	bold: 'ti ti-bold', italic: 'ti ti-italic', strike: 'ti ti-strikethrough', image: 'ti ti-photo', effects: 'ti ti-palette', link: 'ti ti-link',
 	inlineCode: 'ti ti-code', blockCode: 'ti ti-source-code', quote: 'ti ti-blockquote', center: 'ti ti-align-center',
 };
 type Tool = keyof typeof tools | 'clear' | 'undo' | 'redo';
@@ -252,9 +253,34 @@ function wrap(open: string, close: string, inner: string, r: TextRange) {
 	replaceRange(r, open + inner + close, { start, end: start + inner.length });
 }
 
-function command(key: Tool) {
+async function insertImage(anchor: EventTarget | null | undefined) {
+	if (props.locked) return;
+	autocomplete?.close();
+	try {
+		const file = await selectFile({ anchorElement: anchor ?? null, multiple: false, label: t.image });
+		if (!file || props.locked) return;
+		const alt = file.name.replace(/\.[^.]+$/, '').replaceAll('[', ' ').replaceAll(']', ' ').replaceAll('\n', ' ').trim() || t.image;
+		const url = file.url.replaceAll(' ', '%20').replaceAll('(', '%28').replaceAll(')', '%29');
+		const markdown = `![${alt}](${url})`;
+		const r = range.value;
+		const before = text.value.slice(0, r.start);
+		const after = text.value.slice(r.end);
+		const prefix = r.start === 0 || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+		const suffix = r.end === text.value.length || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+		focus();
+		replaceRange(r, prefix + markdown + suffix, caret(r.start + prefix.length + markdown.length));
+	} catch {
+		// canceled or upload failed (the upload helper reports errors)
+	}
+}
+
+function command(key: Tool, anchor?: EventTarget | null) {
 	if (props.locked || composing) return;
 	autocomplete?.close();
+	if (key === 'image') {
+		void insertImage(anchor);
+		return;
+	}
 	const part = path.value.findLast(p => p.kind === (key === 'effects' ? 'fn' : key));
 	const r = range.value;
 	if (key === 'link' || key === 'effects' || key === 'blockCode') {
@@ -521,6 +547,14 @@ defineExpose({ focus, getText: () => text.value, getSelection: () => range.value
 		min-height: 86px;
 		white-space: pre-wrap;
 		outline: none;
+
+		img {
+			display: block;
+			max-width: 100%;
+			height: auto;
+			margin: 8px 0;
+			border-radius: 6px;
+		}
 	}
 
 	[data-format=bold] { font-weight: bold; }

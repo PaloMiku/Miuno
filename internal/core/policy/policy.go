@@ -60,6 +60,11 @@ var Default = map[string]any{
 	"uploadableFileTypes": []string{
 		"text/*",
 		"application/json",
+		"application/epub+zip",
+		"application/x-mobipocket-ebook",
+		"application/vnd.amazon.mobi8-ebook",
+		"application/x-fictionbook+xml",
+		"application/vnd.comicbook+zip",
 		"image/*",
 		"video/*",
 		"audio/*",

@@ -29,6 +29,10 @@ export function fetchBook(bookId: string, signal?: AbortSignal) {
 
 export type BookDetail = Awaited<ReturnType<typeof fetchBook>>;
 
+export function deleteBook(bookId: string) {
+	return miunoApi('miuno/books/delete', { bookId });
+}
+
 export function fetchBookChapters(bookId: string, untilId?: string, signal?: AbortSignal) {
 	return miunoApi('miuno/books/chapters', { bookId, untilId }, undefined, signal);
 }
@@ -53,31 +57,6 @@ export function deleteBookVolume(volumeId: string) {
 	return miunoApi('miuno/books/volumes/delete', { volumeId });
 }
 
-export type ChapterGroup = {
-	volumeId: string | null;
-	volume: BookVolume | null;
-	chapters: BookChapter[];
-};
-
-export function groupChaptersByVolume(chapters: BookChapter[], volumes: BookVolume[]): ChapterGroup[] {
-	if (volumes.length === 0) {
-		return [{ volumeId: null, volume: null, chapters }];
-	}
-	const known = new Map(volumes.map(volume => [volume.id, volume]));
-	const groups = new Map<string, ChapterGroup>();
-	for (const chapter of chapters) {
-		const volume = chapter.volumeId != null ? known.get(chapter.volumeId) ?? null : null;
-		const key = volume?.id ?? '';
-		let group = groups.get(key);
-		if (group == null) {
-			group = { volumeId: volume?.id ?? null, volume, chapters: [] };
-			groups.set(key, group);
-		}
-		group.chapters.push(chapter);
-	}
-	return [...groups.values()];
-}
-
 export function fetchChapter(chapterId: string, signal?: AbortSignal) {
 	return miunoApi('miuno/books/chapter', { chapterId }, undefined, signal);
 }
@@ -88,8 +67,8 @@ export function bookPath(bookId: string): string {
 	return `/novels/books/${encodeURIComponent(bookId)}`;
 }
 
-export function fetchBookComments(bookId: string, untilId?: string, signal?: AbortSignal) {
-	return miunoApi('miuno/books/comments', { bookId, untilId }, undefined, signal);
+export function fetchBookComments(bookId: string, untilId?: string, signal?: AbortSignal, commentId?: string) {
+	return miunoApi('miuno/books/comments', { bookId, untilId, commentId }, undefined, signal);
 }
 
 export type NovelComment = Awaited<ReturnType<typeof fetchBookComments>>[number];
@@ -106,20 +85,26 @@ export function fetchParagraphCommentCounts(chapterId: string, signal?: AbortSig
 	return miunoApi('miuno/books/paragraphs', { chapterId }, undefined, signal);
 }
 
-export function fetchParagraphComments(chapterId: string, paragraphIndex: number, untilId?: string, signal?: AbortSignal) {
-	return miunoApi('miuno/books/paragraphs/comments', { chapterId, paragraphIndex, untilId }, undefined, signal);
+export function fetchParagraphComments(chapterId: string, paragraphIndex: number, untilId?: string, signal?: AbortSignal, commentId?: string) {
+	return miunoApi('miuno/books/paragraphs/comments', { chapterId, paragraphIndex, untilId, commentId }, undefined, signal);
 }
 
 export function createParagraphComment(chapterId: string, paragraphIndex: number, body: string) {
 	return miunoApi('miuno/books/paragraphs/comments/create', { chapterId, paragraphIndex, body });
 }
 
-export function fetchChapterReviews(chapterId: string, untilId?: string, signal?: AbortSignal) {
-	return miunoApi('miuno/books/reviews', { chapterId, untilId }, undefined, signal);
+export function fetchChapterComments(chapterId: string, untilId?: string, signal?: AbortSignal, commentId?: string) {
+	return miunoApi('miuno/books/chapters/comments', { chapterId, untilId, commentId }, undefined, signal);
 }
 
-export type ChapterReviews = Awaited<ReturnType<typeof fetchChapterReviews>>;
+export function createChapterComment(chapterId: string, body: string) {
+	return miunoApi('miuno/books/chapters/comments/create', { chapterId, body });
+}
 
-export function saveChapterReview(chapterId: string, rating: number, body: string) {
-	return miunoApi('miuno/books/reviews/save', { chapterId, rating, body });
+export function replyToComment(commentId: string, body: string) {
+	return miunoApi('miuno/books/comments/reply', { commentId, body });
+}
+
+export function setCommentLike(commentId: string, liked: boolean) {
+	return miunoApi('miuno/books/comments/like', { commentId, liked });
 }

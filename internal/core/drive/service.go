@@ -1311,6 +1311,23 @@ func (s *Service) readInfoWithDigests(ctx context.Context, path string, name str
 		}
 	}
 
+	// Some e-book formats share their container with a generic kind of
+	// document. The name of the file tells them apart.
+	if name != "" {
+		switch extensionOfName(name) {
+		case "fb2":
+			if mime == "application/xml" || mime == "text/xml" {
+				mime = "application/x-fictionbook+xml"
+				ext = "fb2"
+			}
+		case "cbz":
+			if mime == "application/zip" {
+				mime = "application/vnd.comicbook+zip"
+				ext = "cbz"
+			}
+		}
+	}
+
 	// The upstream FileInfoService reads the size of the pictures, and a
 	// picture whose size it cannot read is a file of a kind that nothing is
 	// known of.

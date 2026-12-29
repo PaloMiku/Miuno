@@ -262,6 +262,20 @@ func (s *Service) UpdateBook(ctx context.Context, author, bookID string, m BookM
 	return bookID, nil
 }
 
+func (s *Service) DeleteBook(ctx context.Context, author, bookID string) error {
+	count, err := s.queries.NovelBookDelete(ctx, sqlc.NovelBookDeleteParams{
+		BookID:   bookID,
+		AuthorID: author,
+	})
+	if err != nil {
+		return fmt.Errorf("novel: delete book: %w", err)
+	}
+	if count == 0 {
+		return ErrBookMissing
+	}
+	return nil
+}
+
 func validateBookManuscript(m BookManuscript) (BookManuscript, error) {
 	m.Title = strings.TrimSpace(m.Title)
 	m.Description = strings.TrimSpace(m.Description)

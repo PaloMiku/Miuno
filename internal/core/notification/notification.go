@@ -18,6 +18,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/PaloMiku/miuno/internal/config"
@@ -381,6 +383,7 @@ func (s *Service) Pack(ctx context.Context, n sqlc.Notification, me *sqlc.User) 
 // the viewer muted and the notes of the page are read once for the page rather
 // than once per notification.
 type batch struct {
+	novelComments   map[string]sqlc.NovelNotificationCommentsRow
 	notifiers       map[string]*sqlc.User
 	packedNotifiers map[string]map[string]any
 	muted           map[string]bool
@@ -462,8 +465,12 @@ func (s *Service) PackMany(ctx context.Context, notifications []sqlc.Notificatio
 		return []map[string]any{}, nil
 	}
 
+	var commentIDs []string
 	notifierIDs := make([]string, 0, len(notifications))
 	for _, n := range notifications {
+		if n.NovelCommentID != "" {
+			commentIDs = append(commentIDs, n.NovelCommentID)
+		}
 		if n.HasNotifier() {
 			notifierIDs = append(notifierIDs, n.NotifierID)
 		}
@@ -494,6 +501,13 @@ func (s *Service) PackMany(ctx context.Context, notifications []sqlc.Notificatio
 	page.muted, err = s.mutedNotifiers(ctx, me)
 	if err != nil {
 		return nil, err
+	}
+
+	if len(commentIDs) > 0 {
+		page.novelComments, err = s.novelComments(ctx, commentIDs, me)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	noteIDs := make([]string, 0, len(notifications))
@@ -527,6 +541,22 @@ func (s *Service) PackMany(ctx context.Context, notifications []sqlc.Notificatio
 		out = append(out, packed)
 	}
 
+	return out, nil
+}
+
+// Resolve content at read time so deleted comments and private chapters stay private.
+func (s *Service) novelComments(ctx context.Context, ids []string, me *sqlc.User) (map[string]sqlc.NovelNotificationCommentsRow, error) {
+	if me == nil {
+		return nil, nil
+	}
+	rows, err := s.queries.NovelNotificationComments(ctx, sqlc.NovelNotificationCommentsParams{Viewer: me.ID, IDs: ids})
+	if err != nil {
+		return nil, fmt.Errorf("notification: load novel comments: %w", err)
+	}
+	out := make(map[string]sqlc.NovelNotificationCommentsRow, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row
+	}
 	return out, nil
 }
 
@@ -670,6 +700,28 @@ func (s *Service) packOne(ctx context.Context, n sqlc.Notification, me *sqlc.Use
 	case "exportCompleted":
 		out["exportedEntity"] = n.ExportedEntity
 		out["fileId"] = n.FileID
+	case "novelCommentReply", "novelCommentLike":
+		var comments map[string]sqlc.NovelNotificationCommentsRow
+		if page != nil {
+			comments = page.novelComments
+		} else {
+			var err error
+			comments, err = s.novelComments(ctx, []string{n.NovelCommentID}, me)
+			if err != nil {
+				return nil, err
+			}
+		}
+		comment, ok := comments[n.NovelCommentID]
+		if !ok || comment.ReaderID == "" {
+			return nil, nil
+		}
+		query := url.Values{"discussion": {comment.Kind}, "comment": {comment.ID}}
+		if comment.ParagraphIndex != nil {
+			query.Set("paragraph", strconv.Itoa(int(*comment.ParagraphIndex)))
+		}
+		out["readerUrl"] = "/novels/" + url.PathEscape(comment.ReaderID) + "?" + query.Encode()
+		out["bookTitle"] = comment.Title
+		out["excerpt"] = comment.Excerpt
 	case "app":
 		out["body"] = n.CustomBody
 		out["header"] = n.CustomHeader

@@ -21,6 +21,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			/>
 		</FormSection>
 
+		<MkA to="/settings/avatar-decoration" :class="$style.frames" class="_panel">
+			<img src="/client-assets/frames/miuno.svg" alt="Miuno"/>
+			<img src="/client-assets/frames/miku.svg" alt="Miku"/>
+			<span>{{ i18n.ts._theme.avatarFrame }} <span class="_link">{{ i18n.ts.avatarDecorations }} ›</span></span>
+		</MkA>
+
 		<div v-adaptive-border class="rfqxtzch _panel">
 			<div class="toggle">
 				<div class="toggleWrapper">
@@ -417,6 +423,21 @@ definePage(() => ({
 </script>
 
 <style module>
+.frames {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 16px;
+	font-size: .9em;
+}
+
+.frames img {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	transform: scale(1.45);
+}
+
 .themeSelect {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

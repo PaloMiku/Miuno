@@ -10,66 +10,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i class="ti ti-chevron-left"></i>
 		</MkA>
 	</template>
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px;">
+	<div class="_spacer _gaps" :class="$style.page" style="--MI_SPACER-w: 820px;">
 		<MkLoading v-if="loading && book == null"/>
 		<MkError v-else-if="failed && book == null" @retry="reset"/>
 		<template v-else-if="book">
-			<section :class="[$style.overview, !hasSide && $style.noSide]">
+			<section class="_panel" :class="$style.overview">
 				<div :class="$style.coverWrap">
-					<img
-						v-if="showCover"
-						:src="book.coverUrl ?? undefined"
-						:class="$style.cover"
-						alt=""
-						loading="lazy"
-						decoding="async"
-						@error="coverFailed = true"
-					/>
-					<div v-else :class="$style.coverPlaceholder">
-						<i class="ti ti-book"></i>
-					</div>
+					<NovelCover :book="book"/>
 				</div>
 				<div :class="$style.details">
-					<h1>{{ book.title }}</h1>
+					<div :class="$style.heading">
+						<h1>{{ book.title }}</h1>
+						<button
+							v-if="isOwner"
+							type="button"
+							class="_button"
+							:class="$style.manage"
+							:disabled="bookStatusBusy"
+							aria-haspopup="menu"
+							:aria-label="i18n.ts.manage"
+							@click="openManagement"
+						>
+							<i class="ti ti-dots"></i>
+							<span>{{ i18n.ts.manage }}</span>
+						</button>
+					</div>
 					<div :class="$style.meta">
 						<NovelAuthor class="_link" :username="book.username"/>
 						<span v-if="book.draft || book.hasDrafts" :class="$style.badge">{{ i18n.ts.draft }}</span>
 					</div>
-					<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
-					<p v-else :class="$style.noDescription">{{ t.noDescription }}</p>
 				</div>
-				<div v-if="hasSide" :class="$style.side">
-					<div :class="$style.actions">
-						<MkButton v-if="earliestPublished" full primary type="routerLink" :to="'/novels/' + earliestPublished.id">
-							<i class="ti ti-player-play"></i> {{ t.readFromStart }}
-						</MkButton>
-						<MkButton v-if="isOwner" full :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
-							<i class="ti ti-pencil-plus"></i> {{ t.addChapter }}
-						</MkButton>
-						<MkButton v-if="isOwner" full type="routerLink" :to="bookPath(book.id) + '/edit'">
-							<i class="ti ti-pencil"></i> {{ t.editBook }}
-						</MkButton>
-						<MkButton v-if="isOwner" full @click="showVolumeManager = !showVolumeManager">
-							<i class="ti ti-stack-2"></i> {{ t.volumeManager }}
-						</MkButton>
-						<MkButton v-if="isOwner" full :wait="bookStatusBusy" @click="toggleBookDraft">
-							<i :class="book.draft ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
-							{{ book.draft ? t.publish : t.unpublish }}
-						</MkButton>
-						<MkButton v-if="$i" full :wait="shelfBusy" @click="toggleShelf">
-							<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
-							{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
-						</MkButton>
-						<MkButton
-							v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
-							full
-							type="routerLink"
-							:to="'/novels/' + book.latestChapterId"
-						>
-							<i class="ti ti-player-play"></i> {{ t.latestChapter }}
-						</MkButton>
-					</div>
+				<div v-if="earliestPublished || book.latestChapterId || $i" :class="$style.actions">
+					<MkButton v-if="earliestPublished" rounded primary type="routerLink" :to="'/novels/' + earliestPublished.id">
+						<i class="ti ti-player-play"></i> {{ t.readFromStart }}
+					</MkButton>
+					<MkButton v-if="$i" rounded :wait="shelfBusy" @click="toggleShelf">
+						<i :class="book.inBookshelf ? 'ti ti-books-off' : 'ti ti-books'"></i>
+						{{ book.inBookshelf ? t.removeFromShelf : t.addToShelf }}
+					</MkButton>
+					<MkA
+						v-if="book.latestChapterId && book.latestChapterId !== earliestPublished?.id"
+						:class="$style.latest"
+						:to="'/novels/' + book.latestChapterId"
+					>
+						{{ t.latestChapter }} <i class="ti ti-chevron-right"></i>
+					</MkA>
 				</div>
+				<p v-if="book.description" :class="$style.description">{{ book.description }}</p>
 			</section>
 
 			<section v-if="isOwner && showVolumeManager" class="_panel" :class="$style.volumePanel">
@@ -101,44 +88,63 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<strong><i class="ti ti-list"></i> {{ t.catalog }}</strong>
 						<small>{{ i18n.tsx._novels.totalChapters({ n: book.chapterCount }) }}</small>
 					</div>
-					<MkRadios v-if="book.chapterCount > 1" v-model="order" :options="orderOptions"/>
+					<div v-if="book.chapterCount > 1 || isOwner" :class="$style.catalogTools">
+						<MkButton v-if="book.chapterCount > 1" small rounded @click="toggleOrder">
+							<i class="ti ti-arrows-sort"></i> {{ orderLabel }}
+						</MkButton>
+						<MkButton v-if="isOwner" small rounded :primary="!earliestPublished" type="routerLink" :to="bookPath(book.id) + '/chapters/new'">
+							<i class="ti ti-plus"></i> {{ t.addChapter }}
+						</MkButton>
+					</div>
 				</header>
 				<div v-if="chapters.length || (isOwner && volumes.length)" :class="$style.chapters">
-					<section v-for="group in displayedGroups" :key="group.volumeId ?? 'ungrouped'" :class="$style.volumeGroup">
-						<header v-if="group.volume || volumes.length" :class="$style.volumeHeader">
-							<strong>{{ group.volume?.title ?? t.noVolume }}</strong>
-							<small>{{ group.chapters.length }}</small>
-						</header>
-						<div v-for="chapter in group.chapters" :key="chapter.id" :class="$style.chapter">
-						<MkA :to="'/novels/' + chapter.id" :class="$style.chapterMain">
-							<span :class="$style.chapterText">
-								<span :class="$style.chapterTitle">
-									{{ chapter.title }}
-									<small v-if="chapter.draft" :class="$style.badge">{{ i18n.ts.draft }}</small>
-								</span>
-								<small v-if="chapter.excerpt" :class="$style.excerpt">{{ chapter.excerpt }}</small>
-								<small :class="$style.chapterMeta">
-									{{ chapter.length.toLocaleString() }} {{ t.characters }}
-								</small>
+					<section v-for="group in displayedGroups" :key="groupKey(group)" :class="[$style.volumeGroup, { [$style.grouped]: volumes.length }]">
+						<button
+							v-if="volumes.length"
+							type="button"
+							class="_button"
+							:class="$style.volumeHeader"
+							:aria-expanded="!isGroupCollapsed(groupKey(group))"
+							@click="toggleGroup(groupKey(group))"
+						>
+							<span :class="$style.volumeHeaderTitle">
+								<i
+									class="ti ti-chevron-down"
+									:class="[$style.volumeChevron, { [$style.collapsed]: isGroupCollapsed(groupKey(group)) }]"
+								></i>
+								<strong>{{ group.volume?.title ?? t.noVolume }}</strong>
 							</span>
-						</MkA>
-						<div v-if="isOwner" :class="$style.chapterActions">
-							<button
-								type="button"
-								:class="$style.chapterToggle"
-								:disabled="chapterStatusBusyId != null"
-								@click="toggleChapterDraft(chapter)"
-							>
-								<i :class="chapter.draft ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
-								<span>{{ chapter.draft ? t.publishChapter : t.unpublish }}</span>
-							</button>
-							<MkA :to="'/novels/' + chapter.id + '/edit'" :class="$style.edit">
-								<i class="ti ti-pencil"></i>
-								<span>{{ t.editChapter }}</span>
-							</MkA>
-						</div>
-						</div>
-						<div v-if="!group.chapters.length" :class="$style.groupEmpty">{{ t.catalogEmpty }}</div>
+							<small v-if="moreChapters || loadingChapters || failedChapters">{{ i18n.tsx._novels.loadedChapters({ n: group.chapters.length }) }}</small>
+							<small v-else>{{ i18n.tsx._novels.totalChapters({ n: group.chapters.length }) }}</small>
+						</button>
+						<template v-if="!isGroupCollapsed(groupKey(group))">
+							<div v-for="chapter in group.chapters" :key="chapter.id" :class="$style.chapter">
+								<MkA :to="'/novels/' + chapter.id" :class="$style.chapterMain">
+									<span :class="$style.chapterText">
+										<span :class="$style.chapterTitle">
+											{{ chapter.title }}
+											<small v-if="chapter.draft" :class="$style.badge">{{ i18n.ts.draft }}</small>
+										</span>
+										<small v-if="chapter.excerpt" :class="$style.excerpt">{{ chapter.excerpt }}</small>
+									</span>
+									<small :class="$style.chapterMeta">{{ chapter.length.toLocaleString() }} {{ t.characters }}</small>
+								</MkA>
+								<button
+									v-if="isOwner"
+									type="button"
+									class="_button"
+									:class="$style.chapterMore"
+									:aria-label="chapter.title + ' · ' + i18n.ts.manage"
+									:title="i18n.ts.manage"
+									aria-haspopup="menu"
+									:disabled="chapterStatusBusyId != null"
+									@click="openChapterMenu($event, chapter)"
+								>
+									<i class="ti ti-dots" aria-hidden="true"></i>
+								</button>
+							</div>
+							<div v-if="!group.chapters.length" :class="$style.groupEmpty">{{ t.catalogEmpty }}</div>
+						</template>
 					</section>
 				</div>
 				<MkLoading v-else-if="loadingChapters"/>
@@ -168,21 +174,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue';
 import { miunoApi } from '@/utility/misskey-api.js';
-import type { MkRadiosOption } from '@/components/MkRadios.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
 import MkInfo from '@/components/MkInfo.vue';
-import MkRadios from '@/components/MkRadios.vue';
 import MkResult from '@/components/global/MkResult.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
+import { useRouter } from '@/router.js';
 import * as os from '@/os.js';
 import NovelAuthor from './NovelAuthor.vue';
+import NovelCover from './NovelCover.vue';
 import {
 	BOOK_PAGE_SIZE,
 	bookPath,
 	createBookVolume,
+	deleteBook,
 	deleteBookVolume,
 	fetchBook,
 	fetchBookChapters,
@@ -193,11 +200,13 @@ import {
 import type { BookChapter, BookDetail, BookVolume } from './books.js';
 
 const props = defineProps<{ bookId: string }>();
+const router = useRouter();
 const t = i18n.ts._novels;
 const book = ref<BookDetail | null>(null);
 const chapters = ref<BookChapter[]>([]);
 const volumes = ref<BookVolume[]>([]);
 const showVolumeManager = ref(false);
+const collapsedGroups = ref(new Set<string>());
 const volumeBusy = ref(false);
 const loading = ref(false);
 const failed = ref(false);
@@ -207,8 +216,8 @@ const moreChapters = ref(false);
 const shelfBusy = ref(false);
 const bookStatusBusy = ref(false);
 const chapterStatusBusyId = ref<string | null>(null);
-const coverFailed = ref(false);
 const order = ref<'newest' | 'oldest'>('newest');
+const orderLabel = computed(() => order.value === 'newest' ? t.newestFirst : t.oldestFirst);
 
 let bookController: AbortController | null = null;
 let chapterController: AbortController | null = null;
@@ -218,12 +227,11 @@ let chapterCursor: string | undefined;
 let initialActivation = true;
 
 const isOwner = computed(() => book.value != null && $i?.id === book.value.authorId);
-const showCover = computed(() => !coverFailed.value && Boolean(book.value?.coverUrl));
-const hasSide = computed(() => book.value != null && Boolean(book.value.latestChapterId || isOwner.value || $i));
-const orderOptions = computed<MkRadiosOption[]>(() => [
-	{ value: 'newest', label: t.newestFirst },
-	{ value: 'oldest', label: t.oldestFirst },
-]);
+
+function toggleOrder(): void {
+	order.value = order.value === 'newest' ? 'oldest' : 'newest';
+}
+
 const displayedChapters = computed(() => order.value === 'oldest' ? [...chapters.value].reverse() : chapters.value);
 const displayedGroups = computed(() => {
 	if (volumes.value.length === 0) {
@@ -239,11 +247,30 @@ const displayedGroups = computed(() => {
 		}
 	}
 	const ungrouped = ordered.filter(chapter => chapter.volumeId == null || !knownIds.has(chapter.volumeId));
-	if (ungrouped.length || isOwner.value) {
+	if (ungrouped.length) {
 		groups.push({ volumeId: null, volume: null, chapters: ungrouped });
 	}
 	return groups;
 });
+
+function groupKey(group: { volumeId: string | null }): string {
+	return group.volumeId ?? 'ungrouped';
+}
+
+function isGroupCollapsed(key: string): boolean {
+	return collapsedGroups.value.has(key);
+}
+
+function toggleGroup(key: string): void {
+	const next = new Set(collapsedGroups.value);
+	if (next.has(key)) {
+		next.delete(key);
+	} else {
+		next.add(key);
+	}
+	collapsedGroups.value = next;
+}
+
 const earliestPublished = computed(() => {
 	if (loadingChapters.value || failedChapters.value || moreChapters.value) return null;
 	for (let i = chapters.value.length - 1; i >= 0; i--) {
@@ -260,7 +287,6 @@ async function loadBook(): Promise<void> {
 	bookController = current;
 	loading.value = true;
 	failed.value = false;
-	coverFailed.value = false;
 
 	try {
 		const loaded = await fetchBook(props.bookId, current.signal);
@@ -393,6 +419,52 @@ async function deleteVolume(volume: BookVolume): Promise<void> {
 	}
 }
 
+function openManagement(ev: MouseEvent): void {
+	const current = book.value;
+	if (!current || !isOwner.value) return;
+	os.popupMenu([{
+		type: 'link',
+		icon: 'ti ti-pencil',
+		text: t.editBook,
+		to: bookPath(current.id) + '/edit',
+	}, {
+		icon: 'ti ti-stack-2',
+		text: t.volumeManager,
+		active: showVolumeManager.value,
+		action: () => {
+			showVolumeManager.value = !showVolumeManager.value;
+		},
+	}, { type: 'divider' }, {
+		icon: current.draft ? 'ti ti-eye' : 'ti ti-eye-off',
+		text: current.draft ? t.publish : t.unpublish,
+		action: toggleBookDraft,
+	}, { type: 'divider' }, {
+		icon: 'ti ti-trash',
+		text: t.deleteBook,
+		danger: true,
+		action: deleteBookAction,
+	}], ev.currentTarget ?? ev.target);
+}
+
+async function deleteBookAction(): Promise<void> {
+	const current = book.value;
+	if (current == null || !isOwner.value || bookStatusBusy.value) return;
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.tsx._novels.deleteBookConfirm({ title: current.title }),
+	});
+	if (canceled || book.value?.id !== current.id) return;
+	bookStatusBusy.value = true;
+	try {
+		await deleteBook(current.id);
+		if (book.value?.id === current.id) router.push('/novels');
+	} catch {
+		os.alert({ type: 'error', text: t.deleteBookFailed });
+	} finally {
+		bookStatusBusy.value = false;
+	}
+}
+
 async function toggleBookDraft(): Promise<void> {
 	const current = book.value;
 	if (current == null || !isOwner.value || bookStatusBusy.value) return;
@@ -417,6 +489,20 @@ async function toggleBookDraft(): Promise<void> {
 	} finally {
 		bookStatusBusy.value = false;
 	}
+}
+
+function openChapterMenu(ev: MouseEvent, chapter: BookChapter): void {
+	if (!isOwner.value) return;
+	os.popupMenu([{
+		type: 'link',
+		icon: 'ti ti-pencil',
+		text: t.editChapter,
+		to: '/novels/' + chapter.id + '/edit',
+	}, {
+		icon: chapter.draft ? 'ti ti-eye' : 'ti ti-eye-off',
+		text: chapter.draft ? t.publishChapter : t.unpublish,
+		action: () => toggleChapterDraft(chapter),
+	}], ev.currentTarget ?? ev.target);
 }
 
 async function toggleChapterDraft(chapter: BookChapter): Promise<void> {
@@ -549,34 +635,117 @@ definePage(() => ({
 }
 
 .volumeGroup {
+	--gutter: 20px;
+	--indent: var(--gutter);
+
+	&.grouped {
+		--indent: calc(var(--gutter) + 24px);
+	}
+
 	& + & {
-		border-top: solid 0.5px var(--MI_THEME-divider);
+		border-top: 1px solid var(--MI_THEME-divider);
+	}
+
+	.chapter {
+		align-items: center;
+
+		&:hover, &:focus-within {
+			background: var(--MI_THEME-panelHighlight);
+		}
+	}
+
+	.chapterMain {
+		align-items: center;
+		gap: 12px;
+		padding: 12px var(--gutter) 12px var(--indent);
+
+		&:hover {
+			background: transparent;
+		}
+
+		&:not(:only-child) {
+			padding-right: 4px;
+		}
+	}
+
+	.chapterMeta {
+		flex: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.excerpt {
+		-webkit-line-clamp: 1;
 	}
 }
 
 .volumeHeader {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	justify-content: space-between;
 	gap: 10px;
-	padding: 10px 20px;
-	background: var(--MI_THEME-bg);
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.82);
-	font-size: 0.9em;
+	width: 100%;
+	padding: 12px var(--gutter);
+	background: color-mix(in srgb, var(--MI_THEME-accent) 6%, transparent);
+	text-align: start;
+
+	&:hover, &:focus-visible {
+		background: color-mix(in srgb, var(--MI_THEME-accent) 11%, transparent);
+	}
 
 	strong {
 		overflow-wrap: anywhere;
 	}
 
 	small {
+		flex-shrink: 0;
 		color: color(from var(--MI_THEME-fg) srgb r g b / 0.58);
 	}
 }
 
+.volumeHeaderTitle {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.volumeChevron {
+	flex: 0 0 16px;
+	text-align: center;
+	color: var(--MI_THEME-accent);
+	transition: transform 0.15s ease;
+
+	&.collapsed {
+		transform: rotate(-90deg);
+	}
+}
+
 .groupEmpty {
-	padding: 14px 20px;
+	padding: 14px var(--gutter) 14px var(--indent);
 	color: color(from var(--MI_THEME-fg) srgb r g b / 0.58);
 	font-size: 0.86em;
+}
+
+.chapterMore {
+	display: grid;
+	place-items: center;
+	flex: 0 0 36px;
+	height: 36px;
+	margin-right: calc(var(--gutter) - 10px);
+	border-radius: 50%;
+	font-size: 1.15em;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 65%, transparent);
+
+	&:hover, &:focus-visible {
+		background: var(--MI_THEME-accentedBg);
+		color: var(--MI_THEME-accent);
+	}
+}
+
+@container (max-width: 520px) {
+	.volumeGroup {
+		--gutter: 16px;
+	}
 }
 
 .backLink {
@@ -594,112 +763,136 @@ definePage(() => ({
 	}
 }
 
+.page {
+	container-type: inline-size;
+}
+
 .overview {
 	display: grid;
-	grid-template-columns: clamp(84px, 20cqi, 112px) minmax(0, 1fr) clamp(120px, 24cqi, 168px);
-	gap: 16px 20px;
-	align-items: start;
-	min-width: 0;
-
-	&.noSide {
-		grid-template-columns: clamp(84px, 20cqi, 112px) minmax(0, 1fr);
-	}
+	grid-template-columns: clamp(108px, 16cqi, 124px) minmax(0, 1fr);
+	gap: 16px 24px;
+	align-items: center;
+	padding: 22px;
 
 	h1 {
 		margin: 0;
-		font-size: clamp(1.35em, 4cqi, 1.8em);
-		line-height: 1.35;
+		font-size: clamp(1.4em, 4cqi, 1.85em);
+		line-height: 1.3;
 		overflow-wrap: anywhere;
 	}
 }
 
 .coverWrap {
-	min-width: 0;
-}
-
-.cover,
-.coverPlaceholder {
-	display: block;
-	width: 100%;
-	aspect-ratio: 2 / 3;
-	border-radius: 6px;
-	background: var(--MI_THEME-panel);
-	box-shadow:
-		0 0 0 1px var(--MI_THEME-divider),
-		0 10px 18px -12px rgb(0 0 0 / 0.44);
-}
-
-.cover {
-	object-fit: cover;
-}
-
-.coverPlaceholder {
-	display: grid;
-	place-items: center;
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.35);
-	font-size: 2em;
+	grid-row: 1 / 3;
+	align-self: start;
 }
 
 .details {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
+	display: grid;
+	gap: 10px;
 	min-width: 0;
 }
 
-.description,
-.noDescription {
+.heading,
+.meta,
+.actions,
+.catalogTools,
+.manage,
+.latest {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.heading {
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.manage {
+	flex: none;
+	padding: 7px 12px;
+	gap: 5px;
+	border-radius: 20px;
+	background: var(--MI_THEME-buttonBg);
+	font-size: 0.9em;
+
+	&:hover {
+		background: var(--MI_THEME-buttonHoverBg);
+	}
+}
+
+.meta {
+	--novel-author-avatar: 1.6em;
+	flex-wrap: wrap;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 75%, transparent);
+	font-size: 0.92em;
+}
+
+.actions {
+	flex-wrap: wrap;
+}
+
+.catalogTools {
+	flex: 1;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 6px;
+	min-width: 0;
+}
+
+.actions > * {
+	max-width: 100%;
+}
+
+.latest {
+	padding: 7px 4px;
+	color: var(--MI_THEME-accent);
+	font-size: 0.92em;
+	gap: 3px;
+}
+
+.description {
+	grid-column: 1 / -1;
 	margin: 0;
-	line-height: 1.7;
+	padding-top: 14px;
+	border-top: 1px solid var(--MI_THEME-divider);
+	color: color-mix(in srgb, var(--MI_THEME-fg) 84%, transparent);
+	line-height: 1.75;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }
 
-.description {
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.84);
-}
-
-.noDescription {
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.55);
-}
-
-.meta {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 12px;
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
-	font-size: 0.86em;
-	overflow-wrap: anywhere;
-}
-
-.side {
-	min-width: 0;
-}
-
-.actions {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 8px;
-}
-
-@container (max-width: 420px) {
-	.overview,
-	.overview.noSide {
-		grid-template-columns: 84px minmax(0, 1fr);
-		gap: 12px 16px;
+@container (max-width: 560px) {
+	.overview {
+		grid-template-columns: clamp(76px, 24cqi, 104px) minmax(0, 1fr);
+		gap: 14px;
+		padding: 16px;
 	}
 
-	.side {
-		grid-column: 1 / -1;
+	.coverWrap {
+		grid-row: 1;
+	}
+
+	.details {
+		gap: 6px;
+	}
+
+	.manage {
+		padding: 8px;
+
+		span {
+			display: none;
+		}
 	}
 
 	.actions {
-		flex-direction: row;
-		flex-wrap: wrap;
-		padding-top: 12px;
-		border-top: solid 0.5px var(--MI_THEME-divider);
+		grid-column: 1 / -1;
+
+		> * {
+			flex: 1 1 auto;
+			justify-content: center;
+		}
 	}
 }
 </style>

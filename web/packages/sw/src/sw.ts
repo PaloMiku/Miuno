@@ -279,6 +279,10 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 							case 'receiveFollowRequest':
 								client = await swos.openClient('push', '/my/follow-requests', loginId);
 								break;
+							case 'novelCommentReply':
+							case 'novelCommentLike':
+								client = await swos.openClient('push', data.body.readerUrl, loginId);
+								break;
 							case 'reaction':
 								client = await swos.openNote(data.body.note.id, loginId);
 								break;

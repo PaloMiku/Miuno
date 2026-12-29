@@ -712,6 +712,26 @@ func (q *Queries) NovelBookCreate(ctx context.Context, arg NovelBookCreateParams
 	return err
 }
 
+const novelBookDelete = `-- name: NovelBookDelete :execrows
+DELETE FROM novel_book WHERE id = $1::varchar AND author_id = $2::varchar
+`
+
+type NovelBookDeleteParams struct {
+	BookID   string
+	AuthorID string
+}
+
+// NovelBookDelete
+//
+//	DELETE FROM novel_book WHERE id = $1::varchar AND author_id = $2::varchar
+func (q *Queries) NovelBookDelete(ctx context.Context, arg NovelBookDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelBookDelete, arg.BookID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const novelBookIDForSeries = `-- name: NovelBookIDForSeries :one
 SELECT n.book_id
 FROM novel n
@@ -1597,9 +1617,15 @@ func (q *Queries) NovelCommentBookCreate(ctx context.Context, arg NovelCommentBo
 
 const novelCommentBookList = `-- name: NovelCommentBookList :many
 SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
        (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
 FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 JOIN "user" u ON u.id = c.user_id
 JOIN novel_book b ON b.id = c.book_id
 JOIN "user" author ON author.id = b.author_id
@@ -1615,14 +1641,16 @@ WHERE c.book_id = $2::varchar
       )
   )
   AND ($3::varchar = '' OR c.id < $3)
+  AND ($4::varchar = '' OR c.id = $4)
 ORDER BY c.id DESC
 LIMIT 30
 `
 
 type NovelCommentBookListParams struct {
-	Viewer   string
-	BookID   string
-	BeforeID string
+	Viewer    string
+	BookID    string
+	BeforeID  string
+	CommentID string
 }
 
 type NovelCommentBookListRow struct {
@@ -1633,18 +1661,27 @@ type NovelCommentBookListRow struct {
 	ChapterID      *string
 	Kind           string
 	ParagraphIndex *int32
-	Rating         *int16
 	Body           string
 	CreatedAt      pgtype.Timestamptz
+	ReplyUsername  *string
+	ReplyID        *string
+	LikeCount      int32
+	Liked          bool
 	CanDelete      *bool
 }
 
 // NovelCommentBookList
 //
 //	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-//	       c.paragraph_index, c.rating, c.body, c.created_at,
+//	       c.paragraph_index, c.body, c.created_at,
+//	       parent_user.username AS reply_username,
+//	       parent.id AS reply_id,
+//	       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+//	       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
 //	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
 //	FROM novel_comment c
+//	LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+//	LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 //	JOIN "user" u ON u.id = c.user_id
 //	JOIN novel_book b ON b.id = c.book_id
 //	JOIN "user" author ON author.id = b.author_id
@@ -1660,10 +1697,16 @@ type NovelCommentBookListRow struct {
 //	      )
 //	  )
 //	  AND ($3::varchar = '' OR c.id < $3)
+//	  AND ($4::varchar = '' OR c.id = $4)
 //	ORDER BY c.id DESC
 //	LIMIT 30
 func (q *Queries) NovelCommentBookList(ctx context.Context, arg NovelCommentBookListParams) ([]NovelCommentBookListRow, error) {
-	rows, err := q.db.Query(ctx, novelCommentBookList, arg.Viewer, arg.BookID, arg.BeforeID)
+	rows, err := q.db.Query(ctx, novelCommentBookList,
+		arg.Viewer,
+		arg.BookID,
+		arg.BeforeID,
+		arg.CommentID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1679,9 +1722,12 @@ func (q *Queries) NovelCommentBookList(ctx context.Context, arg NovelCommentBook
 			&i.ChapterID,
 			&i.Kind,
 			&i.ParagraphIndex,
-			&i.Rating,
 			&i.Body,
 			&i.CreatedAt,
+			&i.ReplyUsername,
+			&i.ReplyID,
+			&i.LikeCount,
+			&i.Liked,
 			&i.CanDelete,
 		); err != nil {
 			return nil, err
@@ -1731,39 +1777,162 @@ func (q *Queries) NovelCommentChapterBody(ctx context.Context, arg NovelCommentC
 	return i, err
 }
 
-const novelCommentChapterVisible = `-- name: NovelCommentChapterVisible :one
-SELECT EXISTS (
-    SELECT 1
-    FROM novel n
-    JOIN novel_book b ON b.id = n.book_id
-    JOIN "user" author ON author.id = n.author_id
-    WHERE n.id = $1::varchar
-      AND NOT author."isDeleted" AND NOT author."isSuspended"
-      AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-)
+const novelCommentChapterCreate = `-- name: NovelCommentChapterCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, body)
+SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+       'chapter', $3::text
+FROM novel n
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE n.id = $4::varchar
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
 `
 
-type NovelCommentChapterVisibleParams struct {
+type NovelCommentChapterCreateParams struct {
+	ID        string
+	UserID    string
+	Body      string
 	ChapterID string
-	Viewer    string
 }
 
-// NovelCommentChapterVisible
+// NovelCommentChapterCreate
 //
-//	SELECT EXISTS (
-//	    SELECT 1
-//	    FROM novel n
-//	    JOIN novel_book b ON b.id = n.book_id
-//	    JOIN "user" author ON author.id = n.author_id
-//	    WHERE n.id = $1::varchar
-//	      AND NOT author."isDeleted" AND NOT author."isSuspended"
-//	      AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-//	)
-func (q *Queries) NovelCommentChapterVisible(ctx context.Context, arg NovelCommentChapterVisibleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, novelCommentChapterVisible, arg.ChapterID, arg.Viewer)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+//	INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, body)
+//	SELECT $1::varchar, $2::varchar, n.book_id, n.id,
+//	       'chapter', $3::text
+//	FROM novel n
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE n.id = $4::varchar
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
+func (q *Queries) NovelCommentChapterCreate(ctx context.Context, arg NovelCommentChapterCreateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, novelCommentChapterCreate,
+		arg.ID,
+		arg.UserID,
+		arg.Body,
+		arg.ChapterID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const novelCommentChapterList = `-- name: NovelCommentChapterList :many
+SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
+       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
+JOIN "user" u ON u.id = c.user_id
+JOIN novel n ON n.id = c.chapter_id
+JOIN novel_book b ON b.id = n.book_id
+JOIN "user" author ON author.id = n.author_id
+WHERE c.chapter_id = $2::varchar
+  AND c.kind = 'chapter'
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+  AND ($3::varchar = '' OR c.id < $3)
+  AND ($4::varchar = '' OR c.id = $4)
+ORDER BY c.id DESC
+LIMIT 30
+`
+
+type NovelCommentChapterListParams struct {
+	Viewer    string
+	ChapterID string
+	BeforeID  string
+	CommentID string
+}
+
+type NovelCommentChapterListRow struct {
+	ID             string
+	UserID         string
+	Username       string
+	BookID         string
+	ChapterID      *string
+	Kind           string
+	ParagraphIndex *int32
+	Body           string
+	CreatedAt      pgtype.Timestamptz
+	ReplyUsername  *string
+	ReplyID        *string
+	LikeCount      int32
+	Liked          bool
+	CanDelete      *bool
+}
+
+// NovelCommentChapterList
+//
+//	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
+//	       c.paragraph_index, c.body, c.created_at,
+//	       parent_user.username AS reply_username,
+//	       parent.id AS reply_id,
+//	       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+//	       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
+//	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+//	FROM novel_comment c
+//	LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+//	LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel n ON n.id = c.chapter_id
+//	JOIN novel_book b ON b.id = n.book_id
+//	JOIN "user" author ON author.id = n.author_id
+//	WHERE c.chapter_id = $2::varchar
+//	  AND c.kind = 'chapter'
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
+//	  AND ($3::varchar = '' OR c.id < $3)
+//	  AND ($4::varchar = '' OR c.id = $4)
+//	ORDER BY c.id DESC
+//	LIMIT 30
+func (q *Queries) NovelCommentChapterList(ctx context.Context, arg NovelCommentChapterListParams) ([]NovelCommentChapterListRow, error) {
+	rows, err := q.db.Query(ctx, novelCommentChapterList,
+		arg.Viewer,
+		arg.ChapterID,
+		arg.BeforeID,
+		arg.CommentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelCommentChapterListRow{}
+	for rows.Next() {
+		var i NovelCommentChapterListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.BookID,
+			&i.ChapterID,
+			&i.Kind,
+			&i.ParagraphIndex,
+			&i.Body,
+			&i.CreatedAt,
+			&i.ReplyUsername,
+			&i.ReplyID,
+			&i.LikeCount,
+			&i.Liked,
+			&i.CanDelete,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const novelCommentDelete = `-- name: NovelCommentDelete :execrows
@@ -1792,6 +1961,86 @@ func (q *Queries) NovelCommentDelete(ctx context.Context, arg NovelCommentDelete
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const novelCommentLikeSet = `-- name: NovelCommentLikeSet :one
+WITH target AS (
+    SELECT c.user_id AS recipient
+    FROM novel_comment c
+    JOIN "user" u ON u.id = c.user_id
+    JOIN novel_book b ON b.id = c.book_id
+    JOIN "user" author ON author.id = b.author_id
+    LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+    WHERE c.id = $1::varchar
+      AND NOT u."isDeleted" AND NOT u."isSuspended"
+      AND NOT author."isDeleted" AND NOT author."isSuspended"
+      AND (b.author_id = $2::varchar OR (NOT b.draft AND (
+          (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+          OR NOT n.draft
+      )))
+), added AS (
+    INSERT INTO novel_comment_like (comment_id, user_id)
+    SELECT $1::varchar, $2::varchar FROM target WHERE $3::boolean
+    ON CONFLICT DO NOTHING
+    RETURNING comment_id
+), removed AS (
+    DELETE FROM novel_comment_like l
+    WHERE EXISTS (SELECT 1 FROM target) AND l.comment_id = $1::varchar AND l.user_id = $2::varchar AND NOT $3::boolean
+    RETURNING l.comment_id
+)
+SELECT ((SELECT count(*) FROM novel_comment_like l WHERE l.comment_id = $1::varchar)
+        + (SELECT count(*) FROM added) - (SELECT count(*) FROM removed))::int AS like_count,
+       recipient, EXISTS (SELECT 1 FROM added) AS newly_liked
+FROM target
+`
+
+type NovelCommentLikeSetParams struct {
+	CommentID string
+	UserID    string
+	Liked     bool
+}
+
+type NovelCommentLikeSetRow struct {
+	LikeCount  int32
+	Recipient  string
+	NewlyLiked bool
+}
+
+// NovelCommentLikeSet
+//
+//	WITH target AS (
+//	    SELECT c.user_id AS recipient
+//	    FROM novel_comment c
+//	    JOIN "user" u ON u.id = c.user_id
+//	    JOIN novel_book b ON b.id = c.book_id
+//	    JOIN "user" author ON author.id = b.author_id
+//	    LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+//	    WHERE c.id = $1::varchar
+//	      AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	      AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	      AND (b.author_id = $2::varchar OR (NOT b.draft AND (
+//	          (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+//	          OR NOT n.draft
+//	      )))
+//	), added AS (
+//	    INSERT INTO novel_comment_like (comment_id, user_id)
+//	    SELECT $1::varchar, $2::varchar FROM target WHERE $3::boolean
+//	    ON CONFLICT DO NOTHING
+//	    RETURNING comment_id
+//	), removed AS (
+//	    DELETE FROM novel_comment_like l
+//	    WHERE EXISTS (SELECT 1 FROM target) AND l.comment_id = $1::varchar AND l.user_id = $2::varchar AND NOT $3::boolean
+//	    RETURNING l.comment_id
+//	)
+//	SELECT ((SELECT count(*) FROM novel_comment_like l WHERE l.comment_id = $1::varchar)
+//	        + (SELECT count(*) FROM added) - (SELECT count(*) FROM removed))::int AS like_count,
+//	       recipient, EXISTS (SELECT 1 FROM added) AS newly_liked
+//	FROM target
+func (q *Queries) NovelCommentLikeSet(ctx context.Context, arg NovelCommentLikeSetParams) (NovelCommentLikeSetRow, error) {
+	row := q.db.QueryRow(ctx, novelCommentLikeSet, arg.CommentID, arg.UserID, arg.Liked)
+	var i NovelCommentLikeSetRow
+	err := row.Scan(&i.LikeCount, &i.Recipient, &i.NewlyLiked)
+	return i, err
 }
 
 const novelCommentParagraphCounts = `-- name: NovelCommentParagraphCounts :many
@@ -1904,9 +2153,15 @@ func (q *Queries) NovelCommentParagraphCreate(ctx context.Context, arg NovelComm
 
 const novelCommentParagraphList = `-- name: NovelCommentParagraphList :many
 SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
        (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
 FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 JOIN "user" u ON u.id = c.user_id
 JOIN novel n ON n.id = c.chapter_id
 JOIN novel_book b ON b.id = n.book_id
@@ -1918,6 +2173,7 @@ WHERE c.chapter_id = $2::varchar
   AND NOT author."isDeleted" AND NOT author."isSuspended"
   AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
   AND ($4::varchar = '' OR c.id < $4)
+  AND ($5::varchar = '' OR c.id = $5)
 ORDER BY c.id DESC
 LIMIT 30
 `
@@ -1927,6 +2183,7 @@ type NovelCommentParagraphListParams struct {
 	ChapterID      string
 	ParagraphIndex int32
 	BeforeID       string
+	CommentID      string
 }
 
 type NovelCommentParagraphListRow struct {
@@ -1937,18 +2194,27 @@ type NovelCommentParagraphListRow struct {
 	ChapterID      *string
 	Kind           string
 	ParagraphIndex *int32
-	Rating         *int16
 	Body           string
 	CreatedAt      pgtype.Timestamptz
+	ReplyUsername  *string
+	ReplyID        *string
+	LikeCount      int32
+	Liked          bool
 	CanDelete      *bool
 }
 
 // NovelCommentParagraphList
 //
 //	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-//	       c.paragraph_index, c.rating, c.body, c.created_at,
+//	       c.paragraph_index, c.body, c.created_at,
+//	       parent_user.username AS reply_username,
+//	       parent.id AS reply_id,
+//	       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+//	       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = $1::varchar) AS liked,
 //	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
 //	FROM novel_comment c
+//	LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+//	LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 //	JOIN "user" u ON u.id = c.user_id
 //	JOIN novel n ON n.id = c.chapter_id
 //	JOIN novel_book b ON b.id = n.book_id
@@ -1960,6 +2226,7 @@ type NovelCommentParagraphListRow struct {
 //	  AND NOT author."isDeleted" AND NOT author."isSuspended"
 //	  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
 //	  AND ($4::varchar = '' OR c.id < $4)
+//	  AND ($5::varchar = '' OR c.id = $5)
 //	ORDER BY c.id DESC
 //	LIMIT 30
 func (q *Queries) NovelCommentParagraphList(ctx context.Context, arg NovelCommentParagraphListParams) ([]NovelCommentParagraphListRow, error) {
@@ -1968,6 +2235,7 @@ func (q *Queries) NovelCommentParagraphList(ctx context.Context, arg NovelCommen
 		arg.ChapterID,
 		arg.ParagraphIndex,
 		arg.BeforeID,
+		arg.CommentID,
 	)
 	if err != nil {
 		return nil, err
@@ -1984,9 +2252,12 @@ func (q *Queries) NovelCommentParagraphList(ctx context.Context, arg NovelCommen
 			&i.ChapterID,
 			&i.Kind,
 			&i.ParagraphIndex,
-			&i.Rating,
 			&i.Body,
 			&i.CreatedAt,
+			&i.ReplyUsername,
+			&i.ReplyID,
+			&i.LikeCount,
+			&i.Liked,
 			&i.CanDelete,
 		); err != nil {
 			return nil, err
@@ -1999,189 +2270,60 @@ func (q *Queries) NovelCommentParagraphList(ctx context.Context, arg NovelCommen
 	return items, nil
 }
 
-const novelCommentReviewList = `-- name: NovelCommentReviewList :many
-SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
-       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
+const novelCommentReply = `-- name: NovelCommentReply :one
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body, reply_id)
+SELECT $1::varchar, $2::varchar, c.book_id, c.chapter_id,
+       c.kind, c.paragraph_index, $3::text, c.id
 FROM novel_comment c
 JOIN "user" u ON u.id = c.user_id
-JOIN novel n ON n.id = c.chapter_id
-JOIN novel_book b ON b.id = n.book_id
-JOIN "user" author ON author.id = n.author_id
-WHERE c.chapter_id = $2::varchar
-  AND c.kind = 'review'
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+WHERE c.id = $4::varchar
   AND NOT u."isDeleted" AND NOT u."isSuspended"
   AND NOT author."isDeleted" AND NOT author."isSuspended"
-  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
-  AND ($3::varchar = '' OR c.id < $3)
-ORDER BY c.id DESC
-LIMIT 30
+  AND (b.author_id = $2::varchar OR (NOT b.draft AND (
+      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+      OR NOT n.draft
+  )))
+RETURNING (SELECT parent.user_id FROM novel_comment parent WHERE parent.id = $4::varchar)::varchar AS recipient
 `
 
-type NovelCommentReviewListParams struct {
-	Viewer    string
-	ChapterID string
-	BeforeID  string
-}
-
-type NovelCommentReviewListRow struct {
-	ID             string
-	UserID         string
-	Username       string
-	BookID         string
-	ChapterID      *string
-	Kind           string
-	ParagraphIndex *int32
-	Rating         *int16
-	Body           string
-	CreatedAt      pgtype.Timestamptz
-	CanDelete      *bool
-}
-
-// NovelCommentReviewList
-//
-//	SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-//	       c.paragraph_index, c.rating, c.body, c.created_at,
-//	       (c.user_id = $1::varchar OR b.author_id = $1::varchar) AS can_delete
-//	FROM novel_comment c
-//	JOIN "user" u ON u.id = c.user_id
-//	JOIN novel n ON n.id = c.chapter_id
-//	JOIN novel_book b ON b.id = n.book_id
-//	JOIN "user" author ON author.id = n.author_id
-//	WHERE c.chapter_id = $2::varchar
-//	  AND c.kind = 'review'
-//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
-//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND NOT n.draft))
-//	  AND ($3::varchar = '' OR c.id < $3)
-//	ORDER BY c.id DESC
-//	LIMIT 30
-func (q *Queries) NovelCommentReviewList(ctx context.Context, arg NovelCommentReviewListParams) ([]NovelCommentReviewListRow, error) {
-	rows, err := q.db.Query(ctx, novelCommentReviewList, arg.Viewer, arg.ChapterID, arg.BeforeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []NovelCommentReviewListRow{}
-	for rows.Next() {
-		var i NovelCommentReviewListRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Username,
-			&i.BookID,
-			&i.ChapterID,
-			&i.Kind,
-			&i.ParagraphIndex,
-			&i.Rating,
-			&i.Body,
-			&i.CreatedAt,
-			&i.CanDelete,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const novelCommentReviewSummary = `-- name: NovelCommentReviewSummary :one
-SELECT count(*)::int AS review_count,
-       COALESCE(avg(c.rating), 0)::float8 AS rating_average
-FROM novel_comment c
-JOIN "user" u ON u.id = c.user_id
-JOIN novel n ON n.id = c.chapter_id
-JOIN novel_book b ON b.id = n.book_id
-JOIN "user" author ON author.id = n.author_id
-WHERE c.chapter_id = $1::varchar
-  AND c.kind = 'review'
-  AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND NOT author."isDeleted" AND NOT author."isSuspended"
-  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-`
-
-type NovelCommentReviewSummaryParams struct {
-	ChapterID string
-	Viewer    string
-}
-
-type NovelCommentReviewSummaryRow struct {
-	ReviewCount   int32
-	RatingAverage float64
-}
-
-// NovelCommentReviewSummary
-//
-//	SELECT count(*)::int AS review_count,
-//	       COALESCE(avg(c.rating), 0)::float8 AS rating_average
-//	FROM novel_comment c
-//	JOIN "user" u ON u.id = c.user_id
-//	JOIN novel n ON n.id = c.chapter_id
-//	JOIN novel_book b ON b.id = n.book_id
-//	JOIN "user" author ON author.id = n.author_id
-//	WHERE c.chapter_id = $1::varchar
-//	  AND c.kind = 'review'
-//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
-//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
-//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-func (q *Queries) NovelCommentReviewSummary(ctx context.Context, arg NovelCommentReviewSummaryParams) (NovelCommentReviewSummaryRow, error) {
-	row := q.db.QueryRow(ctx, novelCommentReviewSummary, arg.ChapterID, arg.Viewer)
-	var i NovelCommentReviewSummaryRow
-	err := row.Scan(&i.ReviewCount, &i.RatingAverage)
-	return i, err
-}
-
-const novelCommentReviewUpsert = `-- name: NovelCommentReviewUpsert :one
-INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
-SELECT $1::varchar, $2::varchar, n.book_id, n.id,
-       'review', $3::smallint, $4::text
-FROM novel n
-JOIN novel_book b ON b.id = n.book_id
-JOIN "user" author ON author.id = n.author_id
-WHERE n.id = $5::varchar
-  AND NOT author."isDeleted" AND NOT author."isSuspended"
-  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
-DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
-RETURNING id
-`
-
-type NovelCommentReviewUpsertParams struct {
+type NovelCommentReplyParams struct {
 	ID        string
 	UserID    string
-	Rating    int16
 	Body      string
-	ChapterID string
+	CommentID string
 }
 
-// NovelCommentReviewUpsert
+// NovelCommentReply
 //
-//	INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
-//	SELECT $1::varchar, $2::varchar, n.book_id, n.id,
-//	       'review', $3::smallint, $4::text
-//	FROM novel n
-//	JOIN novel_book b ON b.id = n.book_id
-//	JOIN "user" author ON author.id = n.author_id
-//	WHERE n.id = $5::varchar
+//	INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body, reply_id)
+//	SELECT $1::varchar, $2::varchar, c.book_id, c.chapter_id,
+//	       c.kind, c.paragraph_index, $3::text, c.id
+//	FROM novel_comment c
+//	JOIN "user" u ON u.id = c.user_id
+//	JOIN novel_book b ON b.id = c.book_id
+//	JOIN "user" author ON author.id = b.author_id
+//	LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+//	WHERE c.id = $4::varchar
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
 //	  AND NOT author."isDeleted" AND NOT author."isSuspended"
-//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND NOT n.draft))
-//	ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
-//	DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
-//	RETURNING id
-func (q *Queries) NovelCommentReviewUpsert(ctx context.Context, arg NovelCommentReviewUpsertParams) (string, error) {
-	row := q.db.QueryRow(ctx, novelCommentReviewUpsert,
+//	  AND (b.author_id = $2::varchar OR (NOT b.draft AND (
+//	      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+//	      OR NOT n.draft
+//	  )))
+//	RETURNING (SELECT parent.user_id FROM novel_comment parent WHERE parent.id = $4::varchar)::varchar AS recipient
+func (q *Queries) NovelCommentReply(ctx context.Context, arg NovelCommentReplyParams) (string, error) {
+	row := q.db.QueryRow(ctx, novelCommentReply,
 		arg.ID,
 		arg.UserID,
-		arg.Rating,
 		arg.Body,
-		arg.ChapterID,
+		arg.CommentID,
 	)
-	var id string
-	err := row.Scan(&id)
-	return id, err
+	var recipient string
+	err := row.Scan(&recipient)
+	return recipient, err
 }
 
 const novelCreate = `-- name: NovelCreate :exec
@@ -2306,6 +2448,88 @@ func (q *Queries) NovelList(ctx context.Context, arg NovelListParams) ([]NovelLi
 			&i.Username,
 			&i.Excerpt,
 			&i.Length,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const novelNotificationComments = `-- name: NovelNotificationComments :many
+SELECT c.id, c.kind, c.paragraph_index, left(c.body, 160)::text AS excerpt, b.title,
+       COALESCE(c.chapter_id, (
+           SELECT chapter.id FROM novel chapter
+           WHERE chapter.book_id = b.id AND (NOT chapter.draft OR b.author_id = $1::varchar)
+           ORDER BY chapter.id ASC LIMIT 1
+       ), '')::varchar AS reader_id
+FROM novel_comment c
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+JOIN "user" u ON u.id = c.user_id
+LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+WHERE c.id = ANY($2::varchar[])
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = $1::varchar OR (NOT b.draft AND (
+      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+      OR NOT n.draft
+  )))
+`
+
+type NovelNotificationCommentsParams struct {
+	Viewer string
+	IDs    []string
+}
+
+type NovelNotificationCommentsRow struct {
+	ID             string
+	Kind           string
+	ParagraphIndex *int32
+	Excerpt        string
+	Title          string
+	ReaderID       string
+}
+
+// NovelNotificationComments
+//
+//	SELECT c.id, c.kind, c.paragraph_index, left(c.body, 160)::text AS excerpt, b.title,
+//	       COALESCE(c.chapter_id, (
+//	           SELECT chapter.id FROM novel chapter
+//	           WHERE chapter.book_id = b.id AND (NOT chapter.draft OR b.author_id = $1::varchar)
+//	           ORDER BY chapter.id ASC LIMIT 1
+//	       ), '')::varchar AS reader_id
+//	FROM novel_comment c
+//	JOIN novel_book b ON b.id = c.book_id
+//	JOIN "user" author ON author.id = b.author_id
+//	JOIN "user" u ON u.id = c.user_id
+//	LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+//	WHERE c.id = ANY($2::varchar[])
+//	  AND NOT u."isDeleted" AND NOT u."isSuspended"
+//	  AND NOT author."isDeleted" AND NOT author."isSuspended"
+//	  AND (b.author_id = $1::varchar OR (NOT b.draft AND (
+//	      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+//	      OR NOT n.draft
+//	  )))
+func (q *Queries) NovelNotificationComments(ctx context.Context, arg NovelNotificationCommentsParams) ([]NovelNotificationCommentsRow, error) {
+	rows, err := q.db.Query(ctx, novelNotificationComments, arg.Viewer, arg.IDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NovelNotificationCommentsRow{}
+	for rows.Next() {
+		var i NovelNotificationCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.ParagraphIndex,
+			&i.Excerpt,
+			&i.Title,
+			&i.ReaderID,
 		); err != nil {
 			return nil, err
 		}

@@ -15,7 +15,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<template v-if="pageMetadata">
-			<div v-if="!hideTitle" :class="$style.titleContainer" @click="top">
+			<component
+				:is="titleClick ? 'button' : 'div'"
+				v-if="!hideTitle"
+				:type="titleClick ? 'button' : undefined"
+				:class="[$style.titleContainer, { _button: titleClick, [$style.interactive]: titleClick }]"
+				@click="onTitleClick"
+			>
 				<div v-if="pageMetadata.avatar" :class="$style.titleAvatarContainer">
 					<MkAvatar :class="$style.titleAvatar" :user="pageMetadata.avatar" indicator/>
 				</div>
@@ -38,7 +44,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						{{ pageMetadata.subtitle }}
 					</div>
 				</div>
-			</div>
+				<i v-if="titleClick" class="ti ti-chevron-down" :class="$style.chevron" aria-hidden="true"></i>
+			</component>
 			<button v-if="compact" class="_button" :class="$style.picker" aria-haspopup="menu" @click.stop="openTabs">
 				<i v-if="activeTab?.icon ?? pageMetadata.icon" :class="activeTab?.icon ?? pageMetadata.icon"></i>
 				<span class="_nowrap">{{ activeTab?.title ?? pageMetadata.title }}</span>
@@ -76,6 +83,7 @@ export type PageHeaderProps = {
 	hideTitle?: boolean;
 	canOmitTitle?: boolean;
 	displayMyAvatar?: boolean;
+	titleClick?: (ev: MouseEvent) => void;
 };
 </script>
 
@@ -144,6 +152,14 @@ const top = () => {
 		scrollToTop(el.value as HTMLElement, { behavior: 'smooth' });
 	}
 };
+
+function onTitleClick(ev: MouseEvent): void {
+	if (props.titleClick) {
+		props.titleClick(ev);
+	} else {
+		top();
+	}
+}
 
 async function openAccountMenu(ev: PointerEvent) {
 	const menuItems = await getAccountMenu({
@@ -251,6 +267,22 @@ onUnmounted(() => {
 	&:has(+ .tabs) {
 		max-width: min(40%, 400px);
 	}
+}
+
+.interactive {
+	padding: 7px 8px;
+	margin-left: 0;
+	border-radius: 8px;
+
+	&:hover, &:focus-visible {
+		background: var(--MI_THEME-buttonHoverBg);
+	}
+}
+
+.chevron {
+	margin-left: 6px;
+	font-size: 0.85em;
+	opacity: 0.65;
 }
 
 .titleAvatarContainer {

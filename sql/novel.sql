@@ -75,6 +75,9 @@ SET title = sqlc.arg(title)::varchar,
 WHERE id = sqlc.arg(id)::varchar
   AND author_id = sqlc.arg(author_id)::varchar;
 
+-- name: NovelBookDelete :execrows
+DELETE FROM novel_book WHERE id = sqlc.arg(book_id)::varchar AND author_id = sqlc.arg(author_id)::varchar;
+
 -- name: NovelBookListPublic :many
 SELECT b.id, b.author_id, u.username, b.title, b.description, b.cover_file_id, b.draft,
        stat.chapter_count,
@@ -502,9 +505,15 @@ WHERE id = sqlc.arg(volume_id)::varchar
 
 -- name: NovelCommentBookList :many
 SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = sqlc.arg(viewer)::varchar) AS liked,
        (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
 FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 JOIN "user" u ON u.id = c.user_id
 JOIN novel_book b ON b.id = c.book_id
 JOIN "user" author ON author.id = b.author_id
@@ -520,6 +529,7 @@ WHERE c.book_id = sqlc.arg(book_id)::varchar
       )
   )
   AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+  AND (sqlc.arg(comment_id)::varchar = '' OR c.id = sqlc.arg(comment_id))
 ORDER BY c.id DESC
 LIMIT 30;
 
@@ -538,17 +548,6 @@ WHERE b.id = sqlc.arg(book_id)::varchar
       )
   );
 
--- name: NovelCommentChapterVisible :one
-SELECT EXISTS (
-    SELECT 1
-    FROM novel n
-    JOIN novel_book b ON b.id = n.book_id
-    JOIN "user" author ON author.id = n.author_id
-    WHERE n.id = sqlc.arg(chapter_id)::varchar
-      AND NOT author."isDeleted" AND NOT author."isSuspended"
-      AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
-);
-
 -- name: NovelCommentChapterBody :one
 SELECT n.id, n.book_id, n.body
 FROM novel n
@@ -558,57 +557,53 @@ WHERE n.id = sqlc.arg(chapter_id)::varchar
   AND NOT author."isDeleted" AND NOT author."isSuspended"
   AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
 
--- name: NovelCommentReviewList :many
+-- name: NovelCommentChapterList :many
 SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = sqlc.arg(viewer)::varchar) AS liked,
        (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
 FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 JOIN "user" u ON u.id = c.user_id
 JOIN novel n ON n.id = c.chapter_id
 JOIN novel_book b ON b.id = n.book_id
 JOIN "user" author ON author.id = n.author_id
 WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
-  AND c.kind = 'review'
+  AND c.kind = 'chapter'
   AND NOT u."isDeleted" AND NOT u."isSuspended"
   AND NOT author."isDeleted" AND NOT author."isSuspended"
   AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
   AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+  AND (sqlc.arg(comment_id)::varchar = '' OR c.id = sqlc.arg(comment_id))
 ORDER BY c.id DESC
 LIMIT 30;
 
--- name: NovelCommentReviewSummary :one
-SELECT count(*)::int AS review_count,
-       COALESCE(avg(c.rating), 0)::float8 AS rating_average
-FROM novel_comment c
-JOIN "user" u ON u.id = c.user_id
-JOIN novel n ON n.id = c.chapter_id
-JOIN novel_book b ON b.id = n.book_id
-JOIN "user" author ON author.id = n.author_id
-WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
-  AND c.kind = 'review'
-  AND NOT u."isDeleted" AND NOT u."isSuspended"
-  AND NOT author."isDeleted" AND NOT author."isSuspended"
-  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft));
-
--- name: NovelCommentReviewUpsert :one
-INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, rating, body)
+-- name: NovelCommentChapterCreate :execrows
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, body)
 SELECT sqlc.arg(id)::varchar, sqlc.arg(user_id)::varchar, n.book_id, n.id,
-       'review', sqlc.arg(rating)::smallint, sqlc.arg(body)::text
+       'chapter', sqlc.arg(body)::text
 FROM novel n
 JOIN novel_book b ON b.id = n.book_id
 JOIN "user" author ON author.id = n.author_id
 WHERE n.id = sqlc.arg(chapter_id)::varchar
   AND NOT author."isDeleted" AND NOT author."isSuspended"
-  AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND NOT n.draft))
-ON CONFLICT (user_id, chapter_id) WHERE kind = 'review'
-DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, created_at = now()
-RETURNING id;
+  AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND NOT n.draft));
 
 -- name: NovelCommentParagraphList :many
 SELECT c.id, c.user_id, u.username, c.book_id, c.chapter_id, c.kind,
-       c.paragraph_index, c.rating, c.body, c.created_at,
+       c.paragraph_index, c.body, c.created_at,
+       parent_user.username AS reply_username,
+       parent.id AS reply_id,
+       (SELECT count(*)::int FROM novel_comment_like l WHERE l.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM novel_comment_like l WHERE l.comment_id = c.id AND l.user_id = sqlc.arg(viewer)::varchar) AS liked,
        (c.user_id = sqlc.arg(viewer)::varchar OR b.author_id = sqlc.arg(viewer)::varchar) AS can_delete
 FROM novel_comment c
+LEFT JOIN novel_comment parent ON parent.id = c.reply_id
+LEFT JOIN "user" parent_user ON parent_user.id = parent.user_id AND NOT parent_user."isDeleted" AND NOT parent_user."isSuspended"
 JOIN "user" u ON u.id = c.user_id
 JOIN novel n ON n.id = c.chapter_id
 JOIN novel_book b ON b.id = n.book_id
@@ -620,6 +615,7 @@ WHERE c.chapter_id = sqlc.arg(chapter_id)::varchar
   AND NOT author."isDeleted" AND NOT author."isSuspended"
   AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND NOT n.draft))
   AND (sqlc.arg(before_id)::varchar = '' OR c.id < sqlc.arg(before_id))
+  AND (sqlc.arg(comment_id)::varchar = '' OR c.id = sqlc.arg(comment_id))
 ORDER BY c.id DESC
 LIMIT 30;
 
@@ -656,3 +652,71 @@ USING novel_book b
 WHERE c.id = sqlc.arg(comment_id)::varchar
   AND b.id = c.book_id
   AND (c.user_id = sqlc.arg(user_id)::varchar OR b.author_id = sqlc.arg(user_id)::varchar);
+
+-- name: NovelCommentReply :one
+INSERT INTO novel_comment (id, user_id, book_id, chapter_id, kind, paragraph_index, body, reply_id)
+SELECT sqlc.arg(id)::varchar, sqlc.arg(user_id)::varchar, c.book_id, c.chapter_id,
+       c.kind, c.paragraph_index, sqlc.arg(body)::text, c.id
+FROM novel_comment c
+JOIN "user" u ON u.id = c.user_id
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+WHERE c.id = sqlc.arg(comment_id)::varchar
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND (
+      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+      OR NOT n.draft
+  )))
+RETURNING (SELECT parent.user_id FROM novel_comment parent WHERE parent.id = sqlc.arg(comment_id)::varchar)::varchar AS recipient;
+
+-- name: NovelCommentLikeSet :one
+WITH target AS (
+    SELECT c.user_id AS recipient
+    FROM novel_comment c
+    JOIN "user" u ON u.id = c.user_id
+    JOIN novel_book b ON b.id = c.book_id
+    JOIN "user" author ON author.id = b.author_id
+    LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+    WHERE c.id = sqlc.arg(comment_id)::varchar
+      AND NOT u."isDeleted" AND NOT u."isSuspended"
+      AND NOT author."isDeleted" AND NOT author."isSuspended"
+      AND (b.author_id = sqlc.arg(user_id)::varchar OR (NOT b.draft AND (
+          (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+          OR NOT n.draft
+      )))
+), added AS (
+    INSERT INTO novel_comment_like (comment_id, user_id)
+    SELECT sqlc.arg(comment_id)::varchar, sqlc.arg(user_id)::varchar FROM target WHERE sqlc.arg(liked)::boolean
+    ON CONFLICT DO NOTHING
+    RETURNING comment_id
+), removed AS (
+    DELETE FROM novel_comment_like l
+    WHERE EXISTS (SELECT 1 FROM target) AND l.comment_id = sqlc.arg(comment_id)::varchar AND l.user_id = sqlc.arg(user_id)::varchar AND NOT sqlc.arg(liked)::boolean
+    RETURNING l.comment_id
+)
+SELECT ((SELECT count(*) FROM novel_comment_like l WHERE l.comment_id = sqlc.arg(comment_id)::varchar)
+        + (SELECT count(*) FROM added) - (SELECT count(*) FROM removed))::int AS like_count,
+       recipient, EXISTS (SELECT 1 FROM added) AS newly_liked
+FROM target;
+
+-- name: NovelNotificationComments :many
+SELECT c.id, c.kind, c.paragraph_index, left(c.body, 160)::text AS excerpt, b.title,
+       COALESCE(c.chapter_id, (
+           SELECT chapter.id FROM novel chapter
+           WHERE chapter.book_id = b.id AND (NOT chapter.draft OR b.author_id = sqlc.arg(viewer)::varchar)
+           ORDER BY chapter.id ASC LIMIT 1
+       ), '')::varchar AS reader_id
+FROM novel_comment c
+JOIN novel_book b ON b.id = c.book_id
+JOIN "user" author ON author.id = b.author_id
+JOIN "user" u ON u.id = c.user_id
+LEFT JOIN novel n ON n.id = c.chapter_id AND n.book_id = b.id
+WHERE c.id = ANY(sqlc.arg(ids)::varchar[])
+  AND NOT u."isDeleted" AND NOT u."isSuspended"
+  AND NOT author."isDeleted" AND NOT author."isSuspended"
+  AND (b.author_id = sqlc.arg(viewer)::varchar OR (NOT b.draft AND (
+      (c.kind = 'book' AND EXISTS (SELECT 1 FROM novel published WHERE published.book_id = b.id AND NOT published.draft))
+      OR NOT n.draft
+  )));

@@ -5,12 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
+	<template #leading>
+		<MkA :class="$style.backLink" to="/novels" :aria-label="t.name" :title="t.name">
+			<i class="ti ti-chevron-left"></i>
+		</MkA>
+	</template>
 	<div class="_spacer _gaps" style="--MI_SPACER-w: 820px; --MI_SPACER-min: 12px; --MI_SPACER-max: 20px;">
 		<template v-if="loading || failed">
-			<MkA class="_link" :class="$style.back" to="/novels">
-				<i class="ti ti-chevron-left"></i>
-				<span>{{ t.name }}</span>
-			</MkA>
 			<MkLoading v-if="loading"/>
 			<div v-else class="_gaps_s">
 				<div>{{ t.loadError }}</div>
@@ -54,14 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:charactersLabel="t.characters"
 				:disabled="formDisabled"
 				:bodyInvalid="length > 50000"
-			>
-				<template #back>
-					<MkA class="_link" :class="$style.back" to="/novels">
-						<i class="ti ti-chevron-left"></i>
-						<span>{{ t.name }}</span>
-					</MkA>
-				</template>
-			</ManuscriptEditor>
+			/>
 		</template>
 	</div>
 	<template #footer>
@@ -75,13 +69,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-device-floppy"></i>
 				{{ published ? i18n.ts.save : i18n.ts.publish }}
 			</MkButton>
-			<MkButton :disabled="invalid" @click="save(true)">
-				<i class="ti ti-file"></i>
-				{{ published ? t.unpublish : t.saveDraft }}
-			</MkButton>
-			<MkButton v-if="novelId" danger :disabled="busy || conflict != null" @click="remove">
-				<i class="ti ti-trash"></i>
-				{{ i18n.ts.delete }}
+			<MkButton
+				iconOnly
+				:disabled="!hasMoreActions"
+				:title="i18n.ts.more"
+				:aria-label="i18n.ts.more"
+				@click="openMore"
+			>
+				<i class="ti ti-dots"></i>
 			</MkButton>
 		</ManuscriptFooter>
 	</template>
@@ -91,11 +86,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { readNovelLocalDraft, removeNovelLocalDraft, writeNovelLocalDraft } from './local-draft.js';
-import type { NovelDraftBase } from './local-draft.js';
 import { fetchBookVolumes } from './books.js';
-import type { BookVolume } from './books.js';
 import ManuscriptFooter from './ManuscriptFooter.vue';
 import ManuscriptEditor from './ManuscriptEditor.vue';
+import type { NovelDraftBase } from './local-draft.js';
+import type { BookVolume } from './books.js';
+import type { MenuItem } from '@/types/menu.js';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkSelect from '@/components/MkSelect.vue';
@@ -128,6 +124,7 @@ const conflict = ref<{ local: Pick<NovelDraftBase, 'title' | 'series' | 'body' |
 const serverBase = ref<NovelDraftBase | null>(null);
 const formDisabled = computed(() => loading.value || failed.value || busy.value || conflict.value != null);
 const invalid = computed(() => formDisabled.value || !title.value.trim() || titleLength.value > 150 || seriesLength.value > 100 || length.value > 50000);
+const hasMoreActions = computed(() => !busy.value && (!invalid.value || (props.novelId != null && conflict.value == null)));
 const editorKey = computed(() => `${$i?.id ?? ''}:${props.novelId ?? ''}:${props.initialSeries ?? ''}`);
 const volumeOptions = computed(() => [
 	{ label: t.noVolume, value: '' },
@@ -468,6 +465,27 @@ watch([title, series, body], () => {
 	}, 300);
 });
 
+function openMore(ev: PointerEvent): void {
+	const menuItems: MenuItem[] = [];
+	if (!invalid.value && !busy.value) {
+		menuItems.push({
+			text: published.value ? t.unpublish : t.saveDraft,
+			icon: 'ti ti-file',
+			action: () => { void save(true); },
+		});
+	}
+	if (props.novelId != null && !busy.value && conflict.value == null) {
+		if (menuItems.length > 0) menuItems.push({ type: 'divider' });
+		menuItems.push({
+			text: i18n.ts.delete,
+			icon: 'ti ti-trash',
+			danger: true,
+			action: () => { void remove(); },
+		});
+	}
+	if (menuItems.length > 0) os.popupMenu(menuItems, ev.currentTarget ?? ev.target);
+}
+
 watch([() => $i?.id, () => props.novelId, () => props.initialSeries], ([, novelId, initialSeries]) => {
 	void initialize(novelId ?? null, initialSeries ?? null);
 }, { immediate: true });
@@ -497,21 +515,18 @@ definePage(() => ({ title: props.novelId ? i18n.ts.edit : t.write, icon: 'ti ti-
 	max-width: 320px;
 }
 
-.back {
+.backLink {
 	display: inline-flex;
-	align-items: flex-start;
-	gap: 4px;
-	max-width: 100%;
-	min-width: 0;
-	overflow-wrap: anywhere;
+	flex-shrink: 0;
+	align-items: center;
+	padding: 0 4px;
+	color: inherit;
+	font-weight: 600;
+	white-space: nowrap;
 
-	> i {
-		flex-shrink: 0;
-		margin-top: 0.2em;
-	}
-
-	> span {
-		min-width: 0;
+	&:hover {
+		color: var(--MI_THEME-accent);
+		text-decoration: none;
 	}
 }
 </style>

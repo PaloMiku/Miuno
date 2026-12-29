@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="web/packages/frontend/assets/miuno/brand/wordmark-white.svg">
-    <img src="web/packages/frontend/assets/miuno/brand/wordmark.svg" width="300" alt="Miuno">
-  </picture>
+  <img src="docs/miuno-new-year-2027.webp" width="420" alt="Miuno · Miu celebrates the 2027 New Year">
 </h1>
 
 <p align="center"><strong>Your own corner of the social web.</strong></p>

@@ -4,553 +4,340 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader :actions="headerActions">
+<PageWithHeader :actions="headerActions" :titleClick="context ? openChapterInfo : undefined">
 	<template #leading>
 		<MkA class="_button" :class="$style.backLink" to="/novels" :aria-label="t.name" :title="t.name">
 			<i class="ti ti-chevron-left"></i>
 		</MkA>
 	</template>
-	<div
-		ref="pageEl"
-		class="_spacer"
-		:style="{ '--MI_SPACER-w': (reader.width + (showComments ? 380 : 0)) + 'px' }"
-	>
-		<MkLoading v-if="loading"/>
-		<MkError v-else-if="failed" @retry="load"/>
-		<template v-else-if="context">
-			<div :class="[$style.readerLayout, { [$style.readerLayoutWithSidebar]: showComments }]">
-				<div :class="$style.readerMain">
-					<div v-if="showSearch" :class="$style.searchBar" role="search">
-						<div :class="$style.searchField">
-							<i class="ti ti-search" :class="$style.searchIcon" aria-hidden="true"></i>
-							<input
-								ref="searchInput"
-								v-model="searchQuery"
-								type="search"
-								:class="$style.searchInput"
-								:placeholder="t.searchPlaceholder"
-								:aria-label="t.searchPlaceholder"
-								enterkeyhint="search"
-								autocomplete="off"
-								spellcheck="false"
-								@keydown="onSearchKeydown"
-							/>
-							<span v-if="searchQuery.trim() !== ''" :class="$style.searchCount" role="status" aria-live="polite">
-								{{ searchStatus }}
-							</span>
+	<Teleport v-if="context" to="head">
+		<link
+			v-for="sheet in fontStylesheets"
+			:key="sheet.href"
+			rel="stylesheet"
+			:href="sheet.href"
+			:integrity="sheet.integrity"
+			crossorigin="anonymous"
+			referrerpolicy="no-referrer"
+			@error="retryFontStylesheet($event, sheet)"
+		>
+	</Teleport>
+	<div :class="$style.surface">
+		<div
+			class="_spacer"
+			:style="{ '--MI_SPACER-w': reader.width + 'px' }"
+		>
+			<MkLoading v-if="loading"/>
+			<MkError v-else-if="failed" @retry="load"/>
+			<template v-else-if="context">
+				<div :class="$style.readerLayout">
+					<div :class="$style.readerMain">
+						<div v-if="showSearch" :class="$style.searchBar" role="search">
+							<div :class="$style.searchField">
+								<i class="ti ti-search" :class="$style.searchIcon" aria-hidden="true"></i>
+								<input
+									ref="searchInput"
+									v-model="searchQuery"
+									type="search"
+									:class="$style.searchInput"
+									:placeholder="t.searchPlaceholder"
+									:aria-label="t.searchPlaceholder"
+									enterkeyhint="search"
+									autocomplete="off"
+									spellcheck="false"
+									@keydown="onSearchKeydown"
+								/>
+								<span v-if="searchQuery.trim() !== ''" :class="$style.searchCount" role="status" aria-live="polite">
+									{{ searchStatus }}
+								</span>
+								<button
+									v-if="searchQuery !== ''"
+									type="button"
+									class="_button"
+									:class="$style.searchIconButton"
+									:aria-label="t.searchClear"
+									:title="t.searchClear"
+									@click="clearSearchQuery"
+								>
+									<i class="ti ti-x"></i>
+								</button>
+							</div>
 							<button
-								v-if="searchQuery !== ''"
 								type="button"
 								class="_button"
-								:class="$style.searchIconButton"
-								:aria-label="t.searchClear"
-								:title="t.searchClear"
-								@click="clearSearchQuery"
+								:class="$style.searchNavButton"
+								:disabled="searchMatchCount === 0"
+								:aria-label="t.searchPrevious"
+								:title="t.searchPrevious"
+								@click="stepSearchMatch(-1)"
+							>
+								<i class="ti ti-chevron-up"></i>
+							</button>
+							<button
+								type="button"
+								class="_button"
+								:class="$style.searchNavButton"
+								:disabled="searchMatchCount === 0"
+								:aria-label="t.searchNext"
+								:title="t.searchNext"
+								@click="stepSearchMatch(1)"
+							>
+								<i class="ti ti-chevron-down"></i>
+							</button>
+							<button
+								type="button"
+								class="_button"
+								:class="$style.searchNavButton"
+								:aria-label="i18n.ts.close"
+								:title="i18n.ts.close"
+								@click="closeSearch"
 							>
 								<i class="ti ti-x"></i>
 							</button>
 						</div>
-						<button
-							type="button"
-							class="_button"
-							:class="$style.searchNavButton"
-							:disabled="searchMatchCount === 0"
-							:aria-label="t.searchPrevious"
-							:title="t.searchPrevious"
-							@click="stepSearchMatch(-1)"
-						>
-							<i class="ti ti-chevron-up"></i>
-						</button>
-						<button
-							type="button"
-							class="_button"
-							:class="$style.searchNavButton"
-							:disabled="searchMatchCount === 0"
-							:aria-label="t.searchNext"
-							:title="t.searchNext"
-							@click="stepSearchMatch(1)"
-						>
-							<i class="ti ti-chevron-down"></i>
-						</button>
-						<button
-							type="button"
-							class="_button"
-							:class="$style.searchNavButton"
-							:aria-label="i18n.ts.close"
-							:title="i18n.ts.close"
-							@click="closeSearch"
-						>
-							<i class="ti ti-x"></i>
-						</button>
-					</div>
 
-					<div v-if="readingPosition > 0" :class="$style.progressRail" aria-hidden="true">
-						<span
-							:class="$style.progressTrack"
-						>
-							<span
-								:class="$style.progressBar"
-								:style="{ transform: `scaleX(${readingProgress})` }"
-							></span>
-						</span>
-					</div>
-
-					<div class="_gaps">
-						<div v-if="isOwner" :class="$style.ownerActions">
-							<MkButton
-								small
-								transparent
-								iconOnly
-								type="routerLink"
-								:to="'/novels/' + context.chapter.id + '/edit'"
-								:aria-label="t.editChapter"
-								:title="t.editChapter"
-							>
-								<i class="ti ti-pencil"></i>
-							</MkButton>
-							<MkButton
-								small
-								transparent
-								iconOnly
-								type="routerLink"
-								:to="bookPath(context.book.id) + '/chapters/new'"
-								:aria-label="t.addChapter"
-								:title="t.addChapter"
-							>
-								<i class="ti ti-pencil-plus"></i>
-							</MkButton>
-						</div>
-
-						<article ref="contentEl" class="_selectable" :class="[$style.page, $style['defaultFont_' + reader.defaultFont], $style['cjkFont_' + reader.cjkFont]]">
-							<header :class="$style.chapterHeader">
-								<div v-if="context.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
-								<h1>{{ context.chapter.title }}</h1>
-								<div :class="$style.byline">
-									<NovelAuthor class="_link" :class="$style.author" :username="context.chapter.username"/>
-									<span :class="$style.metaDivider" aria-hidden="true">·</span>
-									<span :class="$style.wordCount">{{ chapterLength.toLocaleString() }} {{ t.characters }}</span>
-								</div>
-							</header>
+						<div class="_gaps">
 							<div
-								ref="bodyEl"
-								:class="[
-									$style.body,
-									$style['align_' + reader.textAlign],
-									{
-										[$style.indented]: reader.paragraphIndent,
-										[$style.boldText]: reader.bold,
-										[$style.italicText]: reader.italic,
-										[$style.underlineText]: reader.underline,
-										[$style.textShadow]: reader.textShadow,
-									},
-								]"
-								:style="bodyStyle"
-							>
-								<p
-									v-for="(paragraph, index) in paragraphs"
-									:key="index"
-									v-memo="[paragraph, prefer.s.advancedMfm, prefer.s.animatedMfm, reader.textColoring, selectedParagraph === index, paragraphCommentCounts[index] ?? 0]"
-									:class="[$style.paragraph, { [$style.paragraphSelected]: selectedParagraph === index }]"
-									@click="onParagraphClick(index)"
+									ref="contentEl"
+									:class="[$style.chapters, { [$style.horizontalPaged]: isHorizontalPaged, [$style.horizontalScroll]: isHorizontalScroll, [$style.verticalPaged]: isVerticalPaged }]"
+									@click="onPagedContentClick"
+									@wheel="onReaderWheel"
+									@touchstart.passive="onReaderTouchStart"
+									@touchend.passive="onReaderTouchEnd"
 								>
-									<MkMfm
-										:text="paragraph"
-										:textColoring="reader.textColoring"
-									/>
-									<button
-										type="button"
-										class="_button"
-										:class="$style.paragraphCommentButton"
-										:data-count="paragraphCommentCounts[index] ? String(paragraphCommentCounts[index]) : undefined"
-										:aria-label="t.commentAction + ' · ' + t.commentParagraph.replace('{n}', String(index + 1))"
-										:title="t.commentAction"
-										@click.stop="openParagraphComments(index)"
-									>
-										<i class="ti ti-message"></i>
-									</button>
-								</p>
-							</div>
-						</article>
+								<div v-if="edgeErrors.previous" :class="$style.chapterTop">
+									<MkButton small @click="extend('previous')">{{ i18n.ts.retry }}</MkButton>
+								</div>
+								<section
+									v-for="item in chapters"
+									:key="item.chapter.id"
+									v-memo="[item, layoutPreferences, conversionRevision, paragraphCommentCounts[item.chapter.id], $i?.id]"
+									:data-chapter-id="item.chapter.id"
+									:class="[$style.chapter, { [$style.finalChapter]: !item.next }]"
+								>
+									<div v-if="isChapterOwner(item)" :class="$style.ownerActions">
+										<MkButton
+											small
+											transparent
+											iconOnly
+											type="routerLink"
+											:to="'/novels/' + item.chapter.id + '/edit'"
+											:aria-label="t.editChapter"
+											:title="t.editChapter"
+										>
+											<i class="ti ti-pencil"></i>
+										</MkButton>
+										<MkButton
+											small
+											transparent
+											iconOnly
+											type="routerLink"
+											:to="bookPath(item.book.id) + '/chapters/new'"
+											:aria-label="t.addChapter"
+											:title="t.addChapter"
+										>
+											<i class="ti ti-pencil-plus"></i>
+										</MkButton>
+									</div>
 
-						<nav v-if="context.previous || context.next" :class="$style.navigation" :aria-label="t.catalog">
-							<div :class="$style.navGrid">
-								<MkA
-									v-if="context.previous"
-									:to="'/novels/' + context.previous.id"
-									:class="$style.navCard"
-								>
-									<span :class="$style.navDirection"><i class="ti ti-chevron-left"></i> {{ t.previous }}</span>
-									<strong>{{ context.previous.title }}</strong>
-								</MkA>
-								<MkA
-									v-if="context.next"
-									:to="'/novels/' + context.next.id"
-									:class="[$style.navCard, $style.navNext, { [$style.navNextSolo]: !context.previous }]"
-								>
-									<span :class="$style.navDirection">{{ t.next }} <i class="ti ti-chevron-right"></i></span>
-									<strong>{{ context.next.title }}</strong>
-								</MkA>
+									<article
+										class="_selectable"
+										:data-chapter-article="item.chapter.id"
+										:class="[$style.page, $style['layout_' + reader.layout]]"
+										:style="fontStyle"
+									>
+										<header :class="$style.chapterHeader">
+											<div v-if="item.chapter.draft" :class="$style.draft">{{ i18n.ts.draft }}</div>
+											<h1>{{ convertChineseText(item.chapter.title, reader.chineseConversion) }}</h1>
+										</header>
+										<div
+											:data-chapter-body="item.chapter.id"
+											:class="[
+												$style.body,
+												$style['align_' + reader.textAlign],
+												{
+													[$style.indented]: reader.paragraphIndent,
+													[$style.boldText]: reader.bold,
+													[$style.italicText]: reader.italic,
+													[$style.underlineText]: reader.underline,
+													[$style.textShadow]: reader.textShadow,
+												},
+											]"
+											:style="bodyStyle"
+										>
+											<template
+												v-for="(paragraph, index) in chapterParagraphs(item.chapter.body)"
+												:key="index"
+											>
+												<p
+													:class="[$style.paragraph, { [$style.onInteraction]: reader.badges === 'interact' }]"
+													:data-paragraph="index"
+													:tabindex="showBadges && reader.badges === 'interact' && countsFor(item.chapter.id, index) ? -1 : undefined"
+												>
+													<NovelRichText
+														:text="paragraph"
+														:textColoring="reader.textColoring"
+													/>
+													<button
+														v-if="showBadges && countsFor(item.chapter.id, index)"
+														type="button"
+														class="_button"
+														:class="$style.paragraphCount"
+														:data-count="countsFor(item.chapter.id, index)"
+														:aria-label="t.paragraphComments + ' ' + countsFor(item.chapter.id, index)"
+														@click.stop="openParagraphComments(item.chapter.id, index)"
+													>
+														<i class="ti ti-message" aria-hidden="true"></i>
+													</button>
+												</p>
+											</template>
+										</div>
+									</article>
+								</section>
 							</div>
-						</nav>
+
+							<div :class="$style.chapterFooter" aria-live="polite">
+								<MkButton v-if="edgeErrors.next" @click="extend('next')">{{ i18n.ts.retry }}</MkButton>
+								<MkLoading v-else-if="extending.next"/>
+								<span v-else-if="!chapters.at(-1)?.next" :class="$style.end">{{ t.readerEnd }}</span>
+							</div>
+						</div>
 					</div>
 				</div>
-				<div v-if="showComments" :class="$style.commentsColumn">
-					<NovelCommentsPanel
-						:key="context.chapter.id + ':' + ($i?.id ?? 'guest')"
-						v-model:tab="commentTab"
-						v-model:selectedParagraph="selectedParagraph"
-						:bookId="context.book.id"
-						:chapterId="context.chapter.id"
-						@close="showComments = false"
-						@refreshCounts="refreshParagraphCounts"
-					/>
-				</div>
-			</div>
-		</template>
+			</template>
+		</div>
 	</div>
 
 	<Teleport to="body">
-		<Transition
-			:enterActiveClass="prefer.s.animation ? $style.settingsDrawerEnterActive : ''"
-			:leaveActiveClass="prefer.s.animation ? $style.settingsDrawerLeaveActive : ''"
-			:enterFromClass="prefer.s.animation ? $style.settingsDrawerEnterFrom : ''"
-			:leaveToClass="prefer.s.animation ? $style.settingsDrawerLeaveTo : ''"
+		<NovelParagraphComposer
+			v-if="paragraphComposer"
+			:chapterId="paragraphComposer.chapterId"
+			:index="paragraphComposer.index"
+			:quote="paragraphComposer.quote"
+			@posted="onParagraphPosted"
+			@closed="paragraphComposer = null"
+		/>
+		<div
+			v-if="selectionMenu && !drawer"
+			:class="$style.selectionMenu"
+			:style="{ '--selection-x': selectionMenu.x + 'px', top: selectionMenu.y + 'px' }"
+			@pointerdown.prevent
 		>
-			<div v-if="showCatalog && context" :class="$style.settingsOverlay" @click.self="showCatalog = false">
-				<aside :class="$style.settingsPanel" role="dialog" aria-modal="true" :aria-label="t.catalog">
-					<header :class="$style.settingsHeader">
-						<div :class="$style.catalogHeaderText">
-							<strong><i class="ti ti-list"></i> {{ t.catalog }}</strong>
-							<span :class="$style.catalogBookTitle">{{ context.book.title }}</span>
-						</div>
-						<button class="_button" :class="$style.settingsClose" :aria-label="i18n.ts.close" @click="showCatalog = false">
-							<i class="ti ti-x"></i>
-						</button>
-					</header>
-
-					<div :class="$style.catalogBody">
-						<MkLoading v-if="catalogLoading && catalogChapters.length === 0"/>
-						<MkResult v-else-if="catalogFailed && catalogChapters.length === 0" type="error" :text="t.loadError">
-							<MkButton primary rounded @click="fetchCatalogPage(context.book.id)">
-								<i class="ti ti-refresh"></i> {{ i18n.ts.retry }}
-							</MkButton>
-						</MkResult>
-						<div v-else :class="$style.catalogList">
-							<section v-for="group in catalogGroups" :key="group.volumeId ?? 'ungrouped'" :class="$style.catalogGroup">
-								<header v-if="group.volume" :class="$style.catalogGroupTitle">
-									<strong>{{ group.volume.title }}</strong>
-									<small>{{ group.volume.chapterCount }}</small>
-								</header>
-								<MkA
-									v-for="chapter in group.chapters"
-									:key="chapter.id"
-									:to="'/novels/' + chapter.id"
-									class="_button"
-									:class="[$style.catalogItem, { [$style.catalogItemActive]: chapter.id === context.chapter.id }]"
-									:aria-current="chapter.id === context.chapter.id ? 'page' : undefined"
-									@click="showCatalog = false"
-								>
-									<span :class="$style.catalogItemTitle">
-										{{ chapter.title }}
-										<small v-if="chapter.draft" :class="$style.catalogBadge">{{ i18n.ts.draft }}</small>
-									</span>
-									<small v-if="chapter.excerpt" :class="$style.catalogExcerpt">{{ chapter.excerpt }}</small>
-									<small :class="$style.catalogMeta">{{ chapter.length.toLocaleString() }} {{ t.characters }}</small>
-								</MkA>
-							</section>
-							<MkLoading v-if="catalogLoading"/>
-							<MkInfo v-else-if="catalogFailed" warn>
-								<div :class="$style.catalogErrorRow">
-									<span>{{ t.loadError }}</span>
-									<MkButton small @click="fetchCatalogPage(context.book.id)">{{ i18n.ts.retry }}</MkButton>
-								</div>
-							</MkInfo>
-							<MkButton v-else-if="catalogMore" full @click="fetchCatalogPage(context.book.id)">
-								<i class="ti ti-chevron-down"></i> {{ i18n.ts.loadMore }}
-							</MkButton>
-						</div>
-					</div>
-				</aside>
-			</div>
-		</Transition>
-	</Teleport>
-
-	<Teleport to="body">
-		<Transition
-			:enterActiveClass="prefer.s.animation ? $style.settingsDrawerEnterActive : ''"
-			:leaveActiveClass="prefer.s.animation ? $style.settingsDrawerLeaveActive : ''"
-			:enterFromClass="prefer.s.animation ? $style.settingsDrawerEnterFrom : ''"
-			:leaveToClass="prefer.s.animation ? $style.settingsDrawerLeaveTo : ''"
-		>
-			<div v-if="showSettings" :class="$style.settingsOverlay" @click.self="showSettings = false">
-				<aside :class="$style.settingsPanel" role="dialog" aria-modal="true" :aria-label="t.readerSettings">
-					<header :class="$style.settingsHeader">
-						<strong><i class="ti ti-adjustments"></i> {{ t.readerSettings }}</strong>
-						<button class="_button" :class="$style.settingsClose" :aria-label="i18n.ts.close" @click="showSettings = false">
-							<i class="ti ti-x"></i>
-						</button>
-					</header>
-
-					<div :class="$style.settingsBody">
-						<section :class="$style.settingsSection">
-							<div :class="$style.fontSelectors">
-								<MkSelect v-model="reader.defaultFont" :items="defaultFontOptions" small>
-									<template #label>{{ t.readerDefaultFont }}</template>
-								</MkSelect>
-								<MkSelect v-model="reader.cjkFont" :items="cjkFontOptions" small>
-									<template #label>{{ t.readerCjkFont }}</template>
-								</MkSelect>
-							</div>
-							<div :class="$style.fontSwitches">
-								<div :class="$style.switchRow">
-									<MkSwitch v-model="reader.bold">
-										<template #label>{{ t.readerFontBold }}</template>
-									</MkSwitch>
-								</div>
-								<div :class="$style.switchRow">
-									<MkSwitch v-model="reader.italic">
-										<template #label>{{ t.readerFontItalic }}</template>
-									</MkSwitch>
-								</div>
-								<div :class="$style.switchRow">
-									<MkSwitch v-model="reader.underline">
-										<template #label>{{ t.readerFontUnderline }}</template>
-									</MkSwitch>
-								</div>
-								<div :class="$style.switchRow">
-									<MkSwitch v-model="reader.textShadow">
-										<template #label>{{ t.readerFontShadow }}</template>
-									</MkSwitch>
-								</div>
-								<div :class="$style.switchRow">
-									<MkSwitch v-model="reader.textColoring">
-										<template #label>{{ t.readerTextColoring }}</template>
-									</MkSwitch>
-								</div>
-							</div>
-						</section>
-
-						<section :class="$style.settingsSection">
-							<div :class="$style.sectionTitle">{{ t.readerLayout }}</div>
-							<div :class="$style.settingRows">
-								<div :class="$style.settingRow">
-									<span :class="$style.settingLabel">{{ t.fontSize }}</span>
-									<div :class="$style.stepper">
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.fontSize <= 14" :aria-label="`- ${t.fontSize}`" @click="stepSetting('fontSize', -1, 14, 32)">
-											<i class="ti ti-minus"></i>
-										</button>
-										<span :class="$style.stepperValue">{{ reader.fontSize }} px</span>
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.fontSize >= 32" :aria-label="`+ ${t.fontSize}`" @click="stepSetting('fontSize', 1, 14, 32)">
-											<i class="ti ti-plus"></i>
-										</button>
-									</div>
-								</div>
-								<div :class="$style.settingRow">
-									<span :class="$style.settingLabel">{{ t.lineHeight }}</span>
-									<div :class="$style.stepper">
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.lineHeight <= 1.4" :aria-label="`- ${t.lineHeight}`" @click="stepSetting('lineHeight', -0.1, 1.4, 3)">
-											<i class="ti ti-minus"></i>
-										</button>
-										<span :class="$style.stepperValue">{{ reader.lineHeight.toFixed(1) }}</span>
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.lineHeight >= 3" :aria-label="`+ ${t.lineHeight}`" @click="stepSetting('lineHeight', 0.1, 1.4, 3)">
-											<i class="ti ti-plus"></i>
-										</button>
-									</div>
-								</div>
-								<div :class="$style.settingRow">
-									<span :class="$style.settingLabel">{{ t.letterSpacing }}</span>
-									<div :class="$style.stepper">
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.letterSpacing <= 0" :aria-label="`- ${t.letterSpacing}`" @click="stepSetting('letterSpacing', -0.01, 0, 0.15)">
-											<i class="ti ti-minus"></i>
-										</button>
-										<span :class="$style.stepperValue">{{ reader.letterSpacing.toFixed(2) }} em</span>
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.letterSpacing >= 0.15" :aria-label="`+ ${t.letterSpacing}`" @click="stepSetting('letterSpacing', 0.01, 0, 0.15)">
-											<i class="ti ti-plus"></i>
-										</button>
-									</div>
-								</div>
-								<div :class="$style.settingRow">
-									<span :class="$style.settingLabel">{{ t.paragraphSpacing }}</span>
-									<div :class="$style.stepper">
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.paragraphSpacing <= 0" :aria-label="`- ${t.paragraphSpacing}`" @click="stepSetting('paragraphSpacing', -0.1, 0, 1.5)">
-											<i class="ti ti-minus"></i>
-										</button>
-										<span :class="$style.stepperValue">{{ reader.paragraphSpacing.toFixed(1) }} em</span>
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.paragraphSpacing >= 1.5" :aria-label="`+ ${t.paragraphSpacing}`" @click="stepSetting('paragraphSpacing', 0.1, 0, 1.5)">
-											<i class="ti ti-plus"></i>
-										</button>
-									</div>
-								</div>
-								<div :class="$style.settingRow">
-									<span :class="$style.settingLabel">{{ t.readingWidth }}</span>
-									<div :class="$style.stepper">
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.width <= 560" :aria-label="`- ${t.readingWidth}`" @click="stepSetting('width', -60, 560, 1100)">
-											<i class="ti ti-minus"></i>
-										</button>
-										<span :class="$style.stepperValue">{{ reader.width }} px</span>
-										<button class="_button" :class="$style.stepperButton" :disabled="reader.width >= 1100" :aria-label="`+ ${t.readingWidth}`" @click="stepSetting('width', 60, 560, 1100)">
-											<i class="ti ti-plus"></i>
-										</button>
-									</div>
-								</div>
-							</div>
-						</section>
-
-						<section :class="$style.settingsSection">
-							<div :class="$style.sectionTitle">{{ t.readerParagraph }}</div>
-							<div :class="$style.optionRow">
-								<button
-									v-for="option in alignOptions"
-									:key="option.value"
-									class="_button"
-									:class="[$style.optionButton, { [$style.optionActive]: reader.textAlign === option.value }]"
-									:aria-pressed="reader.textAlign === option.value"
-									@click="reader.textAlign = option.value"
-								>
-									{{ option.label }}
-								</button>
-							</div>
-							<div :class="$style.switchRow">
-								<MkSwitch v-model="reader.paragraphIndent">
-									<template #label>{{ t.paragraphIndent }}</template>
-									<template #caption>{{ t.paragraphIndentDescription }}</template>
-								</MkSwitch>
-							</div>
-						</section>
-					</div>
-
-					<footer :class="$style.settingsFooter">
-						<MkButton full @click="resetReaderSettings">
-							<i class="ti ti-refresh"></i> {{ t.resetSettings }}
-						</MkButton>
-					</footer>
-				</aside>
-			</div>
-		</Transition>
+			<button type="button" class="_button" @click="copySelection">
+				<i class="ti ti-copy"></i> {{ i18n.ts.copy }}
+			</button>
+			<button v-if="selectionMenu.chapterId != null && selectionMenu.index != null" type="button" class="_button" @click="composeParagraphComment">
+				<i class="ti ti-pencil"></i> {{ t.writeParagraphComment }}
+			</button>
+		</div>
+		<NovelReaderSidebar
+			v-if="context"
+			v-model:drawer="drawer"
+			v-model:reader="reader"
+			v-model:tab="commentTab"
+			v-model:selectedParagraph="selectedParagraph"
+			:context="context"
+			:chapterId="commentChapterId"
+			:focusId="focusedComment"
+			@refreshCounts="refreshParagraphCounts"
+		/>
 	</Teleport>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
-import { getScrollContainer } from '@@/js/scroll.js';
-import NovelAuthor from './NovelAuthor.vue';
-import NovelCommentsPanel from './NovelCommentsPanel.vue';
-import { BOOK_PAGE_SIZE, bookPath, fetchBookChapters, fetchBookVolumes, fetchChapter, fetchParagraphCommentCounts } from './books.js';
+import { getScrollContainer, getStickyTop } from '@@/js/scroll.js';
+import NovelAuthorPopup from './NovelAuthorPopup.vue';
+import NovelParagraphComposer from './NovelParagraphComposer.vue';
+import NovelReaderSidebar from './NovelReaderSidebar.vue';
+import { bookPath, fetchChapter, fetchParagraphCommentCounts } from './books.js';
+import { conversionRevision, convertChineseText } from './chineseConversion.js';
 import { novelBookKey, writeNovelReadProgress } from './series.js';
 import {
-	DEFAULT_READER_PREFERENCES,
+	readReaderAnchor,
+	saveReaderAnchor,
 	readGuestChapterPosition,
 	readReaderPreferences,
 	writeGuestChapterPosition,
 	writeReaderPreferences,
 } from './reader.js';
+import { readerFontFamily, readerFontStylesheets, retryFontStylesheet } from './readerFonts.js';
+import NovelRichText from './NovelRichText.vue';
 import type { PageHeaderItem } from '@/types/page-header.js';
-import type { BookChapter, BookVolume, ChapterContext } from './books.js';
-import type { ReaderCjkFont, ReaderDefaultFont, ReaderTextAlign } from './reader.js';
+import type { ChapterContext } from './books.js';
+import type { ReaderAnchor } from './reader.js';
 import MkButton from '@/components/MkButton.vue';
 import MkError from '@/components/global/MkError.vue';
-import MkInfo from '@/components/MkInfo.vue';
-import MkMfm from '@/components/global/MkMfm.js';
-import MkResult from '@/components/global/MkResult.vue';
-import MkSelect from '@/components/MkSelect.vue';
-import MkSwitch from '@/components/MkSwitch.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
+import * as os from '@/os.js';
+import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { miunoApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
+import { useRouter } from '@/router.js';
 
 const MAX_POSITION = 10000;
 const SAVE_DEBOUNCE_MS = 600;
+const CHAPTER_BUFFER = 2;
 
-const props = defineProps<{ novelId: string }>();
+const props = defineProps<{
+	novelId: string;
+	discussion?: string;
+	paragraph?: string;
+	comment?: string;
+}>();
 const t = i18n.ts._novels;
+const router = useRouter();
 const context = ref<ChapterContext | null>(null);
 const loading = ref(false);
 const failed = ref(false);
-const showSettings = ref(false);
-const showCatalog = ref(false);
-const showComments = ref(false);
+const chapters = ref<ChapterContext[]>([]);
+type Direction = 'previous' | 'next';
+const extending = reactive({ previous: false, next: false });
+const edgeErrors = reactive({ previous: false, next: false });
+type ReaderDrawer = 'settings' | 'catalog' | 'comments';
+const drawer = ref<ReaderDrawer | null>(null);
+const discussionChapter = ref<string>();
+const commentChapterId = computed(() => discussionChapter.value ?? context.value?.chapter.id ?? '');
 const commentTab = ref<'chapter' | 'paragraph' | 'book'>('chapter');
 const selectedParagraph = ref<number | null>(null);
-const paragraphCommentCounts = ref<Record<number, number>>({});
-const catalogChapters = ref<BookChapter[]>([]);
-const catalogVolumes = ref<BookVolume[]>([]);
-const catalogGroups = computed(() => {
-	if (catalogVolumes.value.length === 0) {
-		return [{ volumeId: null, volume: null, chapters: catalogChapters.value }];
-	}
-	const groups: { volumeId: string | null; volume: BookVolume | null; chapters: BookChapter[] }[] = [];
-	for (const volume of catalogVolumes.value) {
-		const items = catalogChapters.value.filter(chapter => chapter.volumeId === volume.id);
-		if (items.length) groups.push({ volumeId: volume.id, volume, chapters: items });
-	}
-	const known = new Set(catalogVolumes.value.map(volume => volume.id));
-	const ungrouped = catalogChapters.value.filter(chapter => chapter.volumeId == null || !known.has(chapter.volumeId));
-	if (ungrouped.length) groups.push({ volumeId: null, volume: null, chapters: ungrouped });
-	return groups;
-});
-const catalogLoading = ref(false);
-const catalogFailed = ref(false);
-const catalogMore = ref(false);
+const focusedComment = ref<string>();
+const paragraphComposer = ref<{ chapterId: string; index: number; quote: string } | null>(null);
+const selectionMenu = ref<{ chapterId: string | null; index: number | null; x: number; y: number } | null>(null);
+const paragraphCommentCounts = ref<Record<string, Record<number, number>>>({});
+let jumpToStart: string | null = null;
 const readingPosition = ref(0);
 const reader = reactive(readReaderPreferences());
-const pageEl = ref<HTMLElement | null>(null);
+const isHorizontalPaged = computed(() => reader.pageTurn === 'horizontal-paged');
+const isHorizontalScroll = computed(() => reader.pageTurn === 'horizontal-scroll');
+const isVerticalPaged = computed(() => reader.pageTurn === 'vertical-paged');
+const isHorizontal = computed(() => isHorizontalPaged.value || isHorizontalScroll.value);
+const horizontalTurning = ref(false);
+const verticalTurning = ref(false);
+let lastPagedWheel = 0;
+let readerTouchStart: { x: number; y: number } | null = null;
+const fontStyle = computed(() => ({ '--novel-reading-font': readerFontFamily(reader) }));
+const fontStylesheets = computed(() => readerFontStylesheets(reader));
+const layoutPreferences = computed(() => ({ ...reader }));
 const contentEl = ref<HTMLElement | null>(null);
-const bodyEl = ref<HTMLElement | null>(null);
 const showSearch = ref(false);
 const searchQuery = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchMatchCount = ref(0);
 const searchActiveIndex = ref(0);
 
-const defaultFontOptions = computed<{ value: ReaderDefaultFont; label: string }[]>(() => [
-	{ value: 'builtin', label: t.readerFontBuiltin },
-	{ value: 'serif', label: t.readerDefaultFontSerif },
-	{ value: 'sans', label: t.readerDefaultFontSans },
-	{ value: 'mono', label: t.readerDefaultFontMono },
-]);
-const cjkFontOptions = computed<{ value: ReaderCjkFont; label: string }[]>(() => [
-	{ value: 'builtin', label: t.readerFontBuiltin },
-	{ value: 'serif', label: t.readerFontSerif },
-	{ value: 'sans', label: t.readerFontSans },
-	{ value: 'kai', label: t.readerFontKai },
-	{ value: 'rounded', label: t.readerFontRounded },
-]);
-const alignOptions = computed<{ value: ReaderTextAlign; label: string }[]>(() => [
-	{ value: 'start', label: t.textAlignStart },
-	{ value: 'justify', label: t.textAlignJustify },
-]);
-const paragraphs = computed(() => {
-	const body = context.value?.chapter.body;
-	if (body == null || body === '') return [];
-	return body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '');
-});
+const showBadges = computed(() => reader.badges !== 'hidden');
 const bodyStyle = computed(() => ({
 	fontSize: `${reader.fontSize}px`,
 	lineHeight: String(reader.lineHeight),
 	letterSpacing: `${reader.letterSpacing}em`,
 	'--novel-paragraph-gap': `${reader.paragraphSpacing}em`,
 }));
-
-type NumericReaderSetting = 'fontSize' | 'lineHeight' | 'letterSpacing' | 'paragraphSpacing' | 'width';
-
-function stepSetting(key: NumericReaderSetting, delta: number, min: number, max: number): void {
-	const next = Math.round((reader[key] + delta) * 100) / 100;
-	reader[key] = Math.min(max, Math.max(min, next));
-}
-
-function resetReaderSettings(): void {
-	Object.assign(reader, DEFAULT_READER_PREFERENCES);
-}
-
 let controller: AbortController | null = null;
+
 let generation = 0;
-let catalogController: AbortController | null = null;
-let catalogGeneration = 0;
-let catalogBookId = '';
-let catalogCursor: string | undefined;
 let activeAccountId: string | null = null;
 let restoring = false;
 let pageActive = true;
@@ -563,10 +350,27 @@ let lastSavedChapterId = '';
 let lastSavedPosition = -1;
 let lastObservedChapterId = '';
 let lastObservedPosition = -1;
+let syncingRouteChapterId: string | null = null;
+let anchor: ReaderAnchor | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
-const isOwner = computed(() => context.value != null && $i?.id === context.value.chapter.authorId);
-const chapterLength = computed(() => context.value == null ? 0 : Array.from(context.value.chapter.body).length);
-const readingProgress = computed(() => clampPosition(readingPosition.value) / MAX_POSITION);
+function chapterParagraphs(body: string): string[] {
+	if (body === '') return [];
+	return body.split(/\r?\n\s*\r?\n/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '').map(paragraph => convertChineseText(paragraph, reader.chineseConversion));
+}
+
+function countsFor(chapterId: string, index: number): number {
+	return paragraphCommentCounts.value[chapterId]?.[index] ?? 0;
+}
+
+function chapterLengthOf(item: ChapterContext): number {
+	return Array.from(item.chapter.body).length;
+}
+
+function isChapterOwner(item: ChapterContext): boolean {
+	return $i?.id === item.chapter.authorId;
+}
+
 const searchStatus = computed(() => {
 	if (searchQuery.value.trim() === '') return '';
 	if (searchMatchCount.value === 0) return t.searchNoResults;
@@ -599,10 +403,14 @@ function clearSearchState(): void {
 function collectSearchText(): { text: string; segments: SearchSegment[] } {
 	const roots: Node[] = [];
 	if (contentEl.value != null) {
-		const heading = contentEl.value.querySelector('h1');
-		if (heading != null) roots.push(heading);
+		const article = currentSection()?.querySelector('[data-chapter-article]');
+		if (article) {
+			const heading = article.querySelector('h1');
+			if (heading != null) roots.push(heading);
+			const body = article.querySelector<HTMLElement>('[data-chapter-body]');
+			if (body != null) roots.push(body);
+		}
 	}
-	if (bodyEl.value != null) roots.push(bodyEl.value);
 
 	let text = '';
 	const segments: SearchSegment[] = [];
@@ -675,6 +483,13 @@ function scrollToSearchMatch(index: number, behavior: ScrollBehavior = prefer.s.
 	const range = searchRanges[index];
 	if (range == null) return;
 	const rect = range.getBoundingClientRect();
+	if (isHorizontal.value && contentEl.value != null) {
+		const container = contentEl.value;
+		const containerRect = container.getBoundingClientRect();
+		const left = container.scrollLeft + rect.left - containerRect.left - container.clientWidth * 0.32;
+		container.scrollTo({ left: Math.max(0, left), behavior });
+		return;
+	}
 	const container = getScrollContainer(contentEl.value);
 	if (container != null) {
 		const containerRect = container.getBoundingClientRect();
@@ -702,9 +517,9 @@ function runSearch(scrollToMatch: boolean): void {
 }
 
 function openSearch(): void {
+	if (selectionMenu.value) clearSelection();
 	showSearch.value = true;
-	showCatalog.value = false;
-	showSettings.value = false;
+	drawer.value = null;
 	void nextTick(() => {
 		searchInput.value?.focus();
 		searchInput.value?.select();
@@ -755,7 +570,7 @@ watch(searchQuery, () => {
 	runSearch(true);
 });
 
-const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : [
+const tools = computed(() => [
 	{
 		icon: 'ti ti-search',
 		text: t.searchChapter,
@@ -765,155 +580,457 @@ const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [
 	{
 		icon: 'ti ti-message',
 		text: t.comments,
-		highlighted: showComments.value,
-		handler: toggleComments,
+		highlighted: drawer.value === 'comments',
+		handler: () => toggleDrawer('comments'),
 	},
 	{
 		icon: 'ti ti-list',
-		text: t.catalog,
-		highlighted: showCatalog.value,
-		handler: toggleCatalog,
+		text: t.readerContents,
+		highlighted: drawer.value === 'catalog',
+		handler: () => toggleDrawer('catalog'),
 	},
 	{
 		icon: 'ti ti-adjustments',
 		text: t.readerSettings,
-		highlighted: showSettings.value,
-		handler: () => {
-			showSettings.value = !showSettings.value;
-			if (showSettings.value) {
-				showCatalog.value = false;
-				closeSearch();
-			}
-		},
+		highlighted: drawer.value === 'settings',
+		handler: () => toggleDrawer('settings'),
 	},
 ]);
 
-let countsController: AbortController | null = null;
-let countsChapterId = '';
+const headerActions = computed<PageHeaderItem[]>(() => context.value == null ? [] : tools.value);
+
+function openChapterInfo(ev: MouseEvent): void {
+	const current = context.value;
+	if (current == null) return;
+	const anchorElement = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
+	const { dispose } = os.popup(NovelAuthorPopup, {
+		book: current.book,
+		chapterTitle: convertChineseText(current.chapter.title, reader.chineseConversion),
+		length: chapterLengthOf(current),
+		anchorElement,
+	}, {
+		closed: () => dispose(),
+	});
+}
+
+const countsControllers = new Map<string, AbortController>();
 
 async function loadParagraphCounts(chapterId: string): Promise<void> {
-	countsController?.abort();
-	if (chapterId === '') return;
+	countsControllers.get(chapterId)?.abort();
+	if (!showBadges.value || chapterId === '') return;
 	const current = new AbortController();
-	countsController = current;
-	countsChapterId = chapterId;
+	countsControllers.set(chapterId, current);
 	try {
 		const items = await fetchParagraphCommentCounts(chapterId, current.signal);
-		if (current.signal.aborted || countsChapterId !== chapterId) return;
+		if (current.signal.aborted) return;
 		const next: Record<number, number> = {};
 		for (const item of items) {
 			if (item.commentCount > 0) next[item.paragraphIndex] = item.commentCount;
 		}
-		paragraphCommentCounts.value = next;
+		paragraphCommentCounts.value = { ...paragraphCommentCounts.value, [chapterId]: next };
 	} catch {
 		// Counts are an optional badge; keep the reader usable when they fail.
-	}
-}
-
-function refreshParagraphCounts(): void {
-	const chapterId = context.value?.chapter.id ?? '';
-	if (chapterId !== '') void loadParagraphCounts(chapterId);
-}
-
-function toggleComments(): void {
-	showComments.value = !showComments.value;
-	if (showComments.value) {
-		showCatalog.value = false;
-		showSettings.value = false;
-	}
-}
-
-function onParagraphClick(index: number): void {
-	const selection = window.getSelection();
-	if (selection != null && selection.toString().trim() !== '') return;
-	selectedParagraph.value = index;
-	commentTab.value = 'paragraph';
-	showComments.value = true;
-	showCatalog.value = false;
-	showSettings.value = false;
-}
-
-function openParagraphComments(index: number): void {
-	selectedParagraph.value = index;
-	commentTab.value = 'paragraph';
-	showComments.value = true;
-	showCatalog.value = false;
-	showSettings.value = false;
-}
-
-async function fetchCatalogPage(bookId: string): Promise<void> {
-	if (catalogLoading.value) return;
-	let isNewBook = false;
-	if (catalogBookId !== bookId) {
-		catalogGeneration++;
-		catalogController?.abort();
-		catalogChapters.value = [];
-		catalogVolumes.value = [];
-		catalogCursor = undefined;
-		catalogMore.value = false;
-		catalogBookId = bookId;
-		isNewBook = true;
-	}
-	const run = catalogGeneration;
-	const current = new AbortController();
-	catalogController = current;
-	catalogLoading.value = true;
-	catalogFailed.value = false;
-	try {
-		const volumesPromise = isNewBook ? fetchBookVolumes(bookId, current.signal).catch(() => []) : null;
-		const batch = await fetchBookChapters(bookId, catalogCursor, current.signal);
-		const loadedVolumes = volumesPromise != null ? await volumesPromise : null;
-		if (run !== catalogGeneration || current.signal.aborted) return;
-		if (loadedVolumes != null) catalogVolumes.value = loadedVolumes;
-		const known = new Set(catalogChapters.value.map(chapter => chapter.id));
-		catalogChapters.value.push(...batch.filter(chapter => !known.has(chapter.id)));
-		catalogCursor = batch.at(-1)?.id ?? catalogCursor;
-		catalogMore.value = batch.length === BOOK_PAGE_SIZE;
-	} catch {
-		if (run === catalogGeneration && !current.signal.aborted) catalogFailed.value = true;
 	} finally {
-		if (run === catalogGeneration) catalogLoading.value = false;
+		if (countsControllers.get(chapterId) === current) countsControllers.delete(chapterId);
 	}
 }
 
-function toggleCatalog(): void {
-	showCatalog.value = !showCatalog.value;
-	if (!showCatalog.value) return;
-	showSettings.value = false;
-	closeSearch();
-	const bookId = context.value?.book.id;
-	if (bookId == null) return;
-	if (catalogBookId !== bookId) {
-		void fetchCatalogPage(bookId);
-	} else if (catalogChapters.value.length === 0 && !catalogLoading.value) {
-		void fetchCatalogPage(bookId);
+function resetParagraphCounts(): void {
+	for (const controller of countsControllers.values()) controller.abort();
+	countsControllers.clear();
+	paragraphCommentCounts.value = {};
+}
+
+watch(showBadges, visible => {
+	if (!visible) {
+		resetParagraphCounts();
+		return;
 	}
+	for (const item of chapters.value) void loadParagraphCounts(item.chapter.id);
+});
+
+function refreshParagraphCounts(chapterId = context.value?.chapter.id ?? ''): void {
+	if (chapters.value.some(item => item.chapter.id === chapterId)) void loadParagraphCounts(chapterId);
+}
+
+function onParagraphPosted(): void {
+	const chapterId = paragraphComposer.value?.chapterId ?? context.value?.chapter.id ?? '';
+	if (chapters.value.some(item => item.chapter.id === chapterId)) void loadParagraphCounts(chapterId);
+}
+
+function updateSelectionMenu(): void {
+	selectionMenu.value = null;
+	const root = contentEl.value;
+	const selection = window.getSelection();
+	if (!root || drawer.value || paragraphComposer.value || !selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+	const range = selection.getRangeAt(0);
+	if (!root.contains(range.commonAncestorContainer) || !selection.toString().trim()) return;
+	const node = range.commonAncestorContainer;
+	const paragraph = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('[data-paragraph]');
+	const chapter = paragraph?.closest<HTMLElement>('[data-chapter-id]');
+	const chapterId = chapter?.dataset.chapterId ?? null;
+	const rawIndex = paragraph?.dataset.paragraph;
+	const index = chapterId != null && rawIndex != null && /^\d+$/.test(rawIndex) ? Number(rawIndex) : null;
+	const rect = range.getBoundingClientRect();
+	if (!rect.width || rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) return;
+	const y = rect.bottom + 54 < window.innerHeight ? rect.bottom + 8 : Math.max(8, rect.top - 54);
+	selectionMenu.value = { chapterId, index, x: rect.left + rect.width / 2, y };
+}
+
+function clearSelection(): void {
+	selectionMenu.value = null;
+	window.getSelection()?.removeAllRanges();
+}
+
+function copySelection(): void {
+	copyToClipboard(window.getSelection()?.toString() ?? '');
+	clearSelection();
+}
+
+function composeParagraphComment(): void {
+	const menu = selectionMenu.value;
+	const quote = window.getSelection()?.toString().trim();
+	if (!quote || menu?.chapterId == null || menu.index == null) return;
+	clearSelection();
+	closeSearch();
+	paragraphComposer.value = { chapterId: menu.chapterId, index: menu.index, quote };
+}
+
+function openParagraphComments(chapterId: string, index: number): void {
+	discussionChapter.value = chapterId;
+	clearSelection();
+	selectedParagraph.value = index;
+	commentTab.value = 'paragraph';
+	closeSearch();
+	drawer.value = 'comments';
+}
+
+function openDiscussionLink(): void {
+	const target = props.discussion;
+	if (!context.value || (target !== 'book' && target !== 'chapter' && target !== 'paragraph')) return;
+	if (target === 'paragraph') {
+		if (!props.paragraph || !/^\d+$/.test(props.paragraph)) return;
+		const index = Number(props.paragraph);
+		if (!Number.isInteger(index) || index < 0 || index >= chapterParagraphs(context.value.chapter.body).length) return;
+		selectedParagraph.value = index;
+	}
+	commentTab.value = target;
+	focusedComment.value = props.comment && /^[a-zA-Z0-9]{1,32}$/.test(props.comment) ? props.comment : undefined;
+	drawer.value = 'comments';
+}
+
+watch(() => [props.discussion, props.paragraph, props.comment], () => {
+	if (context.value?.chapter.id === props.novelId) openDiscussionLink();
+});
+
+watch(commentTab, tab => {
+	if (tab !== props.discussion) focusedComment.value = undefined;
+});
+
+watch(drawer, value => {
+	selectionMenu.value = null;
+	if (value !== 'comments') {
+		focusedComment.value = undefined;
+		discussionChapter.value = undefined;
+	}
+});
+
+function toggleDrawer(next: ReaderDrawer): void {
+	drawer.value = drawer.value === next ? null : next;
+	if (drawer.value != null) closeSearch();
 }
 
 function clampPosition(value: number): number {
 	return Math.min(MAX_POSITION, Math.max(0, Math.round(value)));
 }
 
-function currentScrollPosition(): number {
-	const container = getScrollContainer(contentEl.value);
-	if (container != null) {
-		const max = container.scrollHeight - container.clientHeight;
-		if (max <= 0) return 0;
-		return clampPosition((container.scrollTop / max) * MAX_POSITION);
-	}
-	const max = window.document.documentElement.scrollHeight - window.innerHeight;
-	if (max <= 0) return 0;
-	return clampPosition((window.scrollY / max) * MAX_POSITION);
+function horizontalLayout(): { container: HTMLElement; gap: number; stride: number } | null {
+	const container = contentEl.value;
+	if (container == null || !isHorizontal.value) return null;
+	const parsedGap = Number.parseFloat(window.getComputedStyle(container).columnGap);
+	const gap = Number.isFinite(parsedGap) ? parsedGap : 0;
+	return { container, gap, stride: Math.max(1, container.clientWidth + gap) };
 }
 
-function setScrollPosition(position: number): void {
-	const ratio = clampPosition(position) / MAX_POSITION;
+function horizontalSectionPosition(section: HTMLElement, container: HTMLElement): number {
+	const sectionRect = section.getBoundingClientRect();
+	const containerRect = container.getBoundingClientRect();
+	const distance = sectionRect.width - containerRect.width;
+	if (distance <= 1) return context.value?.next ? 0 : MAX_POSITION;
+	return clampPosition((containerRect.left - sectionRect.left) / distance * MAX_POSITION);
+}
+
+function restoreHorizontalPosition(position: number): void {
+	const layout = horizontalLayout();
+	if (layout == null) return;
+	const section = currentSection();
+	if (section == null) return;
+	const containerRect = layout.container.getBoundingClientRect();
+	const sectionRect = section.getBoundingClientRect();
+	const sectionOffset = sectionRect.left - containerRect.left + layout.container.scrollLeft;
+	const scrollable = Math.max(0, sectionRect.width - layout.container.clientWidth);
+	const maxScroll = Math.max(0, layout.container.scrollWidth - layout.container.clientWidth);
+	layout.container.scrollLeft = Math.max(0, Math.min(maxScroll, sectionOffset + scrollable * position / MAX_POSITION));
+}
+
+function handleHorizontalScroll(event?: Event): void {
+	const layout = horizontalLayout();
+	if (layout == null || context.value == null) return;
+	const { container } = layout;
+	if (event && event.target !== container) return;
+	if (selectionMenu.value || window.getSelection()?.isCollapsed === false) updateSelectionMenu();
+	const nodes = sections();
+	if (nodes.length === 0) return;
+	const containerRect = container.getBoundingClientRect();
+	const viewportLeft = containerRect.left + 1;
+	let index = nodes.findLastIndex(node => node.getBoundingClientRect().left <= viewportLeft);
+	index = Math.max(0, index);
+	const item = chapters.value[index];
+	if (!item) return;
+	const changed = item.chapter.id !== context.value.chapter.id;
+	if (changed) {
+		flushProgress();
+		context.value = item;
+		updateChapterUrl(item.chapter.id);
+		recordLegacyProgress(item);
+		if (showSearch.value) runSearch(false);
+	}
+	anchor = null;
+	const position = horizontalSectionPosition(nodes[index], container);
+	readingPosition.value = position;
+	if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
+	const visibleRight = containerRect.left + container.clientWidth;
+	const lastVisible = nodes.findLastIndex(node => node.getBoundingClientRect().left < visibleRight);
+	if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
+	if (!changed && position === lastObservedPosition && item.chapter.id === lastObservedChapterId) return;
+	lastObservedChapterId = item.chapter.id;
+	lastObservedPosition = position;
+	cancelScrollSaveTimer();
+	scrollSaveTimer = window.setTimeout(() => {
+		scrollSaveTimer = null;
+		persistPosition(item.chapter.id, position);
+	}, SAVE_DEBOUNCE_MS);
+}
+
+async function turnHorizontalPage(delta: number): Promise<void> {
+	if (!isHorizontalPaged.value || horizontalTurning.value) return;
+	const layout = horizontalLayout();
+	if (layout == null) return;
+	horizontalTurning.value = true;
+	try {
+		if (delta > 0) {
+			const maxScroll = Math.max(0, layout.container.scrollWidth - layout.container.clientWidth);
+			if (layout.container.scrollLeft >= maxScroll - 2 && edge('next')?.next) {
+				await extend('next');
+				await nextTick();
+			}
+		} else if (layout.container.scrollLeft <= 2 && edge('previous')?.previous) {
+			await extend('previous');
+			await nextTick();
+		}
+		const refreshed = horizontalLayout();
+		if (refreshed == null) return;
+		const current = Math.round(refreshed.container.scrollLeft / refreshed.stride);
+		const maxPage = Math.max(0, Math.round((refreshed.container.scrollWidth - refreshed.container.clientWidth) / refreshed.stride));
+		const target = Math.max(0, Math.min(maxPage, current + delta));
+		refreshed.container.scrollTo({ left: target * refreshed.stride, behavior: prefer.s.animation ? 'smooth' : 'auto' });
+	} finally {
+		horizontalTurning.value = false;
+	}
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') != null;
+}
+
+async function turnVerticalPage(delta: number): Promise<void> {
+	if (!isVerticalPaged.value || verticalTurning.value) return;
+	const container = contentEl.value;
+	if (container == null) return;
+	verticalTurning.value = true;
+	try {
+		const max = Math.max(0, container.scrollHeight - container.clientHeight);
+		if (delta > 0 && container.scrollTop >= max - 2 && edge('next')?.next) {
+			await extend('next');
+			await nextTick();
+		} else if (delta < 0 && container.scrollTop <= 2 && edge('previous')?.previous) {
+			await extend('previous');
+			await nextTick();
+		}
+		const refreshed = contentEl.value;
+		if (refreshed == null || !isVerticalPaged.value) return;
+		const pageHeight = Math.max(1, refreshed.clientHeight);
+		const currentMax = Math.max(0, refreshed.scrollHeight - pageHeight);
+		const currentPage = Math.round(refreshed.scrollTop / pageHeight);
+		const maxPage = Math.ceil(currentMax / pageHeight);
+		const targetPage = Math.max(0, Math.min(maxPage, currentPage + delta));
+		const top = targetPage >= maxPage ? currentMax : targetPage * pageHeight;
+		refreshed.scrollTo({ top, behavior: prefer.s.animation ? 'smooth' : 'auto' });
+	} finally {
+		verticalTurning.value = false;
+	}
+}
+
+function scrollHorizontalBy(delta: number): void {
+	const container = contentEl.value;
+	if (container == null) return;
+	container.scrollBy({ left: delta * container.clientWidth * 0.8, behavior: prefer.s.animation ? 'smooth' : 'auto' });
+}
+
+function onReaderWheel(event: WheelEvent): void {
+	if (drawer.value != null) return;
+	if (event.ctrlKey || event.metaKey || event.altKey) return;
+	if (isHorizontalPaged.value) {
+		const delta = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+		if (Math.abs(delta) < 8) return;
+		event.preventDefault();
+		const now = performance.now();
+		if (now - lastPagedWheel < 180) return;
+		lastPagedWheel = now;
+		void turnHorizontalPage(delta > 0 ? 1 : -1);
+		return;
+	}
+	if (isVerticalPaged.value) {
+		if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || Math.abs(event.deltaY) < 8) return;
+		event.preventDefault();
+		const now = performance.now();
+		if (now - lastPagedWheel < 180) return;
+		lastPagedWheel = now;
+		void turnVerticalPage(event.deltaY > 0 ? 1 : -1);
+		return;
+	}
+	if (isHorizontalScroll.value) {
+		const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+		if (Math.abs(delta) < 1) return;
+		const container = contentEl.value;
+		if (container == null) return;
+		event.preventDefault();
+		container.scrollLeft += delta;
+	}
+}
+
+function onReaderTouchStart(event: TouchEvent): void {
+	if (drawer.value != null || event.touches.length !== 1) return;
+	readerTouchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}
+
+function onReaderTouchEnd(event: TouchEvent): void {
+	const start = readerTouchStart;
+	readerTouchStart = null;
+	const touch = event.changedTouches[0];
+	if (start == null || touch == null || drawer.value != null) return;
+	const dx = touch.clientX - start.x;
+	const dy = touch.clientY - start.y;
+	if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
+	if (isVerticalPaged.value && Math.abs(dy) > Math.abs(dx)) {
+		void turnVerticalPage(dy < 0 ? 1 : -1);
+	} else if (isHorizontalPaged.value && Math.abs(dx) > Math.abs(dy)) {
+		void turnHorizontalPage(dx < 0 ? 1 : -1);
+	}
+}
+
+function onPagedContentClick(event: MouseEvent): void {
+	if ((!isHorizontalPaged.value && !isVerticalPaged.value) || drawer.value != null) return;
+	const target = event.target instanceof Element ? event.target : null;
+	if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) return;
+	if (window.getSelection()?.isCollapsed === false) return;
+	const container = contentEl.value;
+	if (container == null) return;
+	const rect = container.getBoundingClientRect();
+	const x = event.clientX - rect.left;
+	const y = event.clientY - rect.top;
+	if (isHorizontalPaged.value) {
+		if (x < rect.width * 0.25) void turnHorizontalPage(-1);
+		else if (x > rect.width * 0.75) void turnHorizontalPage(1);
+	} else if (y < rect.height * 0.25) {
+		void turnVerticalPage(-1);
+	} else if (y > rect.height * 0.75) {
+		void turnVerticalPage(1);
+	}
+}
+
+function scrollMetrics(): { container: HTMLElement | null; top: number; height: number; scrollTop: number; max: number } {
 	const container = getScrollContainer(contentEl.value);
 	if (container != null) {
-		container.scrollTop = Math.max(0, container.scrollHeight - container.clientHeight) * ratio;
+		const rect = container.getBoundingClientRect();
+		return {
+			container,
+			top: rect.top,
+			height: container.clientHeight,
+			scrollTop: container.scrollTop,
+			max: Math.max(0, container.scrollHeight - container.clientHeight),
+		};
+	}
+	return {
+		container: null,
+		top: 0,
+		height: window.innerHeight,
+		scrollTop: window.scrollY,
+		max: Math.max(0, window.document.documentElement.scrollHeight - window.innerHeight),
+	};
+}
+
+function sections(): HTMLElement[] {
+	return Array.from(contentEl.value?.querySelectorAll<HTMLElement>('[data-chapter-id]') ?? []);
+}
+
+function currentSection(): HTMLElement | undefined {
+	return sections().find(section => section.dataset.chapterId === context.value?.chapter.id);
+}
+
+function readingLine(metrics: ReturnType<typeof scrollMetrics>): number {
+	return metrics.top + (contentEl.value ? getStickyTop(contentEl.value, metrics.container) : 0) + 16;
+}
+
+function currentScrollPosition(): number {
+	if (isHorizontal.value) {
+		const container = contentEl.value;
+		const section = currentSection();
+		if (container == null || section == null) return 0;
+		return horizontalSectionPosition(section, container);
+	}
+	const rect = currentSection()?.getBoundingClientRect();
+	if (!rect) return 0;
+	const metrics = scrollMetrics();
+	const line = readingLine(metrics);
+	const distance = rect.height - (metrics.height + metrics.top - line);
+	if (distance <= 1) return !context.value?.next && rect.bottom <= metrics.top + metrics.height ? MAX_POSITION : 0;
+	return clampPosition((line - rect.top) / distance * MAX_POSITION);
+}
+
+// Locate the first visible paragraph without measuring the entire chapter.
+function captureAnchor(section: HTMLElement, line: number): ReaderAnchor {
+	const paragraphs = section.querySelector('[data-chapter-body]')?.children;
+	let low = 0;
+	let high = paragraphs?.length ?? 0;
+	while (low < high && paragraphs) {
+		const mid = Math.floor((low + high) / 2);
+		if (paragraphs[mid].getBoundingClientRect().bottom < line) low = mid + 1;
+		else high = mid;
+	}
+	const paragraph = low === 0 && paragraphs?.[0] && paragraphs[0].getBoundingClientRect().top > line ? null : paragraphs?.[low];
+	const rect = (paragraph ?? section).getBoundingClientRect();
+	return { paragraph: paragraph ? low : -1, offset: paragraph ? (line - rect.top) / Math.max(1, rect.height) : Math.max(0, line - rect.top) };
+}
+
+function restoreAnchor(position: number): void {
+	const section = currentSection();
+	if (!section) return;
+	const metrics = scrollMetrics();
+	const line = readingLine(metrics);
+	const target = anchor?.paragraph === -1 ? section : section.querySelector('[data-chapter-body]')?.children[anchor?.paragraph ?? -1];
+	const rect = (target ?? section).getBoundingClientRect();
+	const offset = target && anchor ? anchor.offset * (target === section ? 1 : rect.height)
+		: Math.max(0, rect.height - (metrics.height + metrics.top - line)) * position / MAX_POSITION;
+	setScrollTop(metrics.scrollTop + rect.top + offset - line);
+}
+
+function setScrollTop(top: number): void {
+	const container = getScrollContainer(contentEl.value);
+	if (container != null) {
+		container.scrollTop = Math.max(0, top);
 	} else {
-		const max = Math.max(0, window.document.documentElement.scrollHeight - window.innerHeight);
-		window.scrollTo(window.scrollX, max * ratio);
+		window.scrollTo(window.scrollX, Math.max(0, top));
 	}
 }
 
@@ -953,6 +1070,7 @@ function queueServerSave(chapterId: string, position: number, force = false): vo
 }
 
 function persistPosition(chapterId: string, position: number, force = false): void {
+	if (anchor && context.value?.chapter.id === chapterId) saveReaderAnchor(activeAccountId, chapterId, position, anchor);
 	if (activeAccountId == null) {
 		writeGuestChapterPosition(chapterId, position);
 		return;
@@ -960,18 +1078,116 @@ function persistPosition(chapterId: string, position: number, force = false): vo
 	queueServerSave(chapterId, position, force);
 }
 
-function handleScroll(): void {
+function observeReader(): void {
+	resizeObserver?.disconnect();
+	if (!contentEl.value) return;
+	resizeObserver = new ResizeObserver(() => {
+		if (!pageActive || restoring || !context.value) return;
+		if (isHorizontal.value) {
+			restoreHorizontalPosition(readingPosition.value);
+			handleHorizontalScroll();
+		} else {
+			if (anchor) restoreAnchor(readingPosition.value);
+			handleScroll();
+		}
+	});
+	resizeObserver.observe(contentEl.value);
+	const container = getScrollContainer(contentEl.value);
+	if (container) resizeObserver.observe(container);
+	handleScroll();
+}
+
+function edge(direction: Direction): ChapterContext | undefined {
+	return direction === 'previous' ? chapters.value[0] : chapters.value.at(-1);
+}
+
+async function extend(direction: Direction): Promise<void> {
+	const link = edge(direction)?.[direction];
+	const request = controller;
+	if (!link || !request || extending[direction] || chapters.value.some(item => item.chapter.id === link.id)) return;
+	extending[direction] = true;
+	edgeErrors[direction] = false;
+	try {
+		const item = await fetchChapter(link.id, request.signal);
+		if (request.signal.aborted || !pageActive || edge(direction)?.[direction]?.id !== link.id) return;
+		const list = chapters.value;
+		const active = list.findIndex(entry => entry.chapter.id === context.value?.chapter.id);
+		const nodes = sections();
+		const metrics = scrollMetrics();
+		const currentAnchor = isHorizontal.value ? currentSection() : null;
+		const anchorLeft = currentAnchor?.getBoundingClientRect().left ?? 0;
+		// Preserve every visible chapter plus a buffer on either side.
+		const lastVisible = isHorizontal.value && contentEl.value != null
+			? nodes.findLastIndex(node => node.getBoundingClientRect().left < contentEl.value!.getBoundingClientRect().left + contentEl.value!.clientWidth)
+			: nodes.findLastIndex(node => node.getBoundingClientRect().top < metrics.top + metrics.height);
+		if (direction === 'previous') {
+			if (active >= CHAPTER_BUFFER) return;
+			list.unshift(item);
+		} else {
+			if (list.length - 1 - lastVisible >= CHAPTER_BUFFER) return;
+			list.push(item);
+		}
+		const removed = direction === 'previous'
+			? list.splice(Math.max(active, lastVisible) + CHAPTER_BUFFER + 2)
+			: list.splice(0, Math.max(0, active - CHAPTER_BUFFER));
+		for (const old of removed) {
+			countsControllers.get(old.chapter.id)?.abort();
+			delete paragraphCommentCounts.value[old.chapter.id];
+		}
+		void loadParagraphCounts(item.chapter.id);
+		await nextTick();
+		if (request.signal.aborted || !pageActive || restoring) return;
+		if (isHorizontal.value) {
+			if (currentAnchor != null && contentEl.value != null) {
+				contentEl.value.scrollLeft += currentAnchor.getBoundingClientRect().left - anchorLeft;
+			}
+		} else {
+			restoreAnchor(readingPosition.value);
+		}
+	} catch {
+		if (!request.signal.aborted) edgeErrors[direction] = true;
+	} finally {
+		if (!request.signal.aborted) extending[direction] = false;
+	}
+}
+
+function handleScroll(event?: Event): void {
 	if (!pageActive || restoring || context.value == null) return;
-	const chapterId = context.value.chapter.id;
+	if (isHorizontal.value) {
+		handleHorizontalScroll(event);
+		return;
+	}
+	const metrics = scrollMetrics();
+	if (event && event.target !== (metrics.container ?? window.document)) return;
+	if (selectionMenu.value || window.getSelection()?.isCollapsed === false) updateSelectionMenu();
+	const nodes = sections();
+	const line = readingLine(metrics);
+	let index = nodes.findLastIndex(node => node.getBoundingClientRect().top <= line + 1);
+	index = Math.max(0, index);
+	if (metrics.max > 0 && metrics.scrollTop >= metrics.max - 1 && !edge('next')?.next) index = nodes.length - 1;
+	const item = chapters.value[index];
+	if (!item) return;
+	const changed = item.chapter.id !== context.value.chapter.id;
+	if (changed) {
+		flushProgress();
+		context.value = item;
+		updateChapterUrl(item.chapter.id);
+		recordLegacyProgress(item);
+		if (showSearch.value) runSearch(false);
+	}
+	anchor = captureAnchor(nodes[index], line);
 	const position = currentScrollPosition();
 	readingPosition.value = position;
-	if (chapterId === lastObservedChapterId && position === lastObservedPosition) return;
-	lastObservedChapterId = chapterId;
+	if (index < CHAPTER_BUFFER && !edgeErrors.previous) void extend('previous');
+	const lastVisible = nodes.findLastIndex(node => node.getBoundingClientRect().top < metrics.top + metrics.height);
+	if (nodes.length - 1 - lastVisible < CHAPTER_BUFFER && !edgeErrors.next) void extend('next');
+	if (!changed && position === lastObservedPosition && item.chapter.id === lastObservedChapterId) return;
+	lastObservedChapterId = item.chapter.id;
 	lastObservedPosition = position;
 	cancelScrollSaveTimer();
 	scrollSaveTimer = window.setTimeout(() => {
 		scrollSaveTimer = null;
-		persistPosition(chapterId, position);
+		persistPosition(item.chapter.id, position);
 	}, SAVE_DEBOUNCE_MS);
 }
 
@@ -1005,6 +1221,15 @@ function recordOpenedChapter(item: ChapterContext, position: number): void {
 	persistPosition(item.chapter.id, position, true);
 }
 
+function updateChapterUrl(chapterId: string): void {
+	const path = '/novels/' + encodeURIComponent(chapterId);
+	if (window.location.pathname === path) return;
+	syncingRouteChapterId = chapterId;
+	const query = new URLSearchParams(window.location.search);
+	for (const key of ['discussion', 'paragraph', 'comment']) query.delete(key);
+	router.replaceByPath(path + (query.size ? '?' + query.toString() : '') + window.location.hash);
+}
+
 async function restoreScrollPosition(position: number, chapterId: string, run: number): Promise<number | null> {
 	await nextTick();
 	if (run !== generation || context.value?.chapter.id !== chapterId) return null;
@@ -1021,8 +1246,22 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 
 	restoring = true;
 	try {
-		setScrollPosition(position);
-		await nextTick();
+		if (isHorizontal.value) {
+			anchor = null;
+			jumpToStart = null;
+			restoreHorizontalPosition(position);
+			await nextTick();
+		} else {
+			anchor = jumpToStart === chapterId ? null : readReaderAnchor(activeAccountId, chapterId, position);
+			jumpToStart = null;
+			// A saved paragraph near the end needs the following chapter for scroll space.
+			if (anchor && position === MAX_POSITION && context.value?.next) {
+				await extend('next');
+				if (run !== generation || !pageActive) return null;
+			}
+			restoreAnchor(position);
+			await nextTick();
+		}
 	} finally {
 		if (run === generation) restoring = false;
 	}
@@ -1031,12 +1270,20 @@ async function restoreScrollPosition(position: number, chapterId: string, run: n
 	readingPosition.value = actualPosition;
 	lastObservedChapterId = chapterId;
 	lastObservedPosition = actualPosition;
+	observeReader();
 	return actualPosition;
 }
 
 async function load(): Promise<void> {
 	flushProgress();
 	controller?.abort();
+	resizeObserver?.disconnect();
+	chapters.value = [];
+	anchor = null;
+	for (const direction of ['previous', 'next'] as const) {
+		extending[direction] = false;
+		edgeErrors[direction] = false;
+	}
 	const run = ++generation;
 	controller = null;
 	cancelScrollSaveTimer();
@@ -1047,9 +1294,10 @@ async function load(): Promise<void> {
 	loading.value = true;
 	failed.value = false;
 	readingPosition.value = 0;
-	countsController?.abort();
-	countsChapterId = '';
-	paragraphCommentCounts.value = {};
+	resetParagraphCounts();
+	paragraphComposer.value = null;
+	selectionMenu.value = null;
+	focusedComment.value = undefined;
 	selectedParagraph.value = null;
 
 	const accountId = $i?.id ?? null;
@@ -1058,13 +1306,16 @@ async function load(): Promise<void> {
 	try {
 		const loaded = await fetchChapter(props.novelId, current.signal);
 		if (run !== generation || current.signal.aborted) return;
+		chapters.value = [loaded];
 		context.value = loaded;
+		openDiscussionLink();
 		activeAccountId = accountId;
 		loading.value = false;
 		void loadParagraphCounts(loaded.chapter.id);
-		const savedPosition = accountId == null
+		const previousPosition = accountId == null
 			? readGuestChapterPosition(loaded.chapter.id) ?? 0
 			: loaded.progress?.position ?? 0;
+		const savedPosition = jumpToStart === loaded.chapter.id ? 0 : previousPosition;
 		pendingRestore = {
 			chapterId: loaded.chapter.id,
 			position: savedPosition,
@@ -1096,6 +1347,8 @@ function startPageListeners(): void {
 	if (!pageActive || listening) return;
 	window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
 	window.addEventListener('pagehide', onPageHide);
+	window.document.addEventListener('selectionchange', updateSelectionMenu);
+	window.addEventListener('resize', updateSelectionMenu);
 	listening = true;
 }
 
@@ -1103,14 +1356,40 @@ function stopPageListeners(): void {
 	if (!listening) return;
 	window.removeEventListener('scroll', handleScroll, { capture: true });
 	window.removeEventListener('pagehide', onPageHide);
+	window.document.removeEventListener('selectionchange', updateSelectionMenu);
+	window.removeEventListener('resize', updateSelectionMenu);
+	selectionMenu.value = null;
 	listening = false;
 }
 
 watch(reader, () => {
 	writeReaderPreferences(reader);
+}, { flush: 'post' });
+
+watch(() => reader.pageTurn, async () => {
+	if (!pageActive || context.value == null) return;
+	await nextTick();
+	if (!pageActive || context.value == null) return;
+	restoring = true;
+	try {
+		if (isHorizontal.value) {
+			restoreHorizontalPosition(readingPosition.value);
+		} else {
+			restoreAnchor(readingPosition.value);
+		}
+		await nextTick();
+	} finally {
+		restoring = false;
+	}
+	handleScroll();
 });
 
 watch([() => props.novelId, () => $i?.id], () => {
+	if (($i?.id ?? null) === activeAccountId && syncingRouteChapterId != null && props.novelId === syncingRouteChapterId && context.value?.chapter.id === syncingRouteChapterId) {
+		syncingRouteChapterId = null;
+		return;
+	}
+	syncingRouteChapterId = null;
 	void load();
 }, { immediate: true });
 
@@ -1136,29 +1415,66 @@ onActivated(() => {
 		})();
 	} else if (context.value != null && lastObservedChapterId === context.value.chapter.id && lastObservedPosition >= 0) {
 		restoring = true;
-		setScrollPosition(lastObservedPosition);
+		if (isHorizontal.value) {
+			restoreHorizontalPosition(lastObservedPosition);
+		} else {
+			restoreAnchor(lastObservedPosition);
+		}
 		readingPosition.value = lastObservedPosition;
+		observeReader();
 		restoring = false;
 	}
 });
 
 onDeactivated(() => {
+	paragraphComposer.value = null;
 	flushProgress();
 	pageActive = false;
+	resizeObserver?.disconnect();
 	stopPageListeners();
 	cancelScrollSaveTimer();
 });
 
 function onGlobalKeydown(ev: KeyboardEvent): void {
+	if (!pageActive || paragraphComposer.value) return;
+	if (context.value != null && drawer.value == null && !isEditableTarget(ev.target) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+		if (isHorizontalPaged.value) {
+			if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') {
+				ev.preventDefault();
+				void turnHorizontalPage(-1);
+				return;
+			}
+			if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') {
+				ev.preventDefault();
+				void turnHorizontalPage(ev.shiftKey ? -1 : 1);
+				return;
+			}
+		} else if (isVerticalPaged.value) {
+			const previous = ev.key === 'ArrowUp' || ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey);
+			const next = ev.key === 'ArrowDown' || ev.key === 'PageDown' || (ev.key === ' ' && !ev.shiftKey);
+			if (previous || next) {
+				ev.preventDefault();
+				void turnVerticalPage(previous ? -1 : 1);
+				return;
+			}
+		} else if (isHorizontalScroll.value) {
+			const previous = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' || ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey);
+			const next = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' || ev.key === 'PageDown' || (ev.key === ' ' && !ev.shiftKey);
+			if (previous || next) {
+				ev.preventDefault();
+				scrollHorizontalBy(previous ? -1 : 1);
+				return;
+			}
+		}
+	}
 	if (pageActive && context.value != null && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'f') {
 		ev.preventDefault();
 		openSearch();
 		return;
 	}
 	if (ev.key === 'Escape') {
-		if (showComments.value) showComments.value = false;
-		if (showSettings.value) showSettings.value = false;
-		if (showCatalog.value) showCatalog.value = false;
+		if (selectionMenu.value) clearSelection();
+		drawer.value = null;
 		if (showSearch.value) closeSearch();
 		return;
 	}
@@ -1177,13 +1493,11 @@ onBeforeUnmount(() => {
 	stopPageListeners();
 	flushProgress();
 	pageActive = false;
+	resizeObserver?.disconnect();
 	cancelScrollSaveTimer();
 	generation++;
 	controller?.abort();
-	catalogGeneration++;
-	catalogController?.abort();
-	countsController?.abort();
-	countsChapterId = '';
+	resetParagraphCounts();
 	clearSearchHighlights();
 	context.value = null;
 });
@@ -1192,35 +1506,23 @@ definePage(() => {
 	const current = context.value;
 	if (current == null) return { title: t.name, icon: 'ti ti-book' };
 	return {
-		title: current.book.title,
+		title: convertChineseText(current.chapter.title, reader.chineseConversion),
 		icon: 'ti ti-book',
 	};
 });
 </script>
 
 <style lang="scss" module>
-.progressRail {
-	position: sticky;
-	top: calc(var(--MI-stickyTop, 0px) + 4px);
-	z-index: 4;
-	height: 0;
-	pointer-events: none;
+.surface {
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	min-height: calc(100cqh - var(--MI-stickyTop, 0px));
+	overflow-anchor: none;
 }
 
-.progressTrack {
-	display: block;
-	height: 2px;
-	background: color-mix(in srgb, var(--MI_THEME-accent) 12%, transparent);
-	transform: translateY(-4px);
-}
-
-.progressBar {
-	display: block;
-	height: 100%;
-	background: var(--MI_THEME-accent);
-	box-shadow: 0 0 6px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
-	transform-origin: left center;
-	transition: transform 80ms linear;
+.finalChapter {
+	min-height: calc(100dvh - var(--MI-stickyTop, 0px) - 16px);
+	box-sizing: border-box;
 }
 
 .backLink {
@@ -1349,367 +1651,43 @@ definePage(() => {
 .ownerActions {
 	display: flex;
 	flex-shrink: 0;
-	gap: 2px;
-}
-
-.settingsOverlay {
-	position: fixed;
-	inset: 0;
-	z-index: 1000;
-	display: flex;
 	justify-content: flex-end;
-	background: var(--MI_THEME-modalBg);
+	gap: 2px;
+	margin-bottom: 4px;
 }
 
-.settingsPanel {
+.selectionMenu {
+	position: fixed;
+	z-index: 1000;
+	left: 0;
+	transform: translateX(clamp(8px, calc(var(--selection-x) - 50%), calc(100vw - 100% - 8px)));
 	display: flex;
-	flex-direction: column;
-	width: min(320px, 92vw);
-	height: 100%;
-	min-height: 0;
-	background: var(--MI-paper), var(--MI_THEME-bg);
-	color: var(--MI_THEME-fg);
-	border-left: solid 0.5px var(--MI_THEME-divider);
-	box-shadow: -12px 0 32px -20px rgb(0 0 0 / 0.5);
-}
+	width: max-content;
+	max-width: calc(100vw - 16px);
+	padding: 4px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 10px;
+	background: var(--MI_THEME-panel);
+	box-shadow: 0 4px 18px rgb(0 0 0 / 16%);
+	user-select: none;
 
-.settingsHeader {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 12px 14px 12px 18px;
-	border-bottom: solid 0.5px var(--MI_THEME-divider);
-	font-size: 0.95em;
-
-	strong {
+	button {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		gap: 6px;
+		padding: 9px 12px;
+		border-radius: 7px;
+		font-size: 0.9em;
+
+		&:hover, &:focus-visible {
+			background: var(--MI_THEME-panelHighlight);
+		}
+
+		&:last-child:not(:only-child) {
+			color: var(--MI_THEME-accent);
+		}
 	}
-}
-
-.settingsClose {
-	display: grid;
-	flex-shrink: 0;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border-radius: 8px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 70%, transparent);
-
-	&:hover {
-		background: var(--MI_THEME-panelHighlight);
-		color: var(--MI_THEME-fg);
-	}
-}
-
-.settingsBody {
-	flex: 1;
-	min-height: 0;
-	padding: 14px 16px;
-	overflow: auto;
-	overscroll-behavior: contain;
-}
-
-.settingsSection {
-	& + & {
-		margin-top: 16px;
-		padding-top: 16px;
-		border-top: solid 0.5px var(--MI_THEME-divider);
-	}
-}
-
-.sectionTitle {
-	margin-bottom: 8px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 58%, transparent);
-	font-size: 0.78em;
-	font-weight: 700;
-	letter-spacing: 0.05em;
-}
-
-.optionRow {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 5px;
-}
-
-.optionButton {
-	padding: 5px 11px;
-	border: solid 1px var(--MI_THEME-divider);
-	border-radius: 999px;
-	color: inherit;
-	font-size: 0.86em;
-	line-height: 1.4;
-
-	&:hover {
-		background: var(--MI_THEME-panelHighlight);
-	}
-}
-
-.optionActive {
-	border-color: var(--MI_THEME-accent);
-	color: var(--MI_THEME-accent);
-	background: var(--MI_THEME-accentedBg);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
-}
-
-.fontSelectors {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.fontSwitches {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin-top: 10px;
-
-	.switchRow {
-		margin-top: 0;
-	}
-}
-
-.settingRows {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.settingRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	min-height: 32px;
-}
-
-.settingLabel {
-	font-size: 0.86em;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 78%, transparent);
-}
-
-.stepper {
-	display: inline-flex;
-	flex-shrink: 0;
-	align-items: center;
-	padding: 2px;
-	border: solid 0.5px var(--MI_THEME-divider);
-	border-radius: 8px;
-	background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
-}
-
-.stepperButton {
-	display: grid;
-	place-items: center;
-	width: 26px;
-	height: 26px;
-	border-radius: 6px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
-	font-size: 0.82em;
-
-	&:hover:not(:disabled) {
-		background: var(--MI_THEME-panelHighlight);
-		color: var(--MI_THEME-fg);
-	}
-
-	&:disabled {
-		opacity: 0.28;
-		cursor: default;
-	}
-}
-
-.stepperValue {
-	min-width: 58px;
-	padding: 0 2px;
-	font-size: 0.82em;
-	font-variant-numeric: tabular-nums;
-	text-align: center;
-	white-space: nowrap;
-}
-
-.switchRow {
-	margin-top: 10px;
-}
-
-.settingsFooter {
-	flex-shrink: 0;
-	padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-	border-top: solid 0.5px var(--MI_THEME-divider);
-}
-
-.catalogHeaderText {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.catalogBookTitle {
-	overflow: hidden;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 58%, transparent);
-	font-size: 0.82em;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.catalogBody {
-	flex: 1;
-	min-height: 0;
-	padding: 8px 10px 14px;
-	overflow: auto;
-	overscroll-behavior: contain;
-}
-
-.catalogList {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.catalogGroup {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.catalogGroupTitle {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 4px 8px;
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.78);
-	font-size: 0.86em;
-
-	strong {
-		overflow-wrap: anywhere;
-	}
-
-	small {
-		flex-shrink: 0;
-		color: color(from var(--MI_THEME-fg) srgb r g b / 0.55);
-	}
-}
-
-.catalogItem {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	min-width: 0;
-	padding: 10px 12px;
-	border-radius: 9px;
-	color: inherit;
-	text-align: left;
-
-	&:hover {
-		background: var(--MI_THEME-panelHighlight);
-		text-decoration: none;
-	}
-}
-
-.catalogItemActive {
-	background: var(--MI_THEME-accentedBg);
-	color: var(--MI_THEME-accent);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
-}
-
-.catalogItemTitle {
-	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 4px 6px;
-	font-size: 0.94em;
-	font-weight: 600;
-	line-height: 1.45;
-}
-
-.catalogBadge {
-	padding: 1px 6px;
-	border-radius: 999px;
-	background: var(--MI_THEME-accentedBg);
-	color: var(--MI_THEME-accent);
-	font-size: 0.72em;
-	font-weight: 600;
-}
-
-.catalogExcerpt {
-	display: -webkit-box;
-	overflow: hidden;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
-	font-size: 0.8em;
-	line-height: 1.55;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-}
-
-.catalogMeta {
-	color: color-mix(in srgb, var(--MI_THEME-fg) 50%, transparent);
-	font-size: 0.75em;
-	font-variant-numeric: tabular-nums;
-}
-
-.catalogErrorRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-
-.settingsDrawerEnterActive,
-.settingsDrawerLeaveActive {
-	transition: background 220ms ease-out;
-
-	> .settingsPanel {
-		transition: transform 220ms ease-out;
-	}
-}
-
-.settingsDrawerEnterFrom,
-.settingsDrawerLeaveTo {
-	background: transparent;
-
-	> .settingsPanel {
-		transform: translateX(100%);
-	}
-}
-
-.defaultFont_builtin {
-	--novel-default-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-.defaultFont_serif {
-	--novel-default-font: Georgia, "Times New Roman", "Noto Serif", serif;
-}
-
-.defaultFont_sans {
-	--novel-default-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
-}
-
-.defaultFont_mono {
-	--novel-default-font: var(--MI-font-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-}
-
-.cjkFont_builtin {
-	--novel-cjk-font: system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-}
-
-.cjkFont_serif {
-	--novel-cjk-font: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK KR", serif;
-}
-
-.cjkFont_sans {
-	--novel-cjk-font: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK JP", sans-serif;
-}
-
-.cjkFont_kai {
-	--novel-cjk-font: "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif CJK SC", "Songti SC", serif;
-}
-
-.cjkFont_rounded {
-	--novel-cjk-font: "Hiragino Maru Gothic ProN", "YouYuan", "幼圆", "PingFang SC", "Noto Sans CJK SC", sans-serif;
 }
 
 .readerLayout {
@@ -1721,23 +1699,7 @@ definePage(() => {
 	container-type: inline-size;
 }
 
-.readerLayoutWithSidebar {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 356px;
-	gap: 24px;
-	align-items: start;
-}
-
-.commentsColumn {
-	position: sticky;
-	top: calc(var(--MI-stickyTop, 0px) + 16px);
-	height: min(760px, calc(100vh - var(--MI-stickyTop, 0px) - 32px));
-	min-height: 360px;
-	min-width: 0;
-}
-
 .page {
-	--novel-reading-font: var(--novel-default-font), var(--novel-cjk-font);
 	min-width: 0;
 	padding: clamp(8px, 2.5cqi, 20px) 0 clamp(24px, 6cqi, 56px);
 	overflow-wrap: anywhere;
@@ -1745,6 +1707,17 @@ definePage(() => {
 
 .chapterHeader {
 	min-width: 0;
+}
+
+.page h1 {
+	margin: 0;
+	color: var(--MI_THEME-fg);
+	font-family: var(--novel-reading-font);
+	font-size: clamp(1.65em, 5.8cqi, 2.45em);
+	font-weight: 700;
+	line-height: 1.32;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
 }
 
 .draft {
@@ -1759,52 +1732,11 @@ definePage(() => {
 	font-weight: 600;
 }
 
-.page h1 {
-	margin: 0;
-	color: var(--MI_THEME-fg);
-	font-family: var(--novel-reading-font);
-	font-size: clamp(1.65em, 5.8cqi, 2.45em);
-	font-weight: 700;
-	line-height: 1.32;
-	letter-spacing: -0.015em;
-	text-wrap: balance;
-}
-
-.byline {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 9px;
-	margin-top: 14px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 64%, transparent);
-	font-size: 0.86em;
-}
-
-.author {
-	--novel-author-avatar: 18px;
-
-	min-width: 0;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 72%, transparent);
-	overflow-wrap: anywhere;
-
-	&:hover {
-		color: var(--MI_THEME-accent);
-	}
-}
-
-.metaDivider {
-	color: color-mix(in srgb, var(--MI_THEME-fg) 34%, transparent);
-}
-
-.wordCount {
-	font-variant-numeric: tabular-nums;
-}
-
 .body {
-	margin-top: clamp(28px, 6cqi, 48px);
+	margin-top: clamp(12px, 2.5cqi, 20px);
 	max-width: 100%;
 	min-width: 0;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 92%, transparent);
+	color: var(--MI_THEME-fg);
 	font-family: var(--novel-reading-font);
 	font-weight: 400;
 	overflow-wrap: anywhere;
@@ -1818,58 +1750,36 @@ definePage(() => {
 		margin-right: -0.35em;
 		margin-left: -0.35em;
 		border-radius: 6px;
-		cursor: pointer;
-		transition: background 0.15s ease, box-shadow 0.15s ease;
+		cursor: text;
 	}
 
-	.paragraph:hover {
-		background: color-mix(in srgb, var(--MI_THEME-fg) 4%, transparent);
+	.onInteraction:not(:hover, :focus-within) .paragraphCount {
+		opacity: 0;
+		pointer-events: none;
 	}
 
-	.paragraphSelected {
-		background: color-mix(in srgb, var(--MI_THEME-accent) 9%, transparent);
-		box-shadow: inset 2px 0 0 var(--MI_THEME-accent);
-	}
-
-	.paragraphCommentButton {
+	.paragraphCount {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
-		gap: 0.22em;
-		margin-left: 0.55em;
-		padding: 0.16em 0.42em;
-		vertical-align: middle;
-		border-radius: 999px;
-		color: color-mix(in srgb, var(--MI_THEME-fg) 42%, transparent);
-		font-family: var(--MI-THEME-font, sans-serif);
-		font-size: 0.62em;
-		line-height: 1.2;
+		gap: 0.25em;
+		margin-inline-start: 0.5em;
+		padding: 0.25em 0.5em;
+		border-radius: 1em;
+		background: color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent);
+		color: var(--MI_THEME-accent);
+		font-size: 0.75em;
+		line-height: 1.3;
 		text-indent: 0;
-		opacity: 0.58;
-		transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+		vertical-align: middle;
+		user-select: none;
 
-		&:hover,
-		&:focus-visible {
-			background: color-mix(in srgb, var(--MI_THEME-accent) 12%, transparent);
-			color: var(--MI_THEME-accent);
-			opacity: 1;
+		&::after {
+			content: attr(data-count);
 		}
 
-		&[data-count]:not([data-count='']) {
-			background: color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent);
-			color: var(--MI_THEME-accent);
-			opacity: 1;
-
-			&::after {
-				content: attr(data-count);
-				font-variant-numeric: tabular-nums;
-			}
+		&:hover, &:focus-visible {
+			background: color-mix(in srgb, var(--MI_THEME-accent) 20%, transparent);
 		}
-	}
-
-	.paragraph:hover .paragraphCommentButton,
-	.paragraphSelected .paragraphCommentButton {
-		opacity: 1;
 	}
 
 	> p:last-child {
@@ -1880,6 +1790,118 @@ definePage(() => {
 	:global(.mfm-math-block) {
 		max-width: 100%;
 		overflow-x: auto;
+	}
+}
+
+.layout_kookit {
+	.body > p {
+		padding-block: 0.5em;
+		hyphens: auto;
+		hanging-punctuation: allow-end last;
+		widows: 2;
+		orphans: 2;
+	}
+
+	.chapterHeader h1 {
+		line-height: 1.6;
+		letter-spacing: 0;
+		text-indent: 0;
+	}
+}
+
+.layout_heti {
+	.body > p {
+		padding-block: 0.25em;
+		hyphens: auto;
+	}
+
+	.chapterHeader h1 {
+		font-weight: 600;
+		line-height: 1.5;
+		letter-spacing: 0.05em;
+	}
+
+	.body blockquote {
+		margin-inline: 2em;
+		padding: 0.75em 1em;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--MI_THEME-fg) 5%, transparent);
+	}
+
+	.body q {
+		quotes: "「" "」" "『" "』";
+	}
+}
+
+.layout_han {
+	.body > p {
+		hyphens: auto;
+	}
+
+	.chapterHeader h1 {
+		letter-spacing: 0.05em;
+	}
+
+	.body em {
+		font-style: normal;
+		font-weight: 700;
+		border-bottom: 2px dotted currentColor;
+		padding-bottom: 0.05em;
+	}
+}
+
+.layout_typo {
+	.body > p {
+	}
+
+	.chapterHeader h1 {
+		font-weight: 300;
+		line-height: 1.35;
+	}
+
+	.body blockquote {
+		position: relative;
+		margin: 1em 0;
+		padding-left: 1em;
+		border-left: 1px solid var(--MI_THEME-accent);
+		color: color-mix(in srgb, var(--MI_THEME-fg) 58%, transparent);
+		font-weight: 400;
+	}
+}
+
+.layout_tufte {
+	.chapterHeader h1 {
+		font-size: 2.8em;
+		font-weight: 400;
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+	}
+
+	.body {
+		font-variant-numeric: oldstyle-nums;
+	}
+
+	.body > p {
+		margin-top: var(--novel-paragraph-gap, 0.8em);
+	}
+
+	.body blockquote {
+		margin-inline: 1.5em;
+		padding-left: 1em;
+		border-left: 1px solid var(--MI_THEME-divider);
+		font-style: italic;
+	}
+}
+
+.layout_typebase {
+	.chapterHeader h1 {
+		font-size: 2.35em;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+	}
+
+	.body > p {
 	}
 }
 
@@ -1914,115 +1936,124 @@ definePage(() => {
 	text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
 }
 
-.navigation {
+.chapters {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	padding-top: 4px;
-	border-top: solid 0.5px var(--MI_THEME-divider);
-}
-
-.navGrid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 16px;
-}
-
-.navCard {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
 	min-width: 0;
-	min-height: 56px;
-	padding: 10px 0;
-	color: inherit;
-	overflow-wrap: anywhere;
+}
 
-	&:hover {
-		text-decoration: none;
-		color: var(--MI_THEME-accent);
+.horizontalPaged,
+.horizontalScroll {
+	display: block;
+	height: max(300px, calc(100dvh - var(--MI-stickyTop, 0px) - 156px));
+	column-count: 1;
+	column-gap: 32px;
+	column-fill: auto;
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
 	}
 
-	strong {
-		font-size: 0.94em;
-		font-weight: 600;
-		line-height: 1.45;
+	> .chapter + .chapter {
+		break-before: column;
 	}
 }
 
-.navDirection {
+.horizontalPaged {
+	touch-action: pan-y;
+}
+
+.horizontalScroll {
+	touch-action: pan-x;
+}
+
+.verticalPaged {
+	display: block;
+	height: max(300px, calc(100dvh - var(--MI-stickyTop, 0px) - 156px));
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior-y: contain;
+	scrollbar-width: none;
+	touch-action: pan-x;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.chapter {
+	min-width: 0;
+}
+
+.chapterTop {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 32px;
+	margin-bottom: 8px;
+}
+
+.chapterFooter {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	min-height: 56px;
+	padding: 8px 0 24px;
+	color: color-mix(in srgb, var(--MI_THEME-fg) 54%, transparent);
+	font-size: 0.85em;
+	text-align: center;
+}
+
+.chapterNavButton {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	color: color-mix(in srgb, var(--MI_THEME-fg) 62%, transparent);
-	font-size: 0.8em;
+	padding: 4px 8px;
+	border-radius: 8px;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+
+	&:hover:not(:disabled) {
+		background: var(--MI_THEME-panelHighlight);
+		color: var(--MI_THEME-fg);
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
 }
 
-.navNext {
-	align-items: flex-end;
-	text-align: right;
+.chapterPosition {
+	font-size: 0.95em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 
-.navNextSolo {
-	grid-column: 2;
+.end {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+
+	&::before,
+	&::after {
+		width: 32px;
+		height: 0.5px;
+		background: var(--MI_THEME-divider);
+		content: '';
+	}
 }
 
 @container (max-width: 560px) {
-	.navGrid {
-		grid-template-columns: 1fr;
-		gap: 0;
-	}
-
-	.navNextSolo {
-		grid-column: auto;
-	}
-
-	.navCard + .navCard {
-		margin-top: 4px;
-		padding-top: 16px;
-		border-top: solid 0.5px var(--MI_THEME-divider);
-	}
-
 	.page {
 		padding: 8px 0 28px;
 	}
 }
 
-@media (max-width: 900px) {
-	.readerLayoutWithSidebar {
-		display: block;
-	}
-
-	.commentsColumn {
-		position: fixed;
-		right: 0;
-		bottom: 0;
-		left: 0;
-		top: auto;
-		z-index: 120;
-		height: min(72vh, 640px);
-		min-height: 0;
-		max-height: none;
-		padding: 0 8px 8px;
-	}
-
-	.commentsColumn > * {
-		box-shadow: 0 -8px 28px rgb(0 0 0 / 22%);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.progressBar {
-		transition: none;
-	}
-
-	.settingsDrawerEnterActive,
-	.settingsDrawerLeaveActive {
-		transition: none;
-
-		> .settingsPanel {
-			transition: none;
-		}
-	}
-}
 </style>

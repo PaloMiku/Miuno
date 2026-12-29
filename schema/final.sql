@@ -3806,18 +3806,6 @@ CREATE TABLE public.novel_book (
 
 
 --
--- Name: novel_book_rating; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.novel_book_rating (
-    book_id character varying(32) NOT NULL,
-    user_id character varying(32) NOT NULL,
-    rating smallint NOT NULL,
-    CONSTRAINT novel_book_rating_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
-);
-
-
---
 -- Name: novel_bookshelf; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6674,14 +6662,6 @@ ALTER TABLE ONLY public.novel_book
 
 
 --
--- Name: novel_book_rating novel_book_rating_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_pkey PRIMARY KEY (book_id, user_id);
-
-
---
 -- Name: novel_bookshelf novel_bookshelf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8935,13 +8915,6 @@ CREATE INDEX novel_book_chapter_idx ON public.novel USING btree (book_id, id);
 
 
 --
--- Name: novel_book_rating_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX novel_book_rating_user_idx ON public.novel_book_rating USING btree (user_id);
-
-
---
 -- Name: novel_bookshelf_user_book_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10291,22 +10264,6 @@ ALTER TABLE ONLY public.novel_book
 
 ALTER TABLE ONLY public.novel
     ADD CONSTRAINT novel_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
-
-
---
--- Name: novel_book_rating novel_book_rating_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.novel_book(id) ON DELETE CASCADE;
-
-
---
--- Name: novel_book_rating novel_book_rating_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.novel_book_rating
-    ADD CONSTRAINT novel_book_rating_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
 
 
 --

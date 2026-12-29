@@ -7,12 +7,13 @@ import { h, render } from 'vue';
 import { Schema } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView, Decoration, DecorationSet } from 'prosemirror-view';
-import { body } from './mfm-source.js';
 import { novelTextColorClass, segmentTextColoring } from '@@/js/novel-text-coloring.js';
+import { body } from './mfm-source.js';
 import type { AppContext } from 'vue';
 import type { Node } from 'prosemirror-model';
 import type { TextRange } from './text.js';
 import type { Part } from './mfm-source.js';
+import { parseNovelRichText } from '@/pages/novels/rich-text.js';
 import MkMfm from '@/components/global/MkMfm.js';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -31,8 +32,25 @@ const schema = new Schema({
 			attrs: { source: {} },
 			toDOM: node => ['span', node.attrs.source],
 		},
+		image: {
+			inline: true, group: 'inline', atom: true,
+			attrs: { source: {}, alt: {}, url: {} },
+			toDOM: node => ['img', { src: node.attrs.url, alt: node.attrs.alt, 'data-source': node.attrs.source, contenteditable: 'false' }],
+		},
 	},
 });
+
+function richInline(value: string): Node[] {
+	const nodes: Node[] = [];
+	for (const fragment of parseNovelRichText(value)) {
+		if (fragment.type === 'text') {
+			if (fragment.value) nodes.push(schema.text(fragment.value));
+		} else {
+			nodes.push(schema.node('image', { source: fragment.source, alt: fragment.alt, url: fragment.url }));
+		}
+	}
+	return nodes;
+}
 
 function documentFor(text: string, parts: Part[]) {
 	function content(range: TextRange, children: Part[]): Node[] {
@@ -40,7 +58,7 @@ function documentFor(text: string, parts: Part[]) {
 		let offset = range.start;
 
 		function gap(end: number) {
-			if (end > offset) nodes.push(schema.text(text.slice(offset, end)));
+			if (end > offset) nodes.push(...richInline(text.slice(offset, end)));
 		}
 
 		for (const p of children) {
@@ -48,7 +66,7 @@ function documentFor(text: string, parts: Part[]) {
 			if (p.kind === 'emojiCode') {
 				nodes.push(schema.node('emoji', { source: text.slice(p.start, p.end) }));
 			} else if (p.kind === 'raw') {
-				nodes.push(schema.node('span', { kind: 'raw', open: '', close: '' }, schema.text(text.slice(p.start, p.end))));
+				nodes.push(schema.node('span', { kind: 'raw', open: '', close: '' }, richInline(text.slice(p.start, p.end))));
 			} else {
 				nodes.push(schema.node('span', { kind: p.kind, open: p.open, close: p.close }, content(body(p), p.children)));
 			}
@@ -76,7 +94,7 @@ function indexDocument(doc: Node) {
 		if (node.isText) {
 			for (let i = 1; i <= node.nodeSize; i++) offsets.push(text.length + i);
 			text += node.text;
-		} else if (node.type.name === 'emoji') {
+		} else if (node.type.name === 'emoji' || node.type.name === 'image') {
 			append(node.attrs.source);
 		} else {
 			append(node.attrs.open);
@@ -294,7 +312,7 @@ export function mountVisualEditor(host: HTMLElement, context: AppContext, option
 		deleteAtBoundary: (backward: boolean) => deleteAtBoundary(view, backward),
 		atBoundary() {
 			const { $from, empty } = view.state.selection;
-			return empty && ($from.nodeAfter?.type.name === 'span' || $from.nodeBefore?.type.name === 'span');
+			return empty && ($from.nodeAfter?.type.name === 'span' || $from.nodeBefore?.type.name === 'span' || $from.nodeAfter?.type.name === 'image' || $from.nodeBefore?.type.name === 'image');
 		},
 		flush: () => options.change(index.text, rangeOf(view.state)),
 		destroy() {

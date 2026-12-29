@@ -19,7 +19,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				[$style.t_followRequestAccepted]: notification.type === 'followRequestAccepted',
 				[$style.t_receiveFollowRequest]: notification.type === 'receiveFollowRequest',
 				[$style.t_renote]: notification.type === 'renote',
-				[$style.t_reply]: notification.type === 'reply',
+				[$style.t_reply]: notification.type === 'reply' || notification.type === 'novelCommentReply',
+				[$style.t_novelLike]: notification.type === 'novelCommentLike',
 				[$style.t_mention]: notification.type === 'mention',
 				[$style.t_quote]: notification.type === 'quote',
 				[$style.t_pollEnded]: notification.type === 'pollEnded',
@@ -37,7 +38,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i v-else-if="notification.type === 'receiveFollowRequest'" class="ti ti-clock"></i>
 			<i v-else-if="notification.type === 'followRequestAccepted'" class="ti ti-check"></i>
 			<i v-else-if="notification.type === 'renote'" class="ti ti-repeat"></i>
-			<i v-else-if="notification.type === 'reply'" class="ti ti-arrow-back-up"></i>
+			<i v-else-if="notification.type === 'novelCommentLike'" class="ti ti-heart-filled"></i>
+			<i v-else-if="notification.type === 'reply' || notification.type === 'novelCommentReply'" class="ti ti-arrow-back-up"></i>
 			<i v-else-if="notification.type === 'mention'" class="ti ti-at"></i>
 			<i v-else-if="notification.type === 'quote'" class="ti ti-quote"></i>
 			<i v-else-if="notification.type === 'pollEnded'" class="ti ti-chart-arrows"></i>
@@ -78,11 +80,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="notification.type === 'reaction:grouped' && notification.note.reactionAcceptance === 'likeOnly'">{{ i18n.tsx._notification.likedBySomeUsers({ n: getActualReactedUsersCount(notification) }) }}</span>
 			<span v-else-if="notification.type === 'reaction:grouped'">{{ i18n.tsx._notification.reactedBySomeUsers({ n: getActualReactedUsersCount(notification) }) }}</span>
 			<span v-else-if="notification.type === 'renote:grouped'">{{ i18n.tsx._notification.renotedBySomeUsers({ n: notification.users.length }) }}</span>
+			<MkA v-else-if="notification.type === 'novelCommentLike'" :class="$style.headerName" :to="notification.readerUrl">
+				{{ i18n.tsx._notification.novelCommentLike({ name: notification.user.name || notification.user.username }) }}
+			</MkA>
+			<MkA v-else-if="notification.type === 'novelCommentReply'" :class="$style.headerName" :to="notification.readerUrl">
+				{{ i18n.tsx._notification.novelCommentReply({ name: notification.user.name || notification.user.username }) }}
+			</MkA>
 			<span v-else-if="notification.type === 'app'">{{ notification.header }}</span>
 			<MkTime v-if="withTime" :time="notification.createdAt" :class="$style.headerTime"/>
 		</header>
 		<div>
-			<MkA v-if="notification.type === 'reaction' || notification.type === 'reaction:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
+			<MkA v-if="notification.type === 'novelCommentLike' || notification.type === 'novelCommentReply'" :class="$style.text" :to="notification.readerUrl">
+				<i class="ti ti-book"></i> {{ notification.bookTitle }} · {{ notification.excerpt }}
+			</MkA>
+			<MkA v-else-if="notification.type === 'reaction' || notification.type === 'reaction:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
 				<Mfm :text="getNoteSummary(notification.note)" :plain="true" :nowrap="true" :author="notification.note.user"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
@@ -338,6 +349,10 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 .t_quote {
 	background: var(--eventRenote);
 	pointer-events: none;
+}
+
+.t_novelLike {
+	background: var(--MI_THEME-love, #e34d72);
 }
 
 .t_reply {

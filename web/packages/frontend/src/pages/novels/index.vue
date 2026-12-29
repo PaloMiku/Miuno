@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
-	<div v-if="tab === 'explore'" key="explore" class="_spacer" style="--MI_SPACER-w: 880px;">
-		<NovelList mode="explore"/>
+	<div v-if="tab === 'explore'" key="explore" class="_spacer" style="--MI_SPACER-w: 900px;">
+		<NovelDiscover @openShelf="tab = 'shelf'"/>
 	</div>
 	<div v-else-if="tab === 'shelf'" :key="'shelf:' + ($i?.id ?? 'guest')" class="_spacer" style="--MI_SPACER-w: 700px;">
 		<NovelList mode="shelf"/>
@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import type { PageHeaderItem } from '@/types/page-header.js';
+import NovelDiscover from './NovelDiscover.vue';
 import NovelList from './NovelList.vue';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
@@ -28,7 +29,14 @@ import { useRouter } from '@/router.js';
 
 const router = useRouter();
 const t = i18n.ts._novels;
-const tab = ref('explore');
+
+function initialTab(): string {
+	const requested = new URLSearchParams(window.location.search).get('tab');
+	if (requested === 'shelf' || requested === 'mine') return requested;
+	return 'explore';
+}
+
+const tab = ref(initialTab());
 
 const headerActions = computed<PageHeaderItem[]>(() => $i ? [
 	{
@@ -72,6 +80,13 @@ const headerTabs = computed(() => {
 watch(() => $i?.id, () => {
 	if ($i == null && tab.value !== 'explore') tab.value = 'explore';
 });
+
+watch(tab, value => {
+	const path = value === 'explore' ? '/novels' : `/novels?tab=${value}`;
+	if (window.location.pathname + window.location.search !== path) {
+		router.replaceByPath(path);
+	}
+}, { flush: 'post' });
 
 definePage(() => ({ title: t.name, icon: 'ti ti-book' }));
 </script>

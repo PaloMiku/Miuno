@@ -11,23 +11,24 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 12px;
-	padding: 16px 20px;
+	flex-wrap: nowrap;
+	gap: 8px 10px;
+	padding: 12px 16px;
 	border-bottom: solid 0.5px var(--MI_THEME-divider);
 }
 
 .catalogTitle {
 	display: flex;
+	flex: none;
 	align-items: baseline;
 	flex-wrap: wrap;
-	gap: 6px 10px;
+	gap: 4px 6px;
 	min-width: 0;
 
 	strong {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: 4px;
 		font-size: 1em;
 	}
 
@@ -122,36 +123,6 @@
 	}
 }
 
-.chapterActions {
-	display: flex;
-	flex: none;
-	align-items: center;
-}
-
-.chapterToggle {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	align-self: stretch;
-	padding: 0 12px;
-	border: 0;
-	background: transparent;
-	color: color(from var(--MI_THEME-fg) srgb r g b / 0.68);
-	font: inherit;
-	font-size: 0.84em;
-	cursor: pointer;
-
-	&:hover:not(:disabled) {
-		color: var(--MI_THEME-accent);
-		background: var(--MI_THEME-panelHighlight);
-	}
-
-	&:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-}
-
 .errorRow {
 	display: flex;
 	align-items: center;
@@ -173,8 +144,7 @@
 		padding: 14px 16px;
 	}
 
-	.edit,
-	.chapterToggle {
+	.edit {
 		padding: 14px 10px;
 
 		span {

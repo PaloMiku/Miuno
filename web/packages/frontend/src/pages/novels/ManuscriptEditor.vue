@@ -6,9 +6,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <section ref="rootEl" :class="$style.manuscript">
 	<header :class="$style.workspaceHeader">
-		<div :class="$style.leading">
-			<slot name="back"></slot>
-		</div>
 		<div :class="$style.headerControls">
 			<div :class="$style.modeSwitch" role="group" :aria-label="editLabel">
 				<button
@@ -41,13 +38,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<button
 				type="button"
-				:class="[$style.modeButton, $style.textColorButton, { [$style.modeActive]: reader.textColoring }]"
+				:class="$style.actionButton"
+				:disabled="disabled"
+				:aria-label="t.importMarkdown"
+				:title="t.importMarkdown"
+				@click="chooseMarkdownFile"
+			>
+				<i class="ti ti-file-import"></i>
+				<span :class="$style.actionLabel">{{ t.importMarkdown }}</span>
+			</button>
+			<input
+				ref="importInput"
+				type="file"
+				accept=".md,.markdown,.mkd,.txt,text/markdown,text/plain"
+				hidden
+				@change="importMarkdownFile"
+			>
+			<button
+				type="button"
+				:class="[$style.actionButton, { [$style.modeActive]: reader.textColoring }]"
+				:aria-label="t.readerTextColoring"
 				:aria-pressed="reader.textColoring"
 				:title="t.readerTextColoring"
 				@click="toggleTextColoring"
 			>
 				<i class="ti ti-palette"></i>
-				{{ t.readerTextColoring }}
+				<span :class="$style.actionLabel">{{ t.readerTextColoring }}</span>
 			</button>
 		</div>
 	</header>
@@ -131,7 +147,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</h1>
 				<div v-if="author" :class="$style.previewByline">@{{ author }}</div>
 				<div :class="[$style.previewBody, { [$style.placeholder]: bodyEmpty }]">
-					<MkMfm v-if="!bodyEmpty" :text="body" :textColoring="reader.textColoring"/>
+					<template v-if="!bodyEmpty">
+						<p v-for="(paragraph, index) in bodyParagraphs" :key="index">
+							<NovelRichText :text="paragraph" :textColoring="reader.textColoring"/>
+						</p>
+					</template>
 					<template v-else>{{ bodyLabel }}</template>
 				</div>
 			</article>
@@ -142,22 +162,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, nextTick, onActivated, reactive, ref, useTemplateRef } from 'vue';
+import { getScrollContainer } from '@@/js/scroll.js';
+import { markdownToManuscript } from './markdown-import.js';
+import { splitNovelParagraphs } from './rich-text.js';
+import NovelRichText from './NovelRichText.vue';
+import { readReaderPreferences, writeReaderPreferences } from './reader.js';
 import type { TextRange } from '@/composer/text.js';
 import MkComposerEditor from '@/components/MkComposerEditor.vue';
-import MkMfm from '@/components/global/MkMfm.js';
-import { getScrollContainer } from '@@/js/scroll.js';
 import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
 import { genId } from '@/utility/id.js';
-import { readReaderPreferences, writeReaderPreferences } from './reader.js';
 
 type EditMode = 'visual' | 'source';
 type EditorMode = EditMode | 'preview';
 type FocusField = 'title' | 'series' | 'composer';
 type ComposerHandle = {
 	focus: () => void;
+	getText: () => string;
 	getSelection: () => TextRange;
 	setSelection: (range: TextRange) => void;
+	replaceRange: (range: TextRange, value: string) => void;
 };
+
+const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 
 const props = withDefaults(defineProps<{
 	title: string;
@@ -199,6 +226,7 @@ const seriesFeedbackId = genId();
 const rootEl = ref<HTMLElement | null>(null);
 const titleInput = useTemplateRef<HTMLInputElement>('titleInput');
 const seriesInput = useTemplateRef<HTMLInputElement>('seriesInput');
+const importInput = useTemplateRef<HTMLInputElement>('importInput');
 const composerHost = useTemplateRef<HTMLElement>('composerHost');
 const composer = useTemplateRef<ComposerHandle>('composer');
 let savedScrollTop = 0;
@@ -221,6 +249,7 @@ const seriesModel = computed({
 
 const titleEmpty = computed(() => props.title.trim() === '');
 const bodyEmpty = computed(() => props.body.trim() === '');
+const bodyParagraphs = computed(() => splitNovelParagraphs(props.body));
 const seriesHasValue = computed(() => props.series !== '');
 const seriesPresent = computed(() => props.series.trim() !== '');
 const titleLength = computed(() => Array.from(props.title).length);
@@ -235,6 +264,40 @@ function refreshReaderPreferences(): void {
 function toggleTextColoring(): void {
 	reader.textColoring = !reader.textColoring;
 	writeReaderPreferences(reader);
+}
+
+function chooseMarkdownFile(): void {
+	if (props.disabled) return;
+	importInput.value?.click();
+}
+
+async function importMarkdownFile(event: Event): Promise<void> {
+	const input = event.currentTarget;
+	if (!(input instanceof HTMLInputElement)) return;
+	const file = input.files?.[0];
+	input.value = '';
+	if (!file || props.disabled) return;
+	if (file.size > MAX_IMPORT_FILE_BYTES) {
+		await os.alert({ type: 'error', text: t.importMarkdownTooLarge });
+		return;
+	}
+
+	try {
+		const imported = markdownToManuscript(await file.text());
+		if (imported === '') return;
+		if (props.body.trim() !== '') {
+			const { canceled } = await os.confirm({ type: 'warning', text: t.importMarkdownConfirm });
+			if (canceled) return;
+		}
+		const target = composer.value;
+		if (target) {
+			target.replaceRange({ start: 0, end: target.getText().length }, imported);
+		} else {
+			emit('update:body', imported);
+		}
+	} catch {
+		await os.alert({ type: 'error', text: t.importMarkdownError });
+	}
 }
 
 function rememberFocus(event: FocusEvent): void {

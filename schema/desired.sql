@@ -4622,11 +4622,3 @@ CREATE TABLE public.novel_comment_like (
     PRIMARY KEY (comment_id, user_id)
 );
 CREATE INDEX novel_comment_like_user_idx ON public.novel_comment_like (user_id);
-
-CREATE TABLE public.novel_book_rating (
-    book_id character varying(32) NOT NULL REFERENCES public.novel_book(id) ON DELETE CASCADE,
-    user_id character varying(32) NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
-    rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    PRIMARY KEY (book_id, user_id)
-);
-CREATE INDEX novel_book_rating_user_idx ON public.novel_book_rating (user_id);

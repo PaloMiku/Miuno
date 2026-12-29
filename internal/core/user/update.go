@@ -498,9 +498,24 @@ func (s *Service) Update(ctx context.Context, me *sqlc.User, opts UpdateOptions)
 			return nil, err
 		}
 
+		var unlocked map[string]bool
 		decorations := make([]AvatarDecoration, 0, len(opts.AvatarDecorations.Value))
 		for _, decoration := range opts.AvatarDecorations.Value {
-			if !allowed[decoration.ID] {
+			if _, builtin := builtinFrame(decoration.ID); builtin {
+				if unlocked == nil {
+					frames, err := s.UnlockedFrames(ctx, me.ID)
+					if err != nil {
+						return nil, err
+					}
+					unlocked = make(map[string]bool, len(frames))
+					for _, frame := range frames {
+						unlocked[frame.ID] = true
+					}
+				}
+				if !unlocked[decoration.ID] {
+					return nil, ErrRestrictedByRole
+				}
+			} else if !allowed[decoration.ID] {
 				continue
 			}
 			decorations = append(decorations, AvatarDecoration{

@@ -574,6 +574,9 @@ func (c *PackCache) decorationsOf(ctx context.Context, u *sqlc.User) ([]packedAv
 
 	for _, decoration := range used {
 		url, ok := urls[decoration.ID]
+		if frame, builtin := builtinFrame(decoration.ID); builtin {
+			url, ok = c.service.cfg.URL+frame.Path, true
+		}
 		if !ok {
 			continue
 		}

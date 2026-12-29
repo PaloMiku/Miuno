@@ -2,7 +2,9 @@ import { ModerationLogPayloads } from './consts.js';
 import {
 	Announcement,
 	EmojiDetailed,
-	MeDetailed,
+	MeDetailed as BaseMeDetailed,
+	Notification as BaseNotification,
+	UserLite,
 	Note,
 	Page,
 	Role,
@@ -19,6 +21,23 @@ import type {
 
 export * from './autogen/entities.js';
 export * from './autogen/models.js';
+
+export type NovelNotificationType = 'novelCommentReply' | 'novelCommentLike';
+
+export type Notification = BaseNotification | {
+	id: string;
+	createdAt: string;
+	type: NovelNotificationType;
+	user: UserLite;
+	userId: string;
+	readerUrl: string;
+	bookTitle: string;
+	excerpt: string;
+};
+
+export type MeDetailed = BaseMeDetailed & {
+	notificationRecieveConfig: Partial<Record<NovelNotificationType, BaseMeDetailed['notificationRecieveConfig']['reply']>>;
+};
 
 export type ID = string;
 export type DateString = string;

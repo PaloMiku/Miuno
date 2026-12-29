@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PaloMiku/miuno/internal/core/notification"
 	"github.com/PaloMiku/miuno/internal/db"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mid"
@@ -28,12 +29,13 @@ var (
 )
 
 type Service struct {
-	pool    *db.Pool
-	queries *sqlc.Queries
+	pool          *db.Pool
+	queries       *sqlc.Queries
+	notifications *notification.Service
 }
 
-func NewService(pool *db.Pool, q *sqlc.Queries) *Service {
-	return &Service{pool: pool, queries: q}
+func NewService(pool *db.Pool, q *sqlc.Queries, notifications *notification.Service) *Service {
+	return &Service{pool: pool, queries: q, notifications: notifications}
 }
 
 func (s *Service) List(ctx context.Context, owner, author, series, before string) ([]sqlc.NovelListRow, error) {

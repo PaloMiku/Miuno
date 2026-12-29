@@ -145,6 +145,8 @@ type Notification struct {
 	// NotifierID is the account that caused the notification. It is empty
 	// when the notification has no notifier.
 	NotifierID string
+	// NovelCommentID identifies the reply or the liked comment.
+	NovelCommentID string
 	// NoteID is the note the notification is about.
 	NoteID string
 	// TargetNoteID is the note a renote notification renotes.

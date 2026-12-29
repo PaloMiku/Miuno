@@ -247,6 +247,14 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 						data,
 					}];
 
+				case 'novelCommentReply':
+				case 'novelCommentLike':
+					return [i18n.tsx._notification[data.body.type]({ name: getUserName(data.body.user) }), {
+						body: data.body.bookTitle + ' · ' + data.body.excerpt,
+						icon: data.body.user.avatarUrl ?? undefined,
+						data,
+					}];
+
 				case 'app':
 					return [data.body.header ?? data.body.body, {
 						body: data.body.header ? data.body.body : '',
