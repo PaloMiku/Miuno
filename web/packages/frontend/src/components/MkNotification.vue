@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<img v-else-if="'icon' in notification && notification.icon != null" :class="[$style.icon, $style.icon_app]" :src="notification.icon" alt=""/>
 		<div
 			:class="[$style.subIcon, {
+				[$style.t_reaction]: notification.type === 'reaction',
 				[$style.t_follow]: notification.type === 'follow',
 				[$style.t_followRequestAccepted]: notification.type === 'followRequestAccepted',
 				[$style.t_receiveFollowRequest]: notification.type === 'receiveFollowRequest',
@@ -58,8 +59,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				v-else-if="notification.type === 'reaction'"
 				:withTooltip="true"
 				:reaction="addLocalEmojiHost(notification.reaction)"
-				:noStyle="true"
-				style="width: 100%; height: 100% !important; object-fit: contain;"
 			/>
 		</div>
 	</div>
@@ -170,8 +169,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkReactionIcon
 							:withTooltip="true"
 							:reaction="addLocalEmojiHost(reaction.reaction)"
-							:noStyle="true"
-							style="width: 100%; height: 100% !important; object-fit: contain;"
 						/>
 					</div>
 				</div>
@@ -334,6 +331,13 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 	&:empty {
 		display: none;
 	}
+}
+
+.t_reaction > img, .reactionsItemReaction > img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
 }
 
 .t_follow, .t_followRequestAccepted, .t_receiveFollowRequest {
