@@ -36,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				@activatePage="activatePage"
 				@closePage="closePage"
 				@addPage="addPage"
+				@setPageType="setPageType"
 				@updatePageUrl="updatePageUrl"
 				@update:width="panelWidth = $event"
 				@close="closePanel"
@@ -120,7 +121,7 @@ function isShellPanelPage(value: unknown): value is ShellPanelPage {
 	if (typeof value !== 'object' || value == null) return false;
 	const page = value as { id?: unknown; type?: unknown; url?: unknown };
 	if (typeof page.id !== 'string' || page.id === '') return false;
-	if (page.type === 'widgets') return true;
+	if (page.type === 'blank' || page.type === 'widgets' || page.type === 'agent') return true;
 	if (page.type === 'browser') return page.url == null || typeof page.url === 'string';
 	return false;
 }
@@ -183,7 +184,14 @@ function activatePage(id: string): void {
 	if (panelPages.value.some(page => page.id === id)) panelActivePageId.value = id;
 }
 
-function addPage(type: ShellPanelPageType): void {
+function addPage(type?: ShellPanelPageType): void {
+	if (type == null) {
+		const page: ShellPanelPage = { id: createPageId(), type: 'blank' };
+		panelPages.value = [...panelPages.value, page];
+		panelActivePageId.value = page.id;
+		return;
+	}
+
 	if (type === 'widgets' || type === 'agent') {
 		const existing = panelPages.value.find(page => page.type === type);
 		if (existing != null) {
@@ -199,6 +207,24 @@ function addPage(type: ShellPanelPageType): void {
 	const page: ShellPanelPage = { id: createPageId(), type: 'browser', url: null };
 	panelPages.value = [...panelPages.value, page];
 	panelActivePageId.value = page.id;
+}
+
+function setPageType(id: string, type: ShellPanelPageType): void {
+	const page = panelPages.value.find(item => item.id === id);
+	if (page == null || page.type !== 'blank') return;
+
+	if (type === 'widgets' || type === 'agent') {
+		const existing = panelPages.value.find(item => item.type === type && item.id !== id);
+		if (existing != null) {
+			panelPages.value = panelPages.value.filter(item => item.id !== id);
+			panelActivePageId.value = existing.id;
+			return;
+		}
+		panelPages.value = panelPages.value.map(item => item.id === id ? { id, type } : item);
+		return;
+	}
+
+	panelPages.value = panelPages.value.map(item => item.id === id ? { id, type: 'browser', url: null } : item);
 }
 
 function closePage(id: string): void {
@@ -260,6 +286,7 @@ provide(DI.shellPanel, {
 	toggle: togglePanel,
 	open: openPanel,
 	addPage,
+	setPageType,
 	closePage,
 	activatePage,
 });

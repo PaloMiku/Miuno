@@ -50,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</button>
 					</div>
 				</div>
-				<button v-tooltip="i18n.ts.add" class="_button" :class="$style.action" :aria-label="i18n.ts.add" @click.stop="openAddMenu">
+				<button v-tooltip="i18n.ts.add" class="_button" :class="$style.action" :aria-label="i18n.ts.add" @click.stop="emit('addPage')">
 					<i class="ti ti-plus"></i>
 				</button>
 				<button v-tooltip="i18n.ts.close" class="_button" :class="$style.action" :aria-label="i18n.ts.close" @click="emit('close')">
@@ -93,12 +93,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 				/>
 			</div>
 
-			<div v-else :class="[$style.body, $style.empty]">
-				<div>{{ i18n.ts.add }}</div>
+			<div
+				v-else
+				:id="activeBlankPage ? `miuno-panel-page-${activeBlankPage.id}` : undefined"
+				:role="activeBlankPage ? 'tabpanel' : undefined"
+				:aria-labelledby="activeBlankPage ? `miuno-panel-tab-${activeBlankPage.id}` : undefined"
+				:class="[$style.body, $style.empty]"
+			>
+				<div>{{ activeBlankPage ? i18n.ts._pages.newPage : i18n.ts.add }}</div>
 				<div class="_buttons">
-					<button class="_borderButton" @click="emit('addPage', 'widgets')">{{ i18n.ts.widgets }}</button>
-					<button class="_borderButton" @click="emit('addPage', 'agent')">{{ i18n.ts.agent }}</button>
-					<button class="_borderButton" @click="emit('addPage', 'browser')">{{ i18n.ts.browser }}</button>
+					<button class="_borderButton" @click="chooseFeature('widgets')">{{ i18n.ts.widgets }}</button>
+					<button class="_borderButton" @click="chooseFeature('agent')">{{ i18n.ts.agent }}</button>
+					<button class="_borderButton" @click="chooseFeature('browser')">{{ i18n.ts.browser }}</button>
 				</div>
 			</div>
 
@@ -134,7 +140,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(ev: 'activatePage', id: string): void;
 	(ev: 'closePage', id: string): void;
-	(ev: 'addPage', type: ShellPanelPageType): void;
+	(ev: 'addPage', type?: ShellPanelPageType): void;
+	(ev: 'setPageType', id: string, type: ShellPanelPageType): void;
 	(ev: 'updatePageUrl', id: string, url: string): void;
 	(ev: 'update:width', value: number): void;
 	(ev: 'close'): void;
@@ -199,11 +206,22 @@ const activeBrowserPage = computed(() => {
 	return page?.type === 'browser' ? page : null;
 });
 
-const hasWidgetsPage = computed(() => props.pages.some(page => page.type === 'widgets'));
+const activeBlankPage = computed(() => {
+	const page = activePage.value;
+	return page?.type === 'blank' ? page : null;
+});
 
-const hasAgentPage = computed(() => props.pages.some(page => page.type === 'agent'));
+function chooseFeature(type: ShellPanelPageType): void {
+	const blank = activeBlankPage.value;
+	if (blank != null) {
+		emit('setPageType', blank.id, type);
+	} else {
+		emit('addPage', type);
+	}
+}
 
 function pageIcon(page: ShellPanelPage): string {
+	if (page.type === 'blank') return 'ti ti-file';
 	if (page.type === 'widgets') return 'ti ti-apps';
 	if (page.type === 'agent') return 'ti ti-robot';
 	return 'ti ti-world';
@@ -218,6 +236,7 @@ const panelStyle = computed(() => {
 });
 
 function pageLabel(page: ShellPanelPage): string {
+	if (page.type === 'blank') return i18n.ts._pages.newPage;
 	if (page.type === 'widgets') return i18n.ts.widgets;
 	if (page.type === 'agent') return i18n.ts.agent;
 	if (page.url != null) {
@@ -228,27 +247,6 @@ function pageLabel(page: ShellPanelPage): string {
 		}
 	}
 	return i18n.ts.browser;
-}
-
-function openAddMenu(ev: PointerEvent): void {
-	const anchor = ev.currentTarget;
-	if (!(anchor instanceof HTMLElement)) return;
-
-	os.popupMenu([{
-		text: i18n.ts.widgets,
-		icon: 'ti ti-apps',
-		disabled: hasWidgetsPage.value,
-		action: () => emit('addPage', 'widgets'),
-	}, {
-		text: i18n.ts.agent,
-		icon: 'ti ti-robot',
-		disabled: hasAgentPage.value,
-		action: () => emit('addPage', 'agent'),
-	}, {
-		text: i18n.ts.browser,
-		icon: 'ti ti-world',
-		action: () => emit('addPage', 'browser'),
-	}], anchor);
 }
 
 let resizeOrigin = 0;

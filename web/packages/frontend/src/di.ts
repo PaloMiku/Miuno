@@ -8,6 +8,7 @@ import type { PageMetadata } from '@/page.js';
 import type { Router } from '@/router.js';
 
 export type ShellPanelPage =
+	| { id: string; type: 'blank' }
 	| { id: string; type: 'widgets' }
 	| { id: string; type: 'agent' }
 	| { id: string; type: 'browser'; url: string | null };
@@ -22,7 +23,8 @@ export type ShellPanelController = {
 	activePageId: Ref<string>;
 	toggle: () => void;
 	open: (type: ShellPanelPageType) => void;
-	addPage: (type: ShellPanelPageType) => void;
+	addPage: (type?: ShellPanelPageType) => void;
+	setPageType: (id: string, type: ShellPanelPageType) => void;
 	closePage: (id: string) => void;
 	activatePage: (id: string) => void;
 };
