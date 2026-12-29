@@ -188,6 +188,8 @@ function close(opts: { useSendAnimation?: boolean } = {}) {
 
 	if (props.anchorElement) props.anchorElement.style.pointerEvents = 'auto';
 	showing.value = false;
+	// A resolved dialog can open its successor before Vue flushes the visibility watcher.
+	if (!visible.value && type.value === 'dialog') closeNativeDialog();
 	emit('close');
 }
 
