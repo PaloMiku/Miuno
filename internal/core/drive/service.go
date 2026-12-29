@@ -1325,6 +1325,16 @@ func (s *Service) readInfoWithDigests(ctx context.Context, path string, name str
 				mime = "application/vnd.comicbook+zip"
 				ext = "cbz"
 			}
+		case "jar":
+			if mime == "application/zip" || mime == "application/java-archive" {
+				mime = "application/java-archive"
+				ext = "jar"
+			}
+		case "umd":
+			if mime == octetStream || mime == "application/x-umd" {
+				mime = "application/x-umd"
+				ext = "umd"
+			}
 		}
 	}
 
