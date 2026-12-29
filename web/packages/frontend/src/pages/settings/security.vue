@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label><SearchLabel>{{ i18n.ts.password }}</SearchLabel></template>
 
 				<SearchMarker>
-					<MkButton primary @click="change()">
+					<MkButton primary :wait="changingPassword" @click="change()">
 						<SearchLabel>{{ i18n.ts.changePassword }}</SearchLabel>
 					</MkButton>
 				</SearchMarker>
@@ -165,11 +165,14 @@ const paginator = markRaw(new Paginator('i/signin-history', {
 	limit: 5,
 }));
 
+const changingPassword = ref(false);
+
 async function change() {
 	const { canceled: canceled2, result: newPassword } = await os.inputText({
 		title: i18n.ts.newPassword,
 		type: 'password',
 		autocomplete: 'new-password',
+		minLength: 1,
 	});
 	if (canceled2 || newPassword == null) return;
 
@@ -177,6 +180,7 @@ async function change() {
 		title: i18n.ts.newPasswordRetype,
 		type: 'password',
 		autocomplete: 'new-password',
+		minLength: 1,
 	});
 	if (canceled3 || newPassword2 == null) return;
 
@@ -191,11 +195,27 @@ async function change() {
 	const auth = await os.authenticateDialog();
 	if (auth.canceled) return;
 
-	os.apiWithDialog('i/change-password', {
-		currentPassword: auth.result.password,
-		token: auth.result.token,
-		newPassword,
-	});
+	changingPassword.value = true;
+	try {
+		await misskeyApi('i/change-password', {
+			currentPassword: auth.result.password,
+			token: auth.result.token,
+			newPassword,
+		});
+		os.alert({ type: 'success', title: i18n.ts.changePassword, text: i18n.ts.saved });
+	} catch (err) {
+		const code = err != null && typeof err === 'object' && 'code' in err ? err.code : null;
+		os.alert({
+			type: 'error',
+			title: i18n.ts.changePassword,
+			text: code === 'INCORRECT_PASSWORD' ? i18n.ts.incorrectPassword :
+			code === 'AUTHENTICATION_FAILED' ? i18n.ts.incorrectTotp :
+			code === 'RATE_LIMIT_EXCEEDED' ? i18n.ts.cannotPerformTemporaryDescription :
+			i18n.ts.somethingHappened,
+		});
+	} finally {
+		changingPassword.value = false;
+	}
 }
 
 async function regenerateToken() {
