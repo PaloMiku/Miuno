@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
-	<template v-if="showDecoration">
+	<div v-if="showDecoration" :class="$style.decorations">
 		<img
 			v-for="decoration in decorations ?? user.avatarDecorations"
 			:class="[$style.decoration, { [$style.decorationBlink]: getDecorationIsBrink(decoration) }]"
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			draggable="false"
 			style="-webkit-user-drag: none;"
 		>
-	</template>
+	</div>
 </component>
 </template>
 
@@ -332,12 +332,19 @@ watch(() => props.user.avatarBlurhash, () => {
 	}
 }
 
-.decoration {
+.decorations {
 	position: absolute;
 	z-index: 1;
-	top: -50%;
-	left: -50%;
-	width: 200%;
+	inset: -50%;
+	overflow: clip;
+	pointer-events: none;
+}
+
+.decoration {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
 	pointer-events: none;
 }
 

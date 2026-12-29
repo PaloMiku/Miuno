@@ -165,7 +165,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div v-if="notification.type === 'reaction:grouped'">
 				<div v-for="reaction of notification.reactions" :key="reaction.user.id + reaction.reaction" :class="$style.reactionsItem">
-					<MkAvatar :class="$style.reactionsItemAvatar" :user="reaction.user" link preview/>
+					<MkAvatar :class="$style.reactionsItemAvatar" :user="reaction.user" :decorations="[]" link preview/>
 					<div :class="$style.reactionsItemReaction">
 						<MkReactionIcon
 							:withTooltip="true"
@@ -178,7 +178,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div v-else-if="notification.type === 'renote:grouped'">
 				<div v-for="user of notification.users" :key="user.id" :class="$style.reactionsItem">
-					<MkAvatar :class="$style.reactionsItemAvatar" :user="user" link preview/>
+					<MkAvatar :class="$style.reactionsItemAvatar" :user="user" :decorations="[]" link preview/>
 				</div>
 			</div>
 		</div>
@@ -277,7 +277,7 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 	flex-shrink: 0;
 	width: 42px;
 	height: 42px;
-	margin-right: 8px;
+	margin-right: 29px;
 }
 
 .icon {
@@ -501,14 +501,14 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 
 @container (max-width: 600px) {
 	.root {
-		padding: 16px;
+		padding: 24px;
 		font-size: 0.9em;
 	}
 }
 
 @container (max-width: 500px) {
 	.root {
-		padding: 12px;
+		padding: 24px;
 		font-size: 0.85em;
 	}
 }
