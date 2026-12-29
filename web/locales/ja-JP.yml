@@ -245,6 +245,9 @@ clearCachedFiles: "キャッシュをクリア"
 clearCachedFilesConfirm: "キャッシュされたリモートファイルをすべて削除しますか？"
 blockedInstances: "ブロックしたサーバー"
 blockedInstancesDescription: "ブロックしたいサーバーのホストを改行で区切って設定します。ブロックされたサーバーは、このインスタンスとやり取りできなくなります。"
+bubbleTimeline: "バブルタイムライン"
+bubbleTimelineDescription: "バブルタイムラインに表示するサーバーのホストを改行で区切って設定します。設定されたサーバーとそのサブドメインの投稿が表示されます。"
+bubbleTimelineMustBeEnabled: "バブルタイムラインを使用するには、ロールポリシーで有効にする必要があります。"
 silencedInstances: "サイレンスしたサーバー"
 silencedInstancesDescription: "サイレンスしたいサーバーのホストを改行で区切って設定します。サイレンスされたサーバーに所属するアカウントはすべて「サイレンス」として扱われ、フォローがすべてリクエストになります。ブロックしたインスタンスには影響しません。"
 mediaSilencedInstances: "メディアサイレンスしたサーバー"
@@ -2162,6 +2165,7 @@ _timelineDescription:
   home: "ホームタイムラインでは、あなたがフォローしているアカウントの投稿を見られます。"
   local: "ローカルタイムラインでは、このサーバーにいるユーザー全員の投稿を見られます。"
   social: "ソーシャルタイムラインには、ホームタイムラインとローカルタイムラインの投稿が両方表示されます。"
+  bubble: "バブルタイムラインでは、登録されているサーバーからの投稿を見られます。"
   global: "グローバルタイムラインでは、接続している他のすべてのサーバーからの投稿を見られます。"
 
 _serverRules:
@@ -2526,6 +2530,7 @@ _role:
   _options:
     gtlAvailable: "グローバルタイムラインの閲覧"
     ltlAvailable: "ローカルタイムラインの閲覧"
+    btlAvailable: "バブルタイムラインの閲覧"
     canPublicNote: "パブリック投稿の許可"
     mentionMax: "ノート内の最大メンション数"
     canInvite: "サーバー招待コードの発行"
@@ -3229,6 +3234,7 @@ _timelines:
   home: "ホーム"
   local: "ローカル"
   social: "ソーシャル"
+  bubble: "バブル"
   global: "グローバル"
 
 _play:

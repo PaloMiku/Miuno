@@ -60,6 +60,7 @@ const {
 		{ label: i18n.ts.suspended, value: 'suspended' },
 		{ label: i18n.ts.blocked, value: 'blocked' },
 		{ label: i18n.ts.silence, value: 'silenced' },
+		{ label: i18n.ts.bubbleTimeline, value: 'bubble' },
 		{ label: i18n.ts.notResponding, value: 'notResponding' },
 	],
 	initialValue: 'federating',
@@ -97,6 +98,7 @@ const paginator = markRaw(new Paginator('federation/instances', {
 			state.value === 'suspended' ? { suspended: true } :
 			state.value === 'blocked' ? { blocked: true } :
 			state.value === 'silenced' ? { silenced: true } :
+			state.value === 'bubble' ? { bubble: true } :
 			state.value === 'notResponding' ? { notResponding: true } :
 			{}),
 	})),
@@ -115,6 +117,7 @@ function getStatus(instance: Misskey.entities.FederationInstance) {
 	}
 	if (instance.isBlocked) return 'Blocked';
 	if (instance.isSilenced) return 'Silenced';
+	if (instance.isBubbled) return 'Bubbled';
 	if (instance.isNotResponding) return 'Error';
 	return 'Alive';
 }

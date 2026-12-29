@@ -10,6 +10,7 @@ export const basicTimelineTypes = [
 	'home',
 	'local',
 	'social',
+	'bubble',
 	'global',
 ] as const;
 
@@ -27,6 +28,8 @@ export function basicTimelineIconClass(timeline: BasicTimelineType): string {
 			return 'ti ti-planet';
 		case 'social':
 			return 'ti ti-universe';
+		case 'bubble':
+			return 'ph ph-drop ph-bold ph-lg';
 		case 'global':
 			return 'ti ti-whirl';
 	}
@@ -40,6 +43,8 @@ export function isAvailableBasicTimeline(timeline: BasicTimelineType | undefined
 			return ($i == null && instance.policies.ltlAvailable) || ($i != null && $i.policies.ltlAvailable);
 		case 'social':
 			return $i != null && $i.policies.ltlAvailable;
+		case 'bubble':
+			return ($i == null && instance.policies.btlAvailable) || ($i != null && $i.policies.btlAvailable);
 		case 'global':
 			return ($i == null && instance.policies.gtlAvailable) || ($i != null && $i.policies.gtlAvailable);
 		default:

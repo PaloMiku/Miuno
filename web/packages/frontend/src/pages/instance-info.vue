@@ -46,6 +46,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkSwitch v-model="isBlocked" :disabled="!meta || !instance" @update:modelValue="toggleBlock">{{ i18n.ts.blockThisInstance }}</MkSwitch>
 					<MkSwitch v-model="isSilenced" :disabled="!meta || !instance" @update:modelValue="toggleSilenced">{{ i18n.ts.silenceThisInstance }}</MkSwitch>
 					<MkSwitch v-model="isMediaSilenced" :disabled="!meta || !instance" @update:modelValue="toggleMediaSilenced">{{ i18n.ts.mediaSilenceThisInstance }}</MkSwitch>
+					<MkKeyValue v-if="instance.isBubbled" oneline>
+						<template #key>{{ i18n.ts.bubbleTimeline }}</template>
+						<template #value>{{ i18n.ts.yes }}</template>
+					</MkKeyValue>
 					<MkButton @click="refreshMetadata"><i class="ti ti-refresh"></i> Refresh metadata</MkButton>
 					<MkTextarea v-model="moderationNote" manualSave>
 						<template #label>{{ i18n.ts.moderationNote }}</template>

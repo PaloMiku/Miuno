@@ -3001,6 +3001,15 @@ export type paths = {
          */
         post: operations['notes'];
     };
+    '/notes/bubble-timeline': {
+        /**
+         * notes/bubble-timeline
+         * @description Show the bubble timeline.
+         *
+         *     **Credential required**: *No*
+         */
+        post: operations['notes___bubble-timeline'];
+    };
     '/notes/children': {
         /**
          * notes/children
@@ -5134,6 +5143,7 @@ export type components = {
             followersCount: number;
             isNotResponding: boolean;
             isSuspended: boolean;
+            isBubbled: boolean;
             /** @enum {string} */
             suspensionState: 'none' | 'manuallySuspended' | 'goneSuspended' | 'autoSuspendedForNotResponding' | 'softwareSuspended';
             isBlocked: boolean;
@@ -5350,6 +5360,7 @@ export type components = {
         RolePolicies: {
             gtlAvailable: boolean;
             ltlAvailable: boolean;
+            btlAvailable: boolean;
             canPublicNote: boolean;
             mentionLimit: number;
             canInvite: boolean;
@@ -29398,6 +29409,91 @@ export interface operations {
             };
             /** @description I'm Ai */
             418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'notes___bubble-timeline': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default 10 */
+                    limit?: number;
+                    sinceDate?: number;
+                    sinceId?: string;
+                    untilDate?: number;
+                    untilId?: string;
+                    /** @default true */
+                    withBots?: boolean;
+                    /** @default false */
+                    withFiles?: boolean;
+                    /** @default true */
+                    withRenotes?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Note'][];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

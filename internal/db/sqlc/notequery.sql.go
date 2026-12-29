@@ -2490,6 +2490,332 @@ func (q *Queries) SearchNotesOfIDs(ctx context.Context, arg SearchNotesOfIDsPara
 	return items, nil
 }
 
+const timelineBubble = `-- name: TimelineBubble :many
+SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
+FROM note
+LEFT JOIN note AS renote ON renote.id = note."renoteId"
+LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+WHERE note.visibility = 'public'
+  AND note."channelId" IS NULL
+  AND note."userHost" IS NOT NULL
+  AND bubble_instance."host" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+  AND (
+    $1::text IS NULL
+    OR (
+      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+    )
+  )
+  AND ($2::boolean = FALSE OR $1::text IS NOT NULL)
+  AND (
+    $1::text IS NULL
+    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = $1::text))
+    OR note."renoteId" IS NULL
+    OR note.text IS NOT NULL
+  )
+  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
+  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+  AND ($5::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+  AND note.id > COALESCE($6::text, '')
+  AND note.id < COALESCE($7::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+ORDER BY note.id DESC
+LIMIT $8
+`
+
+type TimelineBubbleParams struct {
+	MeID        *string
+	VisitorNone bool
+	WithFiles   bool
+	WithRenotes bool
+	WithBots    bool
+	SinceID     *string
+	UntilID     *string
+	Limit       int32
+}
+
+// TimelineBubble
+//
+//	SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
+//	FROM note
+//	LEFT JOIN note AS renote ON renote.id = note."renoteId"
+//	LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+//	WHERE note.visibility = 'public'
+//	  AND note."channelId" IS NULL
+//	  AND note."userHost" IS NOT NULL
+//	  AND bubble_instance."host" IS NOT NULL
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+//	  AND (
+//	    $1::text IS NULL
+//	    OR (
+//	      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	    )
+//	  )
+//	  AND ($2::boolean = FALSE OR $1::text IS NOT NULL)
+//	  AND (
+//	    $1::text IS NULL
+//	    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = $1::text))
+//	    OR note."renoteId" IS NULL
+//	    OR note.text IS NOT NULL
+//	  )
+//	  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
+//	  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+//	  AND ($5::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+//	  AND note.id > COALESCE($6::text, '')
+//	  AND note.id < COALESCE($7::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+//	ORDER BY note.id DESC
+//	LIMIT $8
+func (q *Queries) TimelineBubble(ctx context.Context, arg TimelineBubbleParams) ([]Note, error) {
+	rows, err := q.db.Query(ctx, timelineBubble,
+		arg.MeID,
+		arg.VisitorNone,
+		arg.WithFiles,
+		arg.WithRenotes,
+		arg.WithBots,
+		arg.SinceID,
+		arg.UntilID,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Note{}
+	for rows.Next() {
+		var i Note
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReplyID,
+			&i.RenoteID,
+			&i.Text,
+			&i.Name,
+			&i.CW,
+			&i.UserID,
+			&i.LocalOnly,
+			&i.RenoteCount,
+			&i.RepliesCount,
+			&i.Reactions,
+			&i.Visibility,
+			&i.FileIDs,
+			&i.AttachedFileTypes,
+			&i.VisibleUserIDs,
+			&i.Mentions,
+			&i.Emojis,
+			&i.Tags,
+			&i.HasPoll,
+			&i.ReplyUserID,
+			&i.RenoteUserID,
+			&i.ChannelID,
+			&i.ThreadID,
+			&i.ReactionAcceptance,
+			&i.ReactionAndUserPairCache,
+			&i.RenoteChannelID,
+			&i.URI,
+			&i.MentionedRemoteUsers,
+			&i.UserHost,
+			&i.ReplyUserHost,
+			&i.RenoteUserHost,
+			&i.URL,
+			&i.UpdatedAt,
+			&i.IsClosed,
+			&i.AcceptedAnswerID,
+			&i.ClippedCount,
+			&i.PageCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const timelineBubbleAscending = `-- name: TimelineBubbleAscending :many
+SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
+FROM note
+LEFT JOIN note AS renote ON renote.id = note."renoteId"
+LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+WHERE note.visibility = 'public'
+  AND note."channelId" IS NULL
+  AND note."userHost" IS NOT NULL
+  AND bubble_instance."host" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+  AND (
+    $1::text IS NULL
+    OR (
+      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+    )
+  )
+  AND ($2::boolean = FALSE OR $1::text IS NOT NULL)
+  AND (
+    $1::text IS NULL
+    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = $1::text))
+    OR note."renoteId" IS NULL
+    OR note.text IS NOT NULL
+  )
+  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
+  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+  AND ($5::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+  AND note.id > COALESCE($6::text, '')
+  AND note.id < COALESCE($7::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+ORDER BY note.id ASC
+LIMIT $8
+`
+
+type TimelineBubbleAscendingParams struct {
+	MeID        *string
+	VisitorNone bool
+	WithFiles   bool
+	WithRenotes bool
+	WithBots    bool
+	SinceID     *string
+	UntilID     *string
+	Limit       int32
+}
+
+// TimelineBubbleAscending walks the timeline of TimelineBubble the other way.
+//
+//	SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
+//	FROM note
+//	LEFT JOIN note AS renote ON renote.id = note."renoteId"
+//	LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+//	WHERE note.visibility = 'public'
+//	  AND note."channelId" IS NULL
+//	  AND note."userHost" IS NOT NULL
+//	  AND bubble_instance."host" IS NOT NULL
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+//	  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+//	  AND (
+//	    $1::text IS NULL
+//	    OR (
+//	      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = $1::text))
+//	      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = $1::text))
+//	    )
+//	  )
+//	  AND ($2::boolean = FALSE OR $1::text IS NOT NULL)
+//	  AND (
+//	    $1::text IS NULL
+//	    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = $1::text))
+//	    OR note."renoteId" IS NULL
+//	    OR note.text IS NOT NULL
+//	  )
+//	  AND (NOT $3::boolean OR note."fileIds" != '{}'::character varying[])
+//	  AND ($4::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+//	  AND ($5::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+//	  AND note.id > COALESCE($6::text, '')
+//	  AND note.id < COALESCE($7::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+//	ORDER BY note.id ASC
+//	LIMIT $8
+func (q *Queries) TimelineBubbleAscending(ctx context.Context, arg TimelineBubbleAscendingParams) ([]Note, error) {
+	rows, err := q.db.Query(ctx, timelineBubbleAscending,
+		arg.MeID,
+		arg.VisitorNone,
+		arg.WithFiles,
+		arg.WithRenotes,
+		arg.WithBots,
+		arg.SinceID,
+		arg.UntilID,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Note{}
+	for rows.Next() {
+		var i Note
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReplyID,
+			&i.RenoteID,
+			&i.Text,
+			&i.Name,
+			&i.CW,
+			&i.UserID,
+			&i.LocalOnly,
+			&i.RenoteCount,
+			&i.RepliesCount,
+			&i.Reactions,
+			&i.Visibility,
+			&i.FileIDs,
+			&i.AttachedFileTypes,
+			&i.VisibleUserIDs,
+			&i.Mentions,
+			&i.Emojis,
+			&i.Tags,
+			&i.HasPoll,
+			&i.ReplyUserID,
+			&i.RenoteUserID,
+			&i.ChannelID,
+			&i.ThreadID,
+			&i.ReactionAcceptance,
+			&i.ReactionAndUserPairCache,
+			&i.RenoteChannelID,
+			&i.URI,
+			&i.MentionedRemoteUsers,
+			&i.UserHost,
+			&i.ReplyUserHost,
+			&i.RenoteUserHost,
+			&i.URL,
+			&i.UpdatedAt,
+			&i.IsClosed,
+			&i.AcceptedAnswerID,
+			&i.ClippedCount,
+			&i.PageCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const timelineGlobal = `-- name: TimelineGlobal :many
 SELECT note.id, note."replyId", note."renoteId", note.text, note.name, note.cw, note."userId", note."localOnly", note."renoteCount", note."repliesCount", note.reactions, note.visibility, note."fileIds", note."attachedFileTypes", note."visibleUserIds", note.mentions, note.emojis, note.tags, note."hasPoll", note."replyUserId", note."renoteUserId", note."channelId", note."threadId", note."reactionAcceptance", note."reactionAndUserPairCache", note."renoteChannelId", note.uri, note."mentionedRemoteUsers", note."userHost", note."replyUserHost", note."renoteUserHost", note.url, note."updatedAt", note."isClosed", note."acceptedAnswerId", note."clippedCount", note."pageCount"
 FROM note

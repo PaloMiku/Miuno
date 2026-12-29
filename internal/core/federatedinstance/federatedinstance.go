@@ -104,6 +104,8 @@ type Instance struct {
 	ModerationNote string `db:"moderationNote"`
 	// NotRespondingSince is the moment the instance stopped answering.
 	NotRespondingSince *time.Time `db:"notRespondingSince"`
+	// IsBubbled tells whether the instance is on the bubble timeline.
+	IsBubbled bool `db:"isBubbled"`
 }
 
 // instanceOf answers the row of the compiler as the instance the domain
@@ -133,6 +135,7 @@ func instanceOf(row *sqlc.Instance) *Instance {
 		FaviconURL:              row.FaviconURL,
 		ModerationNote:          row.ModerationNote,
 		NotRespondingSince:      pgtypeOf(row.NotRespondingSince),
+		IsBubbled:               row.IsBubbled,
 	}
 }
 
@@ -288,6 +291,11 @@ type ListOptions struct {
 	//
 	// A nil value keeps them all.
 	Blocked *bool
+	// Bubble keeps only the instances on the bubble timeline, or only the ones
+	// that are not.
+	//
+	// A nil value keeps them all.
+	Bubble *bool
 	// NotResponding keeps only the instances that do not answer, or only the
 	// ones that do.
 	//
@@ -349,6 +357,7 @@ func (s *Service) List(ctx context.Context, opts ListOptions) ([]*Instance, erro
 	}
 	params := sqlc.InstanceListDefaultParams{
 		HostPattern: hostPattern, Blocked: opts.Blocked, BlockedHosts: settings.BlockedHosts,
+		Bubble: opts.Bubble, BubbleInstances: settings.BubbleInstances,
 		NotResponding: opts.NotResponding, Suspended: opts.Suspended,
 		Silenced: opts.Silenced, SilencedHosts: settings.SilencedHosts,
 		Federating: opts.Federating, Subscribing: opts.Subscribing, Publishing: opts.Publishing,
@@ -566,6 +575,7 @@ func packInstance(instance *Instance, settings *meta.Meta, iAmModerator bool) ma
 		"isSuspended":             instance.SuspensionState != "none",
 		"suspensionState":         instance.SuspensionState,
 		"isBlocked":               containsHost(settings.BlockedHosts, instance.Host),
+		"isBubbled":               settings.IsBubbledHost(instance.Host),
 		"softwareName":            instance.SoftwareName,
 		"softwareVersion":         instance.SoftwareVersion,
 		"openRegistrations":       instance.OpenRegistrations,

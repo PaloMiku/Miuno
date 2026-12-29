@@ -753,6 +753,91 @@ WHERE note.visibility = 'public'
 ORDER BY note.id ASC
 LIMIT sqlc.arg('limit');
 
+-- name: TimelineBubble :many
+SELECT note.*
+FROM note
+LEFT JOIN note AS renote ON renote.id = note."renoteId"
+LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+WHERE note.visibility = 'public'
+  AND note."channelId" IS NULL
+  AND note."userHost" IS NOT NULL
+  AND bubble_instance."host" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+  AND (
+    sqlc.narg('me_id')::text IS NULL
+    OR (
+      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+    )
+  )
+  AND (sqlc.arg('visitor_none')::boolean = FALSE OR sqlc.narg('me_id')::text IS NOT NULL)
+  AND (
+    sqlc.narg('me_id')::text IS NULL
+    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = sqlc.narg('me_id')::text))
+    OR note."renoteId" IS NULL
+    OR note.text IS NOT NULL
+  )
+  AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
+  AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+  AND (sqlc.arg('with_bots')::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+ORDER BY note.id DESC
+LIMIT sqlc.arg('limit');
+
+-- TimelineBubbleAscending walks the timeline of TimelineBubble the other way.
+-- name: TimelineBubbleAscending :many
+SELECT note.*
+FROM note
+LEFT JOIN note AS renote ON renote.id = note."renoteId"
+LEFT JOIN (SELECT "host" FROM instance WHERE "isBubbled" = TRUE) AS bubble_instance ON bubble_instance."host" = note."userHost"
+WHERE note.visibility = 'public'
+  AND note."channelId" IS NULL
+  AND note."userHost" IS NOT NULL
+  AND bubble_instance."host" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."replyUserId" AND u."isSuspended" = TRUE)
+  AND NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = renote."userId" AND u."isSuspended" = TRUE)
+  AND (
+    sqlc.narg('me_id')::text IS NULL
+    OR (
+      (note."userId" IS NULL OR note."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "muteeId" FROM muting WHERE "muterId" = sqlc.narg('me_id')::text))
+      AND (note."userId" IS NULL OR note."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (note."replyUserId" IS NULL OR note."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (note."renoteUserId" IS NULL OR note."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."userId" IS NULL OR renote."userId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."replyUserId" IS NULL OR renote."replyUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+      AND (renote."renoteUserId" IS NULL OR renote."renoteUserId" NOT IN (SELECT "blockerId" FROM blocking WHERE "blockeeId" = sqlc.narg('me_id')::text))
+    )
+  )
+  AND (sqlc.arg('visitor_none')::boolean = FALSE OR sqlc.narg('me_id')::text IS NOT NULL)
+  AND (
+    sqlc.narg('me_id')::text IS NULL
+    OR (note."renoteId" IS NOT NULL AND note.text IS NULL AND note."userId" NOT IN (SELECT "muteeId" FROM renote_muting WHERE "muterId" = sqlc.narg('me_id')::text))
+    OR note."renoteId" IS NULL
+    OR note.text IS NOT NULL
+  )
+  AND (NOT sqlc.arg('with_files')::boolean OR note."fileIds" != '{}'::character varying[])
+  AND (sqlc.arg('with_renotes')::boolean OR (note.text IS NOT NULL OR note."fileIds" != '{}'::character varying[] OR note."hasPoll" = TRUE))
+  AND (sqlc.arg('with_bots')::boolean OR NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id = note."userId" AND u."isBot" = TRUE))
+  AND note.id > COALESCE(sqlc.narg('since_id')::text, '')
+  AND note.id < COALESCE(sqlc.narg('until_id')::text, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+ORDER BY note.id ASC
+LIMIT sqlc.arg('limit');
+
 -- name: TimelineUser :many
 SELECT note.*
 FROM note

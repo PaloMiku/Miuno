@@ -106,6 +106,7 @@ var adminMetaFields = []adminMetaField{
 	{name: "pinnedUsers", column: "pinnedUsers"},
 	{name: "hiddenTags", column: "hiddenTags"},
 	{name: "blockedHosts", column: "blockedHosts"},
+	{name: "bubbleInstances", column: "bubbleInstances"},
 	{name: "silencedHosts", column: "silencedHosts"},
 	{name: "mediaSilencedHosts", column: "mediaSilencedHosts"},
 	{name: "sensitiveWords", column: "sensitiveWords"},
@@ -296,6 +297,12 @@ func UpdateAdmin(ctx context.Context, queries *sqlc.Queries, sets map[string]any
 
 	if err := queries.MetaAdminUpdate(ctx, params); err != nil {
 		return fmt.Errorf("meta: write the settings: %w", err)
+	}
+
+	if hosts, ok := sets["bubbleInstances"].([]string); ok {
+		if err := queries.InstanceSetBubbled(ctx, hosts); err != nil {
+			return fmt.Errorf("meta: sync the bubble timeline instances: %w", err)
+		}
 	}
 
 	// The process that wrote the settings sees its own write at once: the

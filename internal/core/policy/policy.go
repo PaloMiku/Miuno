@@ -23,6 +23,7 @@ import (
 var Default = map[string]any{
 	"gtlAvailable":               true,
 	"ltlAvailable":               true,
+	"btlAvailable":               false,
 	"canPublicNote":              true,
 	"mentionLimit":               20,
 	"canInvite":                  false,
@@ -83,6 +84,7 @@ var Default = map[string]any{
 var Names = []string{
 	"gtlAvailable",
 	"ltlAvailable",
+	"btlAvailable",
 	"canPublicNote",
 	"mentionLimit",
 	"canInvite",

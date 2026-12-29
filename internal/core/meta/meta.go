@@ -436,6 +436,11 @@ type Meta struct {
 	//
 	// Source: packages/backend/src/models/Meta.ts:82
 	BlockedHosts []string `db:"blockedHosts"`
+	// BubbleInstances lists the instances whose notes are carried by the
+	// bubble timeline.
+	//
+	// Source: packages/backend/src/models/Meta.ts
+	BubbleInstances []string `db:"bubbleInstances"`
 	// MediaSilencedHosts lists the instances whose media are silenced.
 	//
 	// Source: packages/backend/src/models/Meta.ts:102
@@ -815,6 +820,7 @@ func metaOf(row sqlc.MetaLoadRow) *Meta {
 		FederationHosts:                   row.FederationHosts,
 		SilencedHosts:                     row.SilencedHosts,
 		BlockedHosts:                      row.BlockedHosts,
+		BubbleInstances:                   row.BubbleInstances,
 		MediaSilencedHosts:                row.MediaSilencedHosts,
 		EnableChartsForRemoteUser:         row.EnableChartsForRemoteUser,
 		EnableChartsForFederatedInstances: row.EnableChartsForFederatedInstances,
@@ -837,6 +843,21 @@ func create(ctx context.Context, pool *db.Pool) (*Meta, error) {
 	m := metaOf(sqlc.MetaLoadRow(row))
 	metaCache.Store(&metaCacheEntry{value: m, expires: metaCacheNow().Add(metaCacheTTL)})
 	return m, nil
+}
+
+// IsBubbledHost reports whether the host is one of the instances of the
+// bubble timeline.
+func (m *Meta) IsBubbledHost(host string) bool {
+	if m == nil || host == "" {
+		return false
+	}
+	lower := strings.ToLower(host)
+	for _, candidate := range m.BubbleInstances {
+		if strings.HasSuffix("."+lower, "."+strings.ToLower(candidate)) {
+			return true
+		}
+	}
+	return false
 }
 
 // AllowsHost reports whether the instance federates with the instance of the

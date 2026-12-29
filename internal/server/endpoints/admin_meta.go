@@ -588,6 +588,7 @@ var adminMetaParams = []adminMetaParam{
 	{name: "pinnedUsers", kind: adminMetaStringArray, filter: true},
 	{name: "hiddenTags", kind: adminMetaStringArray, filter: true},
 	{name: "blockedHosts", kind: adminMetaStringArray, filter: true, lower: true},
+	{name: "bubbleInstances", kind: adminMetaStringArray, filter: true, lower: true},
 	{name: "silencedHosts", kind: adminMetaStringArray, sort: true},
 	{name: "mediaSilencedHosts", kind: adminMetaStringArray, sort: true},
 	{name: "federation", kind: adminMetaString},

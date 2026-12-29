@@ -31,6 +31,7 @@ var MCPAllowedRead = []string{
 	"notes/conversation",
 	"notes/featured",
 	"notes/global-timeline",
+	"notes/bubble-timeline",
 	"notes/hybrid-timeline",
 	"notes/local-timeline",
 	"notes/timeline",

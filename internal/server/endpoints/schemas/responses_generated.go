@@ -1155,6 +1155,7 @@ var responses = map[string]*api.Response{
 	"notes/drafts/update": api.JSON(api.Object(map[string]api.Schema{
 		"updatedDraft": api.Ref("NoteDraft"),
 	}, "updatedDraft")),
+	"notes/bubble-timeline":      api.JSON(api.ArrayOf(api.Ref("Note"))),
 	"notes/favorites/create":     api.NoBody(),
 	"notes/favorites/delete":     api.NoBody(),
 	"notes/featured":             api.JSON(api.ArrayOf(api.Ref("Note"))),

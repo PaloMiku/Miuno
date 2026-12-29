@@ -31,6 +31,7 @@ const (
 	errIDBothWithRepliesAndWithFilesLTL = "dd9c8400-1cb5-4eef-8a31-200c5f933793"
 	errIDBothWithRepliesAndWithFilesSTL = "dfaa3eb7-8002-4cb7-bcc4-1095df46656f"
 	errIDNoSuchListTimeline             = "8fb1fbd5-e476-4c37-9fb0-43d55b63a2ff"
+	errIDBTLDisabled                    = "0332fc13-6ab2-4427-ae80-a9fadffd1a6c"
 )
 
 // notesTimeline returns the timeline of the caller.
@@ -161,6 +162,35 @@ func notesGlobalTimeline(ctx context.Context, req *api.Request) (any, error) {
 	return packNotes(ctx, req, notes, me)
 }
 
+// notesBubbleTimeline returns the bubble timeline.
+//
+// The bubble timeline holds the public notes of the instances that are on the
+// bubble timeline and belong to no channel.
+func notesBubbleTimeline(ctx context.Context, req *api.Request) (any, error) {
+	me, err := currentUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := checkTimelinePolicy(ctx, req, me, "btlAvailable", "Bubble timeline has been disabled.", "BTL_DISABLED", errIDBTLDisabled); err != nil {
+		return nil, err
+	}
+
+	opts, err := timelineOptions(req)
+	if err != nil {
+		return nil, err
+	}
+
+	service := req.Deps.Timelines
+
+	notes, err := service.Bubble(ctx, me, opts)
+	if err != nil {
+		return nil, err
+	}
+	countActiveUser(ctx, req, me)
+	return packNotes(ctx, req, notes, me)
+}
+
 // notesHybridTimeline returns the social timeline.
 //
 // The social timeline holds the notes of the users the caller follows, the
@@ -239,6 +269,7 @@ func timelineOptions(req *api.Request) (timeline.Options, error) {
 	opts := timeline.Options{
 		Limit:                 10,
 		WithRenotes:           true,
+		WithBots:              true,
 		IncludeMyRenotes:      true,
 		IncludeRenotedMyNotes: true,
 		IncludeLocalRenotes:   true,
@@ -296,6 +327,13 @@ func timelineOptions(req *api.Request) (timeline.Options, error) {
 			return opts, apierr.NewInvalidParam()
 		}
 		opts.WithRenotes = value
+	}
+	if raw, present := params["withBots"]; present {
+		value, ok := raw.(bool)
+		if !ok {
+			return opts, apierr.NewInvalidParam()
+		}
+		opts.WithBots = value
 	}
 	if raw, present := params["withReplies"]; present {
 		value, ok := raw.(bool)

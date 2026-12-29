@@ -163,6 +163,8 @@ type channelParams struct {
 	WithRenotes bool
 	// WithFiles keeps only the notes that hold files.
 	WithFiles bool
+	// WithBots keeps the notes of bot accounts.
+	WithBots bool
 	// WithReplies keeps the replies to the notes of other users.
 	WithReplies bool
 	// ChannelID names the channel the channel watches.
@@ -486,6 +488,7 @@ func (c *connection) connect(ctx context.Context, body json.RawMessage) error {
 	params := channelParams{
 		WithRenotes: boolParam(request.Params, "withRenotes", true),
 		WithFiles:   boolParam(request.Params, "withFiles", false),
+		WithBots:    boolParam(request.Params, "withBots", true),
 		WithReplies: boolParam(request.Params, "withReplies", false),
 	}
 
@@ -1520,7 +1523,7 @@ func (c *connection) deliverNote(ctx context.Context, event stream.Event) error 
 		if ch.spec.Accept == nil || ch.disabled {
 			continue
 		}
-		if !ch.spec.Accept(c, ch, packed) {
+		if !ch.spec.Accept(ctx, c, ch, packed) {
 			continue
 		}
 

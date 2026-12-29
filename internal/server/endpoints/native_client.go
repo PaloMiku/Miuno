@@ -331,6 +331,7 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"notes/favorites/delete", http.MethodDelete, "/me/favorite-notes/{noteId}"},
 		{"notes/featured", http.MethodGet, "/notes/featured"},
 		{"notes/global-timeline", http.MethodGet, "/timelines/global"},
+		{"notes/bubble-timeline", http.MethodGet, "/timelines/bubble"},
 		{"notes/hybrid-timeline", http.MethodGet, "/timelines/social"},
 		{"notes/local-timeline", http.MethodGet, "/timelines/local"},
 		{"notes/mentions", http.MethodGet, "/me/mentions"},

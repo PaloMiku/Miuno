@@ -14,14 +14,42 @@
 SELECT * FROM instance WHERE host = sqlc.arg('host');
 
 -- name: InstanceCreate :one
-INSERT INTO instance (id, "firstRetrievedAt", host) VALUES (sqlc.arg('id'), sqlc.arg('first_retrieved_at'), sqlc.arg('host'))
+INSERT INTO instance (id, "firstRetrievedAt", host, "isBubbled")
+VALUES (
+  sqlc.arg('id'),
+  sqlc.arg('first_retrieved_at'),
+  sqlc.arg('host'),
+  EXISTS (
+    SELECT 1
+    FROM (
+      SELECT unnest(m."bubbleInstances") AS host
+      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+    ) AS bubble
+    WHERE lower(sqlc.arg('host')) = lower(bubble.host)
+       OR right(lower(sqlc.arg('host')), length(bubble.host) + 1) = '.' || lower(bubble.host)
+  )
+)
 ON CONFLICT (host) DO UPDATE SET host = EXCLUDED.host
 RETURNING *;
 
 -- name: InstanceAddUser :exec
 -- Account creation and its instance count share the same transaction.
-INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount")
-VALUES (sqlc.arg('id'), sqlc.arg('first_retrieved_at'), sqlc.arg('host'), 1)
+INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount", "isBubbled")
+VALUES (
+  sqlc.arg('id'),
+  sqlc.arg('first_retrieved_at'),
+  sqlc.arg('host'),
+  1,
+  EXISTS (
+    SELECT 1
+    FROM (
+      SELECT unnest(m."bubbleInstances") AS host
+      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+    ) AS bubble
+    WHERE lower(sqlc.arg('host')) = lower(bubble.host)
+       OR right(lower(sqlc.arg('host')), length(bubble.host) + 1) = '.' || lower(bubble.host)
+  )
+)
 ON CONFLICT (host) DO UPDATE SET "usersCount" = instance."usersCount" + 1;
 
 -- name: InstanceAdjustFollowing :exec
@@ -85,6 +113,7 @@ UPDATE instance SET
   "followersCount" = CASE WHEN sqlc.arg('given_followers_count')::boolean THEN sqlc.narg('followers_count')::integer ELSE "followersCount" END,
   "latestRequestReceivedAt" = CASE WHEN sqlc.arg('given_latest_request_received_at')::boolean THEN sqlc.narg('latest_request_received_at')::timestamptz ELSE "latestRequestReceivedAt" END,
   "isNotResponding" = CASE WHEN sqlc.arg('given_is_not_responding')::boolean THEN sqlc.narg('is_not_responding')::boolean ELSE "isNotResponding" END,
+  "isBubbled" = CASE WHEN sqlc.arg('given_is_bubbled')::boolean THEN sqlc.narg('is_bubbled')::boolean ELSE "isBubbled" END,
   "softwareName" = CASE WHEN sqlc.arg('given_software_name')::boolean THEN sqlc.narg('software_name')::text ELSE "softwareName" END,
   "softwareVersion" = CASE WHEN sqlc.arg('given_software_version')::boolean THEN sqlc.narg('software_version')::text ELSE "softwareVersion" END,
   "openRegistrations" = CASE WHEN sqlc.arg('given_open_registrations')::boolean THEN sqlc.narg('open_registrations')::boolean ELSE "openRegistrations" END,
@@ -117,3 +146,11 @@ SELECT inbox FROM relay WHERE status = sqlc.arg('status') ORDER BY id;
 
 -- name: RelayDelete :execrows
 DELETE FROM relay WHERE inbox = sqlc.arg('inbox');
+
+-- name: InstanceSetBubbled :exec
+-- Sets the bubble state of every known instance against the suffix rules of a host list.
+UPDATE instance SET "isBubbled" = EXISTS (
+  SELECT 1 FROM unnest(sqlc.arg('hosts')::text[]) AS bubble(host)
+  WHERE lower(instance.host) = lower(bubble.host)
+     OR right(lower(instance.host), length(bubble.host) + 1) = '.' || lower(bubble.host)
+);

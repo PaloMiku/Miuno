@@ -1463,6 +1463,7 @@ var EndpointParams = map[string][]Param{
 	"federation/instances": {
 		{Name: "host", Type: "String", Nullable: true},
 		{Name: "blocked", Type: "Boolean", Nullable: true},
+		{Name: "bubble", Type: "Boolean", Nullable: true},
 		{Name: "notResponding", Type: "Boolean", Nullable: true},
 		{Name: "suspended", Type: "Boolean", Nullable: true},
 		{Name: "silenced", Type: "Boolean", Nullable: true},
@@ -2189,6 +2190,16 @@ var EndpointParams = map[string][]Param{
 	},
 	"notes/favorites/delete": {
 		{Name: "noteId", Type: "String", Required: true},
+	},
+	"notes/bubble-timeline": {
+		{Name: "withFiles", Type: "Boolean", Default: "false", HasDefault: true},
+		{Name: "withBots", Type: "Boolean", Default: "true", HasDefault: true},
+		{Name: "withRenotes", Type: "Boolean", Default: "true", HasDefault: true},
+		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},
+		{Name: "sinceId", Type: "String"},
+		{Name: "untilId", Type: "String"},
+		{Name: "sinceDate", Type: "Integer"},
+		{Name: "untilDate", Type: "Integer"},
 	},
 	"notes/featured": {
 		{Name: "limit", Type: "Integer", Minimum: 1, HasMinimum: true, Maximum: 100, HasMaximum: true, Default: "10", HasDefault: true},

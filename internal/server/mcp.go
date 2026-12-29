@@ -48,6 +48,7 @@ var mcpDirectTools = []string{
 	"notes/show",
 	"notes/timeline",
 	"notes/global-timeline",
+	"notes/bubble-timeline",
 	"notes/local-timeline",
 	"notes/hybrid-timeline",
 	"notes/search",

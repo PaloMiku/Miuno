@@ -7,6 +7,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -28,6 +30,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -49,6 +53,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -70,6 +76,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -91,6 +99,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -112,6 +122,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -133,6 +145,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -154,6 +168,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -175,6 +191,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -196,6 +214,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -217,6 +237,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -238,6 +260,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -259,6 +283,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -280,6 +306,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR
@@ -301,6 +329,8 @@ SELECT * FROM instance
 WHERE (sqlc.narg('host_pattern')::text IS NULL OR host LIKE sqlc.narg('host_pattern')::text)
   AND (sqlc.narg('blocked')::boolean IS NULL OR
     (host = ANY(COALESCE(sqlc.arg('blocked_hosts')::text[], ARRAY[]::text[]))) = sqlc.narg('blocked')::boolean)
+  AND (sqlc.narg('bubble')::boolean IS NULL OR
+    (host = ANY(COALESCE(sqlc.arg('bubble_instances')::text[], ARRAY[]::text[]))) = sqlc.narg('bubble')::boolean)
   AND (sqlc.narg('not_responding')::boolean IS NULL OR "isNotResponding" = sqlc.narg('not_responding')::boolean)
   AND (sqlc.narg('suspended')::boolean IS NULL OR ("suspensionState" <> 'none') = sqlc.narg('suspended')::boolean)
   AND (sqlc.narg('silenced')::boolean IS NULL OR

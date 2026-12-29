@@ -12,8 +12,22 @@ import (
 )
 
 const instanceAddUser = `-- name: InstanceAddUser :exec
-INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount")
-VALUES ($1, $2, $3, 1)
+INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount", "isBubbled")
+VALUES (
+  $1,
+  $2,
+  $3,
+  1,
+  EXISTS (
+    SELECT 1
+    FROM (
+      SELECT unnest(m."bubbleInstances") AS host
+      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+    ) AS bubble
+    WHERE lower($3) = lower(bubble.host)
+       OR right(lower($3), length(bubble.host) + 1) = '.' || lower(bubble.host)
+  )
+)
 ON CONFLICT (host) DO UPDATE SET "usersCount" = instance."usersCount" + 1
 `
 
@@ -25,8 +39,22 @@ type InstanceAddUserParams struct {
 
 // Account creation and its instance count share the same transaction.
 //
-//	INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount")
-//	VALUES ($1, $2, $3, 1)
+//	INSERT INTO instance (id, "firstRetrievedAt", host, "usersCount", "isBubbled")
+//	VALUES (
+//	  $1,
+//	  $2,
+//	  $3,
+//	  1,
+//	  EXISTS (
+//	    SELECT 1
+//	    FROM (
+//	      SELECT unnest(m."bubbleInstances") AS host
+//	      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+//	    ) AS bubble
+//	    WHERE lower($3) = lower(bubble.host)
+//	       OR right(lower($3), length(bubble.host) + 1) = '.' || lower(bubble.host)
+//	  )
+//	)
 //	ON CONFLICT (host) DO UPDATE SET "usersCount" = instance."usersCount" + 1
 func (q *Queries) InstanceAddUser(ctx context.Context, arg InstanceAddUserParams) error {
 	_, err := q.db.Exec(ctx, instanceAddUser, arg.ID, arg.FirstRetrievedAt, arg.Host)
@@ -168,9 +196,23 @@ func (q *Queries) InstanceChartTrafficOfFederation(ctx context.Context, blocked 
 }
 
 const instanceCreate = `-- name: InstanceCreate :one
-INSERT INTO instance (id, "firstRetrievedAt", host) VALUES ($1, $2, $3)
+INSERT INTO instance (id, "firstRetrievedAt", host, "isBubbled")
+VALUES (
+  $1,
+  $2,
+  $3,
+  EXISTS (
+    SELECT 1
+    FROM (
+      SELECT unnest(m."bubbleInstances") AS host
+      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+    ) AS bubble
+    WHERE lower($3) = lower(bubble.host)
+       OR right(lower($3), length(bubble.host) + 1) = '.' || lower(bubble.host)
+  )
+)
 ON CONFLICT (host) DO UPDATE SET host = EXCLUDED.host
-RETURNING id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince"
+RETURNING id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince", "isBubbled"
 `
 
 type InstanceCreateParams struct {
@@ -181,9 +223,23 @@ type InstanceCreateParams struct {
 
 // InstanceCreate
 //
-//	INSERT INTO instance (id, "firstRetrievedAt", host) VALUES ($1, $2, $3)
+//	INSERT INTO instance (id, "firstRetrievedAt", host, "isBubbled")
+//	VALUES (
+//	  $1,
+//	  $2,
+//	  $3,
+//	  EXISTS (
+//	    SELECT 1
+//	    FROM (
+//	      SELECT unnest(m."bubbleInstances") AS host
+//	      FROM (SELECT "bubbleInstances" FROM meta ORDER BY id DESC LIMIT 1) AS m
+//	    ) AS bubble
+//	    WHERE lower($3) = lower(bubble.host)
+//	       OR right(lower($3), length(bubble.host) + 1) = '.' || lower(bubble.host)
+//	  )
+//	)
 //	ON CONFLICT (host) DO UPDATE SET host = EXCLUDED.host
-//	RETURNING id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince"
+//	RETURNING id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince", "isBubbled"
 func (q *Queries) InstanceCreate(ctx context.Context, arg InstanceCreateParams) (Instance, error) {
 	row := q.db.QueryRow(ctx, instanceCreate, arg.ID, arg.FirstRetrievedAt, arg.Host)
 	var i Instance
@@ -211,13 +267,14 @@ func (q *Queries) InstanceCreate(ctx context.Context, arg InstanceCreateParams) 
 		&i.FaviconURL,
 		&i.ModerationNote,
 		&i.NotRespondingSince,
+		&i.IsBubbled,
 	)
 	return i, err
 }
 
 const instanceOfHost = `-- name: InstanceOfHost :one
 
-SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince" FROM instance WHERE host = $1
+SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince", "isBubbled" FROM instance WHERE host = $1
 `
 
 // SPDX-FileCopyrightText: Miuno
@@ -232,7 +289,7 @@ SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount
 // punycode form, and a new row holds the moment of the present in the column
 // firstRetrievedAt.
 //
-//	SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince" FROM instance WHERE host = $1
+//	SELECT id, "firstRetrievedAt", host, "usersCount", "notesCount", "followingCount", "followersCount", "latestRequestReceivedAt", "isNotResponding", "softwareName", "softwareVersion", "openRegistrations", name, description, "maintainerName", "maintainerEmail", "infoUpdatedAt", "suspensionState", "iconUrl", "themeColor", "faviconUrl", "moderationNote", "notRespondingSince", "isBubbled" FROM instance WHERE host = $1
 func (q *Queries) InstanceOfHost(ctx context.Context, host string) (Instance, error) {
 	row := q.db.QueryRow(ctx, instanceOfHost, host)
 	var i Instance
@@ -260,8 +317,29 @@ func (q *Queries) InstanceOfHost(ctx context.Context, host string) (Instance, er
 		&i.FaviconURL,
 		&i.ModerationNote,
 		&i.NotRespondingSince,
+		&i.IsBubbled,
 	)
 	return i, err
+}
+
+const instanceSetBubbled = `-- name: InstanceSetBubbled :exec
+UPDATE instance SET "isBubbled" = EXISTS (
+  SELECT 1 FROM unnest($1::text[]) AS bubble(host)
+  WHERE lower(instance.host) = lower(bubble.host)
+     OR right(lower(instance.host), length(bubble.host) + 1) = '.' || lower(bubble.host)
+)
+`
+
+// Sets the bubble state of every known instance against the suffix rules of a host list.
+//
+//	UPDATE instance SET "isBubbled" = EXISTS (
+//	  SELECT 1 FROM unnest($1::text[]) AS bubble(host)
+//	  WHERE lower(instance.host) = lower(bubble.host)
+//	     OR right(lower(instance.host), length(bubble.host) + 1) = '.' || lower(bubble.host)
+//	)
+func (q *Queries) InstanceSetBubbled(ctx context.Context, hosts []string) error {
+	_, err := q.db.Exec(ctx, instanceSetBubbled, hosts)
+	return err
 }
 
 const instanceUpdate = `-- name: InstanceUpdate :exec
@@ -273,21 +351,22 @@ UPDATE instance SET
   "followersCount" = CASE WHEN $9::boolean THEN $10::integer ELSE "followersCount" END,
   "latestRequestReceivedAt" = CASE WHEN $11::boolean THEN $12::timestamptz ELSE "latestRequestReceivedAt" END,
   "isNotResponding" = CASE WHEN $13::boolean THEN $14::boolean ELSE "isNotResponding" END,
-  "softwareName" = CASE WHEN $15::boolean THEN $16::text ELSE "softwareName" END,
-  "softwareVersion" = CASE WHEN $17::boolean THEN $18::text ELSE "softwareVersion" END,
-  "openRegistrations" = CASE WHEN $19::boolean THEN $20::boolean ELSE "openRegistrations" END,
-  name = CASE WHEN $21::boolean THEN $22::text ELSE name END,
-  description = CASE WHEN $23::boolean THEN $24::text ELSE description END,
-  "maintainerName" = CASE WHEN $25::boolean THEN $26::text ELSE "maintainerName" END,
-  "maintainerEmail" = CASE WHEN $27::boolean THEN $28::text ELSE "maintainerEmail" END,
-  "infoUpdatedAt" = CASE WHEN $29::boolean THEN $30::timestamptz ELSE "infoUpdatedAt" END,
-  "suspensionState" = CASE WHEN $31::boolean THEN $32::public.instance_suspensionstate_enum ELSE "suspensionState" END,
-  "iconUrl" = CASE WHEN $33::boolean THEN $34::text ELSE "iconUrl" END,
-  "themeColor" = CASE WHEN $35::boolean THEN $36::text ELSE "themeColor" END,
-  "faviconUrl" = CASE WHEN $37::boolean THEN $38::text ELSE "faviconUrl" END,
-  "moderationNote" = CASE WHEN $39::boolean THEN $40::text ELSE "moderationNote" END,
-  "notRespondingSince" = CASE WHEN $41::boolean THEN $42::timestamptz ELSE "notRespondingSince" END
-WHERE id = $43
+  "isBubbled" = CASE WHEN $15::boolean THEN $16::boolean ELSE "isBubbled" END,
+  "softwareName" = CASE WHEN $17::boolean THEN $18::text ELSE "softwareName" END,
+  "softwareVersion" = CASE WHEN $19::boolean THEN $20::text ELSE "softwareVersion" END,
+  "openRegistrations" = CASE WHEN $21::boolean THEN $22::boolean ELSE "openRegistrations" END,
+  name = CASE WHEN $23::boolean THEN $24::text ELSE name END,
+  description = CASE WHEN $25::boolean THEN $26::text ELSE description END,
+  "maintainerName" = CASE WHEN $27::boolean THEN $28::text ELSE "maintainerName" END,
+  "maintainerEmail" = CASE WHEN $29::boolean THEN $30::text ELSE "maintainerEmail" END,
+  "infoUpdatedAt" = CASE WHEN $31::boolean THEN $32::timestamptz ELSE "infoUpdatedAt" END,
+  "suspensionState" = CASE WHEN $33::boolean THEN $34::public.instance_suspensionstate_enum ELSE "suspensionState" END,
+  "iconUrl" = CASE WHEN $35::boolean THEN $36::text ELSE "iconUrl" END,
+  "themeColor" = CASE WHEN $37::boolean THEN $38::text ELSE "themeColor" END,
+  "faviconUrl" = CASE WHEN $39::boolean THEN $40::text ELSE "faviconUrl" END,
+  "moderationNote" = CASE WHEN $41::boolean THEN $42::text ELSE "moderationNote" END,
+  "notRespondingSince" = CASE WHEN $43::boolean THEN $44::timestamptz ELSE "notRespondingSince" END
+WHERE id = $45
 `
 
 type InstanceUpdateParams struct {
@@ -305,6 +384,8 @@ type InstanceUpdateParams struct {
 	LatestRequestReceivedAt      pgtype.Timestamptz
 	GivenIsNotResponding         bool
 	IsNotResponding              *bool
+	GivenIsBubbled               bool
+	IsBubbled                    *bool
 	GivenSoftwareName            bool
 	SoftwareName                 *string
 	GivenSoftwareVersion         bool
@@ -351,21 +432,22 @@ type InstanceUpdateParams struct {
 //	  "followersCount" = CASE WHEN $9::boolean THEN $10::integer ELSE "followersCount" END,
 //	  "latestRequestReceivedAt" = CASE WHEN $11::boolean THEN $12::timestamptz ELSE "latestRequestReceivedAt" END,
 //	  "isNotResponding" = CASE WHEN $13::boolean THEN $14::boolean ELSE "isNotResponding" END,
-//	  "softwareName" = CASE WHEN $15::boolean THEN $16::text ELSE "softwareName" END,
-//	  "softwareVersion" = CASE WHEN $17::boolean THEN $18::text ELSE "softwareVersion" END,
-//	  "openRegistrations" = CASE WHEN $19::boolean THEN $20::boolean ELSE "openRegistrations" END,
-//	  name = CASE WHEN $21::boolean THEN $22::text ELSE name END,
-//	  description = CASE WHEN $23::boolean THEN $24::text ELSE description END,
-//	  "maintainerName" = CASE WHEN $25::boolean THEN $26::text ELSE "maintainerName" END,
-//	  "maintainerEmail" = CASE WHEN $27::boolean THEN $28::text ELSE "maintainerEmail" END,
-//	  "infoUpdatedAt" = CASE WHEN $29::boolean THEN $30::timestamptz ELSE "infoUpdatedAt" END,
-//	  "suspensionState" = CASE WHEN $31::boolean THEN $32::public.instance_suspensionstate_enum ELSE "suspensionState" END,
-//	  "iconUrl" = CASE WHEN $33::boolean THEN $34::text ELSE "iconUrl" END,
-//	  "themeColor" = CASE WHEN $35::boolean THEN $36::text ELSE "themeColor" END,
-//	  "faviconUrl" = CASE WHEN $37::boolean THEN $38::text ELSE "faviconUrl" END,
-//	  "moderationNote" = CASE WHEN $39::boolean THEN $40::text ELSE "moderationNote" END,
-//	  "notRespondingSince" = CASE WHEN $41::boolean THEN $42::timestamptz ELSE "notRespondingSince" END
-//	WHERE id = $43
+//	  "isBubbled" = CASE WHEN $15::boolean THEN $16::boolean ELSE "isBubbled" END,
+//	  "softwareName" = CASE WHEN $17::boolean THEN $18::text ELSE "softwareName" END,
+//	  "softwareVersion" = CASE WHEN $19::boolean THEN $20::text ELSE "softwareVersion" END,
+//	  "openRegistrations" = CASE WHEN $21::boolean THEN $22::boolean ELSE "openRegistrations" END,
+//	  name = CASE WHEN $23::boolean THEN $24::text ELSE name END,
+//	  description = CASE WHEN $25::boolean THEN $26::text ELSE description END,
+//	  "maintainerName" = CASE WHEN $27::boolean THEN $28::text ELSE "maintainerName" END,
+//	  "maintainerEmail" = CASE WHEN $29::boolean THEN $30::text ELSE "maintainerEmail" END,
+//	  "infoUpdatedAt" = CASE WHEN $31::boolean THEN $32::timestamptz ELSE "infoUpdatedAt" END,
+//	  "suspensionState" = CASE WHEN $33::boolean THEN $34::public.instance_suspensionstate_enum ELSE "suspensionState" END,
+//	  "iconUrl" = CASE WHEN $35::boolean THEN $36::text ELSE "iconUrl" END,
+//	  "themeColor" = CASE WHEN $37::boolean THEN $38::text ELSE "themeColor" END,
+//	  "faviconUrl" = CASE WHEN $39::boolean THEN $40::text ELSE "faviconUrl" END,
+//	  "moderationNote" = CASE WHEN $41::boolean THEN $42::text ELSE "moderationNote" END,
+//	  "notRespondingSince" = CASE WHEN $43::boolean THEN $44::timestamptz ELSE "notRespondingSince" END
+//	WHERE id = $45
 func (q *Queries) InstanceUpdate(ctx context.Context, arg InstanceUpdateParams) error {
 	_, err := q.db.Exec(ctx, instanceUpdate,
 		arg.GivenFirstRetrievedAt,
@@ -382,6 +464,8 @@ func (q *Queries) InstanceUpdate(ctx context.Context, arg InstanceUpdateParams) 
 		arg.LatestRequestReceivedAt,
 		arg.GivenIsNotResponding,
 		arg.IsNotResponding,
+		arg.GivenIsBubbled,
+		arg.IsBubbled,
 		arg.GivenSoftwareName,
 		arg.SoftwareName,
 		arg.GivenSoftwareVersion,

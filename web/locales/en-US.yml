@@ -244,6 +244,9 @@ clearCachedFiles: "Clear cache"
 clearCachedFilesConfirm: "Are you sure that you want to delete all cached remote files?"
 blockedInstances: "Blocked Instances"
 blockedInstancesDescription: "List the hostnames of the instances you want to block separated by linebreaks. Listed instances will no longer be able to communicate with this instance."
+bubbleTimeline: "Bubble timeline"
+bubbleTimelineDescription: "List the hostnames of the servers whose notes will be shown in the bubble timeline, separated by line breaks. Notes from the listed servers and their subdomains will be shown."
+bubbleTimelineMustBeEnabled: "The bubble timeline must be enabled in the role policies before it can be used."
 silencedInstances: "Silenced instances"
 silencedInstancesDescription: "List the host names of the servers that you want to silence, separated by a new line. All accounts belonging to the listed servers will be treated as silenced, and can only make follow requests, and cannot mention local accounts if not followed. This will not affect the blocked servers."
 mediaSilencedInstances: "Media-silenced servers"
@@ -2143,6 +2146,7 @@ _timelineDescription:
   home: "In the Home timeline, you can see notes from accounts you follow."
   local: "In the Local timeline, you can see notes from all users on this server."
   social: "The Social timeline displays notes from both the Home and Local timelines."
+  bubble: "In the Bubble timeline, you can see notes from the servers registered in the bubble timeline."
   global: "In the Global timeline, you can see notes from all connected servers."
 _serverRules:
   description: "A set of rules to be displayed before registration. Setting a summary of the Terms of Service is recommended."
@@ -2501,6 +2505,7 @@ _role:
   _options:
     gtlAvailable: "Can view the global timeline"
     ltlAvailable: "Can view the local timeline"
+    btlAvailable: "Can view the bubble timeline"
     canPublicNote: "Can send public notes"
     mentionMax: "Maximum number of mentions in a note"
     canInvite: "Can create instance invite codes"
@@ -3161,6 +3166,7 @@ _timelines:
   home: "Home"
   local: "Local"
   social: "Social"
+  bubble: "Bubble"
   global: "Global"
 _play:
   new: "Create Play"

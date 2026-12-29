@@ -76,6 +76,15 @@ var adminSetters = map[string]func(*sqlc.MetaAdminUpdateParams, any){
 			p.Blockedhosts = value
 		}
 	},
+	"bubbleInstances": func(p *sqlc.MetaAdminUpdateParams, v any) {
+		if v == nil {
+			return
+		}
+		p.GivenBubbleinstances = true
+		if value, ok := v.([]string); ok {
+			p.Bubbleinstances = value
+		}
+	},
 	"cacheRemoteFiles": func(p *sqlc.MetaAdminUpdateParams, v any) {
 		if v == nil {
 			return

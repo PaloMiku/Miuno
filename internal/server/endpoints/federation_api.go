@@ -146,6 +146,7 @@ func federationInstances(ctx context.Context, req *api.Request) (any, error) {
 		target **bool
 	}{
 		{"blocked", &opts.Blocked},
+		{"bubble", &opts.Bubble},
 		{"notResponding", &opts.NotResponding},
 		{"suspended", &opts.Suspended},
 		{"silenced", &opts.Silenced},
@@ -206,6 +207,27 @@ func federationInstances(ctx context.Context, req *api.Request) (any, error) {
 	iAmModerator, err := isModerator(ctx, req, me)
 	if err != nil {
 		return nil, err
+	}
+
+	if opts.Bubble != nil {
+		var userID *string
+		if me != nil {
+			userID = &me.ID
+		}
+		policies, err := req.Deps.Users.PoliciesOf(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		administrator := false
+		if me != nil {
+			administrator, err = req.Deps.Users.IsAdministrator(ctx, me.ID)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if available, _ := policies["btlAvailable"].(bool); !available && !administrator {
+			opts.Bubble = nil
+		}
 	}
 
 	service := req.Deps.FederatedInstances

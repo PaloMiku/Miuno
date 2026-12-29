@@ -154,6 +154,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
+				<SearchMarker :keywords="['bubble', 'servers', 'hosts']">
+					<MkFolder>
+						<template #icon><SearchIcon><i class="ph ph-drop ph-bold ph-lg"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts.bubbleTimeline }}</SearchLabel></template>
+
+						<div class="_gaps">
+							<div v-if="!$i?.policies.btlAvailable">
+								<i class="ti ti-alert-triangle"></i> {{ i18n.ts.bubbleTimelineMustBeEnabled }}
+							</div>
+							<MkTextarea v-model="bubbleTimeline">
+								<template #caption>{{ i18n.ts.bubbleTimelineDescription }}</template>
+							</MkTextarea>
+							<MkButton primary @click="save_bubbleTimeline">{{ i18n.ts.save }}</MkButton>
+						</div>
+					</MkFolder>
+				</SearchMarker>
 			</div>
 		</SearchMarker>
 	</div>
@@ -169,6 +186,7 @@ import * as os from '@/os.js';
 import { miunoApi, misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MkButton from '@/components/MkButton.vue';
@@ -197,6 +215,7 @@ const prohibitedWordsForNameOfUser = ref(meta.prohibitedWordsForNameOfUser.join(
 const hiddenTags = ref(meta.hiddenTags.join('\n'));
 const preservedUsernames = ref(meta.preservedUsernames.join('\n'));
 const blockedHosts = ref(meta.blockedHosts.join('\n'));
+const bubbleTimeline = ref((meta.bubbleInstances ?? []).join('\n'));
 const silencedHosts = ref(meta.silencedHosts?.join('\n') ?? '');
 const mediaSilencedHosts = ref(meta.mediaSilencedHosts.join('\n'));
 
@@ -289,6 +308,14 @@ function save_hiddenTags() {
 function save_blockedHosts() {
 	os.apiWithDialog('admin/update-meta', {
 		blockedHosts: blockedHosts.value.split('\n') || [],
+	}).then(() => {
+		fetchInstance(true);
+	});
+}
+
+function save_bubbleTimeline() {
+	os.apiWithDialog('admin/update-meta', {
+		bubbleInstances: bubbleTimeline.value.split('\n').filter(Boolean),
 	}).then(() => {
 		fetchInstance(true);
 	});

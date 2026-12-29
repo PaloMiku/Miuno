@@ -81,6 +81,8 @@ type Options struct {
 	WithFiles bool
 	// WithRenotes keeps the notes that are pure renotes.
 	WithRenotes bool
+	// WithBots keeps the notes of bot accounts.
+	WithBots bool
 	// WithReplies keeps the replies to the notes of other users.
 	WithReplies bool
 	// IncludeMyRenotes keeps the renotes of the caller.
@@ -265,6 +267,43 @@ func (s *Service) Global(ctx context.Context, me *sqlc.User, opts Options) ([]*s
 	revalidate.IncludeLocalRenotes = true
 	rows, err := s.readCachedTimeline(ctx, "global", until != nil, true, cacheGateHome,
 		since, until, ascending, opts.Limit, revalidate, loader)
+	if err != nil {
+		return nil, err
+	}
+	return notePointers(rows), nil
+}
+
+// Bubble returns the notes of the bubble timeline.
+//
+// The bubble timeline holds the public notes of the instances that are on the
+// bubble timeline and belong to no channel.
+func (s *Service) Bubble(ctx context.Context, me *sqlc.User, opts Options) ([]*sqlc.Note, error) {
+	flags, err := s.visitorFlags(ctx, me)
+	if err != nil {
+		return nil, err
+	}
+
+	since, until, ascending := s.bounds(opts)
+
+	params := sqlc.TimelineBubbleParams{
+		MeID:        notequery.MeID(me),
+		VisitorNone: flags.none,
+		WithFiles:   opts.WithFiles,
+		WithRenotes: opts.WithRenotes,
+		WithBots:    opts.WithBots,
+		SinceID:     since,
+		UntilID:     until,
+		Limit:       notequery.Limit(opts.Limit),
+	}
+
+	if ascending {
+		rows, err := s.queries.TimelineBubbleAscending(ctx, sqlc.TimelineBubbleAscendingParams(params))
+		if err != nil {
+			return nil, err
+		}
+		return notePointers(rows), nil
+	}
+	rows, err := s.queries.TimelineBubble(ctx, params)
 	if err != nil {
 		return nil, err
 	}

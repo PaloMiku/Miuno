@@ -143,11 +143,27 @@ export type Endpoints = Overwrite<
 		},
 		'admin/meta': {
 			req: EmptyRequest;
-			res: Gen['admin/meta']['res'] & AdminSecuritySettings;
+			res: Gen['admin/meta']['res'] & AdminSecuritySettings & {
+				bubbleInstances?: string[];
+			};
 		},
 		'admin/update-meta': {
-			req: Gen['admin/update-meta']['req'] & Partial<AdminSecuritySettings>;
+			req: Gen['admin/update-meta']['req'] & Partial<AdminSecuritySettings> & {
+				bubbleInstances?: string[];
+			};
 			res: EmptyResponse;
+		},
+		'notes/bubble-timeline': {
+			req: Gen['notes/global-timeline']['req'] & {
+				withBots?: boolean;
+			};
+			res: Gen['notes/global-timeline']['res'];
+		},
+		'federation/instances': {
+			req: Gen['federation/instances']['req'] & {
+				bubble?: boolean | null;
+			};
+			res: Gen['federation/instances']['res'];
 		},
 		'admin/roles/create': {
 			req: Overwrite<AdminRolesCreateRequest, { policies: PartialRolePolicyOverride }>;

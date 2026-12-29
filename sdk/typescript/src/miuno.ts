@@ -454,6 +454,7 @@ export type OperationName =
   | "mute/delete"
   | "mute/list"
   | "my/apps"
+  | "notes/bubble-timeline"
   | "notes/children"
   | "notes/clips"
   | "notes/conversation"
@@ -822,7 +823,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "export-custom-emojis": { method: "POST", path: "/me/exports/emojis", pathParams: [], queryParams: [], bodyParams: [], multipart: false },
   "federation/followers": { method: "GET", path: "/federation/instances/{host}/followers", pathParams: ["host"], queryParams: ["sinceId", "untilId", "sinceDate", "untilDate", "limit"], bodyParams: [], multipart: false },
   "federation/following": { method: "GET", path: "/federation/instances/{host}/following", pathParams: ["host"], queryParams: ["sinceId", "untilId", "sinceDate", "untilDate", "limit"], bodyParams: [], multipart: false },
-  "federation/instances": { method: "GET", path: "/federation/instances", pathParams: [], queryParams: ["host", "blocked", "notResponding", "suspended", "silenced", "federating", "subscribing", "publishing", "limit", "offset", "sort"], bodyParams: [], multipart: false },
+  "federation/instances": { method: "GET", path: "/federation/instances", pathParams: [], queryParams: ["host", "blocked", "bubble", "notResponding", "suspended", "silenced", "federating", "subscribing", "publishing", "limit", "offset", "sort"], bodyParams: [], multipart: false },
   "federation/show-instance": { method: "GET", path: "/federation/instances/{host}", pathParams: ["host"], queryParams: [], bodyParams: [], multipart: false },
   "federation/stats": { method: "GET", path: "/federation/stats", pathParams: [], queryParams: ["limit"], bodyParams: [], multipart: false },
   "federation/update-remote-user": { method: "POST", path: "/federation/users/refresh", pathParams: [], queryParams: [], bodyParams: ["userId"], multipart: false },
@@ -1002,6 +1003,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "mute/delete": { method: "DELETE", path: "/me/mutes/{userId}", pathParams: ["userId"], queryParams: [], bodyParams: [], multipart: false },
   "mute/list": { method: "GET", path: "/me/mutes", pathParams: [], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "my/apps": { method: "GET", path: "/me/owned-apps", pathParams: [], queryParams: ["limit", "offset"], bodyParams: [], multipart: false },
+  "notes/bubble-timeline": { method: "GET", path: "/timelines/bubble", pathParams: [], queryParams: ["withFiles", "withBots", "withRenotes", "limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "notes/children": { method: "GET", path: "/notes/{noteId}/replies", pathParams: ["noteId"], queryParams: ["limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "notes/clips": { method: "GET", path: "/notes/{noteId}/clips", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/conversation": { method: "GET", path: "/notes/{noteId}/conversation", pathParams: ["noteId"], queryParams: ["limit", "offset"], bodyParams: [], multipart: false },
@@ -1371,7 +1373,7 @@ export interface OperationInputs {
   "export-custom-emojis": Record<string, never>;
   "federation/followers": { "host": string; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "limit"?: number; };
   "federation/following": { "host": string; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "limit"?: number; };
-  "federation/instances": { "host"?: string | null; "blocked"?: boolean | null; "notResponding"?: boolean | null; "suspended"?: boolean | null; "silenced"?: boolean | null; "federating"?: boolean | null; "subscribing"?: boolean | null; "publishing"?: boolean | null; "limit"?: number; "offset"?: number; "sort"?: "+firstRetrievedAt" | "+followers" | "+following" | "+latestRequestReceivedAt" | "+notes" | "+pubSub" | "+users" | "-firstRetrievedAt" | "-followers" | "-following" | "-latestRequestReceivedAt" | "-notes" | "-pubSub" | "-users" | null; };
+  "federation/instances": { "host"?: string | null; "blocked"?: boolean | null; "bubble"?: boolean | null; "notResponding"?: boolean | null; "suspended"?: boolean | null; "silenced"?: boolean | null; "federating"?: boolean | null; "subscribing"?: boolean | null; "publishing"?: boolean | null; "limit"?: number; "offset"?: number; "sort"?: "+firstRetrievedAt" | "+followers" | "+following" | "+latestRequestReceivedAt" | "+notes" | "+pubSub" | "+users" | "-firstRetrievedAt" | "-followers" | "-following" | "-latestRequestReceivedAt" | "-notes" | "-pubSub" | "-users" | null; };
   "federation/show-instance": { "host": string; };
   "federation/stats": { "limit"?: number; };
   "federation/update-remote-user": { "userId": string; };
@@ -1551,6 +1553,7 @@ export interface OperationInputs {
   "mute/delete": { "userId": string; };
   "mute/list": { "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "my/apps": { "limit"?: number; "offset"?: number; };
+  "notes/bubble-timeline": { "withFiles"?: boolean; "withBots"?: boolean; "withRenotes"?: boolean; "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "notes/children": { "noteId": string; "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "notes/clips": { "noteId": string; };
   "notes/conversation": { "noteId": string; "limit"?: number; "offset"?: number; };
@@ -2100,6 +2103,7 @@ export interface OperationOutputs {
   "mute/delete": void;
   "mute/list": Array<Muting>;
   "my/apps": Array<App>;
+  "notes/bubble-timeline": Array<Note>;
   "notes/children": Array<Note>;
   "notes/clips": Array<Clip>;
   "notes/conversation": Array<Note>;
@@ -2341,7 +2345,7 @@ export type RoleCondFormulaValueUserSettingBooleanSchema = { "id": string; "type
 
 export type RoleLite = { "color": string | null; "description": string; "displayOrder": number; "iconUrl": string | null; "id": string; "isAdministrator": boolean; "isModerator": boolean; "name": string; };
 
-export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "canCreateChannel": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
+export type RolePolicies = { "alwaysMarkNsfw": boolean; "antennaLimit"?: number; "avatarDecorationLimit": number; "btlAvailable": boolean; "canCreateChannel": boolean; "canHideAds": boolean; "canImportAntennas"?: boolean; "canImportBlocking": boolean; "canImportFollowing": boolean; "canImportMuting": boolean; "canImportUserLists"?: boolean; "canInstallFromMarket": boolean; "canInvite": boolean; "canManageAvatarDecorations": boolean; "canManageCustomEmojis": boolean; "canPublicNote": boolean; "canPublishToMarket": boolean; "canSearchNotes": boolean; "canSearchUsers": boolean; "canUpdateBioMedia": boolean; "canUseTranslator": boolean; "clipLimit"?: number; "driveCapacityMb": number; "gtlAvailable": boolean; "inviteExpirationTime": number; "inviteLimit": number; "inviteLimitCycle": number; "ltlAvailable": boolean; "maxFileSizeMb": number; "mentionLimit": number; "noteDraftLimit": number; "noteEachClipsLimit"?: number; "pinLimit": number; "rateLimitFactor": number; "scheduledNoteLimit": number; "uploadableFileTypes": Array<string>; "userEachUserListsLimit"?: number; "userListLimit"?: number; "watermarkAvailable": boolean; "webhookLimit": number; "wordMuteLimit": number; };
 
 export type Signin = { "createdAt": string; "headers": Record<string, unknown>; "id": string; "ip": string; "success": boolean; };
 
@@ -3345,6 +3349,8 @@ export interface MyOperations {
 }
 
 export interface NotesOperations {
+  /** Show the bubble timeline. */
+  bubbleTimeline(input?: OperationInputs["notes/bubble-timeline"]): Promise<Array<Note>>;
   /** Show the children of a note. */
   children(input: OperationInputs["notes/children"]): Promise<Array<Note>>;
   /** List the public clips that hold a note. */
@@ -4245,6 +4251,7 @@ export class MiunoClient {
   };
 
   readonly notes: NotesOperations = {
+    bubbleTimeline: (input) => this.request("notes/bubble-timeline", input),
     children: (input) => this.request("notes/children", input),
     clips: (input) => this.request("notes/clips", input),
     conversation: (input) => this.request("notes/conversation", input),

@@ -1273,6 +1273,7 @@ type Instance struct {
 	FaviconURL         *string
 	ModerationNote     string
 	NotRespondingSince pgtype.Timestamptz
+	IsBubbled          bool
 }
 
 type ModerationLog struct {

@@ -564,6 +564,11 @@ It is nil for an announcement of the instance.`,
 		Column: "blockedHosts",
 		Doc:    `BlockedHosts is a setting of the instance.`,
 	},
+	"meta.bubbleInstances": {
+		Table:  "meta",
+		Column: "bubbleInstances",
+		Doc:    `BubbleInstances is the list of the hosts the bubble timeline follows.`,
+	},
 	"meta.cacheRemoteFiles": {
 		Table:  "meta",
 		Column: "cacheRemoteFiles",
@@ -1810,6 +1815,11 @@ moment the channel was made.`,
 		Table:  "instance",
 		Column: "infoUpdatedAt",
 		Doc:    `InfoUpdatedAt is the moment the metadata of the instance of the federation was read for the last time.`,
+	},
+	"instance.isBubbled": {
+		Table:  "instance",
+		Column: "isBubbled",
+		Doc:    `IsBubbled tells whether the notes of the instance of the federation appear on the bubble timeline.`,
 	},
 	"instance.isNotResponding": {
 		Table:  "instance",

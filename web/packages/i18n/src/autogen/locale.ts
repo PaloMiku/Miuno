@@ -993,6 +993,18 @@ export interface Locale extends ILocale {
      */
     "blockedInstancesDescription": string;
     /**
+     * バブルタイムライン
+     */
+    "bubbleTimeline": string;
+    /**
+     * バブルタイムラインに表示するサーバーのホストを改行で区切って設定します。設定されたサーバーとそのサブドメインの投稿が表示されます。
+     */
+    "bubbleTimelineDescription": string;
+    /**
+     * バブルタイムラインを使用するには、ロールポリシーで有効にする必要があります。
+     */
+    "bubbleTimelineMustBeEnabled": string;
+    /**
      * サイレンスしたサーバー
      */
     "silencedInstances": string;
@@ -8504,6 +8516,10 @@ export interface Locale extends ILocale {
          */
         "social": string;
         /**
+         * バブルタイムラインでは、登録されているサーバーからの投稿を見られます。
+         */
+        "bubble": string;
+        /**
          * グローバルタイムラインでは、接続している他のすべてのサーバーからの投稿を見られます。
          */
         "global": string;
@@ -9774,6 +9790,10 @@ export interface Locale extends ILocale {
              * ローカルタイムラインの閲覧
              */
             "ltlAvailable": string;
+            /**
+             * バブルタイムラインの閲覧
+             */
+            "btlAvailable": string;
             /**
              * パブリック投稿の許可
              */
@@ -12305,6 +12325,10 @@ export interface Locale extends ILocale {
          * ソーシャル
          */
         "social": string;
+        /**
+         * バブル
+         */
+        "bubble": string;
         /**
          * グローバル
          */

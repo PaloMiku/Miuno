@@ -3019,7 +3019,8 @@ CREATE TABLE public.instance (
     "themeColor" character varying(64),
     "faviconUrl" character varying(4096),
     "moderationNote" character varying(16384) DEFAULT ''::character varying NOT NULL,
-    "notRespondingSince" timestamp with time zone
+    "notRespondingSince" timestamp with time zone,
+    "isBubbled" boolean DEFAULT false NOT NULL
 );
 
 
@@ -3408,7 +3409,8 @@ CREATE TABLE public.meta (
     "enableCaptchaGate" boolean DEFAULT true NOT NULL,
     "capDifficulty" integer,
     "maxNoteTextLength" integer DEFAULT 3000 NOT NULL,
-    "captchaGateTtlSeconds" integer
+    "captchaGateTtlSeconds" integer,
+    "bubbleInstances" character varying(1024)[] DEFAULT '{}'::character varying[] NOT NULL
 );
 
 
@@ -11510,3 +11512,4 @@ INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0024', 'novel_
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0025', 'novel_volumes');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0026', 'novel_discussion');
 INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0027', 'drop_novel_book_rating');
+INSERT INTO public.misskey_go_migrations (version, name) VALUES ('0028', 'bubble_timeline');

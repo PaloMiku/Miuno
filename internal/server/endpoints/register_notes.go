@@ -76,6 +76,14 @@ func registerNotes(r *api.Registry) {
 	})
 
 	r.Register(api.Spec{
+		Name:        "notes/bubble-timeline",
+		Tags:        []string{"notes"},
+		Limit:       &api.Limit{Duration: 5 * time.Second, Max: 10},
+		Description: "Show the bubble timeline.",
+		Handler:     notesBubbleTimeline,
+	})
+
+	r.Register(api.Spec{
 		Name:              "notes/hybrid-timeline",
 		Tags:              []string{"notes"},
 		AppPermission:     "read:account",

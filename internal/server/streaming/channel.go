@@ -6,8 +6,10 @@
 package streaming
 
 import (
+	"context"
 	"strings"
 
+	"github.com/PaloMiku/miuno/internal/core/meta"
 	"github.com/PaloMiku/miuno/internal/core/notequery"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/mfm"
@@ -33,7 +35,7 @@ type channelSpec struct {
 	// Accept decides whether a note belongs to the channel.
 	//
 	// It is nil for the channels that carry no note.
-	Accept func(c *connection, ch *clientChannel, note map[string]any) bool
+	Accept func(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool
 }
 
 // channelSpecs lists the channels of the stream.
@@ -66,6 +68,10 @@ var channelSpecs = map[string]channelSpec{
 	"globalTimeline": {
 		Policy: "gtlAvailable",
 		Accept: acceptGlobal,
+	},
+	"bubbleTimeline": {
+		Policy: "btlAvailable",
+		Accept: acceptBubble,
 	},
 	"hybridTimeline": {
 		RequireCredential: true,
@@ -157,7 +163,7 @@ var channelSpecs = map[string]channelSpec{
 // acceptHome decides whether a note belongs to the timeline of the caller.
 //
 // The rules are the ones of the upstream HomeTimelineChannel.
-func acceptHome(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptHome(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	meID := c.meID()
 	authorID := noteString(note, "userId")
 	isMe := meID != "" && authorID == meID
@@ -224,7 +230,7 @@ func acceptHome(c *connection, ch *clientChannel, note map[string]any) bool {
 // acceptLocal decides whether a note belongs to the local timeline.
 //
 // The rules are the ones of the upstream LocalTimelineChannel.
-func acceptLocal(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptLocal(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	if ch.params.WithFiles && len(noteStrings(note, "fileIds")) == 0 {
 		return false
 	}
@@ -269,7 +275,7 @@ func acceptLocal(c *connection, ch *clientChannel, note map[string]any) bool {
 // backend matches those when the note is written and keeps the answer in the
 // timeline of the antenna; the port has no such timeline, so the match runs
 // here, over the note that the stream publishes.
-func acceptAntenna(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptAntenna(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	rules := ch.params.Antenna
 	if rules == nil {
 		return false
@@ -290,7 +296,7 @@ func acceptAntenna(c *connection, ch *clientChannel, note map[string]any) bool {
 // watches.
 //
 // The rules are the ones of the upstream UserListChannel.
-func acceptUserList(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptUserList(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	members := ch.userListRules()
 
 	// A channel whose memberships were not read accepts nothing.
@@ -348,7 +354,7 @@ func acceptUserList(c *connection, ch *clientChannel, note map[string]any) bool 
 //
 // The rules are the ones of the upstream HashtagChannel: a note belongs to the
 // channel when it holds every tag of one of the groups the client named.
-func acceptHashtag(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptHashtag(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	if !matchesHashtags(ch.params.Tags, noteStrings(note, "tags")) {
 		return false
 	}
@@ -395,7 +401,7 @@ func matchesHashtags(groups [][]string, tags []string) bool {
 // acceptGlobal decides whether a note belongs to the global timeline.
 //
 // The rules are the ones of the upstream GlobalTimelineChannel.
-func acceptGlobal(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptGlobal(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	if ch.params.WithFiles && len(noteStrings(note, "fileIds")) == 0 {
 		return false
 	}
@@ -417,10 +423,51 @@ func acceptGlobal(c *connection, ch *clientChannel, note map[string]any) bool {
 	return !c.isNoteMutedOrBlocked(note)
 }
 
+// acceptBubble decides whether a note belongs to the bubble timeline.
+func acceptBubble(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
+	if ch.params.WithFiles && len(noteStrings(note, "fileIds")) == 0 {
+		return false
+	}
+
+	if noteString(note, "visibility") != "public" {
+		return false
+	}
+	if noteString(note, "channelId") != "" {
+		return false
+	}
+	if c.requireSignin(note) {
+		return false
+	}
+
+	author := noteMap(note, "user")
+	if author == nil {
+		return false
+	}
+	if !ch.params.WithBots {
+		if bot, _ := author["isBot"].(bool); bot {
+			return false
+		}
+	}
+	host, _ := author["host"].(string)
+	if host == "" {
+		return false
+	}
+	settings, err := meta.Load(ctx, c.server.pool)
+	if err != nil || !settings.IsBubbledHost(host) {
+		return false
+	}
+
+	if isRenotePacked(note) && !isQuotePacked(note) && !ch.params.WithRenotes {
+		return false
+	}
+
+	return !c.isNoteMutedOrBlocked(note)
+}
+
 // acceptHybrid decides whether a note belongs to the social timeline.
 //
 // The rules are the ones of the upstream HybridTimelineChannel.
-func acceptHybrid(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptHybrid(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	meID := c.meID()
 	authorID := noteString(note, "userId")
 	isMe := meID != "" && authorID == meID
@@ -487,7 +534,7 @@ func acceptHybrid(c *connection, ch *clientChannel, note map[string]any) bool {
 // watches.
 //
 // The rules are the ones of the upstream ChannelChannel.
-func acceptChannel(c *connection, ch *clientChannel, note map[string]any) bool {
+func acceptChannel(ctx context.Context, c *connection, ch *clientChannel, note map[string]any) bool {
 	// The channel the caller watches is not there.
 	//
 	// The upstream backend keeps the channel open when the client names no

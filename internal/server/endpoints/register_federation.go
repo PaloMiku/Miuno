@@ -38,6 +38,7 @@ func registerFederation(r *api.Registry) {
 		Tags:        []string{"federation"},
 		AllowGet:    true,
 		CacheSec:    3600,
+		Limit:       &api.Limit{Duration: 5 * time.Second, Max: 10},
 		Description: "Show the instances of the federation.",
 		Handler:     federationInstances,
 	})
