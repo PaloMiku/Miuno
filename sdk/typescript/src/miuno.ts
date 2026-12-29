@@ -474,6 +474,7 @@ export type OperationName =
   | "notes/local-timeline"
   | "notes/mentions"
   | "notes/polls/recommendation"
+  | "notes/polls/refresh"
   | "notes/polls/vote"
   | "notes/reactions"
   | "notes/reactions/create"
@@ -1023,6 +1024,7 @@ export const operations: Record<OperationName, OperationSpec> = {
   "notes/local-timeline": { method: "GET", path: "/timelines/local", pathParams: [], queryParams: ["withFiles", "withRenotes", "withReplies", "limit", "sinceId", "untilId", "allowPartial", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "notes/mentions": { method: "GET", path: "/me/mentions", pathParams: [], queryParams: ["following", "limit", "sinceId", "untilId", "sinceDate", "untilDate", "visibility"], bodyParams: [], multipart: false },
   "notes/polls/recommendation": { method: "GET", path: "/notes/polls/recommendation", pathParams: [], queryParams: ["limit", "offset", "excludeChannels"], bodyParams: [], multipart: false },
+  "notes/polls/refresh": { method: "POST", path: "/notes/{noteId}/poll/refresh", pathParams: ["noteId"], queryParams: [], bodyParams: [], multipart: false },
   "notes/polls/vote": { method: "POST", path: "/notes/{noteId}/poll/votes", pathParams: ["noteId"], queryParams: [], bodyParams: ["choice"], multipart: false },
   "notes/reactions": { method: "GET", path: "/notes/{noteId}/reactions", pathParams: ["noteId"], queryParams: ["type", "limit", "sinceId", "untilId", "sinceDate", "untilDate"], bodyParams: [], multipart: false },
   "notes/reactions/create": { method: "POST", path: "/notes/{noteId}/reactions", pathParams: ["noteId"], queryParams: [], bodyParams: ["reaction"], multipart: false },
@@ -1573,6 +1575,7 @@ export interface OperationInputs {
   "notes/local-timeline": { "withFiles"?: boolean; "withRenotes"?: boolean; "withReplies"?: boolean; "limit"?: number; "sinceId"?: string; "untilId"?: string; "allowPartial"?: boolean; "sinceDate"?: number; "untilDate"?: number; };
   "notes/mentions": { "following"?: boolean; "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; "visibility"?: string; };
   "notes/polls/recommendation": { "limit"?: number; "offset"?: number; "excludeChannels"?: boolean; };
+  "notes/polls/refresh": { "noteId": string; };
   "notes/polls/vote": { "noteId": string; "choice": number; };
   "notes/reactions": { "noteId": string; "type"?: string | null; "limit"?: number; "sinceId"?: string; "untilId"?: string; "sinceDate"?: number; "untilDate"?: number; };
   "notes/reactions/create": { "noteId": string; "reaction": string; };
@@ -2123,6 +2126,7 @@ export interface OperationOutputs {
   "notes/local-timeline": Array<Note>;
   "notes/mentions": Array<Note>;
   "notes/polls/recommendation": Array<Note>;
+  "notes/polls/refresh": Note;
   "notes/polls/vote": void;
   "notes/reactions": Array<NoteReaction>;
   "notes/reactions/create": void;
@@ -3389,6 +3393,8 @@ export interface NotesOperations {
   mentions(input?: OperationInputs["notes/mentions"]): Promise<Array<Note>>;
   /** List of the notes that hold a poll the account may vote for. */
   pollsRecommendation(input?: OperationInputs["notes/polls/recommendation"]): Promise<Array<Note>>;
+  /** Refresh the counts of the votes of a poll of a note of another instance. */
+  pollsRefresh(input: OperationInputs["notes/polls/refresh"]): Promise<Note>;
   /** Vote for a choice of the poll of a note. */
   pollsVote(input: OperationInputs["notes/polls/vote"]): Promise<void>;
   /** Show the reactions of a note. */
@@ -4271,6 +4277,7 @@ export class MiunoClient {
     localTimeline: (input) => this.request("notes/local-timeline", input),
     mentions: (input) => this.request("notes/mentions", input),
     pollsRecommendation: (input) => this.request("notes/polls/recommendation", input),
+    pollsRefresh: (input) => this.request("notes/polls/refresh", input),
     pollsVote: (input) => this.request("notes/polls/vote", input),
     reactions: (input) => this.request("notes/reactions", input),
     reactionsCreate: (input) => this.request("notes/reactions/create", input),

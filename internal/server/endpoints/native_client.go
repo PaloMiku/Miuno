@@ -335,6 +335,7 @@ func registerNativeClientRoutes(r *api.Registry) {
 		{"notes/hybrid-timeline", http.MethodGet, "/timelines/social"},
 		{"notes/local-timeline", http.MethodGet, "/timelines/local"},
 		{"notes/mentions", http.MethodGet, "/me/mentions"},
+		{"notes/polls/refresh", http.MethodPost, "/notes/{noteId}/poll/refresh"},
 		{"notes/polls/vote", http.MethodPost, "/notes/{noteId}/poll/votes"},
 		{"notes/reactions", http.MethodGet, "/notes/{noteId}/reactions"},
 		{"notes/reactions/create", http.MethodPost, "/notes/{noteId}/reactions"},

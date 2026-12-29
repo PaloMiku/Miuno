@@ -108,6 +108,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:multiple="appearNote.poll.multiple"
 						:expiresAt="appearNote.poll.expiresAt"
 						:choices="$appearNote.pollChoices"
+						:local="!appearNote.user.host"
 						:author="appearNote.user"
 						:emojiUrls="appearNote.emojis"
 						:class="$style.poll"

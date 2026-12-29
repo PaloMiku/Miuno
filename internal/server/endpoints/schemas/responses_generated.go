@@ -1164,6 +1164,7 @@ var responses = map[string]*api.Response{
 	"notes/local-timeline":       api.JSON(api.ArrayOf(api.Ref("Note"))),
 	"notes/mentions":             api.JSON(api.ArrayOf(api.Ref("Note"))),
 	"notes/polls/recommendation": api.JSON(api.ArrayOf(api.Ref("Note"))),
+	"notes/polls/refresh":        api.JSON(api.Ref("Note")),
 	"notes/polls/vote":           api.NoBody(),
 	"notes/reactions":            api.JSON(api.ArrayOf(api.Ref("NoteReaction"))),
 	"notes/reactions/create":     api.NoBody(),

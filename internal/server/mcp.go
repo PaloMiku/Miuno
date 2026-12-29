@@ -83,6 +83,7 @@ var mcpDirectTools = []string{
 	"notes/favorites/delete",
 	"notes/reactions/create",
 	"notes/reactions/delete",
+	"notes/polls/refresh",
 	"notes/polls/vote",
 	"following/create",
 	"following/delete",

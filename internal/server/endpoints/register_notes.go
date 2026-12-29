@@ -248,6 +248,17 @@ func registerNotes(r *api.Registry) {
 	})
 
 	r.Register(api.Spec{
+		Name:              "notes/polls/refresh",
+		Tags:              []string{"notes"},
+		AppPermission:     "read:federation",
+		RequireCredential: true,
+		ProhibitMoved:     true,
+		Limit:             &api.Limit{Duration: time.Second, Max: 2},
+		Description:       "Refresh the counts of the votes of a poll of a note of another instance.",
+		Handler:           notesPollsRefresh,
+	})
+
+	r.Register(api.Spec{
 		Name:        "notes/conversation",
 		Tags:        []string{"notes"},
 		Description: "Show the conversation of a note.",

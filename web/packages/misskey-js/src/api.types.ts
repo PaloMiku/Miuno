@@ -159,6 +159,10 @@ export type Endpoints = Overwrite<
 			};
 			res: Gen['notes/global-timeline']['res'];
 		},
+		'notes/polls/refresh': {
+			req: Gen['notes/show']['req'];
+			res: Gen['notes/show']['res'];
+		},
 		'federation/instances': {
 			req: Gen['federation/instances']['req'] & {
 				bubble?: boolean | null;

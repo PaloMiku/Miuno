@@ -2254,6 +2254,9 @@ var EndpointParams = map[string][]Param{
 		{Name: "offset", Type: "Integer", Default: "0", HasDefault: true},
 		{Name: "excludeChannels", Type: "Boolean", Default: "false", HasDefault: true},
 	},
+	"notes/polls/refresh": {
+		{Name: "noteId", Type: "String", Required: true},
+	},
 	"notes/polls/vote": {
 		{Name: "noteId", Type: "String", Required: true},
 		{Name: "choice", Type: "Integer", Required: true},

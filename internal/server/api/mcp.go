@@ -119,6 +119,7 @@ var MCPAllowedWrite = []string{
 	"notes/favorites/delete",
 	"notes/reactions/create",
 	"notes/reactions/delete",
+	"notes/polls/refresh",
 	"notes/polls/vote",
 	"notes/unrenote",
 	"notes/thread-muting/create",

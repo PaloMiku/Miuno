@@ -22,6 +22,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-if="isVoted">{{ i18n.ts._poll.voted }}</span>
 		<span v-else-if="closed">{{ i18n.ts._poll.closed }}</span>
 		<span v-if="remaining > 0"> · {{ timer }}</span>
+		<template v-if="!closed && $i && !props.local">
+			<span> · </span>
+			<a style="color: inherit;" @click="refreshVotes()">{{ i18n.ts.reload }}</a>
+		</template>
 	</p>
 </div>
 </template>
@@ -36,6 +40,7 @@ import { pleaseLogin } from '@/utility/please-login.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
 import { useLowresTime } from '@@/js/use-lowres-time.js';
 
 const props = defineProps<{
@@ -44,6 +49,7 @@ const props = defineProps<{
 	expiresAt: NonNullable<Misskey.entities.Note['poll']>['expiresAt'];
 	choices: NonNullable<Misskey.entities.Note['poll']>['choices'];
 	readOnly?: boolean;
+	local?: boolean;
 	emojiUrls?: Record<string, string>;
 	author?: Misskey.entities.UserLite;
 }>();
@@ -104,6 +110,17 @@ const vote = async (id: number) => {
 		choice: id,
 	});
 	if (!showResult.value) showResult.value = !props.multiple;
+};
+
+const refreshVotes = async () => {
+	if (props.readOnly || closed.value) return;
+
+	const refreshed = await misskeyApi('notes/polls/refresh', {
+		noteId: props.noteId,
+	});
+	if (refreshed.poll) {
+		props.choices.splice(0, props.choices.length, ...(refreshed.poll.choices as unknown as typeof props.choices));
+	}
 };
 </script>
 

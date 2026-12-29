@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/PaloMiku/miuno/internal/core/activitypub"
 	"github.com/PaloMiku/miuno/internal/core/favorite"
+	"github.com/PaloMiku/miuno/internal/core/note"
 	"github.com/PaloMiku/miuno/internal/core/poll"
 	"github.com/PaloMiku/miuno/internal/db/sqlc"
 	"github.com/PaloMiku/miuno/internal/server/api"
@@ -31,6 +33,7 @@ const (
 	errIDNoSuchNotePollVote       = "ecafbd2e-c283-4d6d-aecb-1a0a33b75396"
 	errIDNoPoll                   = "5f979967-52d9-4314-a911-1c673727f92f"
 	errIDInvalidChoice            = "e0cc9a04-f2e8-41e4-a5f1-4127293260cc"
+	errIDInvalidURI               = "e0cc9a04-f2e8-41e4-a5f1-4127293260ca"
 	errIDAlreadyVoted             = "0963fc77-efac-419b-9424-b391608dc6d8"
 	errIDAlreadyExpired           = "1022a357-b085-4054-9083-8f8de358337e"
 	errIDYouHaveBeenBlockedPoll   = "85a5377e-b1e9-4617-b0b9-5bea73331e49"
@@ -319,6 +322,71 @@ func notesPollsVote(ctx context.Context, req *api.Request) (any, error) {
 	}
 
 	return nil, nil
+}
+
+// notesPollsRefresh refreshes the counts of the votes of a poll of another
+// instance.
+//
+// The rules are the ones of the upstream notes/polls/refresh endpoint.
+func notesPollsRefresh(ctx context.Context, req *api.Request) (any, error) {
+	me, err := requireUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	noteID, err := requiredIDParam(req.Params, "noteId")
+	if err != nil {
+		return nil, err
+	}
+
+	notes := req.Deps.Notes
+
+	found, err := notes.FindByID(ctx, noteID)
+	if err != nil {
+		return nil, err
+	}
+	if found == nil {
+		return nil, newNoteError("No such note.", "NO_SUCH_NOTE", errIDNoSuchNotePollVote)
+	}
+	if !found.HasPoll {
+		return nil, newNoteError("The note does not attach a poll.", "NO_POLL", errIDNoPoll)
+	}
+
+	if found.UserID != me.ID {
+		blocked, err := notes.Blocked(ctx, found.UserID, me.ID)
+		if err != nil {
+			return nil, err
+		}
+		if blocked {
+			return nil, newNoteError("You cannot refresh this poll because you have been blocked by this user.", "YOU_HAVE_BEEN_BLOCKED", errIDYouHaveBeenBlockedPoll)
+		}
+	}
+
+	if found.URI == nil || *found.URI == "" {
+		return nil, newNoteError("The note has no URI defined.", "INVALID_URI", errIDInvalidURI)
+	}
+
+	service := activitypub.QuestionService{
+		Host:     hostOfConfig(req),
+		Resolver: newFederationResolver(req),
+	}
+	store := &activitypub.SQLNoteStore{
+		Pool:    req.Deps.Pool,
+		Queries: req.Deps.Queries,
+		Config:  req.Deps.Config,
+	}
+	if _, err := service.UpdateQuestion(ctx, *found.URI, nil, nil, store); err != nil {
+		if errors.Is(err, activitypub.ErrQuestionIsLocal) {
+			return nil, newNoteError("The note has no URI defined.", "INVALID_URI", errIDInvalidURI)
+		}
+		return nil, newAPError(err)
+	}
+
+	packed, err := notes.Pack(ctx, found, me, note.PackOptions{Detail: true})
+	if err != nil {
+		return nil, err
+	}
+	return packed, nil
 }
 
 // iFavorites answers with the notes the caller marked as favorites.
